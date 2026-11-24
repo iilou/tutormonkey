@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import create_database_engine
-from app.integrations.r2 import ObjectMissing, R2Storage, UnexpectedObjectSize
+from app.integrations.r2 import ObjectMissing, R2Storage, StorageUnavailable, UnexpectedObjectSize
 from app.main import create_app
 from app.models.document import Document
 from app.schemas.document import PdfReadingPosition, TextReadingPosition
@@ -198,6 +198,8 @@ class FakeStorage:
         self.objects: dict[str, bytes] = {}
         self.reads = 0
         self.downloads: list[str] = []
+        self.deletion_attempts: list[str] = []
+        self.deletion_unavailable = False
 
     def sign_upload(self, key: str, size: int, lifetime: int) -> str:
         self.keys[key] = (size, lifetime)
@@ -215,6 +217,12 @@ class FakeStorage:
     def sign_download(self, key: str) -> str:
         self.downloads.append(key)
         return "https://storage.example.test/signed-download"
+
+    def delete(self, key: str) -> None:
+        self.deletion_attempts.append(key)
+        if self.deletion_unavailable:
+            raise StorageUnavailable()
+        self.objects.pop(key, None)
 
 
 def pdf_bytes(*, encrypted: bool = False) -> bytes:
@@ -330,6 +338,75 @@ def test_r2_put_signature_binds_size_type_and_single_write() -> None:
     )
     download_query = parse_qs(urlsplit(r2.sign_download("documents/example")).query)
     assert download_query["X-Amz-Expires"] == ["60"]
+
+
+@pytest.mark.anyio
+async def test_positions_and_retry_safe_deletion_are_owner_scoped(
+    database: Connection, document_api,
+) -> None:
+    api, sessions, credentials = document_api
+    storage = FakeStorage()
+    api.state.object_storage = storage
+    owner, stranger = uuid4(), uuid4()
+    database.execute(
+        text("insert into auth.users values (:owner), (:stranger)"),
+        {"owner": owner, "stranger": stranger},
+    )
+    store_key = "private/text"
+    storage.objects[store_key] = b"some readable text"
+    with sessions.begin() as session:
+        pdf = Document(user_id=owner, title="PDF", file_type="pdf", file_size=99,
+                       storage_key="private/pdf", upload_status="available")
+        plain = Document(user_id=owner, title="Text", file_type="text", file_size=18,
+                         storage_key=store_key, upload_status="available")
+        pending = Document(user_id=owner, title="Pending", file_type="text", file_size=5,
+                           storage_key="private/pending", upload_status="pending")
+        session.add_all((pdf, plain, pending))
+        session.flush()
+        pdf_path = f"/documents/{pdf.id}"
+        text_path = f"/documents/{plain.id}"
+        pending_path = f"/documents/{pending.id}"
+
+    transport = ASGITransport(app=api)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        requester = credentials(owner)
+        other = {**credentials(stranger), "X-User-ID": str(owner)}
+        patch = f"{text_path}/reading-position"
+        assert (await client.patch(patch, headers=other, json={"offset": 2})).status_code == 404
+        assert (await client.delete(text_path, headers=other)).status_code == 404
+        assert (await client.delete(text_path)).status_code == 401
+        assert storage.deletion_attempts == []
+        for payload in ({"offset": True}, {"offset": 19}, {"page": 1}, {"offset": 2, "page": 1}):
+            assert (await client.patch(patch, headers=requester, json=payload)).status_code == 422
+        assert (await client.patch(
+            f"{pending_path}/reading-position", headers=requester, json={"offset": 2},
+        )).status_code == 409
+        saved = await client.patch(patch, headers=requester, json={"offset": 7})
+        assert saved.json()["reading_position"] == {"offset": 7}
+        assert (await client.get(text_path, headers=requester)).json()["reading_position"] == {"offset": 7}
+        saved_pdf = await client.patch(
+            f"{pdf_path}/reading-position", headers=requester, json={"page": 2},
+        )
+        assert saved_pdf.json()["reading_position"] == {"page": 2}
+
+        storage.deletion_unavailable = True
+        assert (await client.get(f"{text_path}/content-url", headers=requester)).status_code == 200
+        assert (await client.delete(text_path, headers=requester)).status_code == 503
+        assert (await client.get(text_path, headers=requester)).status_code == 404
+        assert (await client.get(f"{text_path}/content-url", headers=requester)).status_code == 404
+        assert (await client.patch(patch, headers=requester, json={"offset": 2})).status_code == 404
+        assert [doc["title"] for doc in (await client.get("/documents/deletions", headers=requester)).json()] == ["Text"]
+        assert (await client.get("/documents/deletions", headers=other)).json() == []
+        assert (await client.delete(text_path, headers=other)).status_code == 404
+
+        storage.deletion_unavailable = False
+        deleted = await client.delete(text_path, headers=requester)
+        assert deleted.status_code == 204
+        assert storage.deletion_attempts == [store_key, store_key]
+        assert store_key not in storage.objects
+        assert (await client.get("/documents/deletions", headers=requester)).json() == []
+        assert (await client.delete(text_path, headers=requester)).status_code == 404
+        assert (await client.post(f"{text_path}/complete", headers=requester)).status_code == 404
 
 
 @pytest.mark.parametrize("model, value", [

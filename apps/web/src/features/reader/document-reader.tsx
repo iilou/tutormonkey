@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { DocumentMetadata } from "@/features/library/types";
 import { downloadDocument } from "@/features/reader/download";
 import { TextReader } from "@/features/reader/text-reader";
+import { useReadingPosition } from "@/features/reader/use-reading-position";
 import { ApiError } from "@/lib/api/http";
 
 const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
@@ -24,6 +25,7 @@ export function DocumentReader({ document }: { document: DocumentMetadata }) {
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { id, file_type, file_size } = document;
+  const { position, queue, flush, saveFailed } = useReadingPosition(document);
 
   function retry() {
     setState({ kind: "loading" });
@@ -67,7 +69,30 @@ export function DocumentReader({ document }: { document: DocumentMetadata }) {
       </Alert>
     );
   }
-  return state.kind === "pdf"
-    ? <PdfReader bytes={state.bytes} onRetry={retry} />
-    : <TextReader text={state.text} />;
+  return (
+    <>
+      {saveFailed && (
+        <Alert variant="destructive">
+          <AlertDescription>Couldn’t save your reading position.</AlertDescription>
+          <button type="button" className="mt-2 rounded-md border px-3 py-2" onClick={() => void flush()}>
+            Retry save
+          </button>
+        </Alert>
+      )}
+      {state.kind === "pdf" ? (
+        <PdfReader
+          bytes={state.bytes}
+          initialPage={position && "page" in position ? position.page : 1}
+          onPageChange={(page) => queue({ page })}
+          onRetry={retry}
+        />
+      ) : (
+        <TextReader
+          text={state.text}
+          initialOffset={position && "offset" in position ? position.offset : 0}
+          onOffsetChange={(offset) => queue({ offset })}
+        />
+      )}
+    </>
+  );
 }

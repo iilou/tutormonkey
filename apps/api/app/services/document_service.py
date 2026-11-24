@@ -6,7 +6,8 @@ from app.integrations.r2 import (
 from app.models.document import Document
 from app.repositories.document_repository import DocumentRepository
 from app.schemas.document import (
-    CreateDocumentUpload, DocumentContentUrl, DocumentResponse, DocumentUploadResponse,
+    CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentResponse,
+    DocumentUploadResponse, PdfReadingPosition, TextReadingPosition,
 )
 from app.services.document_validation import InvalidDocument, validate_document
 
@@ -32,6 +33,39 @@ class DocumentService:
 
     def list_metadata(self, user_id: UUID) -> list[DocumentResponse]:
         return [DocumentResponse.model_validate(row) for row in self.repository.list_owned(user_id)]
+
+    def list_deletions(self, user_id: UUID) -> list[DeletionResponse]:
+        return [DeletionResponse.model_validate(row) for row in self.repository.list_deletions(user_id)]
+
+    def save_position(
+        self, user_id: UUID, document_id: UUID, position: PdfReadingPosition | TextReadingPosition,
+    ) -> DocumentResponse:
+        document = self._owned(user_id, document_id)
+        if document.upload_status != "available":
+            raise UploadConflict("This document is not available to read.")
+        if (document.file_type == "pdf") != isinstance(position, PdfReadingPosition):
+            raise InvalidDocument("The reading position does not match the document type.")
+        if isinstance(position, TextReadingPosition) and position.offset > document.file_size:
+            raise InvalidDocument("The reading position falls outside the file.")
+
+        updated = self.repository.update_position(user_id, document_id, position.model_dump())
+        if updated is None:
+            raise DocumentNotFound()
+        result = DocumentResponse.model_validate(updated)
+        self.repository.session.commit()
+        return result
+
+    def delete_document(self, user_id: UUID, document_id: UUID, storage: R2Storage | None) -> None:
+        key = self.repository.mark_deleting(user_id, document_id)
+        if key is None:
+            raise DocumentNotFound()
+        self.repository.session.commit()
+        if storage is None:
+            raise StorageUnavailable()
+
+        storage.delete(key)
+        self.repository.remove_deleting(user_id, document_id)
+        self.repository.session.commit()
 
     def get_content_url(
         self, user_id: UUID, document_id: UUID, storage: R2Storage | None,

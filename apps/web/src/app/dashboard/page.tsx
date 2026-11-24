@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { RetryButton } from "@/components/ui/retry-button";
 import { signOut } from "@/features/auth/actions";
 import { AuthSubmitButton } from "@/features/auth/auth-submit-button";
-import { fetchDocuments } from "@/features/library/api";
+import { fetchDeletions, fetchDocuments } from "@/features/library/api";
 import { DocumentList } from "@/features/library/document-list";
 import { UploadForm } from "@/features/library/upload-form";
 import { requireSession } from "@/lib/auth";
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   const { accessToken } = await requireSession();
-  const documents = await fetchDocuments(accessToken).catch(() => null);
+  const [documents, deletions] = await Promise.allSettled([
+    fetchDocuments(accessToken), fetchDeletions(accessToken),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -24,14 +27,24 @@ export default async function DashboardPage() {
           <AuthSubmitButton label="Sign out" pendingLabel="Signing out…" />
         </form>
       </div>
-      {documents ? (
+      {documents.status === "fulfilled" ? (
         <>
           <UploadForm />
-          <DocumentList documents={documents} />
+          <DocumentList
+            documents={documents.value}
+            deletions={deletions.status === "fulfilled" ? deletions.value : []}
+          />
         </>
       ) : (
         <Alert variant="destructive">
-          <AlertDescription>Couldn’t load your library. Refresh the page to try again.</AlertDescription>
+          <AlertDescription>Couldn’t load your library.</AlertDescription>
+          <RetryButton />
+        </Alert>
+      )}
+      {documents.status === "fulfilled" && deletions.status === "rejected" && (
+        <Alert variant="destructive">
+          <AlertDescription>Couldn’t check pending deletions.</AlertDescription>
+          <RetryButton />
         </Alert>
       )}
     </div>

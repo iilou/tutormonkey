@@ -36,6 +36,13 @@ class TextReadingPosition(BaseModel):
     offset: Annotated[int, Field(strict=True, ge=0, le=MAX_SAFE_INTEGER)]
 
 
+class DeletionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True, hide_input_in_errors=True)
 

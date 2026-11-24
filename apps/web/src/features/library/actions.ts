@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 
-import { authorizeUpload, completeUpload } from "@/features/library/api";
+import { authorizeUpload, completeUpload, deleteDocument } from "@/features/library/api";
 import { ApiError } from "@/lib/api/http";
 import { getVerifiedSession } from "@/lib/auth";
 
-async function runUploadAction<T>(action: (token: string) => Promise<T>) {
+async function runLibraryAction<T>(action: (token: string) => Promise<T>) {
   const session = await getVerifiedSession({ writable: true });
   if (!session) {
     return { ok: false, error: "Your session expired. Sign in and try again." } as const;
@@ -30,13 +30,32 @@ export async function authorizeUploadAction(title: string, size: number) {
   if (!Number.isSafeInteger(size) || size < 1) {
     return { ok: false, error: "Choose a nonempty file." } as const;
   }
-  return runUploadAction((token) => authorizeUpload(token, title, size));
+  return runLibraryAction((token) => authorizeUpload(token, title, size));
+}
+
+function isDocumentId(documentId: unknown): documentId is string {
+  return typeof documentId === "string"
+    && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(documentId);
 }
 
 export async function completeUploadAction(documentId: string) {
-  if (typeof documentId !== "string"
-      || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(documentId)) {
+  if (!isDocumentId(documentId)) {
     return { ok: false, error: "Invalid document ID." } as const;
   }
-  return runUploadAction((token) => completeUpload(token, documentId));
+  return runLibraryAction((token) => completeUpload(token, documentId));
+}
+
+export async function deleteDocumentAction(documentId: string) {
+  if (!isDocumentId(documentId)) {
+    return { ok: false, error: "Invalid document ID." } as const;
+  }
+  return runLibraryAction(async (token) => {
+    try {
+      await deleteDocument(token, documentId);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+  });
 }

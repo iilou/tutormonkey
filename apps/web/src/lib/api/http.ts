@@ -43,6 +43,9 @@ export async function requestJson<T>(url: string | URL, init: RequestInit = {}):
       }
       throw new ApiError(response.status, "request_failed", "Request failed");
     }
+    if (response.status === 204) {
+      return undefined as T;
+    }
     return await response.json() as T;
   } catch (error) {
     if (error instanceof ApiError) {

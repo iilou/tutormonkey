@@ -65,6 +65,12 @@ class R2Storage:
         except (BotoCoreError, ClientError):
             raise StorageUnavailable() from None
 
+    def delete(self, key: str) -> None:
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=key)
+        except (BotoCoreError, ClientError):
+            raise StorageUnavailable() from None
+
     def read_upload(self, key: str, expected_size: int) -> bytes:
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=key)

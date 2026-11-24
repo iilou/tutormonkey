@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { RetryButton } from "@/components/ui/retry-button";
 import { fetchDocumentMetadata } from "@/features/library/api";
 import { DocumentReader } from "@/features/reader/document-reader";
 import { ApiError } from "@/lib/api/http";
@@ -10,15 +11,18 @@ export default async function ReaderPage({ params }: PageProps<"/dashboard/docum
   const { accessToken } = await requireSession();
   const { documentId } = await params;
   let document;
-  let message = "Couldn’t load this document. Try again.";
+  let message = "Couldn’t load this document.";
+  let canRetry = true;
   try {
     document = await fetchDocumentMetadata(documentId, accessToken);
     if (document.upload_status !== "available") {
       message = "This document isn’t available to read yet.";
+      canRetry = false;
     }
   } catch (error) {
     if (error instanceof ApiError && [404, 422].includes(error.status)) {
       message = "Document not found.";
+      canRetry = false;
     }
   }
 
@@ -29,7 +33,10 @@ export default async function ReaderPage({ params }: PageProps<"/dashboard/docum
       {document?.upload_status === "available" ? (
         <DocumentReader key={document.id} document={document} />
       ) : (
-        <Alert variant="destructive"><AlertDescription>{message}</AlertDescription></Alert>
+        <Alert variant="destructive">
+          <AlertDescription>{message}</AlertDescription>
+          {canRetry && <RetryButton />}
+        </Alert>
       )}
     </section>
   );

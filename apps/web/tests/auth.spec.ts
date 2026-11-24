@@ -58,6 +58,11 @@ let apiCalls = 0;
 let currentAccessToken = "";
 let interruptNextUpload = true;
 const library = new Map<string, DocumentMetadata>();
+const pendingDeletions = new Map<string, DocumentMetadata>();
+const deletionFailures = new Set<string>();
+let failDeletionListing = false;
+const metadataFailures = new Set<string>();
+const delayedDownloads = new Set<string>();
 const receivedUploads = new Set<string>();
 const readerFiles = new Map<string, Buffer>();
 const downloadFailures = new Map<string, number>();
@@ -119,6 +124,9 @@ const server = createServer(async (request, response) => {
 
   if (url.pathname.startsWith("/read/")) {
     const id = url.pathname.split("/")[2];
+    if (delayedDownloads.delete(id)) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    }
     const file = readerFiles.get(id);
     const attempts = downloadAttempts.get(id) ?? [];
     attempts.push(url.searchParams.get("signature") ?? "");
@@ -181,6 +189,15 @@ const server = createServer(async (request, response) => {
     json(response, 200, [...library.values()]);
     return;
   }
+  if (url.pathname === "/documents/deletions" && authorized) {
+    if (failDeletionListing) {
+      failDeletionListing = false;
+      json(response, 503, { code: "service_unavailable", detail: "Try again." });
+      return;
+    }
+    json(response, 200, [...pendingDeletions.values()].map(({ id, title }) => ({ id, title })));
+    return;
+  }
   if (url.pathname === "/documents/uploads" && request.method === "POST" && authorized) {
     const { title, file_size } = await jsonBody(request);
     const id = randomUUID();
@@ -222,7 +239,39 @@ const server = createServer(async (request, response) => {
     }
     return;
   }
+  if (url.pathname.endsWith("/reading-position") && request.method === "PATCH" && authorized) {
+    const document = library.get(url.pathname.split("/")[2]);
+    if (!document) {
+      json(response, 404, { code: "not_found", detail: "Document not found" });
+      return;
+    }
+    document.reading_position = await jsonBody(request);
+    json(response, 200, document);
+    return;
+  }
+  if (url.pathname.startsWith("/documents/") && request.method === "DELETE" && authorized) {
+    const id = url.pathname.split("/")[2];
+    const document = library.get(id) ?? pendingDeletions.get(id);
+    if (!document) {
+      json(response, 404, { code: "not_found", detail: "Document not found" });
+      return;
+    }
+    library.delete(id);
+    if (deletionFailures.delete(id)) {
+      pendingDeletions.set(id, document);
+      json(response, 503, { code: "service_unavailable", detail: "Document storage is unavailable." });
+      return;
+    }
+    pendingDeletions.delete(id);
+    readerFiles.delete(id);
+    response.writeHead(204).end();
+    return;
+  }
   if (url.pathname.startsWith("/documents/") && authorized) {
+    if (metadataFailures.delete(url.pathname.split("/")[2])) {
+      json(response, 503, { code: "service_unavailable", detail: "Try again." });
+      return;
+    }
     const stored = library.get(url.pathname.split("/")[2]);
     if (stored) {
       json(response, 200, stored);
@@ -342,7 +391,8 @@ test("a failed OAuth callback gives a retry message on the app origin", async ({
   await expect(page.getByRole("status")).toHaveText("Google sign-in didn’t finish. Try again.");
 });
 
-test("the reader opens a private PDF and text, captures selections, and recovers from expired URLs", async ({ page, context }) => {
+test("the reader saves positions across refresh and deletion revokes file access", async ({ page, context }) => {
+  test.slow();
   const session = issueSession(3600, "reader-refresh-token");
   currentAccessToken = session.access_token;
   await context.addCookies([{
@@ -372,10 +422,23 @@ test("the reader opens a private PDF and text, captures selections, and recovers
   addFile("Corrupt fixture.pdf", "pdf", Buffer.from("%PDF-unreadable"));
   downloadFailures.set(pdfId, 1);
   downloadFailures.set(textId, 2);
+  delayedDownloads.add(pdfId);
+  failDeletionListing = true;
+  metadataFailures.add(pdfId);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Reader fixture.pdf" }).click();
+  const documentLink = page.getByRole("link", { name: "Reader fixture.pdf" });
+  await expect(documentLink).toBeVisible();
+  const deletionError = page.getByText("Couldn’t check pending deletions.");
+  await expect(deletionError).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(deletionError).toHaveCount(0);
+
+  await documentLink.click();
+  await expect(page.getByText("Couldn’t load this document.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Loading document…")).toBeVisible();
   const pdf = page.getByRole("region", { name: "PDF page" });
   await expect(pdf.getByText("Opening page")).toBeVisible();
   await expect(pdf.locator("canvas")).toHaveCount(1);
@@ -389,18 +452,22 @@ test("the reader opens a private PDF and text, captures selections, and recovers
   await expect(pdf.locator("canvas")).toHaveCount(1);
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(pdf.getByText("Opening page")).toBeVisible();
-  await page.getByRole("spinbutton", { name: "Page" }).fill("3");
-  await page.getByRole("button", { name: "Go", exact: true }).click();
+  const pageInput = page.getByRole("spinbutton", { name: "Page" });
+  await pageInput.fill("3");
+  await pageInput.press("Enter");
   await expect(pdf.getByText("Third lighthouse")).toBeVisible();
   await expect(next).toBeDisabled();
   const originalWidth = await pdf.locator("canvas").evaluate((canvas) => canvas.getBoundingClientRect().width);
-  await page.getByRole("button", { name: "Zoom in" }).click();
+  const zoomIn = page.getByRole("button", { name: "Zoom in" });
+  await zoomIn.focus();
+  await page.keyboard.press("Enter");
   await expect(page.getByLabel("Zoom", { exact: true })).toHaveText("125%");
   await expect.poll(() => pdf.locator("canvas").evaluate((canvas) => canvas.getBoundingClientRect().width))
     .toBeGreaterThan(originalWidth);
 
-  await page.getByRole("searchbox", { name: "Find in PDF" }).fill("LIGHTHOUSE");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Find in PDF" });
+  await search.fill("LIGHTHOUSE");
+  await search.press("Enter");
   await expect(page.getByText("2 matching pages")).toBeVisible();
   await page.getByRole("button", { name: "Next match" }).click();
   const match = pdf.getByText("Second lighthouse");
@@ -418,6 +485,10 @@ test("the reader opens a private PDF and text, captures selections, and recovers
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.getByRole("button", { name: "Next match" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+  await expect.poll(() => library.get(pdfId)?.reading_position).toEqual({ page: 2 });
+  await expect.poll(() => page.evaluate((id) => sessionStorage.getItem(`tutormonkey:pending-position:${id}`), pdfId)).toBeNull();
+  await page.reload();
+  await expect(pdf.getByText("Second lighthouse")).toBeVisible();
 
   await page.getByRole("link", { name: "Back to library" }).click();
   await page.getByRole("link", { name: "Literal fixture.txt" }).click();
@@ -431,7 +502,16 @@ test("the reader opens a private PDF and text, captures selections, and recovers
   expect(await textRegion.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await textRegion.focus();
   await page.keyboard.press("End");
-  await expect.poll(() => textRegion.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => textRegion.evaluate((element) =>
+    element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(2);
+  await textRegion.evaluate((element) => { element.scrollTop = 850; });
+  await expect.poll(() => {
+    const position = library.get(textId)?.reading_position;
+    return Boolean(position && "offset" in position && position.offset > 200 && position.offset < 900);
+  }).toBe(true);
+  await expect.poll(() => page.evaluate((id) => sessionStorage.getItem(`tutormonkey:pending-position:${id}`), textId)).toBeNull();
+  await page.reload();
+  await expect.poll(async () => Math.abs(await textRegion.evaluate((element) => element.scrollTop) - 850)).toBeLessThan(40);
   await textRegion.evaluate((element) => { element.scrollTop = 0; });
   await pre.evaluate((node) => {
     const selection = window.getSelection()!;
@@ -448,6 +528,31 @@ test("the reader opens a private PDF and text, captures selections, and recovers
   await page.getByRole("link", { name: "Corrupt fixture.pdf" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Couldn’t render this PDF.");
   await expect(page.getByRole("link", { name: "Back to library" })).toBeVisible();
+
+  const signed = await page.request.get(`/api/documents/${pdfId}/content-url`);
+  const { content_url: oldUrl } = await signed.json();
+  expect((await page.request.get(oldUrl)).ok()).toBe(true);
+  const forged = await page.request.patch(`/api/documents/${pdfId}/reading-position`, {
+    headers: { Origin: "https://wrong.example" }, data: { page: 1 },
+  });
+  expect(forged.status()).toBe(403);
+
+  await page.getByRole("link", { name: "Back to library" }).click();
+  const deletePdf = page.getByRole("button", { name: "Delete Reader fixture.pdf" });
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await deletePdf.click();
+  await expect(page.getByRole("link", { name: "Reader fixture.pdf" })).toBeVisible();
+  deletionFailures.add(pdfId);
+  page.once("dialog", (dialog) => dialog.accept());
+  await deletePdf.click();
+  const retry = page.getByRole("button", { name: "Retry deletion Reader fixture.pdf" });
+  await expect(retry).toBeVisible();
+  await expect(page.getByRole("link", { name: "Reader fixture.pdf" })).toHaveCount(0);
+  expect((await page.request.get(`/api/documents/${pdfId}/content-url`)).status()).toBe(404);
+  await page.reload();
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  expect((await page.request.get(oldUrl)).status()).toBe(404);
 });
 
 test("an expired session that cannot refresh cannot open the dashboard", async ({ page, context }) => {

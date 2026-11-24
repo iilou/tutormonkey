@@ -23,8 +23,14 @@ const options = {
 
 const button = "rounded-md border bg-secondary px-2 py-1 text-sm disabled:opacity-60";
 
-export function PdfReader({ bytes, onRetry }: { bytes: Uint8Array<ArrayBuffer>; onRetry: () => void }) {
+export function PdfReader({ bytes, initialPage, onPageChange, onRetry }: {
+  bytes: Uint8Array<ArrayBuffer>;
+  initialPage: number;
+  onPageChange: (page: number) => void;
+  onRetry: () => void;
+}) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
+  const startingPage = useRef(initialPage);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -77,6 +83,9 @@ export function PdfReader({ bytes, onRetry }: { bytes: Uint8Array<ArrayBuffer>; 
     setPage(number);
     setPageInput(String(number));
     viewport.current?.scrollTo(0, 0);
+    if (number !== page) {
+      onPageChange(number);
+    }
   }
 
   function submitPage(event: FormEvent<HTMLFormElement>) {
@@ -138,13 +147,18 @@ export function PdfReader({ bytes, onRetry }: { bytes: Uint8Array<ArrayBuffer>; 
               file={file}
               options={options}
               suspense={false}
-              onLoadSuccess={setPdf}
+              onLoadSuccess={(loaded) => {
+                const restored = Math.min(startingPage.current, loaded.numPages);
+                setPage(restored);
+                setPageInput(String(restored));
+                setPdf(loaded);
+              }}
               onLoadError={() => setFailed(true)}
               onPassword={() => setFailed(true)}
               loading={<p role="status">Loading PDF…</p>}
               error={failure}
             >
-              {width > 0 && (
+              {pdf && width > 0 && (
                 <Page
                   key={page}
                   pageNumber={page}

@@ -1,4 +1,6 @@
-type ReadingPosition = { page: number } | { offset: number };
+export type ReadingPosition = { page: number } | { offset: number };
+
+export type PendingDeletion = { id: string; title: string };
 
 export type DocumentMetadata = {
   id: string;

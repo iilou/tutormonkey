@@ -86,10 +86,23 @@ Add an R2 bucket CORS rule for the exact web origin in `APP_URL`, including the 
 
 Open an available document from the Library. FastAPI issues a private 60-second GET URL only for the owner of an available document. The browser fetches the bytes directly from R2 and requests a fresh URL once if the transfer fails. Keep GET allowed in the bucket's CORS rule.
 
-The PDF reader renders one page at a time and supports page navigation, zoom, document-wide text search, and selection capture. Search reports matching pages. PDFs without a text layer can still be viewed. The text reader preserves line breaks in a bounded scrolling region. Use **Capture selection** to record a PDF page or UTF-16 text offsets in the current reader session. Reading-position persistence is scheduled for Step 7.
+The PDF reader renders one page at a time and supports page navigation, zoom, document-wide text search, and selection capture. Search reports matching pages. PDFs without a text layer can still be viewed. The text reader preserves line breaks in a bounded scrolling region. Use **Capture selection** to record a PDF page or UTF-16 text offsets in the current reader session.
+
+The reader saves the PDF page or the text offset at the top of the visible area after a short pause. It restores that position when you reopen or reload. The API validates position shape, ownership, and availability. The reader clamps saved positions to the PDF page count or decoded text length. The tab temporarily retains an unacknowledged position during refresh.
 
 The web build and dev commands stage the pinned PDF.js worker, fonts, and other assets under `apps/web/public/pdfjs`. They are served by the application.
 
 ## Clean up abandoned uploads
 
-For manual maintenance, select pending or failed records at least 24 hours old. In a database transaction, mark each eligible row `deleting` using an update conditioned on both its current status and age. Remove the corresponding R2 object before removing its metadata. Keep the row marked `deleting` if storage deletion fails, and retry it on the next maintenance pass. Use the same age cutoff when reconciling R2 objects under `documents/` with no database row, and repeat the inventory check to catch orphaned objects. The age cutoff exceeds the longest permitted upload URL lifetime. Keep object keys and signed URLs out of shared logs. The user-facing delete flow is scheduled for Step 7.
+To delete an owned document, choose **Delete** in the Library and confirm. The API hides the document and stops issuing download URLs before deleting the R2 object. It removes the database row after storage cleanup succeeds. If storage is unavailable, use **Retry deletion** in the Library. Previously issued download URLs can remain valid until the object is removed or the 60-second URL expires.
+
+For manual maintenance, select pending or failed records at least 24 hours old. Mark each eligible row `deleting` in a database transaction using an update conditioned on both its current state and age, then delete its object and metadata in that order. Retry remaining `deleting` records on the next pass.
+
+An already issued PUT URL can recreate an object at its original key until the URL expires. That key has no readable document record after deletion and is never reused. Reconcile R2 objects under `documents/` with no database row using the same 24-hour age cutoff, and repeat the inventory scan to catch late writes. Keep object keys and signed URLs out of shared logs.
+
+## Milestone 1 verification
+
+- The migration ran on clean PostgreSQL and all 24 API tests passed. Two independently signed identities exercise access to listing, metadata, download URLs, upload completion, reading-position updates, and deletion.
+- The production web build and all seven Chrome tests passed. The tests use a local OAuth fixture and exercise upload progress and retry, keyboard reader controls, search and selection, PDF and text position restoration, expired download recovery, and deletion retry.
+- A live check confirmed that the configured database enables row-level security on documents and denies the Supabase Data API roles. A synthetic object in the configured R2 bucket passed signed upload and download, unsigned access denial on the S3 endpoint, and read-after-delete verification. The synthetic object was removed.
+- The project owner confirmed the live upload and reader workflow. The live two-Google-account walkthrough, live sign-out and session restoration, and verification of the bucket’s public domain settings remain open. The [Milestone 1 checklist](https://app.notion.com/p/41e1781afc818094b4bcda35bf640244) records the acceptance status.
