@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,6 +25,13 @@ export default async function HomePage() {
   return (
     <div className="max-w-xl space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight">TutorMonkey</h1>
+      <Link
+        href="/sign-in"
+        prefetch={false}
+        className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+      >
+        Sign in
+      </Link>
       <Alert variant={apiHealthy ? "success" : "destructive"}>
         <AlertDescription>
           {apiHealthy ? "API is healthy." : "API is unavailable."}

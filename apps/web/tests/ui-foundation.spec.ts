@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("keyboard users can skip navigation and open the library", async ({ page }) => {
+test("keyboard users can skip navigation and reach sign-in from the library link", async ({ page }) => {
   await page.goto("/");
 
   await page.keyboard.press("Tab");
@@ -12,9 +12,8 @@ test("keyboard users can skip navigation and open the library", async ({ page })
     .getByRole("link", { name: "Library" });
   await libraryLink.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(libraryLink).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.getByLabel("Theme")).toBeInViewport();
@@ -23,7 +22,7 @@ test("keyboard users can skip navigation and open the library", async ({ page })
 
 test("theme follows the system and saves a manual preference", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/dashboard");
+  await page.goto("/sign-in");
 
   const theme = page.getByLabel("Theme");
   await expect(theme).toHaveValue("system");
