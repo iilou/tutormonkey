@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { signOut } from "@/features/auth/actions";
-import { verifyApiSession } from "@/features/auth/api";
 import { AuthSubmitButton } from "@/features/auth/auth-submit-button";
+import { fetchDocuments } from "@/features/library/api";
+import { DocumentList } from "@/features/library/document-list";
+import { UploadForm } from "@/features/library/upload-form";
 import { requireSession } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -11,8 +13,8 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  const { accessToken, userId } = await requireSession();
-  const apiVerified = await verifyApiSession(accessToken, userId);
+  const { accessToken } = await requireSession();
+  const documents = await fetchDocuments(accessToken).catch(() => null);
 
   return (
     <div className="space-y-4">
@@ -22,11 +24,14 @@ export default async function DashboardPage() {
           <AuthSubmitButton label="Sign out" pendingLabel="Signing out…" />
         </form>
       </div>
-      {apiVerified ? (
-        <p className="text-muted-foreground">Document uploads aren’t available yet.</p>
+      {documents ? (
+        <>
+          <UploadForm />
+          <DocumentList documents={documents} />
+        </>
       ) : (
         <Alert variant="destructive">
-          <AlertDescription>Couldn’t verify your session with the library service.</AlertDescription>
+          <AlertDescription>Couldn’t load your library. Refresh the page to try again.</AlertDescription>
         </Alert>
       )}
     </div>

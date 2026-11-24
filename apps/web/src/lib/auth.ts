@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createRequestAuthClient } from "@/lib/supabase/server";
 
-export async function getVerifiedSession() {
-  const supabase = await createRequestAuthClient();
+export async function getVerifiedSession({ writable = false } = {}) {
+  const supabase = await createRequestAuthClient({ writable });
   const config = getSupabaseConfig();
   if (!supabase || !config) {
     return null;

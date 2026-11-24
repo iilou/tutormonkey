@@ -2,17 +2,12 @@ import Link from "next/link";
 import { connection } from "next/server";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { fetchServerApi } from "@/lib/api/server";
 
 async function checkApiHealth(): Promise<boolean> {
-  const apiUrl = process.env.TUTORMONKEY_API_URL;
-
   try {
-    const response = await fetch(new URL("/health", apiUrl), {
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(2000),
-    });
-    return response.ok && (await response.json()).status === "ok";
+    const health = await fetchServerApi<{ status: string }>("/health");
+    return health.status === "ok";
   } catch {
     return false;
   }

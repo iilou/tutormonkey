@@ -50,3 +50,46 @@ The **Library** link opens the dashboard at `/dashboard` after sign-in. The **Th
 Run `uv run --locked python -m pytest` in `apps/api` to check health, configuration, and signature and claim validation on `GET /auth/session`. Run `pnpm build` in `apps/web` to type-check and build the web app. The build can run with the API stopped.
 
 Run `pnpm test:e2e` in `apps/web` with Google Chrome installed. The tests cover keyboard navigation, the narrow layout, theme persistence, and the OAuth callback, refresh, and sign-out flow with a local fixture. Playwright uses ports 3100 and 3101.
+
+## Documents database
+
+Use a local or disposable Supabase development project. For a fresh local instance, run `supabase init` once from the repository root, then run `supabase start` to start the local stack and apply migrations. For an existing local instance, run `supabase migration up --local`. [Supabase local development](https://supabase.com/docs/guides/local-development/cli-workflows)
+
+Set `DATABASE_URL` in `apps/api/.env` to the database connection URL for the same Supabase project that issues the app's user tokens. Use a direct connection or session pooler URL. For local Supabase, use the database URL reported by `supabase status`. The API uses a bounded pool. Connect as the table owner in local development, or use an approved backend role with table access that can bypass row-level security. The migration revokes access for the Supabase Data API roles. [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres)
+
+FastAPI exposes `GET /documents/{document_id}` for owner-only metadata. The browser can call the same-origin Next.js endpoint `GET /api/documents/{documentId}` with its authenticated session. Errors have a `code` and a human-readable `detail`. PDF positions use a one-based `page`. Text positions use a zero-based UTF-16 code-unit `offset` into the decoded text, matching JavaScript string indexing.
+
+To include the migration and document ownership integration tests, set `TEST_DATABASE_URL` in the test shell to an empty, disposable local PostgreSQL database named `tutormonkey_test` and rerun the API test command. Use the disposable PostgreSQL cluster's administrator connection. The fixture creates representative Supabase roles and `auth.users` within a transaction and rolls back after each test.
+
+## Private uploads
+
+In Cloudflare R2, use a private bucket with public access and custom domains disabled. Configure bucket-scoped object read and write credentials as `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME` in `apps/api/.env`.
+
+Add an R2 bucket CORS rule for the exact web origin in `APP_URL`, including the configured hostname and port. Keep any other still-needed rules when editing the policy. [Cloudflare R2 CORS configuration](https://developers.cloudflare.com/r2/buckets/cors/)
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:3000"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["Content-Type", "If-None-Match"],
+    "MaxAgeSeconds": 300
+  }
+]
+```
+
+- `UPLOAD_MAX_BYTES` defaults to 10 MiB and can be configured up to 25 MiB. Uploads must contain at least one byte. Text must be UTF-8, with an optional UTF-8 BOM. PDFs must be readable, unencrypted, and contain at least one page.
+- `UPLOAD_URL_TTL_SECONDS` defaults to five minutes and accepts 60–900 seconds. Each attempt gets a new object key. The signed PUT binds the exact length, binary media type, and `If-None-Match: *`. The browser supplies `Content-Length` automatically. FastAPI verifies the stored size and bytes before marking the document available. [Cloudflare R2 conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
+- Use **Check upload** on a pending row if the transfer finished but confirmation was interrupted. If the transfer did not finish or validation failed, submit the file again to start a new attempt.
+
+## Reading documents
+
+Open an available document from the Library. FastAPI issues a private 60-second GET URL only for the owner of an available document. The browser fetches the bytes directly from R2 and requests a fresh URL once if the transfer fails. Keep GET allowed in the bucket's CORS rule.
+
+The PDF reader renders one page at a time and supports page navigation, zoom, document-wide text search, and selection capture. Search reports matching pages. PDFs without a text layer can still be viewed. The text reader preserves line breaks in a bounded scrolling region. Use **Capture selection** to record a PDF page or UTF-16 text offsets in the current reader session. Reading-position persistence is scheduled for Step 7.
+
+The web build and dev commands stage the pinned PDF.js worker, fonts, and other assets under `apps/web/public/pdfjs`. They are served by the application.
+
+## Clean up abandoned uploads
+
+For manual maintenance, select pending or failed records at least 24 hours old. In a database transaction, mark each eligible row `deleting` using an update conditioned on both its current status and age. Remove the corresponding R2 object before removing its metadata. Keep the row marked `deleting` if storage deletion fails, and retry it on the next maintenance pass. Use the same age cutoff when reconciling R2 objects under `documents/` with no database row, and repeat the inventory check to catch orphaned objects. The age cutoff exceeds the longest permitted upload URL lifetime. Keep object keys and signed URLs out of shared logs. The user-facing delete flow is scheduled for Step 7.

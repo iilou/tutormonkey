@@ -108,4 +108,6 @@ async def test_session_fails_closed_when_signing_keys_unavailable(
             "/auth/session", headers={"Authorization": f"Bearer {make_token()}"},
         )
     assert response.status_code == 503
-    assert response.json() == {"detail": "Authentication unavailable"}
+    assert response.json() == {
+        "code": "service_unavailable", "detail": "Authentication unavailable",
+    }

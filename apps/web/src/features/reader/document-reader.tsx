@@ -1,0 +1,73 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { DocumentMetadata } from "@/features/library/types";
+import { downloadDocument } from "@/features/reader/download";
+import { TextReader } from "@/features/reader/text-reader";
+import { ApiError } from "@/lib/api/http";
+
+const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
+  ssr: false,
+  loading: () => <p role="status">Loading PDF reader…</p>,
+});
+
+type ReaderState =
+  | { kind: "loading" }
+  | { kind: "pdf"; bytes: Uint8Array<ArrayBuffer> }
+  | { kind: "text"; text: string }
+  | { kind: "error"; message: string };
+
+export function DocumentReader({ document }: { document: DocumentMetadata }) {
+  const [state, setState] = useState<ReaderState>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const { id, file_type, file_size } = document;
+
+  function retry() {
+    setState({ kind: "loading" });
+    setAttempt((current) => current + 1);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const bytes = await downloadDocument(id, file_size, controller.signal);
+        if (!controller.signal.aborted) {
+          setState(file_type === "pdf"
+            ? { kind: "pdf", bytes }
+            : { kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          const unavailable = error instanceof ApiError && [401, 404, 409].includes(error.status);
+          setState({
+            kind: "error",
+            message: unavailable ? "This document is unavailable." : "Couldn’t open the file.",
+          });
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [id, file_type, file_size, attempt]);
+
+  if (state.kind === "loading") {
+    return <p role="status">Loading document…</p>;
+  }
+  if (state.kind === "error") {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{state.message}</AlertDescription>
+        <button type="button" className="mt-2 rounded-md border px-3 py-2" onClick={retry}>
+          Try again
+        </button>
+      </Alert>
+    );
+  }
+  return state.kind === "pdf"
+    ? <PdfReader bytes={state.bytes} onRetry={retry} />
+    : <TextReader text={state.text} />;
+}

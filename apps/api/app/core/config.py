@@ -1,6 +1,10 @@
 from os import environ
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, field_validator
+from pydantic import (
+    AnyHttpUrl, BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator,
+)
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 
 class Settings(BaseModel):
@@ -8,6 +12,35 @@ class Settings(BaseModel):
 
     docs_enabled: bool = True
     supabase_url: AnyHttpUrl | None = None
+    database_url: SecretStr | None = None
+    r2_account_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{32}$")
+    r2_access_key_id: SecretStr | None = None
+    r2_secret_access_key: SecretStr | None = None
+    r2_bucket_name: str | None = None
+    upload_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=25 * 1024 * 1024)
+    upload_url_ttl_seconds: int = Field(default=300, ge=60, le=900)
+
+    @model_validator(mode="after")
+    def validate_r2_settings(self) -> "Settings":
+        values = (
+            self.r2_account_id, self.r2_access_key_id, self.r2_secret_access_key, self.r2_bucket_name,
+        )
+        if any(values) and not all(values):
+            raise ValueError("Set all four R2 variables together")
+        return self
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        try:
+            url = make_url(value.get_secret_value())
+        except (ArgumentError, ValueError):
+            raise ValueError("DATABASE_URL must be a PostgreSQL connection URL") from None
+        if url.drivername not in ("postgresql", "postgresql+psycopg") or not url.database:
+            raise ValueError("DATABASE_URL must name a PostgreSQL database")
+        return value
 
     @field_validator("supabase_url")
     @classmethod
@@ -27,4 +60,11 @@ class Settings(BaseModel):
         return cls(
             docs_enabled=environ.get("TUTORMONKEY_API_DOCS_ENABLED", "true"),
             supabase_url=environ.get("SUPABASE_URL", "").strip() or None,
+            database_url=environ.get("DATABASE_URL", "").strip() or None,
+            r2_account_id=environ.get("R2_ACCOUNT_ID", "").strip() or None,
+            r2_access_key_id=environ.get("R2_ACCESS_KEY_ID", "").strip() or None,
+            r2_secret_access_key=environ.get("R2_SECRET_ACCESS_KEY", "").strip() or None,
+            r2_bucket_name=environ.get("R2_BUCKET_NAME", "").strip() or None,
+            upload_max_bytes=environ.get("UPLOAD_MAX_BYTES", str(10 * 1024 * 1024)),
+            upload_url_ttl_seconds=environ.get("UPLOAD_URL_TTL_SECONDS", "300"),
         )

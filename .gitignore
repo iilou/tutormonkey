@@ -5,6 +5,9 @@ next-env.d.ts
 *.tsbuildinfo
 playwright-report/
 test-results/
+apps/web/public/pdfjs/
+supabase/.branches/
+supabase/.temp/
 
 .venv/
 __pycache__/
