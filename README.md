@@ -33,6 +33,8 @@ pnpm dev
 
 Open [TutorMonkey](http://127.0.0.1:3000). The home page should display **API is healthy.** The [FastAPI health endpoint](http://127.0.0.1:8000/health) should return `{"status":"ok"}`.
 
+The **Library** link opens the dashboard at `/dashboard`. The **Theme** control follows your system by default and remembers a manual choice in your browser.
+
 - `TUTORMONKEY_API_URL` is the server-side API origin used by Next.js. If you change the API port, update this URL in `apps/web/.env.local` and restart the web server.
 - `TUTORMONKEY_API_DOCS_ENABLED` controls whether the API exposes its interactive docs and OpenAPI schema. It defaults to `true`.
 
@@ -40,4 +42,4 @@ Open [TutorMonkey](http://127.0.0.1:3000). The home page should display **API is
 
 Run `uv run --locked python -m pytest` in `apps/api` to check the health endpoint and configuration validation. Run `pnpm build` in `apps/web` to type-check and build the web app. The build can run with the API stopped.
 
-Milestone 1 step 1 provides the local application foundation. Authentication, database migrations, private storage, and the reader are covered by later steps.
+Run `pnpm test:e2e` in `apps/web` with Google Chrome installed to check keyboard navigation, the narrow dashboard layout, and theme persistence. Playwright starts the web app on port 3100.

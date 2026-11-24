@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --tm-background: #ffffff;
+  --tm-sidebar: #f7f7f5;
+  --tm-surface: #fafaf8;
+  --tm-border: #e9e9e7;
+  --tm-text: #222222;
+  --tm-text-muted: #737373;
+  --tm-sage: #47785b;
+  --tm-sage-soft: #e7f0e9;
+  --tm-rose: #b97589;
+  --tm-rose-soft: #f7e8ed;
+  --tm-rose-text: #944b66;
+
+  --background: var(--tm-background);
+  --foreground: var(--tm-text);
+  --card: var(--tm-surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: var(--tm-sage);
+  --primary-foreground: #ffffff;
+  --secondary: var(--tm-sidebar);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: var(--tm-text-muted);
+  --accent: var(--tm-sage-soft);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--tm-rose-text);
+  --destructive-surface: var(--tm-rose-soft);
+  --border: var(--tm-border);
+  --input: var(--muted-foreground);
+  --ring: var(--primary);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --tm-background: #191919;
+  --tm-sidebar: #242424;
+  --tm-surface: #2b2b2b;
+  --tm-border: #353535;
+  --tm-text: #f4f4f4;
+  --tm-text-muted: #b5b5b5;
+  --tm-sage: #7ca98c;
+  --tm-sage-soft: #293d31;
+  --tm-rose: #d49aaa;
+  --tm-rose-soft: #442c37;
+  --tm-rose-text: #e9b7c6;
+  --primary-foreground: var(--tm-background);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  a:focus-visible,
+  select:focus-visible,
+  button:focus-visible {
+    @apply outline-2 outline-offset-4 outline-ring;
+  }
+}

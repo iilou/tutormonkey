@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
 async function checkApiHealth(): Promise<boolean> {
   const apiUrl = process.env.TUTORMONKEY_API_URL;
 
@@ -20,9 +22,13 @@ export default async function HomePage() {
   const apiHealthy = await checkApiHealth();
 
   return (
-    <main>
-      <h1>TutorMonkey</h1>
-      <p>{apiHealthy ? "API is healthy." : "API is unavailable."}</p>
-    </main>
+    <div className="max-w-xl space-y-6">
+      <h1 className="text-3xl font-semibold tracking-tight">TutorMonkey</h1>
+      <Alert variant={apiHealthy ? "success" : "destructive"}>
+        <AlertDescription>
+          {apiHealthy ? "API is healthy." : "API is unavailable."}
+        </AlertDescription>
+      </Alert>
+    </div>
   );
 }
