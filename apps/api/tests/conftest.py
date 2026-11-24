@@ -71,10 +71,7 @@ def credentials(sign_token):
     return for_user
 
 
-MIGRATION = (
-    Path(__file__).resolve().parents[3]
-    / "supabase/migrations/20261123000000_create_documents.sql"
-)
+MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase/migrations"
 
 
 @pytest.fixture
@@ -106,7 +103,8 @@ def database() -> Iterator[Connection]:
                     alter default privileges grant all on tables
                         to anon, authenticated, service_role;
                     """)
-                connection.exec_driver_sql(MIGRATION.read_text(encoding="utf-8"))
+                for migration in sorted(MIGRATIONS.glob("*.sql")):
+                    connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
                 yield connection
             finally:
                 transaction.rollback()

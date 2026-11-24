@@ -41,3 +41,51 @@ def test_documents_migration_constraints_and_privileges(database: Connection) ->
         update public.documents set updated_at = '2000-01-01Z'
         where id = :id returning updated_at = now()
         """), {"id": document_id})
+
+
+@pytest.mark.parametrize("table", ["conversations", "messages"])
+def test_conversation_tables_are_private(database: Connection, table: str) -> None:
+    relation = f"public.{table}"
+    assert database.scalar(text("""
+        select relrowsecurity from pg_class where oid = cast(:relation as regclass)
+        """), {"relation": relation})
+    for role in ("anon", "authenticated", "service_role"):
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            assert not database.scalar(text(
+                "select has_table_privilege(:role, :relation, :privilege)"
+            ), {"role": role, "relation": relation, "privilege": privilege})
+
+
+def test_conversation_constraints(database: Connection) -> None:
+    owner = uuid4()
+    database.execute(text("insert into auth.users values (:id)"), {"id": owner})
+    document_id = database.scalar(text("""
+        insert into public.documents (user_id, title, file_type, file_size, storage_key)
+        values (:owner, 'Example', 'text', 1, 'example-key')
+        returning id
+        """), {"owner": owner})
+    insert_conversation = text("""
+        insert into public.conversations (document_id, title) values (:document, :title)
+        returning id
+        """)
+    with pytest.raises(IntegrityError), database.begin_nested():
+        database.execute(insert_conversation, {"document": uuid4(), "title": "Orphan"})
+    with pytest.raises(IntegrityError), database.begin_nested():
+        database.execute(insert_conversation, {"document": document_id, "title": " "})
+    conversation_id = database.scalar(
+        insert_conversation, {"document": document_id, "title": "Conversation"},
+    )
+    insert_message = text("""
+        insert into public.messages (conversation_id, role, content, status)
+        values (:conversation, :role, '', :status)
+        """)
+    for conversation, role, status in (
+        (uuid4(), "user", "completed"),
+        (conversation_id, "user", "pending"),
+        (conversation_id, "assistant", "unknown"),
+        (conversation_id, "system", "completed"),
+    ):
+        with pytest.raises(IntegrityError), database.begin_nested():
+            database.execute(insert_message, {
+                "conversation": conversation, "role": role, "status": status,
+            })

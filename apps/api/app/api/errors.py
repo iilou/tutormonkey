@@ -8,6 +8,7 @@ from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 
 from app.integrations.r2 import StorageUnavailable
+from app.services.conversation_service import ConversationNotFound
 from app.services.document_service import DocumentNotFound, UploadConflict, UploadTooLarge
 from app.services.document_validation import InvalidDocument
 
@@ -45,6 +46,10 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DocumentNotFound)
     async def missing_document(_: Request, __: DocumentNotFound) -> JSONResponse:
         return error_response(404, "Document not found")
+
+    @app.exception_handler(ConversationNotFound)
+    async def missing_conversation(_: Request, __: ConversationNotFound) -> JSONResponse:
+        return error_response(404, "Conversation not found")
 
     @app.exception_handler(UploadTooLarge)
     async def upload_limit(_: Request, exc: UploadTooLarge) -> JSONResponse:
