@@ -3,9 +3,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-function normalize(value: string) {
-  return value.replace(/\s+/g, " ").trim().toLowerCase();
-}
+import { findPdfMatches, normalizeQuery } from "@/features/reader/pdf-matches";
 
 export function PdfSearch({
   document,
@@ -27,7 +25,7 @@ export function PdfSearch({
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     active.current?.abort();
-    const term = normalize(query);
+    const term = normalizeQuery(query);
     setMatches([]);
     highlight("");
     if (!term) {
@@ -49,7 +47,7 @@ export function PdfSearch({
         const text = items.map((item) => "str" in item
           ? item.str + (item.hasEOL ? "\n" : "")
           : "").join("");
-        if (normalize(text).includes(term)) {
+        if (!findPdfMatches(text, term).next().done) {
           found.push(number);
         }
       }

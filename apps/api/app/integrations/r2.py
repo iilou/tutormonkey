@@ -40,27 +40,22 @@ class R2Storage:
         )
 
     def sign_upload(self, key: str, size: int, lifetime: int) -> str:
-        try:
-            return self.client.generate_presigned_url(
-                "put_object",
-                Params={
-                    "Bucket": self.bucket,
-                    "Key": key,
-                    "ContentLength": size,
-                    "ContentType": UPLOAD_HEADERS["Content-Type"],
-                    "IfNoneMatch": UPLOAD_HEADERS["If-None-Match"],
-                },
-                ExpiresIn=lifetime,
-            )
-        except (BotoCoreError, ClientError):
-            raise StorageUnavailable() from None
+        return self._presign(
+            "put_object", key, lifetime,
+            ContentLength=size,
+            ContentType=UPLOAD_HEADERS["Content-Type"],
+            IfNoneMatch=UPLOAD_HEADERS["If-None-Match"],
+        )
 
     def sign_download(self, key: str) -> str:
+        return self._presign("get_object", key, 60)
+
+    def _presign(self, operation: str, key: str, lifetime: int, **params: str | int) -> str:
         try:
             return self.client.generate_presigned_url(
-                "get_object",
-                Params={"Bucket": self.bucket, "Key": key},
-                ExpiresIn=60,
+                operation,
+                Params={"Bucket": self.bucket, "Key": key, **params},
+                ExpiresIn=lifetime,
             )
         except (BotoCoreError, ClientError):
             raise StorageUnavailable() from None

@@ -1,0 +1,361 @@
+import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+
+import { test as base, type BrowserContext } from "@playwright/test";
+import type { DocumentMetadata } from "@/features/library/types";
+
+export const appOrigin = "http://127.0.0.1:3100";
+const authOrigin = "http://127.0.0.1:3101";
+const subject = "1bffdd23-b96c-48bd-8a46-ebb943dd8eb2";
+const user = { id: subject, aud: "authenticated", role: "authenticated" };
+const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-key", alg: "ES256", use: "sig" };
+
+function encode(value: object) {
+  return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function issueSession(expiresIn: number, refreshToken: string) {
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + expiresIn;
+  const signingInput = [
+    encode({ alg: "ES256", typ: "JWT", kid: jwk.kid }),
+    encode({ sub: subject, iss: `${authOrigin}/auth/v1`, aud: user.aud, role: user.role, iat, exp }),
+  ].join(".");
+  const signature = sign("sha256", Buffer.from(signingInput), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363",
+  }).toString("base64url");
+  return {
+    access_token: `${signingInput}.${signature}`,
+    refresh_token: refreshToken,
+    expires_in: expiresIn,
+    expires_at: exp,
+    token_type: "bearer",
+    user,
+  };
+}
+
+async function jsonBody(request: IncomingMessage) {
+  let body = "";
+  for await (const chunk of request) {
+    body += chunk;
+  }
+  return JSON.parse(body);
+}
+
+function json(response: ServerResponse, status: number, payload: object) {
+  response.writeHead(status, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(payload));
+}
+
+function createBackend() {
+  let challenge: string | null = null;
+  let refreshed = 0;
+  let signedOut = 0;
+  let apiCalls = 0;
+  let currentAccessToken = "";
+  let interruptNextUpload = true;
+  const library = new Map<string, DocumentMetadata>();
+  const pendingDeletions = new Map<string, DocumentMetadata>();
+  const deletionFailures = new Set<string>();
+  let failDeletionListing = false;
+  const metadataFailures = new Set<string>();
+  const delayedDownloads = new Set<string>();
+  const receivedUploads = new Set<string>();
+  const readerFiles = new Map<string, Buffer>();
+  const downloadFailures = new Map<string, number>();
+  const downloadAttempts = new Map<string, string[]>();
+  let signedReads = 0;
+  const positionDelays = new Map<string, Promise<void>>();
+  const savingPositions = new Set<string>();
+  let overlappingPositionWrites = false;
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "/", authOrigin);
+
+    if (url.pathname === "/auth/v1/authorize") {
+      challenge = url.searchParams.get("code_challenge");
+      const callback = url.searchParams.get("redirect_to");
+      if (
+        url.searchParams.get("provider") !== "google" ||
+        url.searchParams.get("code_challenge_method") !== "s256" ||
+        !challenge ||
+        !callback ||
+        new URL(callback).origin !== appOrigin ||
+        new URL(callback).pathname !== "/auth/callback"
+      ) {
+        json(response, 400, { message: "Unexpected OAuth request" });
+        return;
+      }
+
+      const destination = new URL(callback);
+      destination.searchParams.set("code", "test-oauth-code");
+      response.writeHead(302, { Location: destination.href });
+      response.end();
+      return;
+    }
+
+    if (url.pathname === "/auth/v1/token") {
+      const body = await jsonBody(request);
+      const grant = url.searchParams.get("grant_type");
+      if (
+        grant === "pkce" &&
+        body.auth_code === "test-oauth-code" &&
+        typeof body.code_verifier === "string" &&
+        createHash("sha256").update(body.code_verifier).digest("base64url") === challenge
+      ) {
+        json(response, 200, issueSession(1, "initial-refresh-token"));
+        return;
+      }
+      if (grant === "refresh_token" && body.refresh_token === "initial-refresh-token") {
+        const session = issueSession(3600, "rotated-refresh-token");
+        currentAccessToken = session.access_token;
+        refreshed++;
+        json(response, 200, session);
+        return;
+      }
+      json(response, 400, { code: "invalid_grant", message: "Unexpected token request" });
+      return;
+    }
+
+    if (url.pathname === "/auth/v1/.well-known/jwks.json") {
+      json(response, 200, { keys: [jwk] });
+      return;
+    }
+
+    if (url.pathname.startsWith("/read/")) {
+      const id = url.pathname.split("/")[2];
+      if (delayedDownloads.delete(id)) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      const file = readerFiles.get(id);
+      const attempts = downloadAttempts.get(id) ?? [];
+      attempts.push(url.searchParams.get("signature") ?? "");
+      downloadAttempts.set(id, attempts);
+      const failures = downloadFailures.get(id) ?? 0;
+      if (failures > 0) {
+        downloadFailures.set(id, failures - 1);
+        response.writeHead(403).end();
+        return;
+      }
+      if (!file) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, {
+        "Access-Control-Allow-Origin": appOrigin,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": file.byteLength,
+      }).end(file);
+      return;
+    }
+
+    if (url.pathname.startsWith("/transfer/")) {
+      const id = url.pathname.split("/").at(-1)!;
+      const document = library.get(id);
+      const cors = {
+        "Access-Control-Allow-Origin": appOrigin,
+        "Access-Control-Allow-Methods": "PUT",
+        "Access-Control-Allow-Headers": "Content-Type, If-None-Match",
+      };
+      if (request.method === "OPTIONS") {
+        response.writeHead(204, cors).end();
+        return;
+      }
+      const valid = document && request.method === "PUT"
+        && request.headers["if-none-match"] === "*"
+        && request.headers["content-type"] === "application/octet-stream"
+        && Number(request.headers["content-length"]) === document.file_size;
+      if (!valid) {
+        response.writeHead(400, cors).end();
+        return;
+      }
+      for await (const _ of request) {
+        // Consume the direct transfer before reporting completion.
+      }
+      if (document.title === "retry.txt" && interruptNextUpload) {
+        interruptNextUpload = false;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        response.writeHead(503, cors).end();
+        return;
+      }
+      receivedUploads.add(id);
+      response.writeHead(200, cors).end();
+      return;
+    }
+
+    const authorized = currentAccessToken && request.headers.authorization === `Bearer ${currentAccessToken}`;
+    if (url.pathname === "/documents" && authorized) {
+      apiCalls++;
+      json(response, 200, [...library.values()]);
+      return;
+    }
+    if (url.pathname === "/documents/deletions" && authorized) {
+      if (failDeletionListing) {
+        failDeletionListing = false;
+        json(response, 503, { code: "service_unavailable", detail: "Try again." });
+        return;
+      }
+      json(response, 200, [...pendingDeletions.values()].map(({ id, title }) => ({ id, title })));
+      return;
+    }
+    if (url.pathname === "/documents/uploads" && request.method === "POST" && authorized) {
+      const { title, file_size } = await jsonBody(request);
+      const id = randomUUID();
+      library.set(id, {
+        id, title, file_size, file_type: "text", upload_status: "pending",
+        reading_position: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      });
+      json(response, 201, {
+        document_id: id, upload_url: `${authOrigin}/transfer/${id}`,
+        headers: { "Content-Type": "application/octet-stream", "If-None-Match": "*" },
+      });
+      return;
+    }
+    if (url.pathname.endsWith("/complete") && request.method === "POST" && authorized) {
+      const id = url.pathname.split("/")[2];
+      const document = library.get(id);
+      if (!document || !receivedUploads.has(id)) {
+        json(response, 409, { code: "conflict", detail: "The file has not reached storage. Upload it again." });
+        return;
+      }
+      if (document.title === "invalid.bin") {
+        document.upload_status = "failed";
+        json(response, 422, { code: "validation_error", detail: "Use a PDF or readable UTF-8 text file." });
+        return;
+      }
+      document.upload_status = "available";
+      json(response, 200, document);
+      return;
+    }
+    if (url.pathname.endsWith("/content-url") && authorized) {
+      const id = url.pathname.split("/")[2];
+      const document = library.get(id);
+      if (!document) {
+        json(response, 404, { code: "not_found", detail: "Document not found" });
+      } else if (document.upload_status !== "available") {
+        json(response, 409, { code: "conflict", detail: "This document is not available to read." });
+      } else {
+        json(response, 200, { content_url: `${authOrigin}/read/${id}?signature=${++signedReads}` });
+      }
+      return;
+    }
+    if (url.pathname.endsWith("/reading-position") && request.method === "PATCH" && authorized) {
+      const id = url.pathname.split("/")[2];
+      const document = library.get(id);
+      if (!document) {
+        json(response, 404, { code: "not_found", detail: "Document not found" });
+        return;
+      }
+      const position = await jsonBody(request);
+      if (savingPositions.has(id)) overlappingPositionWrites = true;
+      savingPositions.add(id);
+      const wait = positionDelays.get(id);
+      positionDelays.delete(id);
+      await wait;
+      document.reading_position = position;
+      savingPositions.delete(id);
+      response.writeHead(204).end();
+      return;
+    }
+    if (url.pathname.startsWith("/documents/") && request.method === "DELETE" && authorized) {
+      const id = url.pathname.split("/")[2];
+      const document = library.get(id) ?? pendingDeletions.get(id);
+      if (!document) {
+        json(response, 404, { code: "not_found", detail: "Document not found" });
+        return;
+      }
+      library.delete(id);
+      if (deletionFailures.delete(id)) {
+        pendingDeletions.set(id, document);
+        json(response, 503, { code: "service_unavailable", detail: "Document storage is unavailable." });
+        return;
+      }
+      pendingDeletions.delete(id);
+      readerFiles.delete(id);
+      response.writeHead(204).end();
+      return;
+    }
+    if (url.pathname.startsWith("/documents/") && authorized) {
+      if (metadataFailures.delete(url.pathname.split("/")[2])) {
+        json(response, 503, { code: "service_unavailable", detail: "Try again." });
+        return;
+      }
+      const stored = library.get(url.pathname.split("/")[2]);
+      if (stored) {
+        json(response, 200, stored);
+        return;
+      }
+      json(response, 404, { code: "not_found", detail: "Document not found" });
+      return;
+    }
+    if (url.pathname === "/auth/v1/logout" && url.searchParams.get("scope") === "local" && authorized) {
+      signedOut++;
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+    json(response, 404, { message: "Unexpected request" });
+  });
+
+  return {
+    server,
+    get refreshed() { return refreshed; },
+    get signedOut() { return signedOut; },
+    get apiCalls() { return apiCalls; },
+    get overlappingPositionWrites() { return overlappingPositionWrites; },
+    position: (id: string) => library.get(id)?.reading_position,
+    attemptedDownloads: (id: string) => downloadAttempts.get(id) ?? [],
+    failDownloads: (id: string, count: number) => downloadFailures.set(id, count),
+    delayDownload: (id: string) => delayedDownloads.add(id),
+    failNextDeletionListing: () => { failDeletionListing = true; },
+    failMetadata: (id: string) => metadataFailures.add(id),
+    failDeletion: (id: string) => deletionFailures.add(id),
+    delayPositionSave(id: string) {
+      const gate = Promise.withResolvers<void>();
+      positionDelays.set(id, gate.promise);
+      return { started: () => savingPositions.has(id), release: () => gate.resolve() };
+    },
+    addFile(title: string, fileType: "pdf" | "text", bytes: Buffer) {
+      const id = randomUUID();
+      const created = new Date().toISOString();
+      library.set(id, {
+        id, title, file_type: fileType, file_size: bytes.byteLength, upload_status: "available",
+        reading_position: null, created_at: created, updated_at: created,
+      });
+      readerFiles.set(id, bytes);
+      return id;
+    },
+    async authenticate(context: BrowserContext, expiresIn = 3600) {
+      const session = issueSession(expiresIn, "fixture-refresh-token");
+      currentAccessToken = session.access_token;
+      await context.addCookies([{
+        name: "sb-127-auth-token",
+        value: `base64-${encode(session)}`,
+        url: appOrigin,
+        httpOnly: true,
+        sameSite: "Lax",
+      }]);
+    },
+  };
+}
+
+export const test = base.extend<{ backend: ReturnType<typeof createBackend> }>({
+  backend: async ({}, use) => {
+    const backend = createBackend();
+    await new Promise<void>((resolve, reject) => {
+      backend.server.once("error", reject);
+      backend.server.listen(3101, "127.0.0.1", resolve);
+    });
+    try {
+      await use(backend);
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        backend.server.close((error) => error ? reject(error) : resolve());
+      });
+    }
+  },
+});
+
+export { expect } from "@playwright/test";

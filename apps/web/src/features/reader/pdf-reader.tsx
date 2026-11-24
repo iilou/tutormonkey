@@ -7,6 +7,7 @@ import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
 import { PdfSearch } from "@/features/reader/pdf-search";
+import { highlightPdfPage } from "@/features/reader/pdf-matches";
 import { SelectionControl } from "@/features/reader/selection-control";
 
 const assets = `/pdfjs/${pdfjs.version}/`;
@@ -58,20 +59,7 @@ export function PdfReader({ bytes, initialPage, onPageChange, onRetry }: {
     if (!layer || !query || typeof Highlight === "undefined") {
       return;
     }
-    const matches = new Highlight();
-    const walker = window.document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
-    const escaped = query.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-    const phrase = new RegExp(escaped.replaceAll(" ", "\\s+"), "giu");
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      for (const hit of (node.textContent ?? "").matchAll(phrase)) {
-        const range = new Range();
-        range.setStart(node, hit.index);
-        range.setEnd(node, hit.index + hit[0].length);
-        matches.add(range);
-      }
-    }
-    CSS.highlights?.set("pdf-match", matches);
+    CSS.highlights?.set("pdf-match", highlightPdfPage(layer, query));
   }, [query]);
 
   useEffect(() => {

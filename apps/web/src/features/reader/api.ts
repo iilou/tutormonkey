@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { DocumentMetadata } from "@/features/library/types";
 import { fetchServerApi } from "@/lib/api/server";
 
 export function fetchContentUrl(documentId: string, accessToken: string, signal: AbortSignal) {
@@ -13,7 +12,7 @@ export function fetchContentUrl(documentId: string, accessToken: string, signal:
 export function saveReadingPosition(
   documentId: string, accessToken: string, position: unknown, signal: AbortSignal,
 ) {
-  return fetchServerApi<DocumentMetadata>(
+  return fetchServerApi<void>(
     `/documents/${encodeURIComponent(documentId)}/reading-position`,
     {
       accessToken, signal, method: "PATCH",

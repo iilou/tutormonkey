@@ -53,12 +53,12 @@ class DocumentRepository:
 
     def update_position(
         self, user_id: UUID, document_id: UUID, position: dict[str, int],
-    ) -> Document | None:
+    ) -> UUID | None:
         return self.session.scalar(
             update(Document).where(
                 Document.user_id == user_id, Document.id == document_id,
                 Document.upload_status == "available",
-            ).values(reading_position=position).returning(Document)
+            ).values(reading_position=position).returning(Document.id)
         )
 
     def mark_deleting(self, user_id: UUID, document_id: UUID) -> str | None:

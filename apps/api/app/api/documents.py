@@ -19,8 +19,15 @@ ERROR_RESPONSES = {
 }
 
 
-def document_service(session: Annotated[Session, Depends(database_session)]) -> DocumentService:
-    return DocumentService(DocumentRepository(session))
+def document_service(
+    request: Request, session: Annotated[Session, Depends(database_session)],
+) -> DocumentService:
+    settings = request.app.state.settings
+    return DocumentService(
+        DocumentRepository(session), request.app.state.object_storage,
+        upload_max_bytes=settings.upload_max_bytes,
+        upload_url_ttl_seconds=settings.upload_url_ttl_seconds,
+    )
 
 
 UserId = Annotated[UUID, Depends(require_user_id)]
@@ -41,26 +48,20 @@ def list_deletions(response: Response, user_id: UserId, service: Documents) -> l
 
 @router.post("/uploads", status_code=201, responses=ERROR_RESPONSES)
 def authorize_upload(
-    upload: CreateDocumentUpload, request: Request, response: Response,
+    upload: CreateDocumentUpload, response: Response,
     user_id: UserId, service: Documents,
 ) -> DocumentUploadResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    return service.authorize_upload(
-        user_id, upload, request.app.state.object_storage, request.app.state.settings.upload_max_bytes,
-        request.app.state.settings.upload_url_ttl_seconds,
-    )
+    return service.authorize_upload(user_id, upload)
 
 
 @router.post("/{document_id}/complete", responses=ERROR_RESPONSES)
 def complete_upload(
-    document_id: UUID, request: Request, response: Response,
+    document_id: UUID, response: Response,
     user_id: UserId, service: Documents,
 ) -> DocumentResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    return service.complete_upload(
-        user_id, document_id, request.app.state.object_storage,
-        request.app.state.settings.upload_max_bytes,
-    )
+    return service.complete_upload(user_id, document_id)
 
 
 @router.get(
@@ -79,25 +80,25 @@ def get_document_metadata(
 
 @router.get("/{document_id}/content-url", responses=ERROR_RESPONSES)
 def get_content_url(
-    document_id: UUID, request: Request, response: Response,
+    document_id: UUID, response: Response,
     user_id: UserId, service: Documents,
 ) -> DocumentContentUrl:
     response.headers["Cache-Control"] = "private, no-store"
-    return service.get_content_url(user_id, document_id, request.app.state.object_storage)
+    return service.get_content_url(user_id, document_id)
 
 
-@router.patch("/{document_id}/reading-position", responses=ERROR_RESPONSES)
+@router.patch("/{document_id}/reading-position", status_code=204, responses=ERROR_RESPONSES)
 def save_reading_position(
     document_id: UUID, position: PdfReadingPosition | TextReadingPosition,
-    response: Response, user_id: UserId, service: Documents,
-) -> DocumentResponse:
-    response.headers["Cache-Control"] = "private, no-store"
-    return service.save_position(user_id, document_id, position)
+    user_id: UserId, service: Documents,
+) -> Response:
+    service.save_position(user_id, document_id, position)
+    return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
 
 
 @router.delete("/{document_id}", status_code=204, responses=ERROR_RESPONSES)
 def delete_document(
-    document_id: UUID, request: Request, user_id: UserId, service: Documents,
+    document_id: UUID, user_id: UserId, service: Documents,
 ) -> Response:
-    service.delete_document(user_id, document_id, request.app.state.object_storage)
+    service.delete_document(user_id, document_id)
     return Response(status_code=204, headers={"Cache-Control": "private, no-store"})

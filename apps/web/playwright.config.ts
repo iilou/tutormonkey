@@ -1,9 +1,15 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
+const documentTests = /(?:auth|uploads|reader|deletion)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests",
+  projects: [
+    { name: "web", testIgnore: documentTests },
+    // Next.js points to a fixed loopback port. Each test starts a fresh fixture there.
+    { name: "documents", testMatch: documentTests, workers: 1 },
+  ],
   use: {
     baseURL,
     channel: "chrome",

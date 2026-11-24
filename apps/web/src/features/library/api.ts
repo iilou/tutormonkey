@@ -3,10 +3,10 @@ import "server-only";
 import type { DocumentMetadata, PendingDeletion, UploadAuthorization } from "@/features/library/types";
 import { fetchServerApi } from "@/lib/api/server";
 
-export function fetchDocumentMetadata(documentId: string, accessToken: string, signal?: AbortSignal) {
+export function fetchDocumentMetadata(documentId: string, accessToken: string) {
   return fetchServerApi<DocumentMetadata>(
     `/documents/${encodeURIComponent(documentId)}`,
-    { accessToken, signal },
+    { accessToken },
   );
 }
 
