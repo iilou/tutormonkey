@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { fetchBrowserApi } from "@/lib/api/client";
 
@@ -12,6 +12,7 @@ type Query<T> =
 export function useApiQuery<T>(path: `/api/${string}`) {
   const [result, setResult] = useState<Query<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const refresh = useCallback(() => setAttempt((current) => current + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,11 +29,12 @@ export function useApiQuery<T>(path: `/api/${string}`) {
 
   return {
     result,
+    refresh,
     update: (change: (data: T) => T) => setResult((current) => current.status === "ready"
       ? { status: "ready", data: change(current.data) } : current),
     retry: () => {
       setResult({ status: "loading" });
-      setAttempt((current) => current + 1);
+      refresh();
     },
   };
 }

@@ -1,11 +1,17 @@
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.chat_prompt import ChatPromptInput
 
 TerminalStatus = Literal["completed", "failed", "cancelled", "interrupted"]
 RequestStatus = Literal["reserved", "running", TerminalStatus]
+
+
+class ChatStreamInput(ChatPromptInput):
+    model: Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class ChatRequestResponse(BaseModel):

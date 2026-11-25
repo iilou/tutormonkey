@@ -12,6 +12,7 @@ export type Message = {
   content: string;
   status: "pending" | "streaming" | "completed" | "failed" | "cancelled";
   created_at: string;
+  model?: string | null;
 };
 
-export type ChatModel = { id: string; label: string };
+export type ChatModel = { id: string; label: string; provider?: string };

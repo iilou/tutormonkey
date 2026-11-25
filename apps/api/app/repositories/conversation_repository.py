@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.chat_usage import AiRequest
 from app.models.conversation import Conversation, Message
 from app.models.document import Document
 from app.repositories.document_repository import DocumentRepository, available_to
@@ -23,17 +24,18 @@ class ConversationRepository:
         rows = self.session.scalars(statement).all()
         return [row for row in rows if row is not None] if rows else None
 
-    def list_owned_messages(self, user_id: UUID, conversation_id: UUID) -> list[Message] | None:
+    def list_owned_messages(self, user_id: UUID, conversation_id: UUID) -> list[tuple[Message, str | None]] | None:
         statement = (
-            select(Message)
+            select(Message, AiRequest.model)
             .select_from(Conversation)
             .join(Document, Document.id == Conversation.document_id)
             .outerjoin(Message, Message.conversation_id == Conversation.id)
+            .outerjoin(AiRequest, AiRequest.message_id == Message.id)
             .where(Conversation.id == conversation_id, available_to(user_id))
             .order_by(Message.sequence_number)
         )
-        rows = self.session.scalars(statement).all()
-        return [row for row in rows if row is not None] if rows else None
+        rows = self.session.execute(statement).all()
+        return [(message, model) for message, model in rows if message is not None] if rows else None
 
     def lock_owned_document(self, user_id: UUID, document_id: UUID) -> bool:
         return DocumentRepository(self.session).lock_available(user_id, document_id) is not None

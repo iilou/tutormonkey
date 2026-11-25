@@ -212,3 +212,71 @@ test("saved annotations survive conversation deletion and reopen their supplied 
   await panel.getByRole("button", { name: "Delete annotation" }).click();
   await expect(panel.getByText("No saved annotations.")).toBeVisible();
 });
+
+test("chat streams a frozen PDF context and reloads the completed reply", async ({ page, context, backend }) => {
+  await backend.authenticate(context);
+  backend.setModels([{ id: "fixture", label: "Fixture model", provider: "Fixture provider" }]);
+  const finish = backend.holdNextReply();
+  const id = backend.addFile("Stream.pdf", "pdf", createPdfFixture("Initial page", "Next page text"));
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Streaming");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Initial page");
+  await expect(page.getByText(/Sending shares.*Fixture provider/)).toBeVisible();
+  try {
+    await page.getByRole("textbox", { name: "Question" }).fill("Explain this page.");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect(page.getByText("First 👋", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Next page text");
+    expect(backend.submittedChats).toEqual([{
+      key: expect.any(String),
+      body: { question: "Explain this page.", model: "fixture", selections: [],
+        current: { kind: "pdf", page: 1, text: expect.stringContaining("Initial page") } },
+    }]);
+  } finally {
+    finish();
+  }
+  await expect(page.getByText("First 👋 and final.", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Open chat" }).click();
+  const history = page.getByRole("list", { name: "Conversation history" });
+  await expect(history.getByText("First 👋 and final.", { exact: true })).toBeVisible();
+  await expect(history.getByText("fixture", { exact: true })).toBeVisible();
+  expect(backend.submittedChats).toHaveLength(1);
+});
+
+test("Stop closes the upstream request and quota errors leave the reader usable", async ({ page, context, backend }) => {
+  await backend.authenticate(context);
+  backend.setModels([{ id: "fixture", label: "Fixture model" }]);
+  const finish = backend.holdNextReply();
+  const id = backend.addFile("Chat text.txt", "text", Buffer.from("Continue reading this."));
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Cancellation");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  const question = page.getByRole("textbox", { name: "Question" });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  try {
+    await question.fill("Stop this reply.");
+    await send.click();
+    await expect(page.getByText("First 👋", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect.poll(() => backend.interruptedChats).toBe(1);
+    await expect(page.getByText("Assistant · Interrupted")).toBeVisible();
+    expect(backend.submittedChats).toHaveLength(1);
+  } finally {
+    finish();
+  }
+  backend.setQuotaReached();
+  await question.fill("Ask again.");
+  await send.click();
+  const chat = page.getByRole("complementary", { name: "Document chat" });
+  await expect(chat.getByRole("alert")).toContainText("Your daily AI budget is exhausted.");
+  await expect(question).toHaveValue("Ask again.");
+  await expect(page.getByRole("region", { name: "Text document" })).toContainText("Continue reading this.");
+});

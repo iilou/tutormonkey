@@ -94,11 +94,13 @@ The web build and dev commands stage the pinned PDF.js worker, fonts, and other 
 
 ## Contextual chat and saved annotations
 
-Milestone 2's first provider adapter uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. The model remains unavailable in the reader until the streaming endpoint is in place. Provider tests use a local mocked transport and exercise the real SDK.
+Milestone 2 uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. To enable it, apply the database migrations, set `OPENAI_API_KEY` in the API's local environment, configure positive usage limits, and restart the API. The reader lists the model only when chat is configured. Provider tests use a local mocked transport and exercise the real SDK.
 
 The `contextual-v1` prompt keeps at most six recent complete turns that fit alongside the question and supplied passages. The question and fallback excerpt are each capped at 2,000 UTF-16 units. Up to 24 selected passages can contribute a combined 6,000 UTF-16 units. The model policy uses a 24,576-token input budget estimated conservatively from UTF-8 bytes plus framing, a 1,024-token output cap, and a 45-second provider deadline. The adapter disables automatic retries and response storage. Leave SDK debug logging off when using private documents.
 
 Use **Save as annotation** on a completed reply and open the **Annotations** tab to view it. Its response text and supplied page or text-offset links survive conversation deletion. Selecting a source opens that location in the reader. Deleting the document removes its annotations.
+
+Open a conversation, review the context preview, and send a question. **Stop** closes the stream. The API saves any received text and reconciles usage when the stream finishes or disconnects. The reader checks saved history after an interruption and only sends again when you explicitly submit a new question.
 
 ### Chat usage and recovery
 

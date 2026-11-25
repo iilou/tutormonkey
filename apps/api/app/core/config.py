@@ -22,6 +22,11 @@ class Settings(BaseModel):
     upload_url_ttl_seconds: int = Field(default=300, ge=60, le=900)
     chat_daily_user_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
     chat_global_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
+    openai_api_key: SecretStr | None = None
+
+    @property
+    def chat_budget_configured(self) -> bool:
+        return self.chat_daily_user_limit_usd > 0 and self.chat_global_limit_usd > 0
 
     @model_validator(mode="after")
     def validate_r2_settings(self) -> "Settings":
@@ -72,4 +77,5 @@ class Settings(BaseModel):
             upload_url_ttl_seconds=environ.get("UPLOAD_URL_TTL_SECONDS", "300"),
             chat_daily_user_limit_usd=environ.get("CHAT_DAILY_USER_LIMIT_USD", "0"),
             chat_global_limit_usd=environ.get("CHAT_GLOBAL_LIMIT_USD", "0"),
+            openai_api_key=environ.get("OPENAI_API_KEY", "").strip() or None,
         )

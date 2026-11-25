@@ -1,6 +1,6 @@
-import { requestJson } from "@/lib/api/http";
+import { requestJson, requestResponse } from "@/lib/api/http";
 
-export function fetchBrowserApi<T>(path: `/api/${string}`, init: RequestInit = {}): Promise<T> {
+function browserRequest(path: `/api/${string}`, init: RequestInit) {
   const base = "https://tutormonkey.invalid";
   const url = new URL(path, base);
   if (url.origin !== base || !url.pathname.startsWith("/api/")) {
@@ -9,10 +9,19 @@ export function fetchBrowserApi<T>(path: `/api/${string}`, init: RequestInit = {
 
   const headers = new Headers(init.headers);
   headers.delete("Authorization");
-  return requestJson<T>(url.pathname + url.search, {
-    ...init,
-    headers,
-    credentials: "same-origin",
-    mode: "same-origin",
-  });
+  return {
+    path: url.pathname + url.search,
+    init: { ...init, headers, credentials: "same-origin", mode: "same-origin" } satisfies RequestInit,
+  };
+}
+
+export function fetchBrowserApi<T>(path: `/api/${string}`, init: RequestInit = {}): Promise<T> {
+  const request = browserRequest(path, init);
+  return requestJson<T>(request.path, request.init);
+}
+
+export function fetchBrowserStream(path: `/api/${string}`, init: RequestInit): Promise<Response> {
+  const request = browserRequest(path, init);
+  request.init.headers.set("Accept", "text/event-stream");
+  return requestResponse(request.path, request.init);
 }

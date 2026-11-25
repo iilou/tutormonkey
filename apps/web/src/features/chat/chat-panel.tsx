@@ -4,8 +4,8 @@ import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 
 import { deleteConversationAction, saveConversationAction } from "./actions";
 import { ChatContextPreview } from "./chat-context-preview";
-import { ConversationHistory } from "./conversation-history";
-import { ModelSelect } from "./model-select";
+import { ConversationChat } from "./conversation-chat";
+import { ModelSelect, useModelSelection } from "./model-select";
 import type { Conversation, Message } from "./types";
 import type { ReaderPassage } from "@/features/reader/reader-context";
 import { useApiQuery } from "@/lib/api/use-api-query";
@@ -25,6 +25,7 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
+  const modelSelection = useModelSelection();
   const conversations = result.status === "ready" ? result.data : [];
   const active = conversations.find((conversation) => conversation.id === selected) ?? conversations[0];
 
@@ -140,15 +141,16 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
           )}
           {pending && <p role="status">Updating conversations…</p>}
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          {active && (
-            <ConversationHistory
-              key={active.id} conversationId={active.id} renderMessageAction={renderMessageAction}
-            />
-          )}
         </div>
       )}
-      <ModelSelect />
+      <ModelSelect {...modelSelection} />
       <ChatContextPreview selections={selections} current={current} onRemove={onRemove} />
+      {active && (
+        <ConversationChat
+          key={active.id} conversationId={active.id} model={modelSelection.model}
+          selections={selections} current={current} renderMessageAction={renderMessageAction}
+        />
+      )}
     </div>
   );
 }

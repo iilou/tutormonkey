@@ -34,6 +34,7 @@ class MessageResponse(BaseModel):
     content: str
     status: Literal["pending", "streaming", "completed", "failed", "cancelled"]
     created_at: AwareDatetime
+    model: str | None = None
 
     @field_validator("created_at")
     @classmethod

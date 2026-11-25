@@ -22,6 +22,7 @@ export async function authenticatedApiResponse(
 
   try {
     const result = await action(session.accessToken);
+    if (result instanceof Response) return result;
     return result === undefined
       ? new Response(null, { status: 204, headers })
       : NextResponse.json(result, { headers });

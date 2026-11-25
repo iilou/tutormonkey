@@ -1,12 +1,15 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from openai import AsyncOpenAI
 from sqlalchemy.orm import sessionmaker
 
 from app.api.annotations import router as annotations_router
 from app.api.auth import router as auth_router
 from app.api.chat_requests import router as chat_requests_router
+from app.api.chat_stream import router as chat_stream_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
@@ -15,6 +18,7 @@ from app.api.models import router as models_router
 from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.security import SupabaseTokenVerifier
+from app.integrations.openai_chat import OpenAIChatProvider
 from app.integrations.r2 import R2Storage
 from app.services.chat_recovery import recover_chat_requests
 from app.services.chat_request_service import ChatRequestService
@@ -29,8 +33,16 @@ def create_app() -> FastAPI:
     sessions = sessionmaker(bind=engine) if engine is not None else None
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(app: FastAPI):
         stop = asyncio.Event()
+        client = None
+        if sessions is not None and settings.chat_budget_configured and settings.openai_api_key is not None:
+            # The SDK's debug logs can include full request payloads.
+            logging.getLogger("openai").setLevel(logging.WARNING)
+            client = AsyncOpenAI(
+                api_key=settings.openai_api_key.get_secret_value(), base_url="https://api.openai.com/v1",
+            )
+            app.state.chat_provider = OpenAIChatProvider(client)
         recovery = (
             asyncio.create_task(recover_chat_requests(ChatRequestService(sessions, settings), stop))
             if sessions is not None else None
@@ -43,6 +55,8 @@ def create_app() -> FastAPI:
                     stop.set()
                     await recovery
             finally:
+                if client is not None:
+                    await client.close()
                 if engine is not None:
                     engine.dispose()
 
@@ -56,6 +70,7 @@ def create_app() -> FastAPI:
     )
     api.state.database_sessions = sessions
     api.state.settings = settings
+    api.state.chat_provider = None
     api.state.object_storage = (
         R2Storage(
             settings.r2_account_id,
@@ -75,4 +90,5 @@ def create_app() -> FastAPI:
     api.include_router(annotations_router)
     api.include_router(models_router)
     api.include_router(chat_requests_router)
+    api.include_router(chat_stream_router)
     return api

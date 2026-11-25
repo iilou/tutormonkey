@@ -33,7 +33,7 @@ class ConversationService:
         messages = self.repository.list_owned_messages(user_id, conversation_id)
         if messages is None:
             raise ConversationNotFound()
-        return [MessageResponse.model_validate(row) for row in messages]
+        return [MessageResponse.model_validate(row).model_copy(update={"model": model}) for row, model in messages]
 
     def rename_conversation(
         self, user_id: UUID, conversation_id: UUID, title: str,

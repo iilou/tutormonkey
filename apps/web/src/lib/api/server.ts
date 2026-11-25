@@ -1,13 +1,13 @@
 import "server-only";
 
-import { requestJson } from "@/lib/api/http";
+import { requestJson, requestResponse } from "@/lib/api/http";
 
 type ServerRequest = RequestInit & { accessToken?: string; timeoutMs?: number };
 
-export function fetchServerApi<T>(
+function serverRequest(
   path: `/${string}`,
   { accessToken, timeoutMs = 5000, ...init }: ServerRequest = {},
-): Promise<T> {
+) {
   const origin = new URL(process.env.TUTORMONKEY_API_URL!);
   const url = new URL(path, origin);
   if (url.origin !== origin.origin) {
@@ -21,5 +21,16 @@ export function fetchServerApi<T>(
   }
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-  return requestJson<T>(url, { ...init, headers, signal });
+  return { url, init: { ...init, headers, signal } };
+}
+
+export function fetchServerApi<T>(path: `/${string}`, options?: ServerRequest): Promise<T> {
+  const { url, init } = serverRequest(path, options);
+  return requestJson<T>(url, init);
+}
+
+export function fetchServerStream(path: `/${string}`, options: ServerRequest): Promise<Response> {
+  const { url, init } = serverRequest(path, options);
+  init.headers.set("Accept", "text/event-stream");
+  return requestResponse(url, init);
 }

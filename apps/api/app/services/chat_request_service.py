@@ -70,7 +70,7 @@ class ChatRequestService:
             retry = usage.find_retry(user_id, key)
             if retry is not None:
                 return self._replay(retry, conversation_id)
-            if not self.settings.chat_daily_user_limit_usd or not self.settings.chat_global_limit_usd:
+            if not self.settings.chat_budget_configured:
                 raise ChatBudgetUnavailable()
 
             document = DocumentRepository(session).find_owned(user_id, conversation.document_id)

@@ -62,6 +62,10 @@ function createBackend() {
   const library = new Map<string, DocumentMetadata>();
   const conversations = new Map<string, Conversation>();
   const messages = new Map<string, Message[]>();
+  const submittedChats: Array<{ key: string | undefined; body: unknown }> = [];
+  let replyGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+  let quotaReached = false;
+  let interruptedChats = 0;
   const messageSources = new Map<string, ReaderLocation[]>();
   const annotations = new Map<string, Annotation>();
   let models: ChatModel[] = [];
@@ -195,6 +199,51 @@ function createBackend() {
     }
 
     const authorized = currentAccessToken && request.headers.authorization === `Bearer ${currentAccessToken}`;
+    const streamPath = url.pathname.match(/^\/conversations\/([^/]+)\/messages\/stream$/);
+    if (streamPath && authorized && request.method === "POST") {
+      const [ , conversationId] = streamPath;
+      const body = await jsonBody(request);
+      submittedChats.push({ key: request.headers["idempotency-key"]?.toString(), body });
+      if (quotaReached) {
+        json(response, 429, { code: "quota_exceeded", detail: "Your daily AI budget is exhausted." });
+        return;
+      }
+      if (!conversations.has(conversationId)) {
+        json(response, 404, { code: "not_found", detail: "Conversation not found" });
+        return;
+      }
+      const gate = replyGate;
+      replyGate = undefined;
+      const created_at = new Date().toISOString();
+      const answer: Message = {
+        id: randomUUID(), role: "assistant", content: "First 👋", model: body.model, status: "streaming", created_at,
+      };
+      messages.set(conversationId, [
+        ...(messages.get(conversationId) ?? []),
+        { id: randomUUID(), role: "user", content: body.question, status: "completed", created_at },
+        answer,
+      ]);
+      const id = randomUUID();
+      const closed = Promise.withResolvers<void>();
+      response.once("close", () => {
+        if (!response.writableEnded) {
+          answer.status = "cancelled";
+          interruptedChats++;
+        }
+        closed.resolve();
+      });
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.write(`event: start\ndata: ${JSON.stringify({ id, message_id: answer.id, status: "reserved" })}\n\n`);
+      response.write(`event: delta\ndata: ${JSON.stringify({ text: answer.content })}\n\n`);
+      if (gate) await Promise.race([gate.promise, closed.promise]);
+      if (!response.destroyed) {
+        answer.content += " and final.";
+        answer.status = "completed";
+        response.write('event: delta\ndata: {"text":" and final."}\n\n');
+        response.end(`event: done\ndata: ${JSON.stringify({ id, message_id: answer.id, status: "completed" })}\n\n`);
+      }
+      return;
+    }
     const annotationCollection = url.pathname.match(/^\/documents\/([^/]+)\/annotations$/);
     if (annotationCollection && authorized) {
       const documentId = annotationCollection[1];
@@ -398,6 +447,14 @@ function createBackend() {
     get refreshed() { return refreshed; },
     get signedOut() { return signedOut; },
     get apiCalls() { return apiCalls; },
+    get submittedChats() { return submittedChats; },
+    get interruptedChats() { return interruptedChats; },
+    holdNextReply() {
+      const gate = Promise.withResolvers<void>();
+      replyGate = gate;
+      return gate.resolve;
+    },
+    setQuotaReached: () => { quotaReached = true; },
     get overlappingPositionWrites() { return overlappingPositionWrites; },
     position: (id: string) => library.get(id)?.reading_position,
     attemptedDownloads: (id: string) => downloadAttempts.get(id) ?? [],

@@ -25,14 +25,10 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   );
 }
 
-export async function requestJson<T>(url: string | URL, init: RequestInit = {}): Promise<T> {
-  const headers = new Headers(init.headers);
-  headers.set("Accept", "application/json");
-
+export async function requestResponse(url: string | URL, init: RequestInit = {}): Promise<Response> {
   try {
     const response = await fetch(url, {
       ...init,
-      headers,
       cache: "no-store",
       redirect: "error",
     });
@@ -43,10 +39,7 @@ export async function requestJson<T>(url: string | URL, init: RequestInit = {}):
       }
       throw new ApiError(response.status, "request_failed", "Request failed");
     }
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    return await response.json() as T;
+    return response;
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
@@ -59,4 +52,18 @@ export async function requestJson<T>(url: string | URL, init: RequestInit = {}):
     }
     throw new ApiError(502, "upstream_unavailable", "API unavailable");
   }
+}
+
+export async function requestJson<T>(url: string | URL, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  const response = await requestResponse(url, { ...init, headers });
+  if (response.status === 204) return undefined as T;
+  return response.json().catch(() => {
+    if (init.signal?.aborted && init.signal.reason?.name === "TimeoutError") {
+      throw new ApiError(504, "upstream_timeout", "API request timed out");
+    }
+    if (init.signal?.aborted) throw init.signal.reason;
+    throw new ApiError(502, "upstream_unavailable", "API unavailable");
+  }) as Promise<T>;
 }
