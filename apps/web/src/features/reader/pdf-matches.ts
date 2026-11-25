@@ -1,3 +1,5 @@
+import type { PDFDocumentProxy } from "pdfjs-dist";
+
 export function normalizeQuery(query: string) {
   return query.trim().replace(/\s+/g, " ");
 }
@@ -38,4 +40,16 @@ export function highlightPdfPage(layer: Element, query: string) {
     }
   }
   return highlight;
+}
+export async function readPdfPageText(pdf: PDFDocumentProxy, page: number, limit = Infinity) {
+  const pdfPage = await pdf.getPage(page);
+  const { items } = await pdfPage.getTextContent();
+  let text = "";
+  for (const item of items) {
+    if ("str" in item) {
+      text += (item.str + (item.hasEOL ? "\n" : "")).slice(0, limit - text.length);
+      if (text.length >= limit) break;
+    }
+  }
+  return text.replace(/[\uD800-\uDBFF]$/, "");
 }

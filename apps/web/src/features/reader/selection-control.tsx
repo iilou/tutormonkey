@@ -2,18 +2,17 @@
 
 import { type RefObject, useState } from "react";
 
-export type CapturedSelection =
-  | { kind: "pdf"; page: number; text: string }
-  | { kind: "text"; start: number; end: number; text: string };
+import { type ReaderPassage, SELECTION_LENGTH_LIMIT } from "./reader-context";
 
 export function SelectionControl({
   content,
   page,
+  onCapture,
 }: {
   content: RefObject<HTMLElement | null>;
   page?: number;
+  onCapture: (passage: ReaderPassage) => string | undefined;
 }) {
-  const [selection, setSelection] = useState<CapturedSelection | null>(null);
   const [message, setMessage] = useState("");
 
   function capture() {
@@ -26,27 +25,25 @@ export function SelectionControl({
     }
 
     const text = range.toString();
-    if (!text) {
+    if (!text.trim()) {
       setMessage("Select text in the document first.");
       return;
     }
-    if (page !== undefined) {
-      setSelection({ kind: "pdf", page, text });
-    } else {
-      const prefix = range.cloneRange();
-      prefix.setStart(root, 0);
-      prefix.setEnd(range.startContainer, range.startOffset);
-      const start = prefix.toString().length;
-      setSelection({ kind: "text", start, end: start + text.length, text });
+    if (text.length > SELECTION_LENGTH_LIMIT) {
+      setMessage("Select a shorter passage to add it to chat.");
+      return;
     }
-    setMessage("");
+    if (page !== undefined) {
+      setMessage(onCapture({ kind: "pdf", page, text }) ?? `Captured selection on page ${page}.`);
+      return;
+    }
+    const prefix = range.cloneRange();
+    prefix.setStart(root, 0);
+    prefix.setEnd(range.startContainer, range.startOffset);
+    const start = prefix.toString().length;
+    const end = start + text.length;
+    setMessage(onCapture({ kind: "text", start, end, text }) ?? `Captured text at offsets ${start}–${end}.`);
   }
-
-  const captured = selection?.kind === "pdf"
-    ? `Captured selection on page ${selection.page}.`
-    : selection
-      ? `Captured text at offsets ${selection.start}–${selection.end}.`
-      : "";
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -58,7 +55,7 @@ export function SelectionControl({
       >
         Capture selection
       </button>
-      {(message || captured) && <p role="status" className="text-sm">{message || captured}</p>}
+      {message && <p role="status" className="text-sm">{message}</p>}
     </div>
   );
 }

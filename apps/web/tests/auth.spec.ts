@@ -1,5 +1,20 @@
 import { appOrigin, expect, test } from "./document-fixture";
 
+test("the home page links to sign-in or the dashboard based on the session", async ({ page, context, backend }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
+  await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
+
+  await backend.authenticate(context);
+  await page.close();
+  const newTab = await context.newPage();
+  await newTab.goto("/");
+  await expect(newTab).toHaveURL(`${appOrigin}/`);
+  await expect(newTab.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await newTab.getByRole("link", { name: "Dashboard" }).click();
+  await expect(newTab).toHaveURL(`${appOrigin}/dashboard`);
+});
+
 test("Google OAuth restores a refreshed session and signs out", async ({ page, context, backend }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/sign-in$/);

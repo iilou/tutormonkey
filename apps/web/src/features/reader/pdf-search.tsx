@@ -3,7 +3,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
-import { findPdfMatches, normalizeQuery } from "@/features/reader/pdf-matches";
+import { findPdfMatches, normalizeQuery, readPdfPageText } from "@/features/reader/pdf-matches";
 
 export function PdfSearch({
   document,
@@ -39,14 +39,10 @@ export function PdfSearch({
     const found: number[] = [];
     try {
       for (let number = 1; number <= document.numPages; number++) {
-        const pdfPage = await document.getPage(number);
-        const { items } = await pdfPage.getTextContent();
+        const text = await readPdfPageText(document, number);
         if (controller.signal.aborted) {
           return;
         }
-        const text = items.map((item) => "str" in item
-          ? item.str + (item.hasEOL ? "\n" : "")
-          : "").join("");
         if (!findPdfMatches(text, term).next().done) {
           found.push(number);
         }

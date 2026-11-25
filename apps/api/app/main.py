@@ -8,6 +8,7 @@ from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
+from app.api.models import router as models_router
 from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.security import SupabaseTokenVerifier
@@ -55,4 +56,5 @@ def create_app() -> FastAPI:
     api.include_router(auth_router)
     api.include_router(documents_router)
     api.include_router(conversations_router)
+    api.include_router(models_router)
     return api

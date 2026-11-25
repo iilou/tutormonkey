@@ -2,6 +2,7 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 import { test as base, type BrowserContext } from "@playwright/test";
+import type { ChatModel, Conversation, Message } from "@/features/chat/types";
 import type { DocumentMetadata } from "@/features/library/types";
 
 export const appOrigin = "http://127.0.0.1:3100";
@@ -57,6 +58,10 @@ function createBackend() {
   let currentAccessToken = "";
   let interruptNextUpload = true;
   const library = new Map<string, DocumentMetadata>();
+  const conversations = new Map<string, Conversation>();
+  const messages = new Map<string, Message[]>();
+  let models: ChatModel[] = [];
+  let failConversationListing = false;
   const pendingDeletions = new Map<string, DocumentMetadata>();
   const deletionFailures = new Set<string>();
   let failDeletionListing = false;
@@ -186,6 +191,52 @@ function createBackend() {
     }
 
     const authorized = currentAccessToken && request.headers.authorization === `Bearer ${currentAccessToken}`;
+    if (url.pathname === "/models" && authorized) {
+      json(response, 200, models);
+      return;
+    }
+    const conversationCollection = url.pathname.match(/^\/documents\/([^/]+)\/conversations$/);
+    if (conversationCollection && authorized) {
+      const documentId = conversationCollection[1];
+      if (library.get(documentId)?.upload_status !== "available") {
+        json(response, 404, { code: "not_found", detail: "Document not found" });
+      } else if (request.method === "POST") {
+        const { title } = await jsonBody(request);
+        const id = randomUUID();
+        const created = new Date().toISOString();
+        const conversation = {
+          id, document_id: documentId, title, created_at: created, updated_at: created,
+        };
+        conversations.set(id, conversation);
+        json(response, 201, conversation);
+      } else if (failConversationListing) {
+        failConversationListing = false;
+        json(response, 503, { code: "service_unavailable", detail: "Try again." });
+      } else {
+        json(response, 200, [...conversations.values()].reverse().filter((row) => row.document_id === documentId));
+      }
+      return;
+    }
+    const conversationPath = url.pathname.match(/^\/conversations\/([^/]+)(\/messages)?$/);
+    if (conversationPath && authorized) {
+      const [, id, history] = conversationPath;
+      const conversation = conversations.get(id);
+      if (!conversation) {
+        json(response, 404, { code: "not_found", detail: "Conversation not found" });
+      } else if (history) {
+        json(response, 200, messages.get(id) ?? []);
+      } else if (request.method === "PATCH") {
+        const { title } = await jsonBody(request);
+        conversation.title = title;
+        conversation.updated_at = new Date().toISOString();
+        json(response, 200, conversation);
+      } else {
+        conversations.delete(id);
+        messages.delete(id);
+        response.writeHead(204).end();
+      }
+      return;
+    }
     if (url.pathname === "/documents" && authorized) {
       apiCalls++;
       json(response, 200, [...library.values()]);
@@ -312,6 +363,14 @@ function createBackend() {
     failNextDeletionListing: () => { failDeletionListing = true; },
     failMetadata: (id: string) => metadataFailures.add(id),
     failDeletion: (id: string) => deletionFailures.add(id),
+    failNextConversationListing: () => { failConversationListing = true; },
+    setModels: (available: ChatModel[]) => { models = available; },
+    addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">) {
+      const existing = messages.get(conversationId) ?? [];
+      messages.set(conversationId, [
+        ...existing, { ...message, id: randomUUID(), created_at: new Date().toISOString() },
+      ]);
+    },
     delayPositionSave(id: string) {
       const gate = Promise.withResolvers<void>();
       positionDelays.set(id, gate.promise);

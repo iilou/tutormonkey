@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RetryButton } from "@/components/ui/retry-button";
 import { fetchDocumentMetadata } from "@/features/library/api";
-import { DocumentReader } from "@/features/reader/document-reader";
+import { ReaderWorkspace } from "@/features/reader-workspace/reader-workspace";
 import { ApiError } from "@/lib/api/http";
 import { requireSession } from "@/lib/auth";
 
@@ -31,7 +31,7 @@ export default async function ReaderPage({ params }: PageProps<"/dashboard/docum
       <Link href="/dashboard" className="underline underline-offset-4">Back to library</Link>
       <h1 className="wrap-anywhere text-2xl font-semibold">{document?.title ?? "Document"}</h1>
       {document?.upload_status === "available" ? (
-        <DocumentReader key={document.id} document={document} />
+        <ReaderWorkspace key={document.id} document={document} />
       ) : (
         <Alert variant="destructive">
           <AlertDescription>{message}</AlertDescription>

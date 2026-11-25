@@ -3,6 +3,7 @@ import { connection } from "next/server";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { fetchServerApi } from "@/lib/api/server";
+import { getVerifiedSession } from "@/lib/auth";
 
 async function checkApiHealth(): Promise<boolean> {
   try {
@@ -15,17 +16,17 @@ async function checkApiHealth(): Promise<boolean> {
 
 export default async function HomePage() {
   await connection();
-  const apiHealthy = await checkApiHealth();
+  const [session, apiHealthy] = await Promise.all([getVerifiedSession(), checkApiHealth()]);
 
   return (
     <div className="max-w-xl space-y-6">
       <h1 className="text-3xl font-semibold tracking-tight">TutorMonkey</h1>
       <Link
-        href="/sign-in"
+        href={session ? "/dashboard" : "/sign-in"}
         prefetch={false}
         className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
       >
-        Sign in
+        {session ? "Dashboard" : "Sign in"}
       </Link>
       <Alert variant={apiHealthy ? "success" : "destructive"}>
         <AlertDescription>

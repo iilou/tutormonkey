@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { DocumentMetadata } from "@/features/library/types";
 import { downloadDocument } from "@/features/reader/download";
+import type { ReaderPassage } from "@/features/reader/reader-context";
 import { TextReader } from "@/features/reader/text-reader";
 import { useReadingPosition } from "@/features/reader/use-reading-position";
 import { ApiError } from "@/lib/api/http";
@@ -21,13 +22,18 @@ type ReaderState =
   | { kind: "text"; text: string }
   | { kind: "error"; message: string };
 
-export function DocumentReader({ document }: { document: DocumentMetadata }) {
+export function DocumentReader({ document, onCapture, onContextChange }: {
+  document: DocumentMetadata;
+  onCapture: (passage: ReaderPassage) => string | undefined;
+  onContextChange: (passage: ReaderPassage | null) => void;
+}) {
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const { id, file_type, file_size } = document;
   const { position, queue, flush, saveFailed } = useReadingPosition(document);
 
   function retry() {
+    onContextChange(null);
     setState({ kind: "loading" });
     setAttempt((current) => current + 1);
   }
@@ -85,12 +91,16 @@ export function DocumentReader({ document }: { document: DocumentMetadata }) {
           initialPage={position && "page" in position ? position.page : 1}
           onPageChange={(page) => queue({ page })}
           onRetry={retry}
+          onCapture={onCapture}
+          onContextChange={onContextChange}
         />
       ) : (
         <TextReader
           text={state.text}
           initialOffset={position && "offset" in position ? position.offset : 0}
           onOffsetChange={(offset) => queue({ offset })}
+          onCapture={onCapture}
+          onContextChange={onContextChange}
         />
       )}
     </>

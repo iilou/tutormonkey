@@ -7,7 +7,8 @@ import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
 import { PdfSearch } from "@/features/reader/pdf-search";
-import { highlightPdfPage } from "@/features/reader/pdf-matches";
+import { highlightPdfPage, readPdfPageText } from "@/features/reader/pdf-matches";
+import { type ReaderPassage, READER_EXCERPT_LENGTH } from "@/features/reader/reader-context";
 import { SelectionControl } from "@/features/reader/selection-control";
 
 const assets = `/pdfjs/${pdfjs.version}/`;
@@ -24,11 +25,13 @@ const options = {
 
 const button = "rounded-md border bg-secondary px-2 py-1 text-sm disabled:opacity-60";
 
-export function PdfReader({ bytes, initialPage, onPageChange, onRetry }: {
+export function PdfReader({ bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange }: {
   bytes: Uint8Array<ArrayBuffer>;
   initialPage: number;
   onPageChange: (page: number) => void;
   onRetry: () => void;
+  onCapture: (passage: ReaderPassage) => string | undefined;
+  onContextChange: (passage: ReaderPassage | null) => void;
 }) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
   const startingPage = useRef(initialPage);
@@ -67,11 +70,26 @@ export function PdfReader({ bytes, initialPage, onPageChange, onRetry }: {
     return () => { CSS.highlights?.delete("pdf-match"); };
   }, [syncHighlights, page]);
 
+  useEffect(() => {
+    if (!pdf || failed) return;
+    let current = true;
+    void readPdfPageText(pdf, page, READER_EXCERPT_LENGTH).then(
+      (text) => {
+        if (current) onContextChange(text.trim() ? { kind: "pdf", page, text } : null);
+      },
+      () => {
+        if (current) onContextChange(null);
+      },
+    );
+    return () => { current = false; };
+  }, [pdf, page, failed, onContextChange]);
+
   function goToPage(number: number) {
     setPage(number);
     setPageInput(String(number));
     viewport.current?.scrollTo(0, 0);
     if (number !== page) {
+      onContextChange(null);
       onPageChange(number);
     }
   }
@@ -123,7 +141,7 @@ export function PdfReader({ bytes, initialPage, onPageChange, onRetry }: {
                 onClick={() => setZoom(zoom + 25)}>Zoom in</button>
             </div>
             <PdfSearch document={pdf} page={page} goToPage={goToPage} highlight={setQuery} />
-            <SelectionControl content={content} page={page} />
+            <SelectionControl key={page} content={content} page={page} onCapture={onCapture} />
           </>
         )}
         <div

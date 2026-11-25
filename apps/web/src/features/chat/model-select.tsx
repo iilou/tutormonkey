@@ -1,0 +1,31 @@
+import { useState } from "react";
+
+import type { ChatModel } from "./types";
+import { useChatQuery } from "./use-chat-query";
+
+export function ModelSelect() {
+  const { result, retry } = useChatQuery<ChatModel[]>("/api/models");
+  const [selected, setSelected] = useState("");
+  const models = result.status === "ready" ? result.data : [];
+  const unavailable = result.status === "loading" ? "Loading models…"
+    : result.status === "error" ? "Models unavailable" : "No models available";
+
+  return (
+    <div className="space-y-1">
+      <label className="block font-medium" htmlFor="chat-model">Model</label>
+      <select
+        id="chat-model"
+        className="w-full rounded-md border border-input bg-background px-2 py-1"
+        value={models.some((model) => model.id === selected) ? selected : (models[0]?.id ?? "")}
+        disabled={models.length === 0}
+        onChange={(event) => setSelected(event.target.value)}
+      >
+        {models.length === 0 && <option value="">{unavailable}</option>}
+        {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+      </select>
+      {result.status === "error" && (
+        <button type="button" className="underline" onClick={retry}>Retry models</button>
+      )}
+    </div>
+  );
+}

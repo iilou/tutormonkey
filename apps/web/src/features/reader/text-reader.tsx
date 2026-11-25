@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 
+import { excerpt, type ReaderPassage } from "@/features/reader/reader-context";
 import { SelectionControl } from "@/features/reader/selection-control";
 
 function characterRect(range: Range, node: Text, offset: number) {
@@ -10,63 +11,66 @@ function characterRect(range: Range, node: Text, offset: number) {
   return range.getBoundingClientRect();
 }
 
-export function TextReader({ text, initialOffset, onOffsetChange }: {
+export function TextReader({ text, initialOffset, onOffsetChange, onCapture, onContextChange }: {
   text: string;
   initialOffset: number;
   onOffsetChange: (offset: number) => void;
+  onCapture: (passage: ReaderPassage) => string | undefined;
+  onContextChange: (passage: ReaderPassage | null) => void;
 }) {
   const content = useRef<HTMLPreElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
-  const startingOffset = useRef(initialOffset);
+  const lastOffset = useRef(initialOffset);
+  const viewportWidth = useRef(0);
 
   useLayoutEffect(() => {
     const container = viewport.current;
     const node = content.current?.firstChild;
-    if (!container || !(node instanceof Text) || !startingOffset.current) {
+    if (!container || !(node instanceof Text)) {
       return;
     }
-    const offset = Math.min(node.length, startingOffset.current);
-    if (offset === node.length) {
-      container.scrollTop = container.scrollHeight;
-    } else {
-      const range = document.createRange();
-      const line = characterRect(range, node, offset);
-      container.scrollTop += line.top - container.getBoundingClientRect().top - container.clientTop;
+    function restore() {
+      if (!container || !(node instanceof Text)) return;
+      const offset = Math.min(node.length, lastOffset.current);
+      if (!offset) {
+        container.scrollTop = 0;
+      } else if (offset === node.length) {
+        container.scrollTop = container.scrollHeight;
+      } else {
+        const line = characterRect(document.createRange(), node, offset);
+        container.scrollTop += line.top - container.getBoundingClientRect().top - container.clientTop;
+      }
+      viewportWidth.current = container.clientWidth;
+      lastScrollTop.current = container.scrollTop;
+      onContextChange(excerpt(text, visibleOffset(container, node)));
     }
-    lastScrollTop.current = container.scrollTop;
-  }, []);
+    restore();
+    // Opening the chat column can rewrap the document above the viewport.
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth !== viewportWidth.current) restore();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [text, onContextChange]);
 
   function captureScroll() {
     const container = viewport.current;
     const node = content.current?.firstChild;
-    if (!container || !(node instanceof Text) || container.scrollTop === lastScrollTop.current) {
+    if (!container || !(node instanceof Text) || container.clientWidth !== viewportWidth.current
+      || container.scrollTop === lastScrollTop.current) {
       return;
     }
     lastScrollTop.current = container.scrollTop;
-    if (container.scrollTop === 0) {
-      onOffsetChange(0);
-      return;
-    }
-
-    const range = document.createRange();
-    const top = container.getBoundingClientRect().top + container.clientTop;
-    let low = 0;
-    let high = node.length;
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (characterRect(range, node, middle).bottom <= top) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    onOffsetChange(low);
+    const offset = visibleOffset(container, node);
+    lastOffset.current = offset;
+    onOffsetChange(offset);
+    onContextChange(excerpt(text, offset));
   }
 
   return (
     <div className="space-y-3">
-      <SelectionControl content={content} />
+      <SelectionControl content={content} onCapture={onCapture} />
       <div
         ref={viewport}
         onScroll={captureScroll}
@@ -79,4 +83,21 @@ export function TextReader({ text, initialOffset, onOffsetChange }: {
       </div>
     </div>
   );
+}
+
+function visibleOffset(container: HTMLElement, node: Text) {
+  if (container.scrollTop === 0) return 0;
+  const range = document.createRange();
+  const top = container.getBoundingClientRect().top + container.clientTop;
+  let low = 0;
+  let high = node.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (characterRect(range, node, middle).bottom <= top) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
