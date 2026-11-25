@@ -5,6 +5,7 @@ from anthropic import APIConnectionError, APIError, APIStatusError, APITimeoutEr
 from anthropic.types import MessageParam
 from httpx import TimeoutException, TransportError
 
+from app.core.chat_models import CLAUDE_SONNET_MODEL
 from app.integrations.chat_provider import (
     PROVIDER_TIMEOUT_SECONDS, FinishReason, ProviderEvent, ProviderFinished, ProviderRequest,
     ProviderUsage, TextDelta, http_failure, reported_usage,
@@ -27,11 +28,13 @@ class AnthropicChatProvider:
         input_tokens: int | None = None
         cache_written = cache_read = 0
         stop_reason: str | None = None
+        thinking_mode = "between_tools" if request.model_id == CLAUDE_SONNET_MODEL.id else "disabled"
         try:
             async with asyncio.timeout_at(deadline):
                 stream = await self.client.messages.create(
                     model=request.model_id, system=request.instructions, messages=messages,
-                    max_tokens=request.max_output_tokens, thinking={"type": "disabled"}, stream=True,
+                    max_tokens=request.max_output_tokens, stream=True,
+                    extra_body={"thinking": {"type": thinking_mode}},
                 )
             async with stream:
                 while True:
@@ -67,7 +70,6 @@ class AnthropicChatProvider:
             reason = "timed_out"
         except APIStatusError as error:
             reason = http_failure(error.status_code)
-            # The SDK also wraps in-stream errors as status errors on the original HTTP 200.
             body = error.body.get("error") if isinstance(error.body, dict) else None
             if isinstance(body, dict):
                 if body.get("type") == "overloaded_error":

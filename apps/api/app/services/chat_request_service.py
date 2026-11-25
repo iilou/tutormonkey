@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.chat_models import FIRST_CHAT_MODEL, ChatModel
+from app.core.chat_models import DEFAULT_CHAT_MODEL, ChatModel
 from app.core.config import Settings
 from app.integrations.chat_provider import ProviderUsage
 from app.models.chat_usage import AiRequest
@@ -60,7 +60,7 @@ class ChatRequestService:
 
     def reserve_chat(
         self, user_id: UUID, conversation_id: UUID, key: UUID, data: ChatPromptInput,
-        *, model: ChatModel = FIRST_CHAT_MODEL,
+        *, model: ChatModel = DEFAULT_CHAT_MODEL,
     ) -> ChatReservation:
         with self.sessions.begin() as session:
             conversations = ConversationRepository(session)
@@ -199,7 +199,6 @@ class ChatRequestService:
     @staticmethod
     def _lock_request(session: Session, request_id: UUID) -> tuple[ChatUsageRepository, AiRequest, Message | None]:
         usage = ChatUsageRepository(session)
-        # Deletion locks the document before its message cascade touches the request ledger.
         visible = usage.lock_related_document(request_id)
         request = usage.lock_request(request_id)
         if request is None:

@@ -5,6 +5,7 @@ from httpx import TimeoutException, TransportError
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError, AsyncOpenAI
 from openai.types.responses import ResponseInputParam
 
+from app.core.chat_models import GPT_SOL_MODEL
 from app.integrations.chat_provider import (
     PROVIDER_TIMEOUT_SECONDS, ProviderEvent, ProviderFinished, ProviderRequest, TextDelta,
     http_failure, reported_usage,
@@ -26,7 +27,9 @@ class OpenAIChatProvider:
                 stream = await self.client.responses.create(
                     model=request.model_id, instructions=request.instructions, input=messages,
                     max_output_tokens=request.max_output_tokens, store=False, truncation="disabled",
-                    reasoning={"effort": "none"}, stream=True,
+                    reasoning={"effort": "low" if request.model_id == GPT_SOL_MODEL.id else "none"}, stream=True,
+                    service_tier="default",
+                    prompt_cache_options={"mode": "explicit"},
                 )
             async with stream:
                 while True:
@@ -63,6 +66,5 @@ class OpenAIChatProvider:
         except TransportError:
             finished = ProviderFinished("interrupted")
         except (APIError, ValueError):
-            # SDK errors may include the response body. Keep the provider details at the boundary.
             finished = ProviderFinished("failed")
         yield finished

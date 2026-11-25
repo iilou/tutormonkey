@@ -24,7 +24,6 @@ class Settings(BaseModel):
     chat_daily_user_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
     chat_global_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
     openai_api_key: SecretStr | None = None
-    deepseek_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     app_environment: Literal["production", "development"] = "production"
     chat_enable_ollama: bool = False
@@ -87,7 +86,6 @@ class Settings(BaseModel):
             chat_daily_user_limit_usd=environ.get("CHAT_DAILY_USER_LIMIT_USD", "0"),
             chat_global_limit_usd=environ.get("CHAT_GLOBAL_LIMIT_USD", "0"),
             openai_api_key=environ.get("OPENAI_API_KEY", "").strip() or None,
-            deepseek_api_key=environ.get("DEEPSEEK_API_KEY", "").strip() or None,
             anthropic_api_key=environ.get("ANTHROPIC_API_KEY", "").strip() or None,
             app_environment=environ.get("TUTORMONKEY_ENV", "production"),
             chat_enable_ollama=environ.get("CHAT_ENABLE_OLLAMA", "false"),

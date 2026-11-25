@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
-from app.core.chat_models import FIRST_CHAT_MODEL
+from app.core.chat_models import DEFAULT_CHAT_MODEL
 from app.schemas.chat_prompt import ChatPromptInput
 from app.services.chat_prompt import (
     HistoryTurn, InvalidContextLocation, PROMPT_VERSION, PromptTooLong, build_prompt,
@@ -27,13 +27,13 @@ def test_prompt_keeps_untrusted_passages_in_the_user_message() -> None:
         "document_passages": [{"kind": "pdf", "page": 3, "text": supplied}],
     }
     assert prepared.passages == (data.current,)
-    assert prepared.request.max_output_tokens == FIRST_CHAT_MODEL.max_output_tokens
+    assert prepared.request.max_output_tokens == DEFAULT_CHAT_MODEL.max_output_tokens
 
 
 def test_history_keeps_only_recent_complete_turns_that_fit() -> None:
     data = ChatPromptInput(question="Explain")
     bounds = build_prompt(data, [], file_type="text", file_size=12).estimated_input_tokens
-    limited = replace(FIRST_CHAT_MODEL, max_input_tokens=bounds + 100)
+    limited = replace(DEFAULT_CHAT_MODEL, max_input_tokens=bounds + 100)
     history = [HistoryTurn("older " * 10, "also older"), HistoryTurn("latest", "short")]
     prepared = build_prompt(data, history, file_type="text", file_size=12, model=limited)
     assert [item.role for item in prepared.request.messages] == ["user", "assistant", "user"]

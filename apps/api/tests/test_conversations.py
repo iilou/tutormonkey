@@ -35,7 +35,6 @@ def workspace(database, document_api, credentials):
 
 def add_messages(sessions, conversation_id: str) -> None:
     with sessions.begin() as session:
-        # Reverse UUID order to ensure history follows insertion even when timestamps tie.
         session.add(Message(
             id=UUID(int=2), conversation_id=UUID(conversation_id),
             role="user", content="What does this say?", status="completed",
@@ -73,7 +72,6 @@ async def test_conversation_lifecycle_and_history(workspace, database, document_
     assert empty_history.json() == []
     add_messages(document_api, created["id"])
 
-    # Ensure a later rename advances the timestamp even with a transaction-scoped fixture clock.
     database.execute(
         text("update public.conversations set updated_at = '2000-01-01Z' where id = :id"),
         {"id": created["id"]},

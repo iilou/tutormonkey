@@ -14,6 +14,7 @@ export function useModelSelection() {
 }
 
 export function ModelSelect({ models, model, setSelected, unavailable, retry }: ReturnType<typeof useModelSelection>) {
+  const groups = Map.groupBy(models, (item) => item.tier);
   return (
     <div className="space-y-1">
       <label className="block font-medium" htmlFor="chat-model">Model</label>
@@ -25,7 +26,11 @@ export function ModelSelect({ models, model, setSelected, unavailable, retry }: 
         onChange={(event) => setSelected(event.target.value)}
       >
         {models.length === 0 && <option value="">{unavailable}</option>}
-        {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+        {Array.from(groups, ([tier, items]) => (
+          <optgroup key={tier} label={tier}>
+            {items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </optgroup>
+        ))}
       </select>
       {retry && (
         <button type="button" className="underline" onClick={retry}>Retry models</button>

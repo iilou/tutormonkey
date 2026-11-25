@@ -4,7 +4,6 @@ export type ReaderLocation =
 
 export type ReaderPassage = ReaderLocation & { text: string };
 
-// Preview limits in UTF-16 units. Inference will enforce its own model-specific token limits.
 export const READER_EXCERPT_LENGTH = 2_000;
 export const SELECTION_LENGTH_LIMIT = 6_000;
 export const SELECTION_COUNT_LIMIT = 24;

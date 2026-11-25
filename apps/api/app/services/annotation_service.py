@@ -36,7 +36,6 @@ class AnnotationService:
         return [AnnotationResponse.model_validate(annotation) for annotation in annotations]
 
     def save_annotation(self, user_id: UUID, document_id: UUID, message_id: UUID) -> AnnotationResponse:
-        # Serialize with conversation and document deletion before reading the response snapshot.
         document = self.documents.lock_available(user_id, document_id)
         if document is None:
             raise DocumentNotFound()

@@ -15,4 +15,10 @@ export type Message = {
   model?: string | null;
 };
 
-export type ChatModel = { id: string; label: string; provider?: string; local?: boolean };
+export type ChatModel = {
+  id: string;
+  label: string;
+  provider?: string;
+  local?: boolean;
+  tier: "Economy" | "Intermediate" | "General purpose" | "Free local testing";
+};

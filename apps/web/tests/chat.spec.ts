@@ -5,7 +5,10 @@ test("chat loads lazily and manages persistent conversations while the PDF remai
   page, context, backend,
 }) => {
   await backend.authenticate(context);
-  backend.setModels([{ id: "fixture-a", label: "Fixture A" }, { id: "fixture-b", label: "Fixture B" }]);
+  backend.setModels([
+    { id: "fixture-a", label: "Fixture A", tier: "Economy" },
+    { id: "fixture-b", label: "Fixture B", tier: "General purpose" },
+  ]);
   backend.failNextConversationListing();
   const id = backend.addFile("Chat PDF.pdf", "pdf", createPdfFixture("Page one passage", "Page two passage"));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -216,8 +219,8 @@ test("saved annotations survive conversation deletion and reopen their supplied 
 test("chat streams a frozen PDF context and reloads the completed reply", async ({ page, context, backend }) => {
   await backend.authenticate(context);
   backend.setModels([
-    { id: "fixture-local", label: "Local model", provider: "Ollama", local: true },
-    { id: "fixture", label: "Fixture model", provider: "Fixture provider" },
+    { id: "fixture-local", label: "Local model", provider: "Ollama", local: true, tier: "Free local testing" },
+    { id: "fixture", label: "Fixture model", provider: "Fixture provider", tier: "Economy" },
   ]);
   const finish = backend.holdNextReply();
   const id = backend.addFile("Stream.pdf", "pdf", createPdfFixture("Initial page", "Next page text"));
@@ -228,7 +231,10 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
   await page.getByRole("button", { name: "Create conversation" }).click();
   await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Initial page");
   await expect(page.getByText(/Ollama processes.*API server/)).toBeVisible();
-  await page.getByRole("combobox", { name: "Model", exact: true }).selectOption("fixture");
+  const picker = page.getByRole("combobox", { name: "Model", exact: true });
+  await expect(picker.locator("optgroup[label='Economy'] option")).toHaveText("Fixture model");
+  await expect(picker.locator("optgroup[label='Free local testing'] option")).toHaveText("Local model");
+  await picker.selectOption("fixture");
   await expect(page.getByText(/Sending shares.*Fixture provider/)).toBeVisible();
   try {
     await page.getByRole("textbox", { name: "Question" }).fill("Explain this page.");
@@ -256,7 +262,7 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
 
 test("Stop closes the upstream request and quota errors leave the reader usable", async ({ page, context, backend }) => {
   await backend.authenticate(context);
-  backend.setModels([{ id: "fixture", label: "Fixture model" }]);
+  backend.setModels([{ id: "fixture", label: "Fixture model", tier: "Economy" }]);
   const finish = backend.holdNextReply();
   const id = backend.addFile("Chat text.txt", "text", Buffer.from("Continue reading this."));
   await page.goto(`/dashboard/documents/${id}`);

@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.core.chat_models import FIRST_CHAT_MODEL, ChatModel
+from app.core.chat_models import DEFAULT_CHAT_MODEL, ChatModel
 from app.integrations.chat_provider import PromptMessage, ProviderRequest
 from app.schemas.chat_prompt import ChatPromptInput
 from app.schemas.reader_context import ReaderPassage, TextPassage
@@ -50,7 +50,7 @@ def build_prompt(
     *,
     file_type: Literal["pdf", "text"],
     file_size: int,
-    model: ChatModel = FIRST_CHAT_MODEL,
+    model: ChatModel = DEFAULT_CHAT_MODEL,
 ) -> PreparedChat:
     passages = (data.current,) if data.current is not None else data.selections
     for passage in passages:
@@ -83,5 +83,4 @@ def build_prompt(
 
 
 def message_cost(message: PromptMessage) -> int:
-    # Count UTF-8 bytes conservatively and leave room for provider message framing.
     return len(message.content.encode("utf-8")) + MESSAGE_FRAMING_TOKENS

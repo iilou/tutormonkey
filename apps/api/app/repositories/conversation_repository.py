@@ -41,7 +41,6 @@ class ConversationRepository:
         return DocumentRepository(self.session).lock_available(user_id, document_id) is not None
 
     def find_owned_for_write(self, user_id: UUID, conversation_id: UUID) -> Conversation | None:
-        # Lock the parent first, in the same order as document deletion and its cascades.
         parent_id = select(Conversation.document_id).where(
             Conversation.id == conversation_id,
         ).scalar_subquery()
@@ -63,7 +62,6 @@ class ConversationRepository:
         self.session.delete(conversation)
 
     def recent_messages(self, conversation_id: UUID, limit: int) -> list[Message]:
-        # The caller holds the owned document lock for this conversation.
         return list(self.session.scalars(
             select(Message).where(Message.conversation_id == conversation_id)
             .order_by(Message.sequence_number.desc()).limit(limit)

@@ -13,7 +13,6 @@ from app.models.document import Document
 from app.repositories.document_repository import available_to
 
 ACTIVE_STATUSES = ("reserved", "running")
-# Shared by every transaction that changes balances, including recovery.
 USAGE_LOCK_NAMESPACE = 0x54555452
 
 

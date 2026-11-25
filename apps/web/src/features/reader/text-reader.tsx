@@ -40,7 +40,6 @@ export function TextReader({ text, initialOffset, onOffsetChange, onCapture, onC
       onContextChange(excerpt(text, visibleOffset(container, node)));
     }
     restore();
-    // Opening the chat column can rewrap the document above the viewport.
     const observer = new ResizeObserver(() => {
       if (container.clientWidth !== viewportWidth.current) restore();
     });

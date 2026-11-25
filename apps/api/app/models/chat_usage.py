@@ -24,7 +24,6 @@ class AiRequest(Base):
     __table_args__ = {"schema": "public"}
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
-    # auth.users is managed externally and has no mapped SQLAlchemy table.
     user_id: Mapped[UUID]
     message_id: Mapped[UUID | None] = mapped_column(ForeignKey("public.messages.id", ondelete="SET NULL"))
     idempotency_key: Mapped[UUID]

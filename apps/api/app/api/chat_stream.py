@@ -43,7 +43,6 @@ class ChatEventResponse(StreamingResponse):
             yield f"event: error\ndata: {json.dumps(error)}\n\n"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        # Listen even while the provider is quiet and the server has no bytes to send.
         streaming = asyncio.create_task(self.stream_response(send))
         disconnect = asyncio.create_task(self.listen_for_disconnect(receive))
         try:
@@ -95,5 +94,5 @@ async def stream_chat(
         raise HTTPException(status_code=422, detail=str(error)) from None
     except PromptTooLong as error:
         raise HTTPException(status_code=413, detail=str(error)) from None
-    stream = ChatStream(reservation, service, providers[model.provider])
+    stream = ChatStream(reservation, service, providers[model.provider_key])
     return ChatEventResponse(stream.events(), stream.close)

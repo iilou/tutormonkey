@@ -64,7 +64,6 @@ class ChatStream:
                                 checkpoint = monotonic() + CHECKPOINT_INTERVAL
                             yield "delta", {"text": text}
             except Exception:
-                # Provider exceptions can carry the submitted prompt or provider credentials.
                 logger.warning("A chat stream ended unexpectedly.")
                 terminal = ProviderFinished("failed", self.reported)
 

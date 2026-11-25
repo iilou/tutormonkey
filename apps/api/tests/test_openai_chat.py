@@ -6,14 +6,15 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
+from app.core.chat_models import DEFAULT_CHAT_MODEL, GPT_SOL_MODEL, GPT_TERRA_MODEL, ChatModel
 from app.integrations.chat_provider import ChatProvider, ProviderFinished, ProviderRequest, ProviderUsage, TextDelta
 from app.integrations.openai_chat import OpenAIChatProvider
 from app.schemas.chat_prompt import ChatPromptInput
 from app.services.chat_prompt import build_prompt
 
 
-def prompt() -> ProviderRequest:
-    return build_prompt(ChatPromptInput(question="Explain"), [], file_type="pdf", file_size=1).request
+def prompt(model: ChatModel = DEFAULT_CHAT_MODEL) -> ProviderRequest:
+    return build_prompt(ChatPromptInput(question="Explain"), [], file_type="pdf", file_size=1, model=model).request
 
 
 def sse(*events: dict) -> bytes:
@@ -21,13 +22,13 @@ def sse(*events: dict) -> bytes:
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("event_type", "reason"), [
-    ("response.completed", "completed"),
-    ("response.incomplete", "output_limit"),
-    ("response.failed", "failed"),
+@pytest.mark.parametrize(("event_type", "reason", "model", "effort"), [
+    ("response.completed", "completed", DEFAULT_CHAT_MODEL, "none"),
+    ("response.incomplete", "output_limit", GPT_SOL_MODEL, "low"),
+    ("response.failed", "failed", GPT_TERRA_MODEL, "none"),
 ])
-async def test_adapter_streams_text_and_terminal_usage(event_type: str, reason: str) -> None:
-    request = prompt()
+async def test_adapter_streams_text_and_terminal_usage(event_type: str, reason: str, model: ChatModel, effort: str) -> None:
+    request = prompt(model)
 
     def respond(outbound: httpx.Request) -> httpx.Response:
         assert outbound.url.path == "/v1/responses"
@@ -40,6 +41,9 @@ async def test_adapter_streams_text_and_terminal_usage(event_type: str, reason: 
         assert body["store"] is False
         assert body["stream"] is True
         assert body["truncation"] == "disabled"
+        assert body["reasoning"] == {"effort": effort}
+        assert body["service_tier"] == "default"
+        assert body["prompt_cache_options"] == {"mode": "explicit"}
         return httpx.Response(200, headers={"Content-Type": "text/event-stream"}, content=sse(
             {"type": "response.output_text.delta", "delta": "A partial explanation"},
             {"type": event_type, "response": {

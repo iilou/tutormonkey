@@ -19,9 +19,9 @@ from app.services.chat_request_service import (
 )
 from app.services.conversation_service import ConversationNotFound
 
-RESERVATION = Decimal("0.02304")
+RESERVATION = Decimal("0.0029696")
 USAGE = ProviderUsage(100, 50)
-REPORTED_COST = Decimal("0.0003")
+REPORTED_COST = Decimal("0.000035")
 QUESTION = ChatPromptInput.model_validate({
     "question": "Explain this sentence.",
     "current": {"kind": "text", "start": 0, "end": 5, "text": "Start"},
