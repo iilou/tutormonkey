@@ -19,5 +19,5 @@ def list_models(
     response: Response, _user_id: Annotated[UUID, Depends(require_user_id)],
 ) -> list[ChatModelResponse]:
     response.headers["Cache-Control"] = "private, no-store"
-    # Providers are introduced after the reader workspace.
+    # The provider stays unavailable until usage limits and live requests are wired.
     return []

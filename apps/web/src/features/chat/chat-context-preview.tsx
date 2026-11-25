@@ -1,8 +1,4 @@
-import type { ReaderPassage } from "@/features/reader/reader-context";
-
-function location(passage: ReaderPassage) {
-  return passage.kind === "pdf" ? `Page ${passage.page}` : `Text offsets ${passage.start}–${passage.end}`;
-}
+import { readerLocationLabel, type ReaderPassage } from "@/features/reader/reader-context";
 
 export function ChatContextPreview({ selections, current, onRemove }: {
   selections: ReaderPassage[];
@@ -15,13 +11,13 @@ export function ChatContextPreview({ selections, current, onRemove }: {
       {selections.length > 0 ? (
         <ul className="max-h-64 space-y-2 overflow-auto">
           {selections.map((passage, index) => (
-            <li key={`${location(passage)}:${passage.text}`} className="min-w-0 rounded-md border p-2">
+            <li key={`${readerLocationLabel(passage)}:${passage.text}`} className="min-w-0 rounded-md border p-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded bg-accent px-1.5 py-0.5 text-xs">{location(passage)}</span>
+                <span className="rounded bg-accent px-1.5 py-0.5 text-xs">{readerLocationLabel(passage)}</span>
                 <button
                   type="button"
                   className="rounded px-2 py-1 underline"
-                  aria-label={`Remove selection ${index + 1} from ${location(passage)}`}
+                  aria-label={`Remove selection ${index + 1} from ${readerLocationLabel(passage)}`}
                   onClick={() => onRemove(passage)}
                 >
                   Remove
@@ -34,7 +30,7 @@ export function ChatContextPreview({ selections, current, onRemove }: {
       ) : current ? (
         <div className="rounded-md border p-2">
           <p className="mb-1 font-medium">
-            {current.kind === "pdf" ? "Current page" : "Current excerpt"} · {location(current)}
+            {current.kind === "pdf" ? "Current page" : "Current excerpt"} · {readerLocationLabel(current)}
           </p>
           <p className="max-h-36 overflow-auto wrap-anywhere whitespace-pre-wrap">{current.text}</p>
         </div>

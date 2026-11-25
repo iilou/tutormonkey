@@ -43,8 +43,8 @@ def test_documents_migration_constraints_and_privileges(database: Connection) ->
         """), {"id": document_id})
 
 
-@pytest.mark.parametrize("table", ["conversations", "messages"])
-def test_conversation_tables_are_private(database: Connection, table: str) -> None:
+@pytest.mark.parametrize("table", ["conversations", "messages", "annotations"])
+def test_chat_tables_are_private(database: Connection, table: str) -> None:
     relation = f"public.{table}"
     assert database.scalar(text("""
         select relrowsecurity from pg_class where oid = cast(:relation as regclass)

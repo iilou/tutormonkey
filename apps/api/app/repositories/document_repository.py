@@ -1,14 +1,23 @@
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.document import Document
 
 
+def available_to(user_id: UUID) -> ColumnElement[bool]:
+    return and_(Document.user_id == user_id, Document.upload_status == "available")
+
+
 class DocumentRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def lock_available(self, user_id: UUID, document_id: UUID) -> Document | None:
+        return self.session.scalar(
+            select(Document).where(Document.id == document_id, available_to(user_id)).with_for_update()
+        )
 
     def list_owned(self, user_id: UUID) -> list[Document]:
         statement = (

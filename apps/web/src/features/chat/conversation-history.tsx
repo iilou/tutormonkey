@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
+
 import type { Message } from "./types";
-import { useChatQuery } from "./use-chat-query";
+import { useApiQuery } from "@/lib/api/use-api-query";
 
 const statusLabel = {
   pending: "Pending",
@@ -8,8 +10,11 @@ const statusLabel = {
   cancelled: "Interrupted",
 } as const;
 
-export function ConversationHistory({ conversationId }: { conversationId: string }) {
-  const { result, retry } = useChatQuery<Message[]>(`/api/conversations/${conversationId}/messages`);
+export function ConversationHistory({ conversationId, renderMessageAction }: {
+  conversationId: string;
+  renderMessageAction: (message: Message) => ReactNode;
+}) {
+  const { result, retry } = useApiQuery<Message[]>(`/api/conversations/${conversationId}/messages`);
 
   if (result.status === "loading") return <p role="status">Loading messages…</p>;
   if (result.status === "error") {
@@ -29,6 +34,8 @@ export function ConversationHistory({ conversationId }: { conversationId: string
             {message.status !== "completed" && ` · ${statusLabel[message.status]}`}
           </p>
           <p className="wrap-anywhere whitespace-pre-wrap">{message.content}</p>
+          {message.role === "assistant" && message.status === "completed" && message.content.trim()
+            && renderMessageAction(message)}
         </li>
       ))}
     </ol>

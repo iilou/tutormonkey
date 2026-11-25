@@ -2,8 +2,10 @@ import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
 import { test as base, type BrowserContext } from "@playwright/test";
+import type { Annotation } from "@/features/annotations/types";
 import type { ChatModel, Conversation, Message } from "@/features/chat/types";
 import type { DocumentMetadata } from "@/features/library/types";
+import type { ReaderLocation } from "@/features/reader/reader-context";
 
 export const appOrigin = "http://127.0.0.1:3100";
 const authOrigin = "http://127.0.0.1:3101";
@@ -60,6 +62,8 @@ function createBackend() {
   const library = new Map<string, DocumentMetadata>();
   const conversations = new Map<string, Conversation>();
   const messages = new Map<string, Message[]>();
+  const messageSources = new Map<string, ReaderLocation[]>();
+  const annotations = new Map<string, Annotation>();
   let models: ChatModel[] = [];
   let failConversationListing = false;
   const pendingDeletions = new Map<string, DocumentMetadata>();
@@ -191,6 +195,41 @@ function createBackend() {
     }
 
     const authorized = currentAccessToken && request.headers.authorization === `Bearer ${currentAccessToken}`;
+    const annotationCollection = url.pathname.match(/^\/documents\/([^/]+)\/annotations$/);
+    if (annotationCollection && authorized) {
+      const documentId = annotationCollection[1];
+      const saved = [...annotations.values()].filter((item) => item.document_id === documentId);
+      if (!library.has(documentId)) {
+        json(response, 404, { code: "not_found", detail: "Document not found" });
+      } else if (request.method === "POST") {
+        const { message_id } = await jsonBody(request);
+        const existing = saved.find((item) => item.message_id === message_id);
+        const message = [...conversations.values()].filter((item) => item.document_id === documentId)
+          .flatMap((item) => messages.get(item.id) ?? [])
+          .find((item) => item.id === message_id && item.role === "assistant" && item.status === "completed");
+        if (existing) {
+          json(response, 201, existing);
+        } else if (message) {
+          const annotation = {
+            id: randomUUID(), document_id: documentId, message_id, content: message.content,
+            sources: messageSources.get(message_id) ?? [], created_at: new Date().toISOString(),
+          };
+          annotations.set(annotation.id, annotation);
+          json(response, 201, annotation);
+        } else {
+          json(response, 404, { code: "not_found", detail: "Completed response not found" });
+        }
+      } else {
+        json(response, 200, saved.reverse());
+      }
+      return;
+    }
+    const annotationPath = url.pathname.match(/^\/annotations\/([^/]+)$/);
+    if (annotationPath && authorized && request.method === "DELETE") {
+      if (annotations.delete(annotationPath[1])) response.writeHead(204).end();
+      else json(response, 404, { code: "not_found", detail: "Annotation not found" });
+      return;
+    }
     if (url.pathname === "/models" && authorized) {
       json(response, 200, models);
       return;
@@ -232,6 +271,10 @@ function createBackend() {
         json(response, 200, conversation);
       } else {
         conversations.delete(id);
+        const messageIds = new Set((messages.get(id) ?? []).map((message) => message.id));
+        for (const item of annotations.values()) {
+          if (item.message_id && messageIds.has(item.message_id)) item.message_id = null;
+        }
         messages.delete(id);
         response.writeHead(204).end();
       }
@@ -365,10 +408,14 @@ function createBackend() {
     failDeletion: (id: string) => deletionFailures.add(id),
     failNextConversationListing: () => { failConversationListing = true; },
     setModels: (available: ChatModel[]) => { models = available; },
-    addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">) {
+    addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">,
+      sources: ReaderLocation[] = [],
+    ) {
       const existing = messages.get(conversationId) ?? [];
+      const id = randomUUID();
+      messageSources.set(id, sources);
       messages.set(conversationId, [
-        ...existing, { ...message, id: randomUUID(), created_at: new Date().toISOString() },
+        ...existing, { ...message, id, created_at: new Date().toISOString() },
       ]);
     },
     delayPositionSave(id: string) {

@@ -8,6 +8,9 @@ from sqlalchemy.exc import OperationalError, TimeoutError as PoolTimeout
 from starlette.exceptions import HTTPException
 
 from app.integrations.r2 import StorageUnavailable
+from app.services.annotation_service import (
+    AnnotationNotFound, AnnotationResponseNotFound, InvalidAnnotationSources,
+)
 from app.services.conversation_service import ConversationNotFound
 from app.services.document_service import DocumentNotFound, UploadConflict, UploadTooLarge
 from app.services.document_validation import InvalidDocument
@@ -50,6 +53,18 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ConversationNotFound)
     async def missing_conversation(_: Request, __: ConversationNotFound) -> JSONResponse:
         return error_response(404, "Conversation not found")
+
+    @app.exception_handler(AnnotationNotFound)
+    async def missing_annotation(_: Request, __: AnnotationNotFound) -> JSONResponse:
+        return error_response(404, "Annotation not found")
+
+    @app.exception_handler(AnnotationResponseNotFound)
+    async def missing_response(_: Request, __: AnnotationResponseNotFound) -> JSONResponse:
+        return error_response(404, "Completed response not found")
+
+    @app.exception_handler(InvalidAnnotationSources)
+    async def invalid_annotation_sources(_: Request, __: InvalidAnnotationSources) -> JSONResponse:
+        return error_response(409, "The response has invalid source locations.")
 
     @app.exception_handler(UploadTooLarge)
     async def upload_limit(_: Request, exc: UploadTooLarge) -> JSONResponse:

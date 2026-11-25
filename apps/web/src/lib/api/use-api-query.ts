@@ -9,7 +9,7 @@ type Query<T> =
   | { status: "error" }
   | { status: "ready"; data: T };
 
-export function useChatQuery<T>(path: `/api/${string}`) {
+export function useApiQuery<T>(path: `/api/${string}`) {
   const [result, setResult] = useState<Query<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 

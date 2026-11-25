@@ -1,24 +1,25 @@
 "use client";
 
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 
 import { deleteConversationAction, saveConversationAction } from "./actions";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationHistory } from "./conversation-history";
 import { ModelSelect } from "./model-select";
-import type { Conversation } from "./types";
-import { useChatQuery } from "./use-chat-query";
+import type { Conversation, Message } from "./types";
 import type { ReaderPassage } from "@/features/reader/reader-context";
+import { useApiQuery } from "@/lib/api/use-api-query";
 
 const button = "rounded-md border bg-background px-2 py-1 disabled:opacity-60";
 
-export function ChatPanel({ documentId, selections, current, onRemove }: {
+export function ChatPanel({ documentId, selections, current, onRemove, renderMessageAction }: {
   documentId: string;
   selections: ReaderPassage[];
   current: ReaderPassage | null;
   onRemove: (passage: ReaderPassage) => void;
+  renderMessageAction: (message: Message) => ReactNode;
 }) {
-  const { result, update, retry } = useChatQuery<Conversation[]>(`/api/documents/${documentId}/conversations`);
+  const { result, update, retry } = useApiQuery<Conversation[]>(`/api/documents/${documentId}/conversations`);
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [title, setTitle] = useState("");
@@ -139,7 +140,11 @@ export function ChatPanel({ documentId, selections, current, onRemove }: {
           )}
           {pending && <p role="status">Updating conversations…</p>}
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          {active && <ConversationHistory key={active.id} conversationId={active.id} />}
+          {active && (
+            <ConversationHistory
+              key={active.id} conversationId={active.id} renderMessageAction={renderMessageAction}
+            />
+          )}
         </div>
       )}
       <ModelSelect />

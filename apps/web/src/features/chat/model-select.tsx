@@ -1,10 +1,10 @@
 import { useState } from "react";
 
 import type { ChatModel } from "./types";
-import { useChatQuery } from "./use-chat-query";
+import { useApiQuery } from "@/lib/api/use-api-query";
 
 export function ModelSelect() {
-  const { result, retry } = useChatQuery<ChatModel[]>("/api/models");
+  const { result, retry } = useApiQuery<ChatModel[]>("/api/models");
   const [selected, setSelected] = useState("");
   const models = result.status === "ready" ? result.data : [];
   const unavailable = result.status === "loading" ? "Loading models…"

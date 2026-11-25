@@ -158,3 +158,57 @@ test("opening the desktop chat keeps the text reader near its current passage", 
   await page.getByRole("button", { name: "Close chat" }).click();
   await expect.poll(() => reader.evaluate((element) => Math.abs(element.scrollTop - 2_200))).toBeLessThan(30);
 });
+
+test("saved annotations survive conversation deletion and reopen their supplied PDF page", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  const id = backend.addFile("Annotate.pdf", "pdf", createPdfFixture("Opening page", "Supplied page"));
+  await page.goto(`/dashboard/documents/${id}`);
+  const open = page.getByRole("button", { name: "Open chat" });
+  await open.click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Saved answer");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  const conversation = page.getByRole("combobox", { name: "Conversation", exact: true });
+  await expect(page.getByText("No messages yet.")).toBeVisible();
+  const conversationId = await conversation.inputValue();
+  backend.addMessage(conversationId, {
+    role: "assistant", status: "completed", content: "<b>Keep this reply</b>",
+  }, [{ kind: "pdf", page: 2 }]);
+  backend.addMessage(conversationId, {
+    role: "assistant", status: "cancelled", content: "Partial reply",
+  });
+
+  await page.reload();
+  await open.click();
+  const save = page.getByRole("button", { name: "Save as annotation", exact: true });
+  await expect(save).toHaveCount(1);
+  await save.click();
+  await expect(page.getByRole("button", { name: "Saved as annotation" })).toBeDisabled();
+  const chat = page.getByRole("tab", { name: "Chat", exact: true });
+  const annotations = page.getByRole("tab", { name: "Annotations" });
+  await chat.focus();
+  await chat.press("ArrowRight");
+  await expect(annotations).toBeFocused();
+  const panel = page.getByRole("tabpanel", { name: "Annotations" });
+  await expect(panel.getByText("<b>Keep this reply</b>")).toBeVisible();
+  await expect(panel.locator("b")).toHaveCount(0);
+  await expect(page.getByRole("spinbutton", { name: "Page" })).toHaveValue("1");
+
+  await chat.click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete conversation" }).click();
+  await expect(page.getByText("No conversations yet.")).toBeVisible();
+  await page.reload();
+  await open.click();
+  await annotations.click();
+  await expect(panel.getByText("<b>Keep this reply</b>")).toBeVisible();
+  await panel.getByRole("button", { name: "Page 2" }).click();
+  const pdf = page.getByRole("region", { name: "PDF page" });
+  await expect(pdf.getByText("Supplied page")).toBeVisible();
+  await expect(pdf).toBeFocused();
+  page.once("dialog", (dialog) => dialog.accept());
+  await panel.getByRole("button", { name: "Delete annotation" }).click();
+  await expect(panel.getByText("No saved annotations.")).toBeVisible();
+});

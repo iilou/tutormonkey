@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { DocumentMetadata } from "@/features/library/types";
 import { downloadDocument } from "@/features/reader/download";
-import type { ReaderPassage } from "@/features/reader/reader-context";
+import type { ReaderLocation, ReaderPassage } from "@/features/reader/reader-context";
 import { TextReader } from "@/features/reader/text-reader";
 import { useReadingPosition } from "@/features/reader/use-reading-position";
 import { ApiError } from "@/lib/api/http";
@@ -22,10 +22,11 @@ type ReaderState =
   | { kind: "text"; text: string }
   | { kind: "error"; message: string };
 
-export function DocumentReader({ document, onCapture, onContextChange }: {
+export function DocumentReader({ document, onCapture, onContextChange, sourceJump }: {
   document: DocumentMetadata;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  sourceJump: ReaderLocation | null;
 }) {
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -93,6 +94,7 @@ export function DocumentReader({ document, onCapture, onContextChange }: {
           onRetry={retry}
           onCapture={onCapture}
           onContextChange={onContextChange}
+          sourceJump={sourceJump?.kind === "pdf" ? sourceJump : null}
         />
       ) : (
         <TextReader
@@ -101,6 +103,7 @@ export function DocumentReader({ document, onCapture, onContextChange }: {
           onOffsetChange={(offset) => queue({ offset })}
           onCapture={onCapture}
           onContextChange={onContextChange}
+          sourceJump={sourceJump?.kind === "text" ? sourceJump : null}
         />
       )}
     </>

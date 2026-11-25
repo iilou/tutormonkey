@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
+from app.api.annotations import router as annotations_router
 from app.api.auth import router as auth_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
@@ -56,5 +57,6 @@ def create_app() -> FastAPI:
     api.include_router(auth_router)
     api.include_router(documents_router)
     api.include_router(conversations_router)
+    api.include_router(annotations_router)
     api.include_router(models_router)
     return api

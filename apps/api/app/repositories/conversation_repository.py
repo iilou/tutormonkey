@@ -1,14 +1,11 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.conversation import Conversation, Message
 from app.models.document import Document
-
-
-def _available_to(user_id: UUID) -> ColumnElement[bool]:
-    return and_(Document.user_id == user_id, Document.upload_status == "available")
+from app.repositories.document_repository import DocumentRepository, available_to
 
 
 class ConversationRepository:
@@ -20,7 +17,7 @@ class ConversationRepository:
             select(Conversation)
             .select_from(Document)
             .outerjoin(Conversation, Conversation.document_id == Document.id)
-            .where(Document.id == document_id, _available_to(user_id))
+            .where(Document.id == document_id, available_to(user_id))
             .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         )
         rows = self.session.scalars(statement).all()
@@ -32,19 +29,14 @@ class ConversationRepository:
             .select_from(Conversation)
             .join(Document, Document.id == Conversation.document_id)
             .outerjoin(Message, Message.conversation_id == Conversation.id)
-            .where(Conversation.id == conversation_id, _available_to(user_id))
+            .where(Conversation.id == conversation_id, available_to(user_id))
             .order_by(Message.sequence_number)
         )
         rows = self.session.scalars(statement).all()
         return [row for row in rows if row is not None] if rows else None
 
     def lock_owned_document(self, user_id: UUID, document_id: UUID) -> bool:
-        statement = (
-            select(Document.id)
-            .where(Document.id == document_id, _available_to(user_id))
-            .with_for_update()
-        )
-        return self.session.scalar(statement) is not None
+        return DocumentRepository(self.session).lock_available(user_id, document_id) is not None
 
     def find_owned_for_write(self, user_id: UUID, conversation_id: UUID) -> Conversation | None:
         # Lock the parent first, in the same order as document deletion and its cascades.
@@ -53,7 +45,7 @@ class ConversationRepository:
         ).scalar_subquery()
         document_id = self.session.scalar(
             select(Document.id)
-            .where(Document.id == parent_id, _available_to(user_id))
+            .where(Document.id == parent_id, available_to(user_id))
             .with_for_update()
         )
         if document_id is None:

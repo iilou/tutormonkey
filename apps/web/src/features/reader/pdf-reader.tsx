@@ -8,7 +8,7 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import { PdfSearch } from "@/features/reader/pdf-search";
 import { highlightPdfPage, readPdfPageText } from "@/features/reader/pdf-matches";
-import { type ReaderPassage, READER_EXCERPT_LENGTH } from "@/features/reader/reader-context";
+import { type ReaderLocation, type ReaderPassage, READER_EXCERPT_LENGTH } from "@/features/reader/reader-context";
 import { SelectionControl } from "@/features/reader/selection-control";
 
 const assets = `/pdfjs/${pdfjs.version}/`;
@@ -25,16 +25,18 @@ const options = {
 
 const button = "rounded-md border bg-secondary px-2 py-1 text-sm disabled:opacity-60";
 
-export function PdfReader({ bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange }: {
+export function PdfReader({ bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange, sourceJump }: {
   bytes: Uint8Array<ArrayBuffer>;
   initialPage: number;
   onPageChange: (page: number) => void;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  sourceJump: Extract<ReaderLocation, { kind: "pdf" }> | null;
 }) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
   const startingPage = useRef(initialPage);
+  const handledJump = useRef<typeof sourceJump>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -84,7 +86,7 @@ export function PdfReader({ bytes, initialPage, onPageChange, onRetry, onCapture
     return () => { current = false; };
   }, [pdf, page, failed, onContextChange]);
 
-  function goToPage(number: number) {
+  const goToPage = useCallback((number: number) => {
     setPage(number);
     setPageInput(String(number));
     viewport.current?.scrollTo(0, 0);
@@ -92,7 +94,17 @@ export function PdfReader({ bytes, initialPage, onPageChange, onRetry, onCapture
       onContextChange(null);
       onPageChange(number);
     }
-  }
+  }, [onContextChange, onPageChange, page]);
+
+  useEffect(() => {
+    if (!pdf || !sourceJump || handledJump.current === sourceJump) return;
+    handledJump.current = sourceJump;
+    if (sourceJump.page <= pdf.numPages) {
+      goToPage(sourceJump.page);
+      viewport.current?.focus({ preventScroll: true });
+      viewport.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [goToPage, pdf, sourceJump]);
 
   function submitPage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -92,6 +92,14 @@ The reader saves the PDF page or the text offset at the top of the visible area 
 
 The web build and dev commands stage the pinned PDF.js worker, fonts, and other assets under `apps/web/public/pdfjs`. They are served by the application.
 
+## Contextual chat and saved annotations
+
+Milestone 2's first provider adapter uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. The model remains unavailable in the reader until request accounting and the streaming endpoint are in place. Provider tests use a local mocked transport and exercise the real SDK.
+
+The `contextual-v1` prompt keeps at most six recent complete turns that fit alongside the question and supplied passages. The question and fallback excerpt are each capped at 2,000 UTF-16 units. Up to 24 selected passages can contribute a combined 6,000 UTF-16 units. The model policy uses a 24,576-token input budget estimated conservatively from UTF-8 bytes plus framing, a 1,024-token output cap, and a 45-second provider deadline. The adapter disables automatic retries and response storage. Leave SDK debug logging off when using private documents.
+
+Use **Save as annotation** on a completed reply and open the **Annotations** tab to view it. Its response text and supplied page or text-offset links survive conversation deletion. Selecting a source opens that location in the reader. Deleting the document removes its annotations.
+
 ## Clean up abandoned uploads
 
 To delete an owned document, choose **Delete** in the Library and confirm. The API hides the document and stops issuing download URLs before deleting the R2 object. It removes the database row after storage cleanup succeeds. If storage is unavailable, use **Retry deletion** in the Library. Previously issued download URLs can remain valid until the object is removed or the 60-second URL expires.
