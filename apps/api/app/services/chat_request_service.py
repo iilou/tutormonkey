@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.chat_models import FIRST_CHAT_MODEL
+from app.core.chat_models import FIRST_CHAT_MODEL, ChatModel
 from app.core.config import Settings
 from app.integrations.chat_provider import ProviderUsage
 from app.models.chat_usage import AiRequest
@@ -60,6 +60,7 @@ class ChatRequestService:
 
     def reserve_chat(
         self, user_id: UUID, conversation_id: UUID, key: UUID, data: ChatPromptInput,
+        *, model: ChatModel = FIRST_CHAT_MODEL,
     ) -> ChatReservation:
         with self.sessions.begin() as session:
             conversations = ConversationRepository(session)
@@ -69,8 +70,8 @@ class ChatRequestService:
             usage = ChatUsageRepository(session)
             retry = usage.find_retry(user_id, key)
             if retry is not None:
-                return self._replay(retry, conversation_id)
-            if not self.settings.chat_budget_configured:
+                return self._replay(retry, conversation_id, model)
+            if not (self.settings.ollama_enabled if model.local else self.settings.chat_budget_configured):
                 raise ChatBudgetUnavailable()
 
             document = DocumentRepository(session).find_owned(user_id, conversation.document_id)
@@ -82,7 +83,6 @@ class ChatRequestService:
                 for question, answer in pairwise(recent)
                 if question.role == "user" and answer.role == "assistant" and answer.status == "completed"
             ]
-            model = FIRST_CHAT_MODEL
             prompt = build_prompt(data, history, file_type=document.file_type, file_size=document.file_size, model=model)
             cost = price_usage(
                 ProviderUsage(model.max_input_tokens, model.max_output_tokens),
@@ -97,7 +97,7 @@ class ChatRequestService:
                 retry = usage.find_retry(user_id, key)
                 if retry is None:
                     raise RuntimeError("The duplicate request could not be read.")
-                return self._replay(retry, conversation_id)
+                return self._replay(retry, conversation_id, model)
 
             self._reserve_balance(usage, request, now)
             answer = Message(
@@ -111,9 +111,9 @@ class ChatRequestService:
             return ChatReservation(ChatRequestResponse.model_validate(request), prompt)
 
     @staticmethod
-    def _replay(retry: tuple[AiRequest, UUID | None], conversation_id: UUID) -> ChatReservation:
+    def _replay(retry: tuple[AiRequest, UUID | None], conversation_id: UUID, model: ChatModel) -> ChatReservation:
         request, original_conversation = retry
-        if original_conversation != conversation_id:
+        if original_conversation != conversation_id or request.model != model.id or request.provider != model.provider:
             raise IdempotencyConflict()
         return ChatReservation(ChatRequestResponse.model_validate(request), None)
 
@@ -121,9 +121,9 @@ class ChatRequestService:
         usage.lock_balances()
         daily = usage.get_daily_usage(request.user_id, request.usage_date)
         committed = daily.reserved_cost + daily.spent_cost if daily is not None else Decimal(0)
-        if committed + request.reserved_cost > self.settings.chat_daily_user_limit_usd:
+        if request.reserved_cost and committed + request.reserved_cost > self.settings.chat_daily_user_limit_usd:
             raise ChatBudgetExceeded("user")
-        if usage.global_committed_cost() + request.reserved_cost > self.settings.chat_global_limit_usd:
+        if request.reserved_cost and usage.global_committed_cost() + request.reserved_cost > self.settings.chat_global_limit_usd:
             raise ChatBudgetExceeded("global")
         if daily is None:
             daily = usage.add_daily_usage(request.user_id, request.usage_date, now)
@@ -162,6 +162,7 @@ class ChatRequestService:
     def finish(
         self, request_id: UUID, status: TerminalStatus, *,
         content: str | None = None, reported: ProviderUsage | None = None,
+        actual_model: str | None = None,
     ) -> ChatRequestResponse:
         if reported is not None:
             validate_provider_usage(reported)
@@ -174,6 +175,12 @@ class ChatRequestService:
                 self._finish(usage, request, message, status, now, content=content, reported=reported)
             elif request.cost_basis == "reserved_estimate" and reported is not None:
                 self._reconcile(usage, request, reported, now)
+            if (
+                request.actual_model is None and request.cost_basis != "not_dispatched"
+                and isinstance(actual_model, str) and 1 <= len(actual_model) <= 128 and actual_model.isascii()
+                and all(character.isalnum() or character in "-_.:/" for character in actual_model)
+            ):
+                request.actual_model = actual_model
             return ChatRequestResponse.model_validate(request)
 
     def recover_stale(self) -> int:

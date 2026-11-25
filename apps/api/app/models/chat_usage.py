@@ -31,6 +31,7 @@ class AiRequest(Base):
     usage_date: Mapped[date] = mapped_column(Date)
     provider: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(Text)
+    actual_model: Mapped[str | None] = mapped_column(Text)
     prompt_version: Mapped[str] = mapped_column(Text)
     input_usd_per_million: Mapped[Decimal] = mapped_column(Numeric(12, 6))
     output_usd_per_million: Mapped[Decimal] = mapped_column(Numeric(12, 6))

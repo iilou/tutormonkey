@@ -19,6 +19,8 @@ FAILURES: dict[str, tuple[TerminalStatus, str, str]] = {
     "timed_out": ("failed", "provider_timeout", "The model took too long to respond."),
     "output_limit": ("failed", "output_limit", "The reply reached the output limit."),
     "failed": ("failed", "provider_failed", "The model couldn’t finish this reply."),
+    "rate_limited": ("failed", "provider_rate_limited", "The model provider is busy. Try again later."),
+    "unavailable": ("failed", "provider_unavailable", "The model provider is unavailable. Try another model or try again later."),
 }
 
 
@@ -29,6 +31,7 @@ class ChatStream:
         self.provider = provider
         self.text: list[str] = []
         self.reported: ProviderUsage | None = None
+        self.actual_model: str | None = None
         self.settled = False
 
     async def events(self) -> AsyncGenerator[StreamEvent, None]:
@@ -48,6 +51,7 @@ class ChatStream:
                         if isinstance(event, ProviderFinished):
                             terminal = event
                             self.reported = event.usage
+                            self.actual_model = event.model_id
                             break
                         if isinstance(event, TextDelta):
                             text = event.text.replace("\x00", "\ufffd")
@@ -70,6 +74,7 @@ class ChatStream:
         )
         result = await run_in_threadpool(
             self.service.finish, request.id, status, content="".join(self.text), reported=self.reported,
+            actual_model=self.actual_model,
         )
         self.settled = True
         if code:
@@ -80,5 +85,5 @@ class ChatStream:
         if self.reservation.prompt is not None and not self.settled:
             await run_in_threadpool(
                 self.service.finish, self.reservation.request.id, "interrupted",
-                content="".join(self.text), reported=self.reported,
+                content="".join(self.text), reported=self.reported, actual_model=self.actual_model,
             )

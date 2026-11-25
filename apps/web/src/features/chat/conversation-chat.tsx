@@ -64,8 +64,9 @@ export function ConversationChat({ conversationId, model, selections, current, r
             className="w-full rounded-md border border-input bg-background p-2"
           />
           <p id="chat-provider-disclosure" className="text-xs text-muted-foreground">
-            Sending shares your question, the previewed document context, and relevant conversation history with{" "}
-            {model.provider ?? "the selected provider"}.
+            {model.local
+              ? "Ollama processes your question, the previewed document context, and relevant conversation history on the API server."
+              : `Sending shares your question, the previewed document context, and relevant conversation history with ${model.provider ?? "the selected provider"}.`}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={!canSend} className="rounded-md border bg-primary px-3 py-1 text-primary-foreground disabled:opacity-60">

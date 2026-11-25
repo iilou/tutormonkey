@@ -1,9 +1,7 @@
 import asyncio
-import logging
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
-from openai import AsyncOpenAI
 from sqlalchemy.orm import sessionmaker
 
 from app.api.annotations import router as annotations_router
@@ -18,7 +16,7 @@ from app.api.models import router as models_router
 from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.security import SupabaseTokenVerifier
-from app.integrations.openai_chat import OpenAIChatProvider
+from app.integrations.chat_clients import configured_chat_providers
 from app.integrations.r2 import R2Storage
 from app.services.chat_recovery import recover_chat_requests
 from app.services.chat_request_service import ChatRequestService
@@ -35,30 +33,22 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         stop = asyncio.Event()
-        client = None
-        if sessions is not None and settings.chat_budget_configured and settings.openai_api_key is not None:
-            # The SDK's debug logs can include full request payloads.
-            logging.getLogger("openai").setLevel(logging.WARNING)
-            client = AsyncOpenAI(
-                api_key=settings.openai_api_key.get_secret_value(), base_url="https://api.openai.com/v1",
-            )
-            app.state.chat_provider = OpenAIChatProvider(client)
-        recovery = (
-            asyncio.create_task(recover_chat_requests(ChatRequestService(sessions, settings), stop))
-            if sessions is not None else None
-        )
         try:
-            yield
+            async with AsyncExitStack() as stack:
+                recovery = None
+                if sessions is not None:
+                    app.state.chat_providers = await stack.enter_async_context(configured_chat_providers(settings))
+                    recovery = asyncio.create_task(recover_chat_requests(ChatRequestService(sessions, settings), stop))
+                try:
+                    yield
+                finally:
+                    if recovery is not None:
+                        stop.set()
+                        await recovery
+                    app.state.chat_providers = {}
         finally:
-            try:
-                if recovery is not None:
-                    stop.set()
-                    await recovery
-            finally:
-                if client is not None:
-                    await client.close()
-                if engine is not None:
-                    engine.dispose()
+            if engine is not None:
+                engine.dispose()
 
     api = FastAPI(
         title="TutorMonkey API",
@@ -70,7 +60,7 @@ def create_app() -> FastAPI:
     )
     api.state.database_sessions = sessions
     api.state.settings = settings
-    api.state.chat_provider = None
+    api.state.chat_providers = {}
     api.state.object_storage = (
         R2Storage(
             settings.r2_account_id,

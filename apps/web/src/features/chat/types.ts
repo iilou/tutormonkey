@@ -15,4 +15,4 @@ export type Message = {
   model?: string | null;
 };
 
-export type ChatModel = { id: string; label: string; provider?: string };
+export type ChatModel = { id: string; label: string; provider?: string; local?: boolean };

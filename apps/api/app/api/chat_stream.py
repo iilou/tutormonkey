@@ -13,7 +13,8 @@ from starlette.types import Receive, Scope, Send
 
 from app.api.dependencies import require_user_id
 from app.api.errors import ErrorResponse
-from app.core.chat_models import FIRST_CHAT_MODEL
+from app.core.chat_models import CHAT_MODELS
+from app.integrations.chat_clients import model_available
 from app.schemas.chat_request import ChatStreamInput
 from app.services.chat_prompt import InvalidContextLocation, PromptTooLong
 from app.services.chat_request_service import ChatRequestService
@@ -78,20 +79,21 @@ async def stream_chat(
     user_id: Annotated[UUID, Depends(require_user_id)],
     key: Annotated[UUID, Header(alias="Idempotency-Key")],
 ) -> ChatEventResponse:
-    if data.model != FIRST_CHAT_MODEL.id:
+    model = CHAT_MODELS.get(data.model)
+    if model is None:
         raise HTTPException(status_code=422, detail="Choose an available model.")
     sessions = request.app.state.database_sessions
     settings = request.app.state.settings
-    provider = request.app.state.chat_provider
-    if sessions is None or provider is None or not settings.chat_budget_configured:
-        raise HTTPException(status_code=503, detail="AI chat is unavailable.")
+    providers = request.app.state.chat_providers
+    if sessions is None or not model_available(model, settings, providers):
+        raise HTTPException(status_code=503, detail="This model is unavailable.")
 
     service = ChatRequestService(sessions, settings)
     try:
-        reservation = await run_in_threadpool(service.reserve_chat, user_id, conversation_id, key, data)
+        reservation = await run_in_threadpool(service.reserve_chat, user_id, conversation_id, key, data, model=model)
     except InvalidContextLocation as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     except PromptTooLong as error:
         raise HTTPException(status_code=413, detail=str(error)) from None
-    stream = ChatStream(reservation, service, provider)
+    stream = ChatStream(reservation, service, providers[model.provider])
     return ChatEventResponse(stream.events(), stream.close)

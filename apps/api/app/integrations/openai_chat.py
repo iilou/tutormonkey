@@ -2,14 +2,17 @@ import asyncio
 from collections.abc import AsyncGenerator
 
 from httpx import TimeoutException, TransportError
-from openai import APIError, APITimeoutError, AsyncOpenAI
+from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError, AsyncOpenAI
 from openai.types.responses import ResponseInputParam
 
-from app.integrations.chat_provider import ProviderEvent, ProviderFinished, ProviderRequest, ProviderUsage, TextDelta
+from app.integrations.chat_provider import (
+    PROVIDER_TIMEOUT_SECONDS, ProviderEvent, ProviderFinished, ProviderRequest, TextDelta,
+    http_failure, reported_usage,
+)
 
 
 class OpenAIChatProvider:
-    def __init__(self, client: AsyncOpenAI, *, timeout_seconds: float = 45) -> None:
+    def __init__(self, client: AsyncOpenAI, *, timeout_seconds: float = PROVIDER_TIMEOUT_SECONDS) -> None:
         self.client = client.with_options(max_retries=0, timeout=timeout_seconds)
         self.timeout_seconds = timeout_seconds
 
@@ -36,22 +39,27 @@ class OpenAIChatProvider:
                         yield TextDelta(event.delta)
                     elif event.type in ("response.completed", "response.incomplete", "response.failed"):
                         usage = event.response.usage
-                        reported = ProviderUsage(usage.input_tokens, usage.output_tokens) if usage else None
+                        reported = reported_usage(usage.input_tokens, usage.output_tokens) if usage else None
+                        model = getattr(event.response, "model", None)
                         if event.type == "response.completed":
-                            finished = ProviderFinished("completed", reported)
+                            finished = ProviderFinished("completed", reported, model)
                         elif (
                             event.type == "response.incomplete" and event.response.incomplete_details
                             and event.response.incomplete_details.reason == "max_output_tokens"
                         ):
-                            finished = ProviderFinished("output_limit", reported)
+                            finished = ProviderFinished("output_limit", reported, model)
                         else:
-                            finished = ProviderFinished("failed", reported)
+                            finished = ProviderFinished("failed", reported, model)
                         break
                     elif event.type == "error":
                         finished = ProviderFinished("failed")
                         break
         except (TimeoutError, APITimeoutError, TimeoutException):
             finished = ProviderFinished("timed_out")
+        except APIStatusError as error:
+            finished = ProviderFinished(http_failure(error.status_code))
+        except APIConnectionError:
+            finished = ProviderFinished("unavailable")
         except TransportError:
             finished = ProviderFinished("interrupted")
         except (APIError, ValueError):

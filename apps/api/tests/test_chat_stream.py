@@ -6,9 +6,9 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select, text
 
-from app.core.chat_models import FIRST_CHAT_MODEL
+from app.core.chat_models import ANTHROPIC_CHAT_MODEL, DEEPSEEK_CHAT_MODEL, FIRST_CHAT_MODEL, OLLAMA_CHAT_MODEL
 from app.integrations.chat_provider import ProviderFinished, ProviderUsage, TextDelta
-from app.models.chat_usage import AiRequest
+from app.models.chat_usage import AiRequest, DailyUsage
 from app.models.conversation import Conversation, Message
 from app.models.document import Document
 
@@ -68,9 +68,12 @@ def events(body: str) -> list[tuple[str, dict]]:
 @pytest.mark.anyio
 async def test_stream_persists_reply_usage_and_model_and_replays_without_dispatch(stream_workspace, api, client) -> None:
     path, headers, stranger, body = stream_workspace
-    provider = api.state.chat_provider = FixtureProvider(ProviderFinished("completed", ProviderUsage(100, 20)))
+    provider = FixtureProvider(ProviderFinished("completed", ProviderUsage(100, 20)))
+    api.state.chat_providers = {"openai": provider}
     models = await client.get("/models", headers=headers)
-    assert models.json() == [{"id": FIRST_CHAT_MODEL.id, "label": FIRST_CHAT_MODEL.label, "provider": "OpenAI"}]
+    assert models.json() == [{
+        "id": FIRST_CHAT_MODEL.id, "label": FIRST_CHAT_MODEL.label, "provider": "OpenAI", "local": False,
+    }]
     unavailable = await client.post(f"{path}/stream", headers=headers, json={**body, "model": "other"})
     assert unavailable.status_code == 422
     denied = await client.post(f"{path}/stream", headers={**headers, **stranger}, json=body)
@@ -100,7 +103,7 @@ async def test_stream_persists_reply_usage_and_model_and_replays_without_dispatc
 @pytest.mark.anyio
 async def test_provider_failure_preserves_partial_reply_and_returns_safe_error(stream_workspace, api, client) -> None:
     path, headers, _, body = stream_workspace
-    api.state.chat_provider = FixtureProvider(ProviderFinished("timed_out"))
+    api.state.chat_providers = {"openai": FixtureProvider(ProviderFinished("timed_out"))}
     response = await client.post(f"{path}/stream", headers=headers, json=body)
     _, _, error, done = events(response.text)
     assert error[0] == "error"
@@ -112,7 +115,8 @@ async def test_provider_failure_preserves_partial_reply_and_returns_safe_error(s
 @pytest.mark.anyio
 async def test_disconnect_closes_quiet_provider_and_settles_partial_reply(stream_workspace, api, document_api) -> None:
     path, headers, _, body = stream_workspace
-    provider = api.state.chat_provider = FixtureProvider(None)
+    provider = FixtureProvider(None)
+    api.state.chat_providers = {"openai": provider}
     disconnect = asyncio.Event()
     submitted = False
 
@@ -143,3 +147,69 @@ async def test_disconnect_closes_quiet_provider_and_settles_partial_reply(stream
         assert request.cost_basis == "reserved_estimate"
         assert session.get(Message, request.message_id).content == "A partial reply 👋"
         assert session.scalar(select(func.count()).select_from(Message)) == 2
+
+
+@pytest.mark.anyio
+async def test_selected_provider_uses_its_own_cost_and_records_reported_model(
+    stream_workspace, document_api, api, client,
+) -> None:
+    path, headers, _, body = stream_workspace
+    deepseek = FixtureProvider(ProviderFinished("completed", ProviderUsage(100, 20), "deepseek-flash-release"))
+    claude = FixtureProvider(ProviderFinished("rate_limited"))
+    api.state.chat_providers = {"deepseek": deepseek, "anthropic": claude}
+    assert [model["id"] for model in (await client.get("/models", headers=headers)).json()] == [
+        DEEPSEEK_CHAT_MODEL.id, ANTHROPIC_CHAT_MODEL.id,
+    ]
+    unavailable = await client.post(f"{path}/stream", headers=headers, json=body)
+    assert unavailable.status_code == 503
+    response = await client.post(f"{path}/stream", headers=headers, json={**body, "model": DEEPSEEK_CHAT_MODEL.id})
+    assert events(response.text)[-1][1]["status"] == "completed"
+    assert deepseek.calls[0].model_id == DEEPSEEK_CHAT_MODEL.id
+    assert deepseek.calls[0].max_output_tokens == DEEPSEEK_CHAT_MODEL.max_output_tokens
+    assert not claude.calls
+    history = (await client.get(path, headers=headers)).json()
+    assert history[-1]["model"] == "deepseek-flash-release"
+    with document_api() as session:
+        request = session.scalar(select(AiRequest))
+        assert request.provider == "deepseek"
+        assert request.model == DEEPSEEK_CHAT_MODEL.id
+        assert request.reserved_cost == Decimal("0.0086016")
+        assert request.charged_cost == Decimal("0.000054")
+    conflict = await client.post(f"{path}/stream", headers=headers, json={**body, "model": ANTHROPIC_CHAT_MODEL.id})
+    assert conflict.status_code == 409
+    assert not claude.calls
+    limited = await client.post(
+        f"{path}/stream", headers={**headers, "Idempotency-Key": str(uuid4())},
+        json={**body, "model": ANTHROPIC_CHAT_MODEL.id},
+    )
+    assert events(limited.text)[-2][1]["code"] == "provider_rate_limited"
+    assert events(limited.text)[-1][1]["status"] == "failed"
+
+
+@pytest.mark.anyio
+async def test_ollama_is_development_only_and_persists_zero_cost_usage(
+    stream_workspace, document_api, api, client,
+) -> None:
+    path, headers, _, body = stream_workspace
+    model = OLLAMA_CHAT_MODEL
+    provider = FixtureProvider(ProviderFinished("completed", ProviderUsage(22, 11), model.id))
+    api.state.chat_providers = {"ollama": provider}
+    api.state.settings = api.state.settings.model_copy(update={
+        "chat_enable_ollama": True, "app_environment": "production",
+        "chat_daily_user_limit_usd": Decimal(0), "chat_global_limit_usd": Decimal(0),
+    })
+    local_body = {**body, "model": model.id}
+    assert (await client.get("/models", headers=headers)).json() == []
+    assert (await client.post(f"{path}/stream", headers=headers, json=local_body)).status_code == 503
+    assert not provider.calls
+    api.state.settings = api.state.settings.model_copy(update={"app_environment": "development"})
+    assert (await client.get("/models", headers=headers)).json() == [{
+        "id": model.id, "label": model.label, "provider": "Ollama", "local": True,
+    }]
+    response = await client.post(f"{path}/stream", headers=headers, json=local_body)
+    assert events(response.text)[-1][1]["status"] == "completed"
+    with document_api() as session:
+        request = session.scalar(select(AiRequest))
+        balance = session.scalar(select(DailyUsage))
+        assert (request.input_tokens, request.output_tokens) == (22, 11)
+        assert request.reserved_cost == request.charged_cost == balance.spent_cost == balance.reserved_cost == 0

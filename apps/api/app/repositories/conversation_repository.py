@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.chat_usage import AiRequest
@@ -26,7 +26,7 @@ class ConversationRepository:
 
     def list_owned_messages(self, user_id: UUID, conversation_id: UUID) -> list[tuple[Message, str | None]] | None:
         statement = (
-            select(Message, AiRequest.model)
+            select(Message, func.coalesce(AiRequest.actual_model, AiRequest.model))
             .select_from(Conversation)
             .join(Document, Document.id == Conversation.document_id)
             .outerjoin(Message, Message.conversation_id == Conversation.id)

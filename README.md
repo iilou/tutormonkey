@@ -94,9 +94,19 @@ The web build and dev commands stage the pinned PDF.js worker, fonts, and other 
 
 ## Contextual chat and saved annotations
 
-Milestone 2 uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. To enable it, apply the database migrations, set `OPENAI_API_KEY` in the API's local environment, configure positive usage limits, and restart the API. The reader lists the model only when chat is configured. Provider tests use a local mocked transport and exercise the real SDK.
+Apply the database migrations and set positive usage limits to enable hosted chat. Set the key for each provider you want to use in the API's environment, then restart the API.
 
-The `contextual-v1` prompt keeps at most six recent complete turns that fit alongside the question and supplied passages. The question and fallback excerpt are each capped at 2,000 UTF-16 units. Up to 24 selected passages can contribute a combined 6,000 UTF-16 units. The model policy uses a 24,576-token input budget estimated conservatively from UTF-8 bytes plus framing, a 1,024-token output cap, and a 45-second provider deadline. The adapter disables automatic retries and response storage. Leave SDK debug logging off when using private documents.
+| Provider | Allowlisted model | API environment key |
+| --- | --- | --- |
+| OpenAI | `gpt-5.4-mini-2026-03-17` | `OPENAI_API_KEY` |
+| DeepSeek | `deepseek-flash` | `DEEPSEEK_API_KEY` |
+| Anthropic | `claude-haiku-5-5` | `ANTHROPIC_API_KEY` |
+
+OpenAI is the default when enabled, followed by DeepSeek, Anthropic, and Ollama. The model picker explains where the question, previewed context, and relevant history go before sending.
+
+For local development, run Ollama on the API machine at `127.0.0.1:11434` with `OLLAMA_NO_CLOUD=1`, pull `qwen3:4b-q4_K_M`, and set `TUTORMONKEY_ENV=development` and `CHAT_ENABLE_OLLAMA=true` before restarting the API. The API checks for the installed tag on startup. Ollama records token usage at zero provider cost and is available with hosted budgets unset. [Ollama local-only mode](https://docs.ollama.com/faq)
+
+The `contextual-v1` prompt keeps at most six recent complete turns that fit alongside the question and supplied passages. The question and fallback excerpt are each capped at 2,000 UTF-16 units. Up to 24 selected passages can contribute a combined 6,000 UTF-16 units. Hosted models have a 24,576-token input budget and Ollama has an 8,192-token input budget, both estimated conservatively from UTF-8 bytes plus framing. All use a 1,024-token output cap and a 45-second provider deadline. The adapters disable automatic retries. OpenAI receives `store: false`. Provider tests exercise the SDKs with mocked transports.
 
 Use **Save as annotation** on a completed reply and open the **Annotations** tab to view it. Its response text and supplied page or text-offset links survive conversation deletion. Selecting a source opens that location in the reader. Deleting the document removes its annotations.
 
@@ -104,9 +114,10 @@ Open a conversation, review the context preview, and send a question. **Stop** c
 
 ### Chat usage and recovery
 
-- `CHAT_DAILY_USER_LIMIT_USD` is the per-account ceiling and resets at midnight UTC. `CHAT_GLOBAL_LIMIT_USD` caps cumulative spend and outstanding reservations across accounts. Both default to zero and must be set to positive values to permit reservations. Choose the actual ceilings before enabling live inference.
+- `CHAT_DAILY_USER_LIMIT_USD` is the per-account ceiling and resets at midnight UTC. `CHAT_GLOBAL_LIMIT_USD` caps cumulative spend and outstanding reservations across accounts. Both default to zero and must be positive for hosted inference.
 - Admission reserves the model's maximum permitted input and output cost in the same transaction that saves the request and its messages. A PostgreSQL transaction lock serializes budget mutations across API processes. The global check sums the daily balances, which keeps one source of truth and adds work as the usage history grows.
-- A UUID idempotency key is scoped to the signed-in account. Reusing it for the same conversation returns the original request without authorizing another dispatch. Use a fresh key for a new submission. `GET /ai/requests/{id}` returns the request status while its document and conversation are accessible.
+- The ledger uses model-specific standard rates and accounts for DeepSeek at peak, uncached rates as a conservative estimate. It retains the requested model and any model ID reported by the provider. [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing/) · [Claude Haiku 5.5 pricing](https://platform.claude.com/docs/en/models/haiku-5-5/overview)
+- A UUID idempotency key is scoped to the signed-in account. Reusing it for the same conversation and model returns the original request without authorizing another dispatch. Use a fresh key for a new submission. `GET /ai/requests/{id}` returns the request status while its document and conversation are accessible.
 - Reservations and dispatch claims expire after two minutes. The API checks up to 50 expired requests on startup and every 30 seconds. An undispatched request releases its full reservation. A dispatched request with unknown usage is charged its full reservation until reported usage arrives. Reconciliation adjusts the original UTC date's balance once, including requests that crossed midnight.
 - Apply the chat usage migration to the local development database before exercising the status endpoint. Usage tests also create and drop an isolated database on the disposable PostgreSQL cluster to verify concurrent requests with independent connections.
 

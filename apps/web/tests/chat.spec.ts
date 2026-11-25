@@ -215,7 +215,10 @@ test("saved annotations survive conversation deletion and reopen their supplied 
 
 test("chat streams a frozen PDF context and reloads the completed reply", async ({ page, context, backend }) => {
   await backend.authenticate(context);
-  backend.setModels([{ id: "fixture", label: "Fixture model", provider: "Fixture provider" }]);
+  backend.setModels([
+    { id: "fixture-local", label: "Local model", provider: "Ollama", local: true },
+    { id: "fixture", label: "Fixture model", provider: "Fixture provider" },
+  ]);
   const finish = backend.holdNextReply();
   const id = backend.addFile("Stream.pdf", "pdf", createPdfFixture("Initial page", "Next page text"));
   await page.goto(`/dashboard/documents/${id}`);
@@ -224,6 +227,8 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
   await page.getByRole("textbox", { name: "Conversation title" }).fill("Streaming");
   await page.getByRole("button", { name: "Create conversation" }).click();
   await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Initial page");
+  await expect(page.getByText(/Ollama processes.*API server/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Model", exact: true }).selectOption("fixture");
   await expect(page.getByText(/Sending shares.*Fixture provider/)).toBeVisible();
   try {
     await page.getByRole("textbox", { name: "Question" }).fill("Explain this page.");

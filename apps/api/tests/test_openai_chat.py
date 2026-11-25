@@ -70,7 +70,7 @@ async def test_provider_error_is_safe_and_not_retried() -> None:
         transport=httpx.MockTransport(fail),
     )) as client:
         assert [event async for event in OpenAIChatProvider(client).stream(prompt())] == [
-            ProviderFinished("failed"),
+            ProviderFinished("unavailable"),
         ]
     assert requests == 1
 

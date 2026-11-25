@@ -76,7 +76,7 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(IdempotencyConflict)
     async def conflicting_request_key(_: Request, __: IdempotencyConflict) -> JSONResponse:
-        return error_response(409, "Use a new request key for a different conversation.")
+        return error_response(409, "Use a new request key for a different conversation or model.")
 
     @app.exception_handler(ChatBudgetUnavailable)
     async def chat_budget_unavailable(_: Request, __: ChatBudgetUnavailable) -> JSONResponse:
