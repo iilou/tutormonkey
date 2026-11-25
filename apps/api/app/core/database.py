@@ -11,6 +11,7 @@ def create_database_engine(database_url: str) -> Engine:
     url = make_url(database_url).set(drivername="postgresql+psycopg")
     return create_engine(
         url,
+        isolation_level="READ COMMITTED",
         pool_size=5,
         max_overflow=0,
         pool_timeout=3,

@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.annotations import router as annotations_router
 from app.api.auth import router as auth_router
+from app.api.chat_requests import router as chat_requests_router
 from app.api.conversations import router as conversations_router
 from app.api.documents import router as documents_router
 from app.api.errors import register_error_handlers
@@ -14,6 +16,8 @@ from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.security import SupabaseTokenVerifier
 from app.integrations.r2 import R2Storage
+from app.services.chat_recovery import recover_chat_requests
+from app.services.chat_request_service import ChatRequestService
 
 
 def create_app() -> FastAPI:
@@ -22,14 +26,25 @@ def create_app() -> FastAPI:
         create_database_engine(settings.database_url.get_secret_value())
         if settings.database_url else None
     )
+    sessions = sessionmaker(bind=engine) if engine is not None else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        stop = asyncio.Event()
+        recovery = (
+            asyncio.create_task(recover_chat_requests(ChatRequestService(sessions, settings), stop))
+            if sessions is not None else None
+        )
         try:
             yield
         finally:
-            if engine is not None:
-                engine.dispose()
+            try:
+                if recovery is not None:
+                    stop.set()
+                    await recovery
+            finally:
+                if engine is not None:
+                    engine.dispose()
 
     api = FastAPI(
         title="TutorMonkey API",
@@ -39,7 +54,7 @@ def create_app() -> FastAPI:
     api.state.token_verifier = (
         SupabaseTokenVerifier(str(settings.supabase_url)) if settings.supabase_url else None
     )
-    api.state.database_sessions = sessionmaker(bind=engine) if engine is not None else None
+    api.state.database_sessions = sessions
     api.state.settings = settings
     api.state.object_storage = (
         R2Storage(
@@ -59,4 +74,5 @@ def create_app() -> FastAPI:
     api.include_router(conversations_router)
     api.include_router(annotations_router)
     api.include_router(models_router)
+    api.include_router(chat_requests_router)
     return api

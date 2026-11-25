@@ -59,3 +59,19 @@ class ConversationRepository:
 
     def delete(self, conversation: Conversation) -> None:
         self.session.delete(conversation)
+
+    def recent_messages(self, conversation_id: UUID, limit: int) -> list[Message]:
+        # The caller holds the owned document lock for this conversation.
+        return list(self.session.scalars(
+            select(Message).where(Message.conversation_id == conversation_id)
+            .order_by(Message.sequence_number.desc()).limit(limit)
+        ))
+
+    def append_turn(self, question: Message, answer: Message) -> None:
+        self.session.add(question)
+        self.session.flush()
+        self.session.add(answer)
+        self.session.flush()
+
+    def request_message(self, message_id: UUID | None) -> Message | None:
+        return self.session.get(Message, message_id) if message_id is not None else None

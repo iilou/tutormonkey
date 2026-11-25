@@ -43,7 +43,7 @@ def test_documents_migration_constraints_and_privileges(database: Connection) ->
         """), {"id": document_id})
 
 
-@pytest.mark.parametrize("table", ["conversations", "messages", "annotations"])
+@pytest.mark.parametrize("table", ["conversations", "messages", "annotations", "ai_requests", "daily_usage"])
 def test_chat_tables_are_private(database: Connection, table: str) -> None:
     relation = f"public.{table}"
     assert database.scalar(text("""

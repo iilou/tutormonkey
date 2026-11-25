@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from os import environ
 from pathlib import Path
+from uuid import uuid4
 
 from datetime import UTC, datetime, timedelta
 
@@ -9,7 +10,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from httpx import ASGITransport, AsyncClient
 from jwt.algorithms import ECAlgorithm
-from sqlalchemy.engine import Connection, make_url
+from sqlalchemy.engine import Connection, Engine, URL, make_url
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import create_database_engine
@@ -74,8 +75,7 @@ def credentials(sign_token):
 MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase/migrations"
 
 
-@pytest.fixture
-def database() -> Iterator[Connection]:
+def require_test_database_url() -> URL:
     database_url = environ.get("TEST_DATABASE_URL")
     if not database_url:
         pytest.skip("Set TEST_DATABASE_URL to a disposable PostgreSQL database")
@@ -87,29 +87,61 @@ def database() -> Iterator[Connection]:
         or url.query
     ):
         pytest.fail("TEST_DATABASE_URL must name a local tutormonkey_test database")
+    return url
 
-    engine = create_database_engine(database_url)
+
+def install_test_schema(connection: Connection) -> None:
+    # Reproduce Supabase's managed owner table and default API-role grants.
+    connection.exec_driver_sql("""
+        create schema auth;
+        create table auth.users (id uuid primary key);
+        create role anon nologin;
+        create role authenticated nologin;
+        create role service_role nologin bypassrls;
+        alter default privileges grant all on tables
+            to anon, authenticated, service_role;
+        """)
+    for migration in sorted(MIGRATIONS.glob("*.sql")):
+        connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def database() -> Iterator[Connection]:
+    engine = create_database_engine(require_test_database_url().render_as_string(hide_password=False))
     try:
         with engine.connect() as connection:
             transaction = connection.begin()
             try:
-                # Reproduce Supabase's managed owner table and default API-role grants.
-                connection.exec_driver_sql("""
-                    create schema auth;
-                    create table auth.users (id uuid primary key);
-                    create role anon nologin;
-                    create role authenticated nologin;
-                    create role service_role nologin bypassrls;
-                    alter default privileges grant all on tables
-                        to anon, authenticated, service_role;
-                    """)
-                for migration in sorted(MIGRATIONS.glob("*.sql")):
-                    connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
+                install_test_schema(connection)
                 yield connection
             finally:
                 transaction.rollback()
     finally:
         engine.dispose()
+
+
+@pytest.fixture
+def concurrency_database() -> Iterator[Engine]:
+    url = require_test_database_url()
+    name = f"tutormonkey_test_{uuid4().hex}"
+    admin = create_database_engine(url.render_as_string(hide_password=False))
+    engine = create_database_engine(url.set(database=name).render_as_string(hide_password=False))
+    try:
+        with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.exec_driver_sql(f'create database "{name}"')
+            installed = False
+            try:
+                with engine.begin() as setup:
+                    install_test_schema(setup)
+                installed = True
+                yield engine
+            finally:
+                engine.dispose()
+                connection.exec_driver_sql(f'drop database "{name}"')
+                if installed:
+                    connection.exec_driver_sql("drop role anon, authenticated, service_role")
+    finally:
+        admin.dispose()
 
 
 @pytest.fixture

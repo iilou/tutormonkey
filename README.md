@@ -94,11 +94,19 @@ The web build and dev commands stage the pinned PDF.js worker, fonts, and other 
 
 ## Contextual chat and saved annotations
 
-Milestone 2's first provider adapter uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. The model remains unavailable in the reader until request accounting and the streaming endpoint are in place. Provider tests use a local mocked transport and exercise the real SDK.
+Milestone 2's first provider adapter uses the OpenAI Responses API with the `gpt-5.4-mini-2026-03-17` snapshot at standard text rates. The model remains unavailable in the reader until the streaming endpoint is in place. Provider tests use a local mocked transport and exercise the real SDK.
 
 The `contextual-v1` prompt keeps at most six recent complete turns that fit alongside the question and supplied passages. The question and fallback excerpt are each capped at 2,000 UTF-16 units. Up to 24 selected passages can contribute a combined 6,000 UTF-16 units. The model policy uses a 24,576-token input budget estimated conservatively from UTF-8 bytes plus framing, a 1,024-token output cap, and a 45-second provider deadline. The adapter disables automatic retries and response storage. Leave SDK debug logging off when using private documents.
 
 Use **Save as annotation** on a completed reply and open the **Annotations** tab to view it. Its response text and supplied page or text-offset links survive conversation deletion. Selecting a source opens that location in the reader. Deleting the document removes its annotations.
+
+### Chat usage and recovery
+
+- `CHAT_DAILY_USER_LIMIT_USD` is the per-account ceiling and resets at midnight UTC. `CHAT_GLOBAL_LIMIT_USD` caps cumulative spend and outstanding reservations across accounts. Both default to zero and must be set to positive values to permit reservations. Choose the actual ceilings before enabling live inference.
+- Admission reserves the model's maximum permitted input and output cost in the same transaction that saves the request and its messages. A PostgreSQL transaction lock serializes budget mutations across API processes. The global check sums the daily balances, which keeps one source of truth and adds work as the usage history grows.
+- A UUID idempotency key is scoped to the signed-in account. Reusing it for the same conversation returns the original request without authorizing another dispatch. Use a fresh key for a new submission. `GET /ai/requests/{id}` returns the request status while its document and conversation are accessible.
+- Reservations and dispatch claims expire after two minutes. The API checks up to 50 expired requests on startup and every 30 seconds. An undispatched request releases its full reservation. A dispatched request with unknown usage is charged its full reservation until reported usage arrives. Reconciliation adjusts the original UTC date's balance once, including requests that crossed midnight.
+- Apply the chat usage migration to the local development database before exercising the status endpoint. Usage tests also create and drop an isolated database on the disposable PostgreSQL cluster to verify concurrent requests with independent connections.
 
 ## Clean up abandoned uploads
 

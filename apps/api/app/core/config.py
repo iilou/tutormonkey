@@ -1,3 +1,4 @@
+from decimal import Decimal
 from os import environ
 
 from pydantic import (
@@ -19,6 +20,8 @@ class Settings(BaseModel):
     r2_bucket_name: str | None = None
     upload_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1, le=25 * 1024 * 1024)
     upload_url_ttl_seconds: int = Field(default=300, ge=60, le=900)
+    chat_daily_user_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
+    chat_global_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
 
     @model_validator(mode="after")
     def validate_r2_settings(self) -> "Settings":
@@ -67,4 +70,6 @@ class Settings(BaseModel):
             r2_bucket_name=environ.get("R2_BUCKET_NAME", "").strip() or None,
             upload_max_bytes=environ.get("UPLOAD_MAX_BYTES", str(10 * 1024 * 1024)),
             upload_url_ttl_seconds=environ.get("UPLOAD_URL_TTL_SECONDS", "300"),
+            chat_daily_user_limit_usd=environ.get("CHAT_DAILY_USER_LIMIT_USD", "0"),
+            chat_global_limit_usd=environ.get("CHAT_GLOBAL_LIMIT_USD", "0"),
         )

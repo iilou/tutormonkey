@@ -11,6 +11,9 @@ from app.integrations.r2 import StorageUnavailable
 from app.services.annotation_service import (
     AnnotationNotFound, AnnotationResponseNotFound, InvalidAnnotationSources,
 )
+from app.services.chat_request_service import (
+    ChatBudgetExceeded, ChatBudgetUnavailable, ChatRequestNotFound, IdempotencyConflict,
+)
 from app.services.conversation_service import ConversationNotFound
 from app.services.document_service import DocumentNotFound, UploadConflict, UploadTooLarge
 from app.services.document_validation import InvalidDocument
@@ -24,6 +27,7 @@ ERROR_CODES = {
     409: "conflict",
     413: "payload_too_large",
     422: "validation_error",
+    429: "quota_exceeded",
     500: "internal_error",
     503: "service_unavailable",
 }
@@ -65,6 +69,24 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(InvalidAnnotationSources)
     async def invalid_annotation_sources(_: Request, __: InvalidAnnotationSources) -> JSONResponse:
         return error_response(409, "The response has invalid source locations.")
+
+    @app.exception_handler(ChatRequestNotFound)
+    async def missing_chat_request(_: Request, __: ChatRequestNotFound) -> JSONResponse:
+        return error_response(404, "Chat request not found")
+
+    @app.exception_handler(IdempotencyConflict)
+    async def conflicting_request_key(_: Request, __: IdempotencyConflict) -> JSONResponse:
+        return error_response(409, "Use a new request key for a different conversation.")
+
+    @app.exception_handler(ChatBudgetUnavailable)
+    async def chat_budget_unavailable(_: Request, __: ChatBudgetUnavailable) -> JSONResponse:
+        return error_response(503, "AI chat usage limits are not configured.")
+
+    @app.exception_handler(ChatBudgetExceeded)
+    async def chat_budget_exceeded(_: Request, exc: ChatBudgetExceeded) -> JSONResponse:
+        if exc.scope == "user":
+            return error_response(429, "Your daily AI budget is exhausted. It resets at midnight UTC.")
+        return error_response(429, "The service-wide AI budget is exhausted.")
 
     @app.exception_handler(UploadTooLarge)
     async def upload_limit(_: Request, exc: UploadTooLarge) -> JSONResponse:
