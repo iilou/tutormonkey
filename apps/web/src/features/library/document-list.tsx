@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { CheckUploadButton } from "@/features/library/check-upload-button";
 import { DeleteDocumentButton } from "@/features/library/delete-document-button";
+import { IndexStatus } from "@/features/library/document-index-status";
 import { FileTypeBadge } from "@/features/library/file-type-badge";
-import type { DocumentMetadata, PendingDeletion } from "@/features/library/types";
+import { isIndexing, latestIndexStatus } from "@/features/library/index-status";
+import type { DocumentIndexStatus, DocumentMetadata, PendingDeletion } from "@/features/library/types";
+import { useIndexPolling } from "@/features/library/use-index-polling";
 import { readingPositionLabel } from "@/lib/document-location";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +31,10 @@ function formatSize(bytes: number) {
   return `${number.format(bytes)} B`;
 }
 
-function DocumentRow({ item }: { item: DocumentMetadata | PendingDeletion }) {
+function DocumentRow({ item, onRetry }: {
+  item: DocumentMetadata | PendingDeletion;
+  onRetry: (id: string, state: DocumentIndexStatus) => void;
+}) {
   const document = "file_type" in item ? item : null;
   const status = statusStyle[document?.upload_status ?? "deleting"];
 
@@ -57,9 +63,14 @@ function DocumentRow({ item }: { item: DocumentMetadata | PendingDeletion }) {
       <p className="text-sm text-muted-foreground">
         {document && readingPositionLabel(document.reading_position)}
       </p>
-      <span className={cn("w-fit rounded-full px-2.5 py-1 text-xs font-medium", status.className)}>
-        {status.label}
-      </span>
+      <div className="grid justify-items-start gap-1.5">
+        <span className={cn("w-fit rounded-full px-2.5 py-1 text-xs font-medium", status.className)}>
+          {status.label}
+        </span>
+        {document?.indexing && (
+          <IndexStatus documentId={item.id} state={document.indexing} onRetry={(state) => onRetry(item.id, state)} />
+        )}
+      </div>
       <div className="col-span-2 grid justify-items-start gap-2 wrap-anywhere @2xl:col-span-1 @2xl:justify-items-end">
         {document?.upload_status === "pending" && <CheckUploadButton documentId={item.id} />}
         <DeleteDocumentButton documentId={item.id} title={item.title} retry={!document} />
@@ -75,11 +86,27 @@ export function DocumentList({ documents, deletions }: {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
   const [fileType, setFileType] = useState("all");
+  const [indexStates, setIndexStates] = useState<Record<string, DocumentIndexStatus>>({});
+  const pollUpdates = useCallback((updates: DocumentMetadata[]) => {
+    setIndexStates((current) => Object.fromEntries(updates.flatMap(({ id, indexing }) =>
+      indexing ? [[id, latestIndexStatus(current[id], indexing)]] : []
+    )));
+  }, []);
+  function updateAfterRetry(id: string, state: DocumentIndexStatus) {
+    setIndexStates((current) => ({ ...current, [id]: latestIndexStatus(current[id], state) }));
+  }
   const query = search.trim().toLocaleLowerCase("en");
   const matches = ({ title }: DocumentMetadata | PendingDeletion) => title.toLocaleLowerCase("en").includes(query);
   const deleting = new Set(deletions.map(({ id }) => id));
-  const visibleDocuments = documents.filter((document) =>
-    !deleting.has(document.id) && matches(document) && (fileType === "all" || document.file_type === fileType));
+  const liveDocuments = documents.filter(({ id }) => !deleting.has(id)).map((document) => ({
+    ...document,
+    indexing: document.upload_status === "available" && indexStates[document.id]
+      ? latestIndexStatus(document.indexing, indexStates[document.id])
+      : document.indexing,
+  }));
+  useIndexPolling("/api/documents", liveDocuments.some(({ indexing }) => isIndexing(indexing)), pollUpdates);
+  const visibleDocuments = liveDocuments.filter((document) =>
+    matches(document) && (fileType === "all" || document.file_type === fileType));
   visibleDocuments.sort((a, b) => {
     if (sort === "title") return titleOrder.compare(a.title, b.title);
     const difference = Date.parse(a.created_at) - Date.parse(b.created_at);
@@ -134,7 +161,7 @@ export function DocumentList({ documents, deletions }: {
             <span>Status</span>
           </div>
           <ul role="list" aria-label="Documents" className="divide-y">
-            {items.map((item) => <DocumentRow key={item.id} item={item} />)}
+            {items.map((item) => <DocumentRow key={item.id} item={item} onRetry={updateAfterRetry} />)}
           </ul>
         </div>
       )}

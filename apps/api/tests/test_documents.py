@@ -201,6 +201,73 @@ async def test_uploads_are_owner_scoped_and_only_valid_bytes_become_available(
 
 
 @pytest.mark.anyio
+async def test_index_status_and_retry_remain_owner_scoped(database, document_api, api, client, credentials):
+    api.state.object_storage = FakeStorage()
+    owner, other = uuid4(), uuid4()
+    database.execute(text("insert into auth.users values (:owner), (:other)"), {"owner": owner, "other": other})
+    document = database.scalar(text("""
+        insert into public.documents (user_id, title, file_type, file_size, storage_key, upload_status)
+        values (:owner, 'Notes', 'text', 5, 'notes', 'available') returning id
+    """), {"owner": owner})
+    params = {"document": document}
+    base = f"/documents/{document}"
+    headers = credentials(owner)
+
+    async def status():
+        return (await client.get(base, headers=headers)).json()["indexing"]
+
+    assert await status() == {
+        "status": "pending", "active": False, "version": None, "error_code": None, "can_retry": False,
+    }
+    index = database.scalar(text("""
+        insert into public.document_indexes (document_id, version, status)
+        values (:document, 1, 'ready') returning id
+    """), params)
+    database.execute(text("""
+        update public.documents set active_index_id = :index where id = :document
+    """), {**params, "index": index})
+    database.execute(text("""
+        with replacement as (
+            insert into public.document_indexes (document_id, version)
+            values (:document, 2) returning id
+        )
+        insert into public.ingestion_jobs (document_id, index_id, status, lease_expires_at)
+        select :document, id, 'processing', now() + interval '1 minute' from replacement
+    """), params)
+    assert await status() == {
+        "status": "processing", "active": True, "version": 2, "error_code": None, "can_retry": False,
+    }
+    retry = f"{base}/index/retry"
+    assert (await client.post(retry, headers=headers, json={"version": 2})).status_code == 409
+    assert (await client.get(base, headers=credentials(other))).status_code == 404
+    assert (await client.post(retry, headers=credentials(other), json={"version": 2})).status_code == 404
+    assert (await client.post(retry, json={"version": 2})).status_code == 401
+    database.execute(text("""
+        update public.ingestion_jobs set status = 'failed', lease_expires_at = null,
+            error_code = 'no_extractable_text' where document_id = :document
+    """), params)
+    assert (await status())["can_retry"] is False
+    assert (await client.post(retry, headers=headers, json={"version": 2})).status_code == 409
+    database.execute(text("""
+        update public.ingestion_jobs set error_code = 'embedding_unavailable' where document_id = :document
+    """), params)
+    listing = (await client.get("/documents", headers=headers)).json()
+    assert listing[0]["indexing"] == {
+        "status": "failed", "active": True, "version": 2,
+        "error_code": "embedding_unavailable", "can_retry": True,
+    }
+    assert (await client.get(f"{base}/content-url", headers=headers)).status_code == 200
+    for _ in range(2):
+        result = await client.post(retry, headers=headers, json={"version": 2})
+        assert result.status_code == 200
+        assert result.json() == {
+            "status": "pending", "active": True, "version": 3, "error_code": None, "can_retry": False,
+        }
+    assert database.scalar(text("select active_index_id from public.documents where id = :document"), params) == index
+    assert database.scalar(text("select count(*) from public.ingestion_jobs where document_id = :document"), params) == 2
+
+
+@pytest.mark.anyio
 async def test_positions_and_retry_safe_deletion_are_owner_scoped(
     database: Connection, document_api, api, client, credentials,
 ) -> None:

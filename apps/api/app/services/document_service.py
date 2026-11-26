@@ -7,7 +7,7 @@ from app.models.document import Document
 from app.repositories.document_repository import DocumentRepository
 from app.repositories.ingestion_repository import IngestionRepository
 from app.schemas.document import (
-    CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentResponse,
+    CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentIndexStatus, DocumentResponse,
     DocumentUploadResponse, PdfReadingPosition, TextReadingPosition,
 )
 from app.services.document_validation import InvalidDocument, validate_document
@@ -31,15 +31,37 @@ class DocumentService:
         *, upload_max_bytes: int, upload_url_ttl_seconds: int,
     ) -> None:
         self.repository = repository
+        self.ingestion = IngestionRepository(repository.session)
         self.storage = storage
         self.upload_max_bytes = upload_max_bytes
         self.upload_url_ttl_seconds = upload_url_ttl_seconds
 
     def get_metadata(self, user_id: UUID, document_id: UUID) -> DocumentResponse:
-        return DocumentResponse.model_validate(self._owned(user_id, document_id))
+        return self._metadata(user_id, [self._owned(user_id, document_id)])[0]
 
     def list_metadata(self, user_id: UUID) -> list[DocumentResponse]:
-        return [DocumentResponse.model_validate(row) for row in self.repository.list_owned(user_id)]
+        return self._metadata(user_id, self.repository.list_owned(user_id))
+
+    def _metadata(self, user_id: UUID, documents: list[Document]) -> list[DocumentResponse]:
+        states = self.ingestion.statuses(user_id, [row.id for row in documents if row.upload_status == "available"])
+        return [
+            DocumentResponse.model_validate(row).model_copy(update={"indexing": states.get(row.id)})
+            for row in documents
+        ]
+
+    def retry_index(self, user_id: UUID, document_id: UUID, version: int) -> DocumentIndexStatus:
+        if self.repository.lock_available(user_id, document_id) is None:
+            self._available(user_id, document_id)
+            raise UploadConflict("This document is not available to index.")
+        state = self.ingestion.statuses(user_id, [document_id])[document_id]
+        if state.version is not None and state.version > version:
+            return state
+        if state.version != version or not state.can_retry:
+            raise UploadConflict("Indexing cannot be retried for this version.")
+        self.ingestion.create_retry_job(document_id, version)
+        result = self.ingestion.statuses(user_id, [document_id])[document_id]
+        self.repository.session.commit()
+        return result
 
     def list_deletions(self, user_id: UUID) -> list[DeletionResponse]:
         return [DeletionResponse.model_validate(row) for row in self.repository.list_deletions(user_id)]
@@ -118,7 +140,7 @@ class DocumentService:
     ) -> DocumentResponse:
         document = self._owned(user_id, document_id)
         if document.upload_status == "available":
-            return DocumentResponse.model_validate(document)
+            return self._metadata(user_id, [document])[0]
         if document.upload_status == "failed":
             raise UploadConflict("This upload failed verification. Start a new upload.")
         storage = self._require_storage()
@@ -150,8 +172,8 @@ class DocumentService:
             current = self._owned(user_id, document_id)
             if current.upload_status != "available":
                 raise UploadConflict("The upload is no longer pending. Start a new upload.")
-            return DocumentResponse.model_validate(current)
-        IngestionRepository(self.repository.session).create_initial_job(document_id)
-        result = DocumentResponse.model_validate(verified)
+            return self._metadata(user_id, [current])[0]
+        self.ingestion.create_initial_job(document_id)
+        result = self._metadata(user_id, [verified])[0]
         self.repository.session.commit()
         return result

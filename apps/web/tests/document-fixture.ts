@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { test as base, type BrowserContext } from "@playwright/test";
 import type { Annotation } from "@/features/annotations/types";
 import type { ChatModel, Conversation, Message } from "@/features/chat/types";
-import type { DocumentMetadata } from "@/features/library/types";
+import type { DocumentIndexStatus, DocumentMetadata } from "@/features/library/types";
 import type { DocumentLocation } from "@/lib/document-location";
 
 export const appOrigin = "http://127.0.0.1:3100";
@@ -439,6 +439,17 @@ function createBackend() {
       response.writeHead(204).end();
       return;
     }
+    if (url.pathname.endsWith("/index/retry") && request.method === "POST" && authorized) {
+      const stored = library.get(url.pathname.split("/")[2]);
+      const { version } = await jsonBody(request);
+      if (stored?.indexing?.version !== version || !stored?.indexing?.can_retry) {
+        json(response, 409, { code: "conflict", detail: "Indexing cannot be retried for this version." });
+        return;
+      }
+      stored.indexing = { status: "pending", active: stored.indexing.active, version: version + 1, error_code: null, can_retry: false };
+      json(response, 200, stored.indexing);
+      return;
+    }
     if (url.pathname.startsWith("/documents/") && authorized) {
       if (metadataFailures.delete(url.pathname.split("/")[2])) {
         json(response, 503, { code: "service_unavailable", detail: "Try again." });
@@ -491,6 +502,11 @@ function createBackend() {
       return listing.resolve;
     },
     failMetadata: (id: string) => metadataFailures.add(id),
+    setIndexing(id: string, indexing: DocumentIndexStatus) {
+      const document = library.get(id);
+      if (!document) throw new Error("Unknown fixture document");
+      document.indexing = indexing;
+    },
     failDeletion: (id: string) => deletionFailures.add(id),
     failNextConversationListing: () => { failConversationListing = true; },
     setModels: (available: ChatModel[]) => { models = available; },

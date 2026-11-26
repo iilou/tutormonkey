@@ -1,17 +1,24 @@
 import "server-only";
 
-import type { DocumentMetadata, PendingDeletion, UploadAuthorization } from "@/features/library/types";
+import type { DocumentIndexStatus, DocumentMetadata, PendingDeletion, UploadAuthorization } from "@/features/library/types";
 import { fetchServerApi } from "@/lib/api/server";
 
-export function fetchDocumentMetadata(documentId: string, accessToken: string) {
+export function fetchDocumentMetadata(documentId: string, accessToken: string, signal?: AbortSignal) {
   return fetchServerApi<DocumentMetadata>(
     `/documents/${encodeURIComponent(documentId)}`,
-    { accessToken },
+    { accessToken, signal },
   );
 }
 
-export function fetchDocuments(accessToken: string) {
-  return fetchServerApi<DocumentMetadata[]>("/documents", { accessToken });
+export function fetchDocuments(accessToken: string, signal?: AbortSignal) {
+  return fetchServerApi<DocumentMetadata[]>("/documents", { accessToken, signal });
+}
+
+export function retryDocumentIndex(accessToken: string, documentId: string, version: number) {
+  return fetchServerApi<DocumentIndexStatus>(`/documents/${encodeURIComponent(documentId)}/index/retry`, {
+    accessToken, method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version }),
+  });
 }
 
 export function fetchDeletions(accessToken: string) {

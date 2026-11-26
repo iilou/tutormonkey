@@ -8,8 +8,8 @@ from app.api.dependencies import database_session, require_user_id
 from app.api.errors import ErrorResponse
 from app.repositories.document_repository import DocumentRepository
 from app.schemas.document import (
-    CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentResponse,
-    DocumentUploadResponse, PdfReadingPosition, TextReadingPosition,
+    CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentIndexStatus, DocumentResponse,
+    DocumentUploadResponse, PdfReadingPosition, RetryIndexInput, TextReadingPosition,
 )
 from app.services.document_service import DocumentService
 
@@ -85,6 +85,14 @@ def get_content_url(
 ) -> DocumentContentUrl:
     response.headers["Cache-Control"] = "private, no-store"
     return service.get_content_url(user_id, document_id)
+
+
+@router.post("/{document_id}/index/retry", responses=ERROR_RESPONSES)
+def retry_document_index(
+    document_id: UUID, retry: RetryIndexInput, response: Response, user_id: UserId, service: Documents,
+) -> DocumentIndexStatus:
+    response.headers["Cache-Control"] = "private, no-store"
+    return service.retry_index(user_id, document_id, retry.version)
 
 
 @router.patch("/{document_id}/reading-position", status_code=204, responses=ERROR_RESPONSES)

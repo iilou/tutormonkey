@@ -1,6 +1,33 @@
 import { appOrigin, expect, test } from "./document-fixture";
 import { createPdfFixture } from "./pdf-fixture";
 
+test("indexing status updates in the library and retry keeps the reader open", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  const id = backend.addFile("Indexing notes.txt", "text", Buffer.from("Reading stays available."));
+  const version = { active: true, version: 2, error_code: null, can_retry: false };
+  backend.setIndexing(id, { ...version, status: "pending" });
+  await page.goto("/library");
+  await expect(page.getByText("Indexing queued", { exact: true })).toBeVisible();
+  backend.setIndexing(id, { ...version, status: "processing" });
+  await expect(page.getByText("Indexing in progress", { exact: true })).toBeVisible({ timeout: 10_000 });
+  backend.setIndexing(id, {
+    ...version, status: "failed", error_code: "embedding_unavailable", can_retry: true,
+  });
+  await page.getByRole("link", { name: "Indexing notes.txt" }).click();
+  await expect(page.getByText("Reading stays available.")).toBeVisible();
+  await expect(page.getByText("Indexing failed", { exact: true })).toBeVisible();
+  await expect(page.getByText("Previous index available", { exact: false })).toBeVisible();
+  const downloaded = backend.attemptedDownloads(id).length;
+  await page.getByRole("button", { name: "Retry indexing" }).click();
+  await expect(page.getByText("Indexing queued", { exact: true })).toBeVisible();
+  backend.setIndexing(id, { ...version, version: 3, status: "ready" });
+  await expect(page.getByText("Index ready", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Reading stays available.")).toBeVisible();
+  expect(backend.attemptedDownloads(id)).toHaveLength(downloaded);
+});
+
 test("the library searches and sorts saved metadata and keeps reader links at narrow widths", async ({
   page, context, backend,
 }) => {

@@ -43,6 +43,20 @@ class DeletionResponse(BaseModel):
     title: str
 
 
+class DocumentIndexStatus(BaseModel):
+    status: Literal["pending", "processing", "ready", "failed"]
+    active: bool
+    version: int | None
+    error_code: str | None = None
+    can_retry: bool = False
+
+
+class RetryIndexInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: Annotated[int, Field(strict=True, ge=1, le=2_147_483_646)]
+
+
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True, hide_input_in_errors=True)
 
@@ -54,6 +68,7 @@ class DocumentResponse(BaseModel):
     reading_position: PdfReadingPosition | TextReadingPosition | None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    indexing: DocumentIndexStatus | None = None
 
     @field_validator("created_at", "updated_at")
     @classmethod

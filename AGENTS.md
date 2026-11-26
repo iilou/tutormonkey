@@ -34,6 +34,7 @@ Use approved project requirements and inspect the actual repository before imple
 6. Add or update focused tests alongside behavior changes. Fix root causes; do not weaken assertions, bypass validation or suppress errors merely to make tests pass.
 7. Summarize changes, rationale, actual verification results, unresolved limitations and the next small step. Keep responses concise. Never mark unverified acceptance criteria complete.
 8. Never generate code comments, docstrings or documentation without explicit approval. 
+9. Always refer to relevant skills first, especially frontend-design
 
 ## Security and data integrity
 

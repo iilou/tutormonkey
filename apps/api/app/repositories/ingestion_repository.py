@@ -6,7 +6,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.schemas.document import DocumentIndexStatus
 from app.schemas.ingestion import ExtractedChunk
+
+RETRYABLE_ERRORS = frozenset({"storage_unavailable", "embedding_unavailable", "worker_lease_expired"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +30,43 @@ class IngestionWork:
 class IngestionRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
+
+    def statuses(self, user_id: UUID, document_ids: list[UUID]) -> dict[UUID, DocumentIndexStatus]:
+        if not document_ids:
+            return {}
+        rows = self.session.execute(text("""
+            select doc.id, doc.active_index_id is not null as active, latest.version,
+                   coalesce(latest.status, 'pending') as status, latest.error_code
+            from public.documents as doc
+            left join lateral (
+                select idx.version, job.status, job.error_code
+                from public.document_indexes as idx
+                join public.ingestion_jobs as job on job.index_id = idx.id
+                where idx.document_id = doc.id
+                order by idx.version desc limit 1
+            ) as latest on true
+            where doc.user_id = :owner and doc.upload_status = 'available'
+              and doc.id = any(:ids)
+        """), {"owner": user_id, "ids": document_ids})
+        return {
+            row.id: DocumentIndexStatus(
+                status=row.status, active=row.active, version=row.version,
+                error_code=row.error_code if row.status == "failed" else None,
+                can_retry=row.status == "failed" and row.error_code in RETRYABLE_ERRORS,
+            )
+            for row in rows
+        }
+
+    def create_retry_job(self, document_id: UUID, version: int) -> None:
+        self.session.execute(text("""
+            with created_index as (
+                insert into public.document_indexes (document_id, version)
+                values (:document_id, :version)
+                returning document_id, id
+            )
+            insert into public.ingestion_jobs (document_id, index_id)
+            select document_id, id from created_index
+        """), {"document_id": document_id, "version": version + 1})
 
     def create_initial_job(self, document_id: UUID) -> None:
         self.session.execute(text("""

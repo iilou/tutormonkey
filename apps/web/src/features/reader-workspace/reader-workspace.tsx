@@ -1,10 +1,13 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/ui/icon";
 import { appendSelectedPassage } from "@/features/chat/selected-passages";
-import type { DocumentMetadata } from "@/features/library/types";
+import { IndexStatus } from "@/features/library/document-index-status";
+import { isIndexing, latestIndexStatus } from "@/features/library/index-status";
+import type { DocumentIndexStatus, DocumentMetadata } from "@/features/library/types";
+import { useIndexPolling } from "@/features/library/use-index-polling";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/document-reader";
 import type { DocumentPassage } from "@/lib/document-location";
 
@@ -25,6 +28,15 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
   const [containerWidth, setContainerWidth] = useState(0);
   const [selections, setSelections] = useState<DocumentPassage[]>([]);
   const [current, setCurrent] = useState<DocumentPassage | null>(null);
+  const [indexUpdate, setIndexUpdate] = useState<DocumentIndexStatus>();
+  const indexing = indexUpdate ? latestIndexStatus(document.indexing, indexUpdate) : document.indexing;
+  const updateIndex = useCallback((state: DocumentIndexStatus) => {
+    setIndexUpdate((previous) => latestIndexStatus(previous, state));
+  }, []);
+  const pollUpdates = useCallback(({ indexing }: DocumentMetadata) => {
+    if (indexing) updateIndex(indexing);
+  }, [updateIndex]);
+  useIndexPolling(`/api/documents/${encodeURIComponent(document.id)}`, isIndexing(indexing), pollUpdates);
   const reader = useRef<DocumentReaderHandle>(null);
   const workspace = useRef<HTMLElement>(null);
   const panelToggle = useRef<HTMLButtonElement>(null);
@@ -84,6 +96,11 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
         className="lg:flex lg:min-h-0 lg:flex-1"
       >
         <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-muted lg:h-auto lg:min-h-0">
+          {indexing && (
+            <div className="shrink-0 border-b bg-card px-4 py-2">
+              <IndexStatus documentId={document.id} state={indexing} onRetry={updateIndex} />
+            </div>
+          )}
           <DocumentReader ref={reader} document={document} onCapture={capture} onContextChange={setCurrent} />
         </div>
         <aside
