@@ -34,6 +34,14 @@ test("chat loads lazily and manages persistent conversations while the PDF remai
   await page.getByRole("button", { name: "Capture selection" }).click();
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect(preview.getByRole("button", { name: "Remove selection 1 from Page 2" })).toBeVisible();
+  const selection = preview.locator("details");
+  const selectionToggle = selection.locator("summary");
+  const selectionText = selection.getByText("Page two passage", { exact: true });
+  await expect(selectionText).toBeHidden();
+  await selectionToggle.click();
+  await expect(selectionText).toBeVisible();
+  await selectionToggle.press("Enter");
+  await expect(selectionText).toBeHidden();
   await expect(preview).toContainText("Page two passage");
   await preview.getByRole("button", { name: "Remove selection 1 from Page 2" }).click();
   await expect(preview).toContainText("Current page · Page 1");
@@ -215,13 +223,67 @@ test("saved annotations survive conversation deletion and reopen their supplied 
   await annotations.click();
   await expect(panel.getByText("<b>Keep this reply</b>")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Page 2" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect.poll(() => backend.position(id)).toEqual({ page: 1 });
   await panel.getByRole("button", { name: "Page 2" }).click();
   const pdf = page.getByRole("region", { name: "PDF page" });
   await expect(pdf.getByText("Supplied page")).toBeVisible();
   await expect(pdf).toBeFocused();
+  const returnToReading = page.getByRole("button", { name: "Return to reading position" });
+  await returnToReading.click();
+  await expect(pdf.getByText("Opening page")).toBeVisible();
+  await expect(returnToReading).toBeHidden();
+  await panel.getByRole("button", { name: "Page 2" }).click();
+  await expect(pdf.getByText("Supplied page")).toBeVisible();
+  await page.reload();
+  await expect(pdf.getByText("Opening page")).toBeVisible();
+  await open.click();
+  await annotations.click();
   page.once("dialog", (dialog) => dialog.accept());
   await panel.getByRole("button", { name: "Delete annotation" }).click();
   await expect(panel.getByText("No saved annotations.")).toBeVisible();
+});
+
+test("returning from a text source restores the passage without moving the saved position", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  const lines = Array.from({ length: 180 }, (_, index) => `Paragraph ${index} — synthetic reader text.\n`);
+  const text = lines.join("");
+  const start = text.indexOf(lines[140]);
+  const earlier = text.indexOf(lines[95]);
+  const id = backend.addFile("Text annotation.txt", "text", Buffer.from(text));
+  backend.addAnnotation(id, "Source passages", [
+    { kind: "text", start, end: start + lines[140].length },
+    { kind: "text", start: earlier, end: earlier + lines[95].length },
+  ]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("tab", { name: "Annotations" }).click();
+  const reader = page.getByRole("region", { name: "Text document" });
+  await reader.evaluate((element) => { element.scrollTop = 900; });
+  await expect.poll(() => backend.position(id)).toEqual({ offset: expect.any(Number) });
+  const origin = backend.position(id);
+  const source = page.getByRole("button", { name: new RegExp(`Text offsets ${start}–`) });
+  const earlierSource = page.getByRole("button", { name: new RegExp(`Text offsets ${earlier}–`) });
+  const scrollTop = () => reader.evaluate((element) => element.scrollTop);
+  const returnToReading = page.getByRole("button", { name: "Return to reading position" });
+  await source.click();
+  await expect.poll(scrollTop).toBeGreaterThan(2_400);
+  await expect(reader).toBeFocused();
+  await earlierSource.click();
+  await expect.poll(scrollTop).toBeLessThan(2_400);
+  await expect.poll(scrollTop).toBeGreaterThan(1_500);
+  await returnToReading.click();
+  await expect.poll(async () => Math.abs(await scrollTop() - 900)).toBeLessThan(30);
+  await expect(returnToReading).toBeHidden();
+  await source.click();
+  await expect.poll(scrollTop).toBeGreaterThan(2_400);
+  await page.reload();
+  await expect.poll(async () => Math.abs(await scrollTop() - 900)).toBeLessThan(30);
+  expect(backend.position(id)).toEqual(origin);
 });
 
 test("chat streams a frozen PDF context and reloads the completed reply", async ({ page, context, backend }) => {
@@ -304,4 +366,78 @@ test("Stop closes the upstream request and quota errors leave the reader usable"
   await expect(chat.getByRole("alert")).toContainText("Your daily AI budget is exhausted.");
   await expect(question).toHaveValue("Ask again.");
   await expect(page.getByRole("region", { name: "Text document" })).toContainText("Continue reading this.");
+});
+
+test("an interrupted chat keeps history and blocks Send until the accepted reply is reconciled", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  backend.setModels([{ id: "fixture", label: "Fixture model", tier: "Economy" }]);
+  const id = backend.addFile("Interrupted chat.txt", "text", Buffer.from("Synthetic text."));
+  const created_at = new Date().toISOString();
+  const prior = { id: "previous", role: "assistant", content: "Earlier answer", status: "completed", created_at };
+  const savedQuestion = { id: "question", role: "user", content: "First question", status: "completed", created_at };
+  const reply = { id: "reply", role: "assistant", content: "", status: "streaming", created_at };
+  let history: "initial" | "error" | "streaming" | "terminal" = "initial";
+  const refreshStarted = Promise.withResolvers<void>();
+  const releaseRefresh = Promise.withResolvers<void>();
+  await page.route("**/api/conversations/*/messages", async (route) => {
+    switch (history) {
+      case "initial":
+        await route.fulfill({ json: [prior] });
+        break;
+      case "error":
+        refreshStarted.resolve();
+        await releaseRefresh.promise;
+        await route.fulfill({ status: 502, json: { code: "unavailable", detail: "Fixture error" } });
+        break;
+      case "streaming":
+        await route.fulfill({ json: [prior, savedQuestion, reply] });
+        break;
+      case "terminal":
+        await route.fulfill({ json: [prior, savedQuestion, { ...reply, content: "Saved partial reply", status: "cancelled" }] });
+        break;
+    }
+  });
+  await page.route("**/api/conversations/*/messages/stream", (route) => route.fulfill({
+    contentType: "text/event-stream",
+    body: 'event: start\ndata: {"message_id":"reply","status":"running"}\n\nevent: delta\ndata: {"text":"Partial reply"}\n\n',
+  }));
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Recovery");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  const question = page.getByRole("textbox", { name: "Question" });
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  const messages = page.getByRole("list", { name: "Conversation history" });
+  await expect(messages.getByText("Earlier answer")).toBeVisible();
+  await question.fill("First question");
+  history = "error";
+  await send.click();
+  try {
+    await refreshStarted.promise;
+    await question.fill("Second question");
+    await expect(send).toBeDisabled();
+  } finally {
+    releaseRefresh.resolve();
+  }
+  const retry = page.getByRole("button", { name: "Retry messages" });
+  await expect(retry).toBeVisible();
+  await expect(messages.getByText("Earlier answer")).toBeVisible();
+  await expect(messages.getByText("Partial reply", { exact: true })).toBeVisible();
+  await expect(send).toBeDisabled();
+
+  history = "streaming";
+  const refresh = page.waitForResponse((response) => response.url().endsWith("/messages") && response.ok());
+  await retry.click();
+  await refresh;
+  await expect(messages.getByText("First question")).toHaveCount(1);
+  await expect(messages.getByText("Partial reply", { exact: true })).toBeVisible();
+  await expect(send).toBeDisabled();
+
+  history = "terminal";
+  await expect(messages.getByText("Saved partial reply")).toBeVisible();
+  await expect(send).toBeEnabled();
+  await expect(question).toHaveValue("Second question");
 });

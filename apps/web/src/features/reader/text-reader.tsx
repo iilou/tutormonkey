@@ -2,8 +2,10 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-import { excerpt, type ReaderLocation, type ReaderPassage } from "@/features/reader/reader-context";
+import { excerpt } from "@/features/reader/reader-excerpt";
+import type { ApplyReaderJump } from "@/features/reader/reader-jump";
 import { SelectionControl } from "@/features/reader/selection-control";
+import type { DocumentPassage } from "@/lib/document-location";
 
 function characterRect(range: Range, node: Text, offset: number) {
   range.setStart(node, offset);
@@ -11,19 +13,21 @@ function characterRect(range: Range, node: Text, offset: number) {
   return range.getBoundingClientRect();
 }
 
-export function TextReader({ text, initialOffset, onOffsetChange, onCapture, onContextChange, sourceJump }: {
+export function TextReader({
+  text, initialOffset, onOffsetChange, onCapture, onContextChange, jump, applyJump,
+}: {
   text: string;
   initialOffset: number;
   onOffsetChange: (offset: number) => void;
-  onCapture: (passage: ReaderPassage) => string | undefined;
-  onContextChange: (passage: ReaderPassage | null) => void;
-  sourceJump: Extract<ReaderLocation, { kind: "text" }> | null;
+  onCapture: (passage: DocumentPassage) => string | undefined;
+  onContextChange: (passage: DocumentPassage | null) => void;
+  jump: { offset: number; end?: number } | null;
+  applyJump: ApplyReaderJump;
 }) {
   const content = useRef<HTMLPreElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
   const lastOffset = useRef(initialOffset);
-  const handledJump = useRef<typeof sourceJump>(null);
   const viewportWidth = useRef(0);
 
   useLayoutEffect(() => {
@@ -48,20 +52,25 @@ export function TextReader({ text, initialOffset, onOffsetChange, onCapture, onC
   }, [text, onContextChange]);
 
   useLayoutEffect(() => {
-    if (!sourceJump || handledJump.current === sourceJump) return;
-    handledJump.current = sourceJump;
-    const container = viewport.current;
-    const node = content.current?.firstChild;
-    if (!container || !(node instanceof Text) || sourceJump.end > node.length) return;
-    scrollToOffset(container, node, sourceJump.start);
-    lastScrollTop.current = container.scrollTop;
-    const offset = visibleOffset(container, node);
-    lastOffset.current = offset;
-    onOffsetChange(offset);
-    onContextChange(excerpt(text, offset));
-    container.focus({ preventScroll: true });
-    container.scrollIntoView({ block: "nearest" });
-  }, [sourceJump, text, onContextChange, onOffsetChange]);
+    if (!jump) return;
+    applyJump(jump, () => {
+      const container = viewport.current;
+      const node = content.current?.firstChild;
+      const end = jump.end ?? jump.offset;
+      if (!container || !(node instanceof Text) || !Number.isSafeInteger(jump.offset)
+        || !Number.isSafeInteger(end) || jump.offset < 0 || jump.offset > end || end > node.length) return null;
+
+      const origin = visibleOffset(container, node);
+      scrollToOffset(container, node, jump.offset);
+      lastScrollTop.current = container.scrollTop;
+      const offset = visibleOffset(container, node);
+      lastOffset.current = offset;
+      onContextChange(excerpt(text, offset));
+      container.focus({ preventScroll: true });
+      container.scrollIntoView({ block: "nearest" });
+      return { offset: origin };
+    });
+  }, [applyJump, jump, text, onContextChange]);
 
   function captureScroll() {
     const container = viewport.current;

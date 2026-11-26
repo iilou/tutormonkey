@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ThemeSelect } from "@/components/layout/theme-select";
 import type { DocumentMetadata } from "@/features/library/types";
-import { ReaderIcon } from "@/features/reader/reader-icon";
+import { Icon } from "@/components/ui/icon";
 
 export function ReaderHeader({ title, fileType, children }: {
   title: string;
@@ -16,11 +16,11 @@ export function ReaderHeader({ title, fileType, children }: {
         href="/library" prefetch={false} aria-label="Back to library" title="Back to library"
         className="button w-9 shrink-0 px-0 hover:bg-accent sm:w-auto sm:px-2"
       >
-        <ReaderIcon name="back" />
+        <Icon name="back" />
         <span className="hidden sm:inline">Library</span>
       </Link>
       <div className="flex min-w-0 flex-1 items-center gap-2 border-s ps-2 sm:gap-3 sm:ps-4">
-        {fileType && <span className="hidden sm:block"><ReaderIcon name="file" /></span>}
+        {fileType && <span className="hidden sm:block"><Icon name="file" /></span>}
         <h1 className="truncate text-base font-semibold sm:text-xl" title={title}>{title}</h1>
         {fileType && (
           <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">

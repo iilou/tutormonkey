@@ -3,25 +3,19 @@
 import { revalidatePath } from "next/cache";
 
 import { authorizeUpload, completeUpload, deleteDocument } from "@/features/library/api";
+import { runAuthenticatedAction } from "@/lib/api/authenticated-action";
 import { ApiError } from "@/lib/api/http";
-import { getVerifiedSession } from "@/lib/auth";
+import { isUuid } from "@/lib/utils";
 
-async function runLibraryAction<T>(action: (token: string) => Promise<T>) {
-  const session = await getVerifiedSession({ writable: true });
-  if (!session) {
-    return { ok: false, error: "Your session expired. Sign in and try again." } as const;
-  }
-  try {
-    return { ok: true, data: await action(session.accessToken) } as const;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return { ok: false, error: error.message } as const;
+function runLibraryAction<T>(action: (token: string) => Promise<T>) {
+  return runAuthenticatedAction(async (token) => {
+    try {
+      return await action(token);
+    } finally {
+      revalidatePath("/library");
+      revalidatePath("/dashboard");
     }
-    throw error;
-  } finally {
-    revalidatePath("/library");
-    revalidatePath("/dashboard");
-  }
+  });
 }
 
 export async function authorizeUploadAction(title: string, size: number) {
@@ -34,20 +28,15 @@ export async function authorizeUploadAction(title: string, size: number) {
   return runLibraryAction((token) => authorizeUpload(token, title, size));
 }
 
-function isDocumentId(documentId: unknown): documentId is string {
-  return typeof documentId === "string"
-    && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(documentId);
-}
-
 export async function completeUploadAction(documentId: string) {
-  if (!isDocumentId(documentId)) {
+  if (!isUuid(documentId)) {
     return { ok: false, error: "Invalid document ID." } as const;
   }
   return runLibraryAction((token) => completeUpload(token, documentId));
 }
 
 export async function deleteDocumentAction(documentId: string) {
-  if (!isDocumentId(documentId)) {
+  if (!isUuid(documentId)) {
     return { ok: false, error: "Invalid document ID." } as const;
   }
   return runLibraryAction(async (token) => {

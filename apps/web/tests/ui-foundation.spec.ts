@@ -58,9 +58,14 @@ test("headings and controls use the locally served design fonts", async ({ page 
   });
   expect(loadedFonts).toEqual(expect.arrayContaining([expect.stringMatching(/inter/i), expect.stringMatching(/lora/i)]));
 
+  await theme.click();
+  await expect(theme).toBeFocused();
+  await expect(theme).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Escape");
+
   await page.getByRole("link", { name: "Library" }).focus();
   await page.keyboard.press("Tab");
   await expect(theme).toBeFocused();
-  await expect(theme).toHaveCSS("outline-style", "solid");
-  await expect(theme).toHaveCSS("outline-color", "rgb(69, 99, 72)");
+  await expect(theme).toHaveCSS("outline-style", "none");
+  await expect(theme).toHaveCSS("box-shadow", /rgb\(69, 99, 72\)/);
 });

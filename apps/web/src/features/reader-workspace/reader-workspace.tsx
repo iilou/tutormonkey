@@ -2,15 +2,15 @@
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/ui/icon";
+import { appendSelectedPassage } from "@/features/chat/selected-passages";
+import type { DocumentMetadata } from "@/features/library/types";
+import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/document-reader";
+import type { DocumentPassage } from "@/lib/document-location";
+
 import { DocumentSidePanel } from "./document-side-panel";
 import { PanelResizeHandle } from "./panel-resize-handle";
 import { ReaderHeader } from "./reader-header";
-import type { DocumentMetadata } from "@/features/library/types";
-import { DocumentReader } from "@/features/reader/document-reader";
-import { ReaderIcon } from "@/features/reader/reader-icon";
-import {
-  type ReaderLocation, type ReaderPassage, SELECTION_COUNT_LIMIT, SELECTION_LENGTH_LIMIT,
-} from "@/features/reader/reader-context";
 
 const panelId = "reader-chat";
 const defaultPanelWidth = 440;
@@ -18,20 +18,14 @@ const minPanelWidth = 320;
 const maxPanelWidth = 640;
 const minReaderWidth = 480;
 
-function samePassage(a: ReaderPassage, b: ReaderPassage) {
-  return a.text === b.text && (a.kind === "pdf" && b.kind === "pdf"
-    ? a.page === b.page
-    : a.kind === "text" && b.kind === "text" && a.start === b.start && a.end === b.end);
-}
-
 export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const [preferredWidth, setPreferredWidth] = useState(defaultPanelWidth);
   const [containerWidth, setContainerWidth] = useState(0);
-  const [selections, setSelections] = useState<ReaderPassage[]>([]);
-  const [current, setCurrent] = useState<ReaderPassage | null>(null);
-  const [sourceJump, setSourceJump] = useState<ReaderLocation | null>(null);
+  const [selections, setSelections] = useState<DocumentPassage[]>([]);
+  const [current, setCurrent] = useState<DocumentPassage | null>(null);
+  const reader = useRef<DocumentReaderHandle>(null);
   const workspace = useRef<HTMLElement>(null);
   const panelToggle = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -60,15 +54,10 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
     panelToggle.current?.focus();
   }
 
-  function capture(passage: ReaderPassage) {
-    if (selections.some((item) => samePassage(item, passage))) {
-      return "This selection is already in the chat context.";
-    }
-    const length = selections.reduce((total, item) => total + item.text.length, passage.text.length);
-    if (selections.length >= SELECTION_COUNT_LIMIT || length > SELECTION_LENGTH_LIMIT) {
-      return "The chat selection limit is reached. Remove a selection or select a shorter passage.";
-    }
-    setSelections([...selections, passage]);
+  function capture(passage: DocumentPassage) {
+    const next = appendSelectedPassage(selections, passage);
+    if (typeof next === "string") return next;
+    setSelections(next);
   }
 
   return (
@@ -83,7 +72,7 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
           onClick={() => { setHasOpened(true); setOpen(!open); }}
           className="button shrink-0 gap-1 bg-accent px-2 text-xs text-accent-foreground hover:border-input sm:gap-2 sm:px-3 sm:text-sm"
         >
-          <ReaderIcon name="panel" />
+          <Icon name="panel" />
           AI Chat
         </button>
       </ReaderHeader>
@@ -95,9 +84,7 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
         className="lg:flex lg:min-h-0 lg:flex-1"
       >
         <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-muted lg:h-auto lg:min-h-0">
-          <DocumentReader
-            document={document} onCapture={capture} onContextChange={setCurrent} sourceJump={sourceJump}
-          />
+          <DocumentReader ref={reader} document={document} onCapture={capture} onContextChange={setCurrent} />
         </div>
         <aside
           ref={panel}
@@ -121,7 +108,7 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
               current={current}
               onClose={closePanel}
               onRemove={(passage) => setSelections((list) => list.filter((item) => item !== passage))}
-              onNavigate={(source) => setSourceJump({ ...source })}
+              onNavigate={(source) => reader.current?.navigateToSource(source)}
             />
           )}
         </aside>

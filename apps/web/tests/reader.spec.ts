@@ -27,6 +27,13 @@ test("PDF reader recovers, supports keyboard navigation, and restores position",
   const pdf = page.getByRole("region", { name: "PDF page" });
   await expect(pdf.getByText("Opening page")).toBeVisible();
   await expect(pdf.locator("canvas")).toHaveCount(1);
+  const toolbar = page.getByRole("group", { name: "PDF controls" });
+  await expect(toolbar.locator("..")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const viewportBounds = (await pdf.boundingBox())!;
+  const toolbarBounds = (await toolbar.boundingBox())!;
+  const canvasBounds = (await pdf.locator("canvas").boundingBox())!;
+  expect(toolbarBounds.y + toolbarBounds.height).toBeLessThan(viewportBounds.y + viewportBounds.height);
+  expect(toolbarBounds.y).toBeLessThan(canvasBounds.y + canvasBounds.height);
   expect(backend.attemptedDownloads(pdfId)).toHaveLength(2);
   expect(new Set(backend.attemptedDownloads(pdfId)).size).toBe(2);
   await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
@@ -54,6 +61,7 @@ test("PDF reader recovers, supports keyboard navigation, and restores position",
   await find.click();
   const search = page.getByRole("searchbox", { name: "Find in PDF" });
   await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style", "none");
   await search.fill("LIGHTHOUSE");
   await search.press("Enter");
   await expect(page.getByText("2 matching pages")).toBeVisible();

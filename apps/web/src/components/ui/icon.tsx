@@ -19,8 +19,7 @@ const iconSizes = {
   trash: 17,
 };
 
-export function ReaderIcon({ name }: { name: keyof typeof iconSizes }) {
-  const size = iconSizes[name];
+export function Icon({ name, size = iconSizes[name] }: { name: keyof typeof iconSizes; size?: number }) {
   return (
     <Image
       src={`/reader/${name}.svg`}

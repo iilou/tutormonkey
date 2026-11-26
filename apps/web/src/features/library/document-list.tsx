@@ -6,8 +6,8 @@ import { useState } from "react";
 import { CheckUploadButton } from "@/features/library/check-upload-button";
 import { DeleteDocumentButton } from "@/features/library/delete-document-button";
 import { FileTypeBadge } from "@/features/library/file-type-badge";
-import { readingPositionLabel } from "@/features/library/reading-position-label";
 import type { DocumentMetadata, PendingDeletion } from "@/features/library/types";
+import { readingPositionLabel } from "@/lib/document-location";
 import { cn } from "@/lib/utils";
 
 const statusStyle = {

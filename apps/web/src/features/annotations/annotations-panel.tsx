@@ -4,15 +4,15 @@ import { useState, useTransition } from "react";
 
 import { deleteAnnotationAction } from "./actions";
 import type { Annotation } from "./types";
-import { readerLocationLabel, type ReaderLocation } from "@/features/reader/reader-context";
-import { ReaderIcon } from "@/features/reader/reader-icon";
+import { documentLocationLabel, type DocumentLocation } from "@/lib/document-location";
+import { Icon } from "@/components/ui/icon";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
 export function AnnotationsPanel({ annotations, onRemove, onNavigate }: {
   annotations: Annotation[];
   onRemove: (id: string) => void;
-  onNavigate: (source: ReaderLocation) => void;
+  onNavigate: (source: DocumentLocation) => void;
 }) {
   return (
     <section aria-labelledby="saved-annotations-heading" className="space-y-4">
@@ -30,7 +30,7 @@ export function AnnotationsPanel({ annotations, onRemove, onNavigate }: {
         </ul>
       ) : (
         <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-muted-foreground">
-          <ReaderIcon name="annotation-bookmark" />
+          <Icon name="annotation-bookmark" />
           <div className="space-y-1">
             <p className="font-serif text-foreground">No saved annotations.</p>
             <p className="text-xs">Save an assistant response from the Chat tab to keep it with this document.</p>
@@ -44,11 +44,11 @@ export function AnnotationsPanel({ annotations, onRemove, onNavigate }: {
 function AnnotationItem({ annotation, onRemove, onNavigate }: {
   annotation: Annotation;
   onRemove: (id: string) => void;
-  onNavigate: (source: ReaderLocation) => void;
+  onNavigate: (source: DocumentLocation) => void;
 }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const sources = new Map(annotation.sources.map((source) => [readerLocationLabel(source), source]));
+  const sources = new Map(annotation.sources.map((source) => [documentLocationLabel(source), source]));
 
   function remove() {
     if (!window.confirm("Delete this annotation?")) return;
@@ -67,7 +67,7 @@ function AnnotationItem({ annotation, onRemove, onNavigate }: {
   return (
     <li className="space-y-3 rounded-lg border bg-card p-4">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <ReaderIcon name="annotation-bookmark" />
+        <Icon name="annotation-bookmark" />
         <time dateTime={annotation.created_at}>{date.format(new Date(annotation.created_at))}</time>
       </div>
       <p className="font-serif text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap">{annotation.content}</p>
@@ -78,7 +78,7 @@ function AnnotationItem({ annotation, onRemove, onNavigate }: {
               <li key={label}>
                 <button type="button" onClick={() => onNavigate(source)}
                   className="button min-h-8 bg-accent px-2 text-xs text-accent-foreground hover:border-input">
-                  <ReaderIcon name="context-file" />
+                  <Icon name="context-file" />
                   {label}
                 </button>
               </li>
@@ -87,7 +87,7 @@ function AnnotationItem({ annotation, onRemove, onNavigate }: {
         )}
         <button type="button" aria-label="Delete annotation" title="Delete annotation" onClick={remove}
           disabled={pending} className="button ml-auto size-8 min-h-8 shrink-0 px-0 hover:enabled:bg-destructive-surface">
-          <ReaderIcon name="trash" />
+          <Icon name="trash" />
         </button>
       </div>
       {pending && <p role="status" className="text-xs text-muted-foreground">Deleting annotation…</p>}

@@ -7,18 +7,18 @@ import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
 import { ModelSelect, useModelSelection } from "./model-select";
 import type { Conversation, Message } from "./types";
-import type { ReaderPassage } from "@/features/reader/reader-context";
-import { ReaderIcon } from "@/features/reader/reader-icon";
+import type { DocumentPassage } from "@/lib/document-location";
+import { Icon } from "@/components/ui/icon";
 import { useApiQuery } from "@/lib/api/use-api-query";
 
 export function ChatPanel({ documentId, selections, current, onRemove, renderMessageAction }: {
   documentId: string;
-  selections: ReaderPassage[];
-  current: ReaderPassage | null;
-  onRemove: (passage: ReaderPassage) => void;
+  selections: DocumentPassage[];
+  current: DocumentPassage | null;
+  onRemove: (passage: DocumentPassage) => void;
   renderMessageAction: (message: Message) => ReactNode;
 }) {
-  const { result, update, retry } = useApiQuery<Conversation[]>(`/api/documents/${documentId}/conversations`);
+  const { result, update, refresh: retry } = useApiQuery<Conversation[]>(`/api/documents/${documentId}/conversations`);
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [title, setTitle] = useState("");
@@ -80,16 +80,16 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
 
   return (
     <div className="flex min-h-0 flex-col text-sm lg:h-full">
-      {result.status === "loading" && <p role="status" className="px-4 py-3 text-muted-foreground">Loading conversations…</p>}
+      {result.status === "loading" && <p role="status" className="px-3 py-2 text-xs text-muted-foreground sm:px-4">Loading conversations…</p>}
       {result.status === "error" && (
-        <div role="alert" className="m-4 rounded-lg border bg-destructive-surface p-3 text-destructive">
+        <div role="alert" className="mx-3 my-2 rounded-md bg-destructive-surface p-2 text-xs text-destructive sm:mx-4">
           Couldn’t load conversations.{" "}
           <button type="button" className="underline" onClick={retry}>Retry conversations</button>
         </div>
       )}
       {result.status === "ready" && (
-        <div className="shrink-0 space-y-2 border-b px-4 py-2.5 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 space-y-0.5 border-b px-3 py-1 text-xs sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             {active ? (
               <div className="min-w-0 flex-1">
                 <label className="sr-only" htmlFor="chat-conversation">Conversation</label>
@@ -98,22 +98,22 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
                   value={active.id}
                   disabled={pending || editing !== null}
                   onChange={(event) => { setSelected(event.target.value); setError(""); }}
-                  className="field w-full min-w-0 cursor-pointer border-transparent ps-0 font-serif text-base hover:border-border"
+                  className="field min-h-7 w-full min-w-0 cursor-pointer bg-transparent px-1 text-xs font-medium hover:bg-secondary"
                 >
                   {conversations.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
                 </select>
               </div>
             ) : <p className="text-muted-foreground">No conversations yet.</p>}
             {!editing && (
-              <button type="button" className="button button-secondary min-h-8 px-2 text-xs"
+              <button type="button" className="button min-h-7 gap-1 px-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
                 disabled={pending} onClick={() => edit("create")}>
-                <ReaderIcon name="plus" />
+                <Icon name="plus" size={13} />
                 New conversation
               </button>
             )}
           </div>
           {editing ? (
-            <form onSubmit={save} className="space-y-2">
+            <form onSubmit={save} className="space-y-1 py-1">
               <label className="block font-medium" htmlFor="conversation-title">Conversation title</label>
               <input
                 id="conversation-title"
@@ -122,21 +122,21 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
                 required
                 disabled={pending}
                 autoFocus
-                className="field w-full"
+                className="field min-h-7 w-full text-xs"
               />
-              <div className="flex flex-wrap gap-2">
-                <button type="submit" className="button button-primary" disabled={pending || !title.trim()}>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="submit" className="button button-primary min-h-7 px-2 text-xs" disabled={pending || !title.trim()}>
                   {editing === "create" ? "Create conversation" : "Save title"}
                 </button>
-                <button type="button" className="button button-secondary" disabled={pending}
+                <button type="button" className="button button-secondary min-h-7 px-2 text-xs" disabled={pending}
                   onClick={() => { setEditing(null); setError(""); }}>Cancel</button>
               </div>
             </form>
           ) : active && (
             <div className="flex flex-wrap gap-x-1">
-              <button type="button" className="button min-h-7 px-1 text-xs text-muted-foreground hover:bg-accent"
+              <button type="button" className="button min-h-6 px-1 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground"
                 disabled={pending} onClick={() => edit("rename")}>Rename conversation</button>
-              <button type="button" className="button min-h-7 px-1 text-xs text-destructive hover:bg-destructive-surface"
+              <button type="button" className="button min-h-6 px-1 text-xs text-muted-foreground hover:bg-destructive-surface hover:text-destructive"
                 disabled={pending} onClick={remove}>Delete conversation</button>
             </div>
           )}

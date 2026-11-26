@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { readChatEvents, type RequestStatus } from "./chat-events";
-import type { Message } from "./types";
-import type { ReaderPassage } from "@/features/reader/reader-context";
 import { ApiError } from "@/lib/api/http";
+import { useApiQuery } from "@/lib/api/use-api-query";
+import type { DocumentPassage } from "@/lib/document-location";
+
+import { readChatEvents, type RequestStatus } from "./chat-events";
+import type { ConversationEntry, Message } from "./types";
 
 const messageStatus: Record<RequestStatus, Message["status"]> = {
   reserved: "pending", running: "streaming", completed: "completed",
@@ -20,22 +22,51 @@ type ActiveReply = {
   messageId: string | null;
 };
 
-export function useChatStream(conversationId: string, refresh: () => void) {
+function isResponding(message: Message) {
+  return message.status === "pending" || message.status === "streaming";
+}
+
+function displayMessages(persisted: Message[], reply: ActiveReply | null, savedReply: Message | undefined) {
+  const liveReply: ConversationEntry | null = reply && (!savedReply || isResponding(savedReply))
+    ? { kind: "live", message: { role: "assistant", content: reply.content, status: reply.status, model: reply.model } }
+    : null;
+  const entries = persisted.map((message): ConversationEntry =>
+    liveReply && message === savedReply ? liveReply : { kind: "saved", message },
+  );
+  if (reply && liveReply && !savedReply) {
+    entries.push({ kind: "live", message: { role: "user", content: reply.question, status: "completed" } }, liveReply);
+  }
+  return entries;
+}
+
+export function useConversationChat(conversationId: string) {
+  const { result, refresh } = useApiQuery<Message[]>(`/api/conversations/${conversationId}/messages`);
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<ActiveReply | null>(null);
   const [error, setError] = useState("");
+  const persisted = result.data ?? [];
+  const savedReply = reply?.messageId ? persisted.find((message) => message.id === reply.messageId) : undefined;
+  const awaitingReply = !!reply?.messageId && (!savedReply || isResponding(savedReply));
+  const waiting = awaitingReply || persisted.some(isResponding);
+  const canSubmit = !busy && !waiting && result.status === "ready";
 
   useEffect(() => () => {
     active.current?.abort();
     active.current = null;
   }, []);
 
+  useEffect(() => {
+    if (busy || !waiting || result.status !== "ready") return;
+    const timer = window.setTimeout(refresh, 1_500);
+    return () => window.clearTimeout(timer);
+  }, [busy, waiting, result, refresh]);
+
   async function send(
-    question: string, model: string, selections: ReaderPassage[], current: ReaderPassage | null,
+    question: string, model: string, selections: DocumentPassage[], current: DocumentPassage | null,
     onAccepted: () => void,
   ) {
-    if (active.current) return;
+    if (active.current || !canSubmit) return;
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
@@ -62,7 +93,9 @@ export function useChatStream(conversationId: string, refresh: () => void) {
             setError(event.detail);
             break;
           case "done":
-            setReply((value) => value && { ...value, messageId: event.messageId, status: messageStatus[event.status] });
+            setReply((value) => value && {
+              ...value, messageId: event.messageId ?? value.messageId, status: messageStatus[event.status],
+            });
             break;
         }
       });
@@ -83,5 +116,9 @@ export function useChatStream(conversationId: string, refresh: () => void) {
     }
   }
 
-  return { reply, error, busy, send, stop: () => active.current?.abort() };
+  return {
+    status: result.status, hasHistory: result.data !== undefined,
+    messages: displayMessages(persisted, reply, savedReply),
+    error, busy, waiting, canSubmit, send, retry: refresh, stop: () => active.current?.abort(),
+  };
 }

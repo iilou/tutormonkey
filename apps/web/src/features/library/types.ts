@@ -1,4 +1,4 @@
-export type ReadingPosition = { page: number } | { offset: number };
+import type { ReadingPosition } from "@/lib/document-location";
 
 export type PendingDeletion = { id: string; title: string };
 

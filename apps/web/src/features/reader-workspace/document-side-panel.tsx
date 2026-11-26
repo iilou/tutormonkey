@@ -6,8 +6,8 @@ import { AnnotationsPanel } from "@/features/annotations/annotations-panel";
 import { SaveAnnotationButton } from "@/features/annotations/save-annotation-button";
 import type { Annotation } from "@/features/annotations/types";
 import { ChatPanel } from "@/features/chat/chat-panel";
-import type { ReaderLocation, ReaderPassage } from "@/features/reader/reader-context";
-import { ReaderIcon } from "@/features/reader/reader-icon";
+import type { DocumentLocation, DocumentPassage } from "@/lib/document-location";
+import { Icon } from "@/components/ui/icon";
 import { useApiQuery } from "@/lib/api/use-api-query";
 
 const tabs = ["Chat", "Annotations"] as const;
@@ -15,16 +15,16 @@ type Tab = typeof tabs[number];
 
 export function DocumentSidePanel({ documentId, selections, current, onClose, onRemove, onNavigate }: {
   documentId: string;
-  selections: ReaderPassage[];
-  current: ReaderPassage | null;
+  selections: DocumentPassage[];
+  current: DocumentPassage | null;
   onClose: () => void;
-  onRemove: (passage: ReaderPassage) => void;
-  onNavigate: (source: ReaderLocation) => void;
+  onRemove: (passage: DocumentPassage) => void;
+  onNavigate: (source: DocumentLocation) => void;
 }) {
   const [tab, setTab] = useState<Tab>("Chat");
   const chatTab = useRef<HTMLButtonElement>(null);
   const annotationsTab = useRef<HTMLButtonElement>(null);
-  const { result, update, retry } = useApiQuery<Annotation[]>(`/api/documents/${documentId}/annotations`);
+  const { result, update, refresh: retry } = useApiQuery<Annotation[]>(`/api/documents/${documentId}/annotations`);
   const annotations = result.status === "ready" ? result.data : [];
 
   function handleArrow(event: KeyboardEvent<HTMLDivElement>) {
@@ -58,9 +58,9 @@ export function DocumentSidePanel({ documentId, selections, current, onClose, on
               aria-selected={tab === item} tabIndex={tab === item ? 0 : -1}
               ref={item === "Chat" ? chatTab : annotationsTab}
               onClick={() => setTab(item)}
-              className="flex min-w-0 items-center gap-2 border-b-2 border-transparent px-1 font-serif text-sm text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-selected:border-primary aria-selected:text-primary sm:text-base"
+              className="flex min-w-0 items-center gap-1.5 border-b-2 border-transparent px-1 font-serif text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:-outline-offset-2 aria-selected:border-primary aria-selected:text-foreground"
             >
-              <ReaderIcon name={item === "Chat" ? "chat" : "bookmark"} />
+              <Icon name={item === "Chat" ? "chat" : "bookmark"} size={15} />
               {item}
               {item === "Annotations" && annotations.length > 0 && (
                 <span aria-hidden="true" className="rounded bg-destructive-surface px-1.5 font-sans text-xs text-destructive">
@@ -76,7 +76,7 @@ export function DocumentSidePanel({ documentId, selections, current, onClose, on
           className="button size-9 shrink-0 px-0 hover:bg-accent"
           onClick={onClose}
         >
-          <ReaderIcon name="close" />
+          <Icon name="close" />
         </button>
       </div>
       <div

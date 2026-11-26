@@ -2,7 +2,7 @@
 
 import { type RefObject, useState } from "react";
 
-import { type ReaderPassage, SELECTION_LENGTH_LIMIT } from "./reader-context";
+import type { DocumentPassage } from "@/lib/document-location";
 
 export function SelectionControl({
   content,
@@ -11,7 +11,7 @@ export function SelectionControl({
 }: {
   content: RefObject<HTMLElement | null>;
   page?: number;
-  onCapture: (passage: ReaderPassage) => string | undefined;
+  onCapture: (passage: DocumentPassage) => string | undefined;
 }) {
   const [message, setMessage] = useState("");
 
@@ -27,10 +27,6 @@ export function SelectionControl({
     const text = range.toString();
     if (!text.trim()) {
       setMessage("Select text in the document first.");
-      return;
-    }
-    if (text.length > SELECTION_LENGTH_LIMIT) {
-      setMessage("Select a shorter passage to add it to chat.");
       return;
     }
     if (page !== undefined) {
@@ -49,13 +45,13 @@ export function SelectionControl({
     <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
       <button
         type="button"
-        className="button min-h-8 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        className="button pointer-events-auto min-h-8 bg-background/85 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         onMouseDown={(event) => event.preventDefault()}
         onClick={capture}
       >
         Capture selection
       </button>
-      {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
+      {message && <p role="status" className="rounded bg-background/85 px-2 py-1 text-xs text-muted-foreground">{message}</p>}
     </div>
   );
 }

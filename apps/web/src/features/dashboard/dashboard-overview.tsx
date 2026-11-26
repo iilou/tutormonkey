@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RetryButton } from "@/components/ui/retry-button";
 import { fetchDocuments } from "@/features/library/api";
 import { FileTypeBadge } from "@/features/library/file-type-badge";
-import { readingPositionLabel } from "@/features/library/reading-position-label";
+import { readingPositionLabel } from "@/lib/document-location";
 import type { DocumentMetadata } from "@/features/library/types";
 import { RecentAnnotations } from "./recent-annotations";
 

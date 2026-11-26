@@ -3,7 +3,7 @@ import { RetryButton } from "@/components/ui/retry-button";
 import { fetchAnnotations } from "@/features/annotations/api";
 import type { Annotation } from "@/features/annotations/types";
 import type { DocumentMetadata } from "@/features/library/types";
-import { readerLocationLabel } from "@/features/reader/reader-context";
+import { documentLocationLabel } from "@/lib/document-location";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
@@ -37,7 +37,7 @@ export async function RecentAnnotations({ document, accessToken }: {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   <time dateTime={annotation.created_at}>{date.format(new Date(annotation.created_at))}</time>
-                  {source && ` · ${readerLocationLabel(source)}`}
+                  {source && ` · ${documentLocationLabel(source)}`}
                 </p>
               </li>
             );

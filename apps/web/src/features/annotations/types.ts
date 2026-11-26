@@ -1,10 +1,10 @@
-import type { ReaderLocation } from "@/features/reader/reader-context";
+import type { DocumentLocation } from "@/lib/document-location";
 
 export type Annotation = {
   id: string;
   document_id: string;
   message_id: string | null;
   content: string;
-  sources: ReaderLocation[];
+  sources: DocumentLocation[];
   created_at: string;
 };

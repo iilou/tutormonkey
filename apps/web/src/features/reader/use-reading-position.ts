@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { DocumentMetadata, ReadingPosition } from "@/features/library/types";
+import type { DocumentMetadata } from "@/features/library/types";
 import { fetchBrowserApi } from "@/lib/api/client";
+import type { ReadingPosition } from "@/lib/document-location";
 
 const SAVE_DELAY_MS = 450;
 // A route change can mount a new reader before the previous one's save finishes.

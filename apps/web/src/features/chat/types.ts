@@ -15,6 +15,10 @@ export type Message = {
   model?: string | null;
 };
 
+export type ConversationEntry =
+  | { kind: "saved"; message: Message }
+  | { kind: "live"; message: Pick<Message, "role" | "content" | "status" | "model"> };
+
 export type ChatModel = {
   id: string;
   label: string;

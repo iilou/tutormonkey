@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-import { readerLocationLabel, type ReaderPassage } from "@/features/reader/reader-context";
-import { ReaderIcon } from "@/features/reader/reader-icon";
+import { documentLocationLabel, type DocumentPassage } from "@/lib/document-location";
+import { Icon } from "@/components/ui/icon";
 
 export function ChatContextPreview({ selections, current, onRemove }: {
-  selections: ReaderPassage[];
-  current: ReaderPassage | null;
-  onRemove: (passage: ReaderPassage) => void;
+  selections: DocumentPassage[];
+  current: DocumentPassage | null;
+  onRemove: (passage: DocumentPassage) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -16,22 +16,26 @@ export function ChatContextPreview({ selections, current, onRemove }: {
       {selections.length > 0 ? (
         <ul className="max-h-32 space-y-2 overflow-auto">
           {selections.map((passage, index) => (
-            <li key={`${readerLocationLabel(passage)}:${passage.text}`} className="min-w-0 rounded-md bg-muted p-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded bg-accent px-1.5 py-1 text-accent-foreground">
-                  <ReaderIcon name="context-file" />
-                  {readerLocationLabel(passage)}
-                </span>
+            <li key={`${documentLocationLabel(passage)}:${passage.text}`} className="min-w-0 rounded-md bg-muted p-2">
+              <div className="flex items-start justify-between gap-2">
+                <details className="min-w-0 flex-1">
+                  <summary className="w-fit max-w-full cursor-pointer rounded bg-accent px-1.5 py-1 text-accent-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                    <span className="inline-flex items-center gap-1.5 align-middle">
+                      <Icon name="context-file" />
+                      {documentLocationLabel(passage)}
+                    </span>
+                  </summary>
+                  <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{passage.text}</p>
+                </details>
                 <button
                   type="button"
                   className="button min-h-7 px-1.5 text-xs text-muted-foreground hover:bg-accent"
-                  aria-label={`Remove selection ${index + 1} from ${readerLocationLabel(passage)}`}
+                  aria-label={`Remove selection ${index + 1} from ${documentLocationLabel(passage)}`}
                   onClick={() => onRemove(passage)}
                 >
                   Remove
                 </button>
               </div>
-              <p className="mt-1 wrap-anywhere whitespace-pre-wrap">{passage.text}</p>
             </li>
           ))}
         </ul>
@@ -44,8 +48,8 @@ export function ChatContextPreview({ selections, current, onRemove }: {
             onClick={() => setExpanded(!expanded)}
             className="button min-h-7 max-w-full bg-accent px-2 text-left text-xs text-accent-foreground hover:border-input"
           >
-            <ReaderIcon name="context-file" />
-            {current.kind === "pdf" ? "Current page" : "Current excerpt"} · {readerLocationLabel(current)}
+            <Icon name="context-file" />
+            {current.kind === "pdf" ? "Current page" : "Current excerpt"} · {documentLocationLabel(current)}
           </button>
           <p id="chat-context-excerpt" hidden={!expanded}
             className="mt-2 max-h-28 overflow-auto rounded-md bg-muted p-2 wrap-anywhere whitespace-pre-wrap">

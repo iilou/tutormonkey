@@ -5,14 +5,14 @@ import { test as base, type BrowserContext } from "@playwright/test";
 import type { Annotation } from "@/features/annotations/types";
 import type { ChatModel, Conversation, Message } from "@/features/chat/types";
 import type { DocumentMetadata } from "@/features/library/types";
-import type { ReaderLocation } from "@/features/reader/reader-context";
+import type { DocumentLocation } from "@/lib/document-location";
 
 export const appOrigin = "http://127.0.0.1:3100";
 const authOrigin = "http://127.0.0.1:3101";
 const subject = "1bffdd23-b96c-48bd-8a46-ebb943dd8eb2";
 const user = { id: subject, aud: "authenticated", role: "authenticated" };
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-const jwk = { ...publicKey.export({ format: "jwk" }), kid: "test-key", alg: "ES256", use: "sig" };
+const jwk = { ...publicKey.export({ format: "jwk" }), kid: randomUUID(), alg: "ES256", use: "sig" };
 
 function encode(value: object) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -67,7 +67,7 @@ function createBackend() {
   let replyGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   let quotaReached = false;
   let interruptedChats = 0;
-  const messageSources = new Map<string, ReaderLocation[]>();
+  const messageSources = new Map<string, DocumentLocation[]>();
   const annotations = new Map<string, Annotation>();
   const annotationReads: string[] = [];
   const rejectedAnnotationListings = new Map<string, ReturnType<typeof Promise.withResolvers<void>>>();
@@ -495,7 +495,7 @@ function createBackend() {
     failNextConversationListing: () => { failConversationListing = true; },
     setModels: (available: ChatModel[]) => { models = available; },
     addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">,
-      sources: ReaderLocation[] = [],
+      sources: DocumentLocation[] = [],
     ) {
       const existing = messages.get(conversationId) ?? [];
       const id = randomUUID();
@@ -504,7 +504,7 @@ function createBackend() {
         ...existing, { ...message, id, created_at: new Date().toISOString() },
       ]);
     },
-    addAnnotation(documentId: string, content: string, sources: ReaderLocation[] = []) {
+    addAnnotation(documentId: string, content: string, sources: DocumentLocation[] = []) {
       const id = randomUUID();
       annotations.set(id, {
         id, document_id: documentId, message_id: null, content, sources, created_at: new Date().toISOString(),
