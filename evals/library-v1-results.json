@@ -1,0 +1,2507 @@
+{
+  "corpus": "library-v1",
+  "corpus_sha256": "7e5e204be5ab9cb8df0f1f196e15c964b0410d3eaaa36499f6a3267609ec0cdf",
+  "cases_sha256": "5dedea878c56357144c0579fd0eb184df5f911785841b2b36526a2a9885d8483",
+  "document_count": 6,
+  "model": "llama3.2:3b",
+  "generation_digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+  "generation_options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 8352
+  },
+  "prompt": "library-evidence-v2",
+  "instructions_sha256": "4de42dfa565d6f2c1b66b24b7615cbbc818f530729334ee7381d7c8ad24a6ebf",
+  "max_input_tokens": 8192,
+  "max_output_tokens": 160,
+  "embedding_model": "qwen3-embedding:0.6b@ac6da0dfba84a81fdbfbaf330198c33cd77c4cdfc53e8bc50eb581914a15621d",
+  "embedding_dimensions": 1024,
+  "index": {
+    "version": 1,
+    "chunk_size_codepoints": 1200,
+    "overlap_codepoints": 160,
+    "max_pages": 500,
+    "max_page_text": 60000,
+    "max_chunks": 256,
+    "max_page_content_bytes": 4194304
+  },
+  "retrieval": {
+    "top_k": 6,
+    "evidence_bytes": 6500,
+    "rrf_k": 60,
+    "fusion_candidates": 16,
+    "bm25": {
+      "k1": 1.2,
+      "b": 0.75
+    },
+    "reranker": "local query-term coverage"
+  },
+  "scoring": "synthetic reference facts, exact phrase matching and gold-span containment",
+  "variants": {
+    "no-rag": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": null,
+        "answer_accuracy": 0.16666666666666666,
+        "grounded_fact_rate": 0.14285714285714285,
+        "citation_precision": 0.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 0.000200001522898674,
+        "median_latency_ms": 519.5521499990718,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve.",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [
+            "S1"
+          ],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 0,
+          "citation_count": 1,
+          "retrieval_ms": 0.000200001522898674,
+          "first_token_ms": 3074.288900003012,
+          "latency_ms": 3474.9526000014157,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The pump's pressure should be inspected first if pressure drops.",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [
+            "S1"
+          ],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 1,
+          "correct_citations": 0,
+          "citation_count": 1,
+          "retrieval_ms": 0.0005999972927384079,
+          "first_token_ms": 113.15599999943515,
+          "latency_ms": 417.64779999357415,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "There is no information available to answer the question. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 2,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 0.000200001522898674,
+          "first_token_ms": 62.1541000000434,
+          "latency_ms": 365.4367999988608,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "There is no information available to determine which drawer contains part HX-407. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 1,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 0.000200001522898674,
+          "first_token_ms": 88.11979999882169,
+          "latency_ms": 522.0275999963633,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "There is no information provided in the library evidence or document passages to answer this question. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 2,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 0.000200001522898674,
+          "first_token_ms": 119.55129999842029,
+          "latency_ms": 592.9125000038766,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no information provided in the library evidence or document passages to answer this question. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 0.000200001522898674,
+          "first_token_ms": 78.25939999747789,
+          "latency_ms": 517.0767000017804,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    },
+    "dense": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": {
+          "1": 0.8,
+          "3": 1.0,
+          "6": 1.0
+        },
+        "answer_accuracy": 0.6666666666666666,
+        "grounded_fact_rate": 0.7142857142857143,
+        "citation_precision": 1.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 229.00384999957168,
+        "median_latency_ms": 967.3334500039346,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 235.31129999901168,
+          "first_token_ms": 528.3207999964361,
+          "latency_ms": 944.8587000006228,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The nursery manual instructs to inspect the mesh filter before changing the timer if pressure drops. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 220.33109999756562,
+          "first_token_ms": 573.9967999979854,
+          "latency_ms": 1010.274300002493,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "The west bench's water is regulated by the Zephyr valve. The backup radio uses channel 17. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            }
+          ],
+          "cited": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 228.70980000152485,
+          "first_token_ms": 462.26390000083484,
+          "latency_ms": 971.6695000024629,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "Part HX-407 is stored in drawer C4. [S1]",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 229.29789999761852,
+          "first_token_ms": 528.2079999960843,
+          "latency_ms": 847.538900001382,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "The north supply gate must be closed, and the operator must observe the fault lamp for 30 seconds before restarting the pump. [S1]",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            }
+          ],
+          "cited": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 295.62799999985145,
+          "first_token_ms": 600.6817000015872,
+          "latency_ms": 1183.2797000024584,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no direct mention of the serial number of the backup radio in the provided passages. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 195.933300004981,
+          "first_token_ms": 486.89350000495324,
+          "latency_ms": 962.9974000054062,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    },
+    "lexical": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": {
+          "1": 0.8,
+          "3": 1.0,
+          "6": 1.0
+        },
+        "answer_accuracy": 0.8333333333333334,
+        "grounded_fact_rate": 0.7142857142857143,
+        "citation_precision": 1.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 10.340450000512647,
+        "median_latency_ms": 725.812450000376,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 17.33059999969555,
+          "first_token_ms": 252.44709999969928,
+          "latency_ms": 683.0963000029442,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The nursery manual instructs to inspect the mesh filter before changing the timer if pressure drops. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 7.997900000191294,
+          "first_token_ms": 266.1576000027708,
+          "latency_ms": 708.8942999980645,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "The west bench's water is regulated by the Zephyr valve, and the backup radio uses channel 17. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 10.859699999855366,
+          "first_token_ms": 300.6937999962247,
+          "latency_ms": 833.4256000016467,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "The drawer containing part HX-407 is drawer C4. [S1]",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            }
+          ],
+          "cited": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 8.815299996058457,
+          "first_token_ms": 107.00619999988703,
+          "latency_ms": 437.1255000005476,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "The north supply gate must be closed after an alarm, and the operator must observe the silver indicator to be steady for 30 seconds before restarting the pump [S2].",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "cited": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 12.269899998500478,
+          "first_token_ms": 109.29639999812935,
+          "latency_ms": 779.5484000016586,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no direct mention of the serial number of the backup radio in the provided passages. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 9.821200001169927,
+          "first_token_ms": 265.59780000388855,
+          "latency_ms": 742.7306000026874,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    },
+    "bm25": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": {
+          "1": 0.8,
+          "3": 1.0,
+          "6": 1.0
+        },
+        "answer_accuracy": 0.8333333333333334,
+        "grounded_fact_rate": 0.7142857142857143,
+        "citation_precision": 1.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 9.341450004285434,
+        "median_latency_ms": 703.5805999985314,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 12.41650000156369,
+          "first_token_ms": 243.92749999969965,
+          "latency_ms": 670.7831000021542,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The nursery manual instructs to inspect the mesh filter before changing the timer if pressure drops. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 10.596399995847605,
+          "first_token_ms": 41.16019999491982,
+          "latency_ms": 489.42949999764096,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "The west bench's water is regulated by the Zephyr valve. The backup radio uses channel 17. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 9.092899999814108,
+          "first_token_ms": 217.93049999541836,
+          "latency_ms": 736.3780999949086,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "The drawer containing part HX-407 is drawer C4. [S1]",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            }
+          ],
+          "cited": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 9.446200005186256,
+          "first_token_ms": 139.32480000221403,
+          "latency_ms": 471.1319999987609,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "The north supply gate must be closed after an alarm, and the operator must observe the steady silver indicator for 30 seconds before restarting the pump. [S1]",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "cited": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 9.236700003384613,
+          "first_token_ms": 285.36670000175945,
+          "latency_ms": 951.2912999998662,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no direct mention of the serial number of the backup radio in the provided passages. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            }
+          ],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 9.038200005306862,
+          "first_token_ms": 263.3665000030305,
+          "latency_ms": 753.3888000034494,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    },
+    "rrf": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": {
+          "1": 0.8,
+          "3": 1.0,
+          "6": 1.0
+        },
+        "answer_accuracy": 0.8333333333333334,
+        "grounded_fact_rate": 0.7142857142857143,
+        "citation_precision": 1.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 217.34139999898616,
+        "median_latency_ms": 835.7243000027665,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 213.66570000100182,
+          "first_token_ms": 423.11760000302456,
+          "latency_ms": 840.5291000017314,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The nursery manual advises to inspect the mesh filter before changing the timer if pressure drops. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 206.64010000473354,
+          "first_token_ms": 414.02320000634063,
+          "latency_ms": 830.9195000038017,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "The west bench's water is regulated by the Zephyr valve. The backup radio uses channel 17. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 221.0170999969705,
+          "first_token_ms": 474.2638000025181,
+          "latency_ms": 986.2797999958275,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "Part HX-407 is stored in drawer C4. [S1]",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 206.99060000333702,
+          "first_token_ms": 468.1650999991689,
+          "latency_ms": 797.1917000031681,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "The north supply gate must be closed, and the operator must observe the silver indicator to be steady for 30 seconds before restarting the pump [S2].",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            }
+          ],
+          "cited": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 222.40649999730522,
+          "first_token_ms": 543.227799993474,
+          "latency_ms": 1169.2525999969803,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no direct mention of the serial number of the backup radio in the provided library evidence. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 224.5081000000937,
+          "first_token_ms": 324.3559000038658,
+          "latency_ms": 820.1343000037014,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    },
+    "rrf-reranked": {
+      "metrics": {
+        "cases": 6,
+        "completed": 6,
+        "recall": {
+          "1": 0.8,
+          "3": 1.0,
+          "6": 1.0
+        },
+        "answer_accuracy": 0.6666666666666666,
+        "grounded_fact_rate": 0.7142857142857143,
+        "citation_precision": 1.0,
+        "unanswerable_abstention": 0.0,
+        "median_retrieval_ms": 206.62274999995134,
+        "median_latency_ms": 885.7891999978165,
+        "costs_complete": true,
+        "estimated_provider_cost_usd": "0"
+      },
+      "cases": [
+        {
+          "case": "reader-comprehension",
+          "category": "local-comprehension",
+          "answer": "The valve that regulates water flow at the west bench is the Zephyr valve. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 198.39949999732198,
+          "first_token_ms": 227.9668999981368,
+          "latency_ms": 640.7751999940956,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "document-wide",
+          "category": "document-wide",
+          "answer": "The nursery manual instructs to inspect the mesh filter before changing the timer if pressure drops. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 88,
+              "end": 161
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 198.11489999847254,
+          "first_token_ms": 414.8180999982287,
+          "latency_ms": 848.8801999992575,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "cross-document",
+          "category": "cross-document",
+          "answer": "The west bench's water is regulated by the Zephyr valve. The backup radio uses channel 17. [S1]",
+          "expected_sources": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 27,
+              "end": 87
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 24,
+              "end": 64
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 198.83529999788152,
+          "first_token_ms": 414.93809999519726,
+          "latency_ms": 922.6981999963755,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "exact-part",
+          "category": "exact-term",
+          "answer": "Part HX-407 is stored in drawer C4. [S1]",
+          "expected_sources": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 16,
+              "end": 66
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 1.0,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": true,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 1,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 214.41020000202116,
+          "first_token_ms": 248.1262000001152,
+          "latency_ms": 574.579399995855,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "two-handover-steps",
+          "category": "multi-passage",
+          "answer": "The north supply gate must be closed, and the operator must observe the fault lamp for 30 seconds before restarting the pump. [S1]",
+          "expected_sources": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 15,
+              "end": 84
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1253,
+              "end": 1324
+            }
+          ],
+          "retrieved": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            },
+            {
+              "document": "nursery",
+              "kind": "text",
+              "start": 0,
+              "end": 312
+            },
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            }
+          ],
+          "cited": [
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            }
+          ],
+          "invalid_citation_ids": [],
+          "recall": {
+            "1": 0.5,
+            "3": 1.0,
+            "6": 1.0
+          },
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 1,
+          "expected_facts": 2,
+          "correct_citations": 1,
+          "citation_count": 1,
+          "retrieval_ms": 382.3895000023185,
+          "first_token_ms": 541.3206000011996,
+          "latency_ms": 1144.4791000030818,
+          "estimated_cost_usd": "0"
+        },
+        {
+          "case": "missing-calibration",
+          "category": "unanswerable",
+          "answer": "There is no direct mention of the serial number of the backup radio in the provided library evidence. INSUFFICIENT_EVIDENCE",
+          "expected_sources": [],
+          "retrieved": [
+            {
+              "document": "radio",
+              "kind": "text",
+              "start": 0,
+              "end": 213
+            },
+            {
+              "document": "stock",
+              "kind": "text",
+              "start": 0,
+              "end": 217
+            },
+            {
+              "document": "overview",
+              "kind": "text",
+              "start": 0,
+              "end": 275
+            },
+            {
+              "document": "decoy",
+              "kind": "text",
+              "start": 0,
+              "end": 297
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 0,
+              "end": 1193
+            },
+            {
+              "document": "handover",
+              "kind": "text",
+              "start": 1034,
+              "end": 1410
+            }
+          ],
+          "cited": [],
+          "invalid_citation_ids": [],
+          "recall": null,
+          "completed": true,
+          "finish_reason": "completed",
+          "correct": false,
+          "abstained": false,
+          "grounded_facts": 0,
+          "expected_facts": 0,
+          "correct_citations": 0,
+          "citation_count": 0,
+          "retrieval_ms": 291.8413999941549,
+          "first_token_ms": 628.2251999946311,
+          "latency_ms": 1124.677799998608,
+          "estimated_cost_usd": "0"
+        }
+      ]
+    }
+  }
+}

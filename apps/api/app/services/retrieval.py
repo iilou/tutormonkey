@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 from functools import partial
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -18,7 +19,10 @@ from app.schemas.retrieval import EvidencePassage
 from app.services.retrieval_budget import RetrievalBudgetExceeded, charge_query
 
 TOP_K = 6
-RetrievalMode = Literal["dense", "lexical"]
+RetrievalMode = Literal["dense", "lexical", "bm25", "rrf", "rrf-reranked"]
+RRF_K = 60
+FUSION_CANDIDATES = 16
+_STOPWORDS = frozenset("a an and are as at by can do does for from how in is it of on or the to was what when which who with".split())
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,23 +31,53 @@ class RetrievalResult:
     notice: str | None = None
 
 
+def reciprocal_rank_fusion(*rankings: list[EvidencePassage]) -> list[EvidencePassage]:
+    sources = {}
+    scores: dict[UUID, float] = {}
+    for ranking in rankings:
+        for rank, passage in enumerate(ranking, start=1):
+            sources[passage.chunk_id] = passage
+            scores[passage.chunk_id] = scores.get(passage.chunk_id, 0) + 1 / (RRF_K + rank)
+    return [replace(sources[key], score=score)
+            for key, score in sorted(scores.items(), key=lambda item: -item[1])]
+
+
+def rerank_by_local_coverage(question: str, passages: list[EvidencePassage]) -> list[EvidencePassage]:
+    terms = set(re.findall(r"\w+", question.casefold())) - _STOPWORDS
+
+    def coverage(passage: EvidencePassage) -> int:
+        return len(terms.intersection(re.findall(r"\w+", passage.content.casefold())))
+
+    return sorted(passages, key=coverage, reverse=True)
+
+
 class LibraryRetriever(BaseRetriever):
-    def __init__(self, repository: RetrievalRepository, model: str | None, limit: int) -> None:
+    def __init__(self, repository: RetrievalRepository, model: str | None, limit: int, mode: RetrievalMode) -> None:
         super().__init__()
         self.repository = repository
         self.model = model
         self.limit = limit
+        self.mode = mode
 
     def _retrieve(self, query_bundle: QueryBundle) -> list[NodeWithScore]:
-        if self.model is not None and query_bundle.embedding is not None:
+        query = query_bundle.query_str
+        if self.mode in ("rrf", "rrf-reranked") and self.model is not None and query_bundle.embedding is not None:
+            dense = self.repository.dense(self.model, query_bundle.embedding, FUSION_CANDIDATES)
+            lexical = self.repository.lexical(query, FUSION_CANDIDATES)
+            rows = reciprocal_rank_fusion(dense, lexical)
+            if self.mode == "rrf-reranked":
+                rows = rerank_by_local_coverage(query, rows)
+        elif self.model is not None and query_bundle.embedding is not None:
             rows = self.repository.dense(self.model, query_bundle.embedding, self.limit)
+        elif self.mode == "bm25":
+            rows = self.repository.bm25(query, self.limit)
         else:
-            rows = self.repository.lexical(query_bundle.query_str, self.limit)
+            rows = self.repository.lexical(query, self.limit)
         return [
             NodeWithScore(node=TextNode(
                 id_=str(row.chunk_id), text=row.content, metadata={"passage": row},
             ), score=row.score)
-            for row in rows
+            for row in rows[:self.limit]
         ]
 
 
@@ -61,7 +95,7 @@ def retrieve_evidence(
         model = None
         vector = None
         notice = None
-        if mode == "dense":
+        if mode in ("dense", "rrf", "rrf-reranked"):
             try:
                 if voyage is not None:
                     model = voyage.identity()
@@ -88,7 +122,7 @@ def retrieve_evidence(
         with sessions() as session:
             session.execute(text("set local statement_timeout = '3s'"))
             limit = 16 if voyage is not None else TOP_K
-            retriever = LibraryRetriever(RetrievalRepository(session, owner), model, limit)
+            retriever = LibraryRetriever(RetrievalRepository(session, owner), model, limit, mode)
             nodes = retriever.retrieve(QueryBundle(question, embedding=vector))
         evidence = tuple(replace(node.metadata["passage"], score=node.get_score()) for node in nodes)
         if not evidence:

@@ -60,6 +60,43 @@ class RetrievalRepository:
             order by score desc, document_id, chunk_index limit :limit
         """, {"model": model, "vector": json.dumps(vector), "dimensions": len(vector), "limit": limit})
 
+    def bm25(self, query: str, limit: int) -> list[EvidencePassage]:
+        return self._search(f"""
+            with corpus as materialized (
+                select doc.id as document_id, idx.id as index_id, chunk.id as chunk_id, doc.title,
+                       chunk.source_location, chunk.content, chunk.chunk_index,
+                       to_tsvector('english', chunk.content) as terms
+                {ACTIVE_INDEXES}
+                join public.document_chunks as chunk on chunk.index_id = idx.id
+                where {OWNED_AVAILABLE}
+            ), query_terms as (
+                select unnest(tsvector_to_array(to_tsvector('english', :query))) as term
+            ), frequencies as (
+                select corpus.chunk_id, word.lexeme, cardinality(word.positions) as tf
+                from corpus cross join lateral unnest(corpus.terms) as word
+            ), lengths as (
+                select corpus.chunk_id, coalesce(sum(frequencies.tf), 0) as length
+                from corpus left join frequencies using (chunk_id) group by corpus.chunk_id
+            ), totals as (
+                select count(*) as n, avg(length) as mean_length from lengths
+            ), df as (
+                select lexeme, count(*) as n from frequencies
+                join query_terms on query_terms.term = frequencies.lexeme
+                group by lexeme
+            ), ranking as (
+                select frequencies.chunk_id,
+                       sum(ln(1.0 + (totals.n - df.n + 0.5) / (df.n + 0.5))
+                         * frequencies.tf * 2.2
+                         / (frequencies.tf + 1.2 * (0.25 + 0.75 * lengths.length
+                                                    / nullif(totals.mean_length, 0)))) as score
+                from frequencies join df using (lexeme) join lengths using (chunk_id)
+                cross join totals group by frequencies.chunk_id
+            )
+            select document_id, index_id, chunk_id, title, source_location, content, score::float8
+            from ranking join corpus using (chunk_id)
+            order by score desc, document_id, chunk_index limit :limit
+        """, {"query": query, "limit": limit})
+
     def _search(self, query: str, params: dict) -> list[EvidencePassage]:
         rows = self.session.execute(text(query), {**params, "owner": self.owner})
         return [

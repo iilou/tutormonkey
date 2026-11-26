@@ -66,6 +66,9 @@ def test_semantic_and_keyword_baselines_only_search_owned_active_indexes(documen
         assert RetrievalRepository(session, owner).dense("fixture-model", [1, 0, 0], 5) == []
     lexical = retrieve_evidence(document_api, owner, "What does the zephyr valve do?", mode="lexical")
     assert [row.document_id for row in lexical.evidence] == [source]
+    bm25 = retrieve_evidence(document_api, owner, "What does the zephyr valve do?", mode="bm25")
+    assert [row.document_id for row in bm25.evidence] == [source]
+    assert bm25.evidence[0].score > 0
 
     class Unavailable:
         def __init__(self, client):
