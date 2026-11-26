@@ -18,12 +18,15 @@ BATCH_SIZE = 20
 
 def reconcile_ingestion(
     sessions: sessionmaker[Session], queue: IngestionQueue, *, backfill: bool = False,
+    replacement_model: str | None = None,
 ) -> None:
     with sessions.begin() as session:
         repository = IngestionRepository(session)
         repository.recover_expired(max_attempts=MAX_ATTEMPTS, limit=BATCH_SIZE)
         if backfill:
             repository.backfill(limit=BATCH_SIZE)
+        if replacement_model:
+            repository.queue_model_replacements(replacement_model, limit=BATCH_SIZE)
         deliveries = repository.reserve_deliveries(limit=BATCH_SIZE, delay_seconds=DISPATCH_RETRY_SECONDS)
     for delivery in deliveries:
         queue.dispatch(delivery)
@@ -31,10 +34,13 @@ def reconcile_ingestion(
 
 async def dispatch_ingestion(
     sessions: sessionmaker[Session], queue: IngestionQueue, stop: asyncio.Event,
+    *, replacement_model: str | None = None,
 ) -> None:
     while not stop.is_set():
         try:
-            await asyncio.to_thread(reconcile_ingestion, sessions, queue, backfill=True)
+            await asyncio.to_thread(
+                reconcile_ingestion, sessions, queue, backfill=True, replacement_model=replacement_model,
+            )
         except (SQLAlchemyError, RedisError):
             logger.warning("Ingestion reconciliation could not reach PostgreSQL or Redis.")
         try:

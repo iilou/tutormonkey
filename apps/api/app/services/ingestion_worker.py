@@ -5,16 +5,18 @@ from app.integrations.ollama_embeddings import (
     EMBEDDING_DIMENSIONS, EmbeddingUnavailable, OllamaEmbeddings,
 )
 from app.integrations.r2 import ObjectMissing, R2Storage, StorageUnavailable, UnexpectedObjectSize
+from app.integrations.voyage import Voyage
 from app.repositories.ingestion_repository import IngestionDelivery, IngestionRepository
 from app.services.document_extraction import EXTRACTION_CONFIG, ExtractionFailed, extract_chunks
 from app.services.ingestion_dispatch import MAX_ATTEMPTS
+from app.services.retrieval_budget import RetrievalBudgetExceeded
 
 EMBEDDING_BATCH_SIZE = 16
 
 
 def index_document(
     sessions: sessionmaker[Session], delivery: IngestionDelivery, storage: R2Storage,
-    embeddings: OllamaEmbeddings, *, max_file_bytes: int,
+    embeddings: OllamaEmbeddings | Voyage, *, max_file_bytes: int,
 ) -> None:
     with sessions.begin() as session:
         work = IngestionRepository(session).claim(delivery, lease_seconds=JOB_TIMEOUT_SECONDS + 30)
@@ -41,6 +43,8 @@ def index_document(
         error_code = "stored_file_unavailable"
     except StorageUnavailable:
         error_code, retry = "storage_unavailable", True
+    except RetrievalBudgetExceeded:
+        error_code = "embedding_budget_exceeded"
     except EmbeddingUnavailable:
         error_code, retry = "embedding_unavailable", True
 

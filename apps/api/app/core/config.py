@@ -28,6 +28,16 @@ class Settings(BaseModel):
     app_environment: Literal["production", "development"] = "production"
     chat_enable_ollama: bool = False
     ingestion_redis_url: SecretStr | None = None
+    voyage_api_key: SecretStr | None = None
+    ingestion_daily_limit_usd: Decimal = Field(default=Decimal(0), ge=0, max_digits=24, decimal_places=12)
+    chat_enable_hosted_library_evidence: bool = False
+
+    @property
+    def hosted_library_evidence_enabled(self) -> bool:
+        return (
+            self.app_environment == "production" and self.chat_enable_hosted_library_evidence
+            and self.voyage_api_key is not None
+        )
 
     @property
     def chat_budget_configured(self) -> bool:
@@ -48,8 +58,10 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def validate_ingestion_settings(self) -> "Settings":
-        if self.ingestion_redis_url and self.app_environment != "development":
-            raise ValueError("Local ingestion requires TUTORMONKEY_ENV=development")
+        if self.ingestion_redis_url and self.app_environment == "production" and (
+            not self.voyage_api_key or not self.ingestion_daily_limit_usd
+        ):
+            raise ValueError("Production ingestion requires VOYAGE_API_KEY and INGESTION_DAILY_LIMIT_USD")
         return self
 
     @field_validator("database_url")
@@ -97,4 +109,7 @@ class Settings(BaseModel):
             app_environment=environ.get("TUTORMONKEY_ENV", "production"),
             chat_enable_ollama=environ.get("CHAT_ENABLE_OLLAMA", "false"),
             ingestion_redis_url=environ.get("INGESTION_REDIS_URL", "").strip() or None,
+            voyage_api_key=environ.get("VOYAGE_API_KEY", "").strip() or None,
+            ingestion_daily_limit_usd=environ.get("INGESTION_DAILY_LIMIT_USD", "0"),
+            chat_enable_hosted_library_evidence=environ.get("CHAT_ENABLE_HOSTED_LIBRARY_EVIDENCE", "false"),
         )

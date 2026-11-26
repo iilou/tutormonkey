@@ -20,6 +20,7 @@ const failureDetails: Record<string, string> = {
   file_size_limit: "This file exceeds the indexing size limit.",
   pdf_extraction_failed: "Couldn’t extract text from this PDF.",
   stored_file_unavailable: "Couldn’t read the stored file.",
+  embedding_budget_exceeded: "The daily indexing budget is exhausted. Retry after it resets.",
 };
 
 export function IndexStatus({ documentId, state, onRetry }: {

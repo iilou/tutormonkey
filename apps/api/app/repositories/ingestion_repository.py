@@ -9,7 +9,9 @@ from sqlalchemy.orm import Session
 from app.schemas.document import DocumentIndexStatus
 from app.schemas.ingestion import ExtractedChunk
 
-RETRYABLE_ERRORS = frozenset({"storage_unavailable", "embedding_unavailable", "worker_lease_expired"})
+RETRYABLE_ERRORS = frozenset({
+    "storage_unavailable", "embedding_unavailable", "embedding_budget_exceeded", "worker_lease_expired",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +100,28 @@ class IngestionRepository:
             insert into public.ingestion_jobs (document_id, index_id)
             select document_id, id from created_indexes
         """), {"limit": limit})
+
+    def queue_model_replacements(self, model: str, *, limit: int) -> None:
+        self.session.execute(text("""
+            with outdated as (
+                select doc.id, active.version + 1 as version
+                from public.documents as doc
+                join public.document_indexes as active on active.id = doc.active_index_id
+                where doc.upload_status = 'available' and active.status = 'ready'
+                  and active.embedding_model is distinct from :model
+                  and not exists (
+                      select 1 from public.document_indexes as newer
+                      where newer.document_id = doc.id and newer.version > active.version
+                  )
+                order by doc.id limit :limit for update of doc skip locked
+            ), created as (
+                insert into public.document_indexes (document_id, version)
+                select id, version from outdated on conflict (document_id, version) do nothing
+                returning document_id, id
+            )
+            insert into public.ingestion_jobs (document_id, index_id)
+            select document_id, id from created
+        """), {"model": model, "limit": limit})
 
     def recover_expired(self, *, max_attempts: int, limit: int) -> None:
         self.session.execute(text("""

@@ -22,6 +22,7 @@ from app.core.security import SupabaseTokenVerifier
 from app.integrations.chat_clients import configured_chat_providers
 from app.integrations.ingestion_queue import IngestionQueue
 from app.integrations.r2 import configured_r2_storage
+from app.integrations.voyage import VOYAGE_EMBEDDING_MODEL
 from app.services.chat_recovery import recover_chat_requests
 from app.services.chat_request_service import ChatRequestService
 from app.services.ingestion_dispatch import dispatch_ingestion
@@ -51,7 +52,10 @@ def create_app() -> FastAPI:
                         )
                         stack.callback(redis.close)
                         queue = IngestionQueue(redis)
-                        background_tasks.append(asyncio.create_task(dispatch_ingestion(sessions, queue, stop)))
+                        background_tasks.append(asyncio.create_task(dispatch_ingestion(
+                            sessions, queue, stop,
+                            replacement_model=VOYAGE_EMBEDDING_MODEL if settings.app_environment == "production" else None,
+                        )))
                     background_tasks.append(asyncio.create_task(
                         recover_chat_requests(ChatRequestService(sessions, settings), stop),
                     ))

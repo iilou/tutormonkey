@@ -4,6 +4,8 @@ from os import environ
 from uuid import uuid4
 
 import pytest
+import httpx
+from pydantic import SecretStr
 from sqlalchemy import text
 
 from app.core.chat_models import DEFAULT_CHAT_MODEL, OLLAMA_CHAT_MODEL
@@ -106,6 +108,67 @@ def test_dense_search_uses_the_same_local_model_as_the_index(database, document_
     result = retrieve_evidence(document_api, owner, "Which device controls the water?")
     assert result.notice is None
     assert [passage.document_id for passage in result.evidence] == [source]
+
+
+@pytest.mark.anyio
+async def test_production_stream_uses_voyage_and_charges_the_existing_query_balance(
+    client, api, credentials, library, database, monkeypatch,
+):
+    owner, source, _, conversation = library
+    vector = [1, *([0] * 1023)]
+    index = database.scalar(text("select active_index_id from public.documents where id = :id"), {"id": source})
+    database.execute(text("update public.document_indexes set embedding_model = 'voyage-4-lite' where id = :id"),
+                     {"id": index})
+    database.execute(text("""
+        update public.document_chunks set embedding = cast(:vector as extensions.vector) where index_id = :id
+    """), {"id": index, "vector": json.dumps(vector)})
+    database.execute(text("""
+        insert into public.document_chunks (index_id, chunk_index, content, embedding, source_location)
+        values (:id, 1, 'Water flows to tray B.', cast(:vector as extensions.vector),
+            jsonb_build_object('kind', 'text', 'start', 33, 'end', 55))
+    """), {"id": index, "vector": json.dumps(vector)})
+    seen = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        seen.append(body["model"])
+        data = [{"index": 0, "embedding": vector}] if "input" in body else [
+            {"index": 1, "relevance_score": 0.8}, {"index": 0, "relevance_score": 0.2},
+        ]
+        return httpx.Response(200, json={"model": body["model"], "data": data, "usage": {"total_tokens": 10}})
+
+    def voyage_client(key, *, timeout):
+        assert key == "fixture-key"
+        return httpx.Client(base_url="https://api.voyageai.com/v1/", transport=httpx.MockTransport(respond))
+
+    def local_disabled(**kwargs):
+        raise AssertionError("Production must not invoke Ollama.")
+
+    class Provider:
+        async def stream(self, request):
+            evidence = json.loads(request.messages[-1].content)["library_evidence"]
+            assert [item["text"] for item in evidence] == ["Water flows to tray B.", "The zephyr valve regulates water."]
+            yield TextDelta("Water flows to tray B.")
+            yield ProviderFinished("completed", ProviderUsage(0, 0))
+
+    monkeypatch.setattr(retrieval, "voyage_client", voyage_client)
+    monkeypatch.setattr(retrieval, "local_embedding_client", local_disabled)
+    api.state.settings = api.state.settings.model_copy(update={
+        "app_environment": "production", "voyage_api_key": SecretStr("fixture-key"),
+        "chat_enable_hosted_library_evidence": True,
+        "chat_daily_user_limit_usd": Decimal(1), "chat_global_limit_usd": Decimal(1),
+    })
+    api.state.chat_providers = {DEFAULT_CHAT_MODEL.provider_key: Provider()}
+    headers = {**credentials(owner), "Idempotency-Key": str(uuid4())}
+    path = f"/conversations/{conversation}/messages/stream"
+    body = {"model": DEFAULT_CHAT_MODEL.id, "question": "Where does the water go?"}
+    response = await client.post(path, headers=headers, json=body)
+    assert "Water flows to tray B." in response.text
+    assert "event: error" not in response.text
+    assert seen == ["voyage-4-lite", "rerank-3"]
+    assert database.scalar(text("select spent_cost from public.daily_usage")) == Decimal("0.0000007")
+    assert (await client.post(path, headers=headers, json=body)).status_code == 200
+    assert seen == ["voyage-4-lite", "rerank-3"]
 
 
 @pytest.mark.anyio

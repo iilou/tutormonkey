@@ -95,7 +95,7 @@ class ChatRequestService:
                 HistoryTurn(question.content, answer.content, frozenset(answer.evidence_document_ids))
                 for question, answer in pairwise(recent)
                 if question.role == "user" and answer.role == "assistant" and answer.status == "completed"
-                and (model.local or not answer.evidence_document_ids)
+                and (model.local or self.settings.hosted_library_evidence_enabled or not answer.evidence_document_ids)
             ]
             prompt = build_prompt(data, history, file_type=document.file_type, file_size=document.file_size, model=model)
             cost = price_usage(
@@ -124,7 +124,7 @@ class ChatRequestService:
             request.message_id = answer.id
             retrieval = (
                 ChatRetrievalContext(user_id, document.id, data.question, model.max_input_tokens)
-                if model.local else None
+                if model.local or self.settings.hosted_library_evidence_enabled else None
             )
             return ChatReservation(ChatRequestResponse.model_validate(request), prompt, retrieval)
 

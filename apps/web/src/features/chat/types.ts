@@ -24,5 +24,6 @@ export type ChatModel = {
   label: string;
   provider?: string;
   local?: boolean;
+  library_evidence?: boolean;
   tier: "Economy" | "Intermediate" | "General purpose" | "Free local testing";
 };

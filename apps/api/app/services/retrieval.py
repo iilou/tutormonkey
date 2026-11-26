@@ -1,4 +1,5 @@
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Literal
 from uuid import UUID
 
@@ -10,8 +11,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.integrations.ollama_embeddings import EmbeddingUnavailable, OllamaEmbeddings, local_embedding_client
+from app.core.config import Settings
+from app.integrations.voyage import Voyage, voyage_client
 from app.repositories.retrieval_repository import RetrievalRepository
 from app.schemas.retrieval import EvidencePassage
+from app.services.retrieval_budget import RetrievalBudgetExceeded, charge_query
 
 TOP_K = 6
 RetrievalMode = Literal["dense", "lexical"]
@@ -45,6 +49,7 @@ class LibraryRetriever(BaseRetriever):
 
 def retrieve_evidence(
     sessions: sessionmaker[Session], owner: UUID, question: str, *, mode: RetrievalMode = "dense",
+    voyage: Voyage | None = None,
 ) -> RetrievalResult:
     try:
         with sessions() as session:
@@ -58,26 +63,57 @@ def retrieve_evidence(
         notice = None
         if mode == "dense":
             try:
-                with local_embedding_client(timeout=4) as client:
-                    embeddings = OllamaEmbeddings(client)
-                    model = embeddings.identity()
+                if voyage is not None:
+                    model = voyage.identity()
                     if models != {model}:
                         raise EmbeddingUnavailable()
-                    query = f"Instruct: Retrieve library passages that answer the reader's question.\nQuery: {question}"
-                    vector = embeddings.embed([query])[0]
-                    if embeddings.identity() != model:
-                        raise EmbeddingUnavailable()
+                    vector = voyage.embed([question], input_type="query")[0]
+                else:
+                    with local_embedding_client(timeout=4) as client:
+                        embeddings = OllamaEmbeddings(client)
+                        model = embeddings.identity()
+                        if models != {model}:
+                            raise EmbeddingUnavailable()
+                        query = f"Instruct: Retrieve library passages that answer the reader's question.\nQuery: {question}"
+                        vector = embeddings.embed([query])[0]
+                        if embeddings.identity() != model:
+                            raise EmbeddingUnavailable()
+            except RetrievalBudgetExceeded:
+                model, vector = None, None
+                notice = "Query budget limit reached for semantic search. Using keyword search."
             except EmbeddingUnavailable:
                 model, vector = None, None
                 notice = "Semantic search is unavailable. Using keyword search."
 
         with sessions() as session:
             session.execute(text("set local statement_timeout = '3s'"))
-            retriever = LibraryRetriever(RetrievalRepository(session, owner), model, TOP_K)
+            limit = 16 if voyage is not None else TOP_K
+            retriever = LibraryRetriever(RetrievalRepository(session, owner), model, limit)
             nodes = retriever.retrieve(QueryBundle(question, embedding=vector))
         evidence = tuple(replace(node.metadata["passage"], score=node.get_score()) for node in nodes)
         if not evidence:
             return RetrievalResult(notice="No matching library evidence was found. Using the reader context.")
-        return RetrievalResult(evidence, notice)
+        if voyage is not None and len(evidence) > 1:
+            try:
+                order = voyage.rerank(question, [passage.content for passage in evidence], TOP_K)
+                evidence = tuple(evidence[i] for i in order)
+            except RetrievalBudgetExceeded:
+                notice = "Query budget limit reached for reranking. Using the original search order."
+            except EmbeddingUnavailable:
+                notice = "Reranking is unavailable. Using the original search order."
+        return RetrievalResult(evidence[:TOP_K], notice)
     except (SQLAlchemyError, ValidationError):
         return RetrievalResult(notice="Library search is unavailable. Using the reader context.")
+
+
+def retrieve_chat_evidence(
+    sessions: sessionmaker[Session], settings: Settings, request_id: UUID, owner: UUID, question: str,
+) -> RetrievalResult:
+    if settings.app_environment == "development":
+        return retrieve_evidence(sessions, owner, question)
+    if settings.hosted_library_evidence_enabled and settings.voyage_api_key:
+        with voyage_client(settings.voyage_api_key.get_secret_value(), timeout=6) as client:
+            return retrieve_evidence(
+                sessions, owner, question, voyage=Voyage(client, partial(charge_query, sessions, settings, request_id)),
+            )
+    return RetrievalResult(notice="Library search is unavailable. Using the reader context.")

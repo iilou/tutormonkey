@@ -11,7 +11,7 @@ from app.integrations.chat_provider import ChatProvider, ProviderFinished, Provi
 from app.schemas.chat_request import TerminalStatus
 from app.services.chat_prompt import add_library_evidence
 from app.services.chat_request_service import ChatRequestService, ChatReservation, EvidenceChanged
-from app.services.retrieval import retrieve_evidence
+from app.services.retrieval import retrieve_chat_evidence
 
 StreamEvent = tuple[Literal["start", "delta", "error", "notice", "done"], dict]
 CHECKPOINT_INTERVAL = 1.0
@@ -51,7 +51,8 @@ class ChatStream:
         base_prompt = prompt
         if context is not None:
             result = await asyncio.to_thread(
-                retrieve_evidence, self.service.sessions, context.user_id, context.question,
+                retrieve_chat_evidence, self.service.sessions, self.service.settings, request.id,
+                context.user_id, context.question,
             )
             notice = result.notice
             prompt, evidence = add_library_evidence(prompt, result.evidence, input_limit=context.input_limit)

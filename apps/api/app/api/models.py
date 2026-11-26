@@ -17,9 +17,10 @@ class ChatModelResponse(BaseModel):
     provider: str
     local: bool
     tier: ModelTier
+    library_evidence: bool | None = None
 
 
-@router.get("/models")
+@router.get("/models", response_model_exclude_none=True)
 def list_models(
     request: Request, response: Response, _user_id: Annotated[UUID, Depends(require_user_id)],
 ) -> list[ChatModelResponse]:
@@ -29,6 +30,7 @@ def list_models(
     return [
         ChatModelResponse(
             id=model.id, label=model.label, provider=PROVIDER_LABELS[model.provider], local=model.local, tier=model.tier,
+            library_evidence=True if request.app.state.settings.hosted_library_evidence_enabled else None,
         )
         for model in CHAT_MODELS.values()
         if model_available(model, request.app.state.settings, request.app.state.chat_providers)

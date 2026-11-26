@@ -77,7 +77,9 @@ export function ConversationChat({
             <p id="chat-provider-disclosure" className="px-1 text-xs leading-relaxed text-muted-foreground">
               {model.local
                 ? "Ollama uses your question, reader context, relevant history, and matching library passages on the API server."
-                : `Sending shares your question, previewed context, and relevant history with ${model.provider ?? "the selected provider"}. Library search is available with local models.`}
+                : model.library_evidence
+                  ? `Voyage processes your question and matching passages for search. ${model.provider ?? "The selected model provider"} receives your question, reader context, relevant history, and selected library passages to answer.`
+                  : `Sending shares your question, previewed context, and relevant history with ${model.provider ?? "the selected provider"}. Library search is off for this model.`}
             </p>
           )}
         </form>
