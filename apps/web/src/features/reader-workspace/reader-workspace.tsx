@@ -9,7 +9,7 @@ import { isIndexing, latestIndexStatus } from "@/features/library/index-status";
 import type { DocumentIndexStatus, DocumentMetadata } from "@/features/library/types";
 import { useIndexPolling } from "@/features/library/use-index-polling";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/document-reader";
-import type { DocumentPassage } from "@/lib/document-location";
+import type { DocumentLocation, DocumentPassage } from "@/lib/document-location";
 
 import { DocumentSidePanel } from "./document-side-panel";
 import { PanelResizeHandle } from "./panel-resize-handle";
@@ -21,7 +21,10 @@ const minPanelWidth = 320;
 const maxPanelWidth = 640;
 const minReaderWidth = 480;
 
-export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
+export function ReaderWorkspace({ document, source }: {
+  document: DocumentMetadata;
+  source: DocumentLocation | null;
+}) {
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const [preferredWidth, setPreferredWidth] = useState(defaultPanelWidth);
@@ -101,7 +104,7 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
               <IndexStatus documentId={document.id} state={indexing} onRetry={updateIndex} />
             </div>
           )}
-          <DocumentReader ref={reader} document={document} onCapture={capture} onContextChange={setCurrent} />
+          <DocumentReader ref={reader} document={document} source={source} onCapture={capture} onContextChange={setCurrent} />
         </div>
         <aside
           ref={panel}
@@ -125,7 +128,10 @@ export function ReaderWorkspace({ document }: { document: DocumentMetadata }) {
               current={current}
               onClose={closePanel}
               onRemove={(passage) => setSelections((list) => list.filter((item) => item !== passage))}
-              onNavigate={(source) => reader.current?.navigateToSource(source)}
+              onNavigate={(source, crossDocument) => {
+                if (crossDocument) reader.current?.rememberPosition();
+                else reader.current?.navigateToSource(source);
+              }}
             />
           )}
         </aside>

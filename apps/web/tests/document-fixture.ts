@@ -5,7 +5,7 @@ import { test as base, type BrowserContext } from "@playwright/test";
 import type { Annotation } from "@/features/annotations/types";
 import type { ChatModel, Conversation, Message } from "@/features/chat/types";
 import type { DocumentIndexStatus, DocumentMetadata } from "@/features/library/types";
-import type { DocumentLocation } from "@/lib/document-location";
+import type { Citation, DocumentLocation } from "@/lib/document-location";
 
 export const appOrigin = "http://127.0.0.1:3100";
 const authOrigin = "http://127.0.0.1:3101";
@@ -66,6 +66,7 @@ function createBackend() {
   const submittedChats: Array<{ key: string | undefined; body: unknown }> = [];
   let replyGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   let retrievalNotice: string | undefined;
+  let replyCitations: Citation[] = [];
   let quotaReached = false;
   let interruptedChats = 0;
   const messageSources = new Map<string, DocumentLocation[]>();
@@ -247,6 +248,10 @@ function createBackend() {
         answer.content += " and final.";
         answer.status = "completed";
         response.write('event: delta\ndata: {"text":" and final."}\n\n');
+        if (replyCitations.length) {
+          answer.citations = replyCitations;
+          response.write(`event: citations\ndata: ${JSON.stringify({ citations: replyCitations })}\n\n`);
+        }
         response.end(`event: done\ndata: ${JSON.stringify({ id, message_id: answer.id, status: "completed" })}\n\n`);
       }
       return;
@@ -269,6 +274,7 @@ function createBackend() {
           const annotation = {
             id: randomUUID(), document_id: documentId, message_id, content: message.content,
             sources: messageSources.get(message_id) ?? [], created_at: new Date().toISOString(),
+            citations: message.citations,
           };
           annotations.set(annotation.id, annotation);
           json(response, 201, annotation);
@@ -515,6 +521,7 @@ function createBackend() {
     failNextConversationListing: () => { failConversationListing = true; },
     setModels: (available: ChatModel[]) => { models = available; },
     setRetrievalNotice: (detail: string) => { retrievalNotice = detail; },
+    setReplyCitations: (citations: Citation[]) => { replyCitations = citations; },
     addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">,
       sources: DocumentLocation[] = [],
     ) {

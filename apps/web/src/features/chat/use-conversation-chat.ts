@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApiError } from "@/lib/api/http";
 import { useApiQuery } from "@/lib/api/use-api-query";
-import type { DocumentPassage } from "@/lib/document-location";
+import type { Citation, DocumentPassage } from "@/lib/document-location";
 
 import { readChatEvents, type RequestStatus } from "./chat-events";
 import type { ConversationEntry, Message } from "./types";
@@ -20,6 +20,7 @@ type ActiveReply = {
   content: string;
   status: Message["status"];
   messageId: string | null;
+  citations?: Citation[];
 };
 
 function isResponding(message: Message) {
@@ -28,7 +29,9 @@ function isResponding(message: Message) {
 
 function displayMessages(persisted: Message[], reply: ActiveReply | null, savedReply: Message | undefined) {
   const liveReply: ConversationEntry | null = reply && (!savedReply || isResponding(savedReply))
-    ? { kind: "live", message: { role: "assistant", content: reply.content, status: reply.status, model: reply.model } }
+    ? { kind: "live", message: {
+      role: "assistant", content: reply.content, status: reply.status, model: reply.model, citations: reply.citations,
+    } }
     : null;
   const entries = persisted.map((message): ConversationEntry =>
     liveReply && message === savedReply ? liveReply : { kind: "saved", message },
@@ -96,6 +99,9 @@ export function useConversationChat(conversationId: string) {
             break;
           case "notice":
             setNotice(event.detail);
+            break;
+          case "citations":
+            setReply((value) => value && { ...value, citations: event.citations });
             break;
           case "done":
             setReply((value) => value && {

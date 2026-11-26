@@ -3,16 +3,18 @@
 import { useState, type ReactNode } from "react";
 
 import { Icon } from "@/components/ui/icon";
-import type { DocumentPassage } from "@/lib/document-location";
+import type { DocumentPassage, NavigateToSource } from "@/lib/document-location";
 
 import { ConversationHistory } from "./conversation-history";
 import type { ChatModel, Message } from "./types";
 import { useConversationChat } from "./use-conversation-chat";
 
 export function ConversationChat({
-  conversationId, model, selections, current, renderMessageAction, contextPreview, modelControl,
+  conversationId, documentId, model, selections, current, onNavigate, renderMessageAction, contextPreview, modelControl,
 }: {
   conversationId: string;
+  documentId: string;
+  onNavigate: NavigateToSource;
   model: ChatModel | undefined;
   selections: DocumentPassage[];
   current: DocumentPassage | null;
@@ -36,7 +38,9 @@ export function ConversationChat({
           </div>
         )}
         {(hasHistory || messages.length > 0) && (
-          <ConversationHistory messages={messages} renderMessageAction={renderMessageAction} />
+          <ConversationHistory
+            messages={messages} renderMessageAction={renderMessageAction} documentId={documentId} onNavigate={onNavigate}
+          />
         )}
       </div>
       <div className="shrink-0 space-y-2 px-3 pt-2 pb-3 sm:px-4">

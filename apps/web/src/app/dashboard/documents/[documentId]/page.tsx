@@ -5,8 +5,9 @@ import { ReaderHeader } from "@/features/reader-workspace/reader-header";
 import { ReaderWorkspace } from "@/features/reader-workspace/reader-workspace";
 import { ApiError } from "@/lib/api/http";
 import { requireSession } from "@/lib/auth";
+import { documentLocationLabel, sourceLocation } from "@/lib/document-location";
 
-export default async function ReaderPage({ params }: PageProps<"/dashboard/documents/[documentId]">) {
+export default async function ReaderPage({ params, searchParams }: PageProps<"/dashboard/documents/[documentId]">) {
   const { accessToken } = await requireSession();
   const { documentId } = await params;
   let document;
@@ -26,7 +27,14 @@ export default async function ReaderPage({ params }: PageProps<"/dashboard/docum
   }
 
   if (document?.upload_status === "available") {
-    return <ReaderWorkspace key={document.id} document={document} />;
+    const source = sourceLocation(await searchParams);
+    return (
+      <ReaderWorkspace
+        key={source ? `${document.id}:${documentLocationLabel(source)}` : document.id}
+        document={document}
+        source={source}
+      />
+    );
   }
 
   return (

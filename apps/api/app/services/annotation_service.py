@@ -55,6 +55,7 @@ class AnnotationService:
         annotation = Annotation(
             document_id=document_id, message_id=message_id, content=message.content,
             sources=[source.model_dump() for source in sources],
+            citations=message.citations,
             evidence_document_ids=message.evidence_document_ids,
         )
         session = self.repository.session

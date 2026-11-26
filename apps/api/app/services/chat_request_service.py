@@ -18,6 +18,7 @@ from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.document_repository import DocumentRepository
 from app.schemas.chat_prompt import ChatPromptInput
 from app.schemas.chat_request import ChatRequestResponse, TerminalStatus
+from app.schemas.citation import Citation
 from app.services.chat_prompt import MAX_HISTORY_TURNS, HistoryTurn, PreparedChat, build_prompt
 from app.services.conversation_service import ConversationNotFound
 
@@ -180,8 +181,15 @@ class ChatRequestService:
             message.status = "streaming"
             return True
 
-    def save_partial(self, request_id: UUID, content: str) -> bool:
+    def save_partial(
+        self, request_id: UUID, content: str, *, retrieval: ChatRetrievalContext | None = None,
+        evidence: set[UUID] | None = None,
+    ) -> bool:
         with self.sessions.begin() as session:
+            if retrieval is not None and evidence and not DocumentRepository(session).lock_available_ids(
+                retrieval.user_id, evidence | {retrieval.document_id},
+            ):
+                return False
             _, request, message = self._lock_request(session, request_id)
             if request.status != "running" or message is None or request.expires_at <= self.clock():
                 return False
@@ -192,16 +200,27 @@ class ChatRequestService:
         self, request_id: UUID, status: TerminalStatus, *,
         content: str | None = None, reported: ProviderUsage | None = None,
         actual_model: str | None = None,
+        citations: tuple[Citation, ...] = (), retrieval: ChatRetrievalContext | None = None,
+        evidence: set[UUID] | None = None,
     ) -> ChatRequestResponse:
         if reported is not None:
             validate_provider_usage(reported)
         with self.sessions.begin() as session:
+            if retrieval is not None and evidence and not DocumentRepository(session).lock_available_ids(
+                retrieval.user_id, evidence | {retrieval.document_id},
+            ):
+                status = "interrupted"
             usage, request, message = self._lock_request(session, request_id)
             now = self.clock().astimezone(UTC)
             if request.status in ACTIVE_STATUSES:
                 if request.status == "reserved" and (reported is not None or status == "completed"):
                     raise ValueError("A completed or billed request must have been dispatched.")
                 self._finish(usage, request, message, status, now, content=content, reported=reported)
+                if (
+                    status == "completed" and message is not None and citations
+                    and all(source.document_id in message.evidence_document_ids for source in citations)
+                ):
+                    message.citations = [source.model_dump(mode="json") for source in citations]
             elif request.cost_basis == "reserved_estimate" and reported is not None:
                 self._reconcile(usage, request, reported, now)
             if (

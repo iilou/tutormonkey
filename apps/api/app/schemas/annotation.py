@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, field_validator
 
+from app.schemas.citation import Citation
 from app.schemas.reader_context import ReaderSource
 
 
@@ -20,6 +21,7 @@ class AnnotationResponse(BaseModel):
     message_id: UUID | None
     content: str
     sources: list[ReaderSource]
+    citations: list[Citation] | None = None
     created_at: AwareDatetime
 
     @field_validator("created_at")

@@ -23,32 +23,43 @@ type ReaderState =
   | { kind: "text"; text: string }
   | { kind: "error"; message: string };
 
-export type DocumentReaderHandle = { navigateToSource: (source: DocumentLocation) => void };
+export type DocumentReaderHandle = {
+  navigateToSource: (source: DocumentLocation) => void;
+  rememberPosition: () => void;
+};
 
-export function DocumentReader({ ref, document, onCapture, onContextChange }: {
+function readerTarget(source: DocumentLocation): ReaderTarget {
+  return source.kind === "pdf" ? { page: source.page } : { offset: source.start, end: source.end };
+}
+
+export function DocumentReader({ ref, document, source, onCapture, onContextChange }: {
   ref: Ref<DocumentReaderHandle>;
   document: DocumentMetadata;
+  source: DocumentLocation | null;
   onCapture: (passage: DocumentPassage) => string | undefined;
   onContextChange: (passage: DocumentPassage | null) => void;
 }) {
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [returnTo, setReturnTo] = useState<ReadingPosition | null>(null);
-  const [jump, setJump] = useState<{ target: ReaderTarget; returning?: true } | null>(null);
-  const [jumpFailed, setJumpFailed] = useState(false);
+  const [jump, setJump] = useState<{ target: ReaderTarget; returning?: true } | null>(
+    () => source?.kind === document.file_type ? { target: readerTarget(source) } : null,
+  );
+  const [jumpFailed, setJumpFailed] = useState(source !== null && source.kind !== document.file_type);
   const lastApplied = useRef<ReaderTarget | null>(null);
   const { id, file_type, file_size } = document;
-  const { position, queue, flush, saveFailed } = useReadingPosition(document);
+  const { position, queue, flush, saveFailed, rememberPosition } = useReadingPosition(document);
 
   useImperativeHandle(ref, () => ({
+    rememberPosition,
     navigateToSource(source) {
       if (source.kind !== file_type) {
         setJumpFailed(true);
         return;
       }
-      setJump({ target: source.kind === "pdf" ? { page: source.page } : { offset: source.start, end: source.end } });
+      setJump({ target: readerTarget(source) });
     },
-  }), [file_type]);
+  }), [file_type, rememberPosition]);
 
   const applyJump = useCallback<ApplyReaderJump>((target, move) => {
     if (jump?.target !== target || lastApplied.current === target) return;

@@ -4,15 +4,16 @@ import { useState, useTransition } from "react";
 
 import { deleteAnnotationAction } from "./actions";
 import type { Annotation } from "./types";
-import { documentLocationLabel, type DocumentLocation } from "@/lib/document-location";
+import { documentLocationLabel, type NavigateToSource } from "@/lib/document-location";
 import { Icon } from "@/components/ui/icon";
+import { CitationLinks } from "@/components/ui/citation-links";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 
 export function AnnotationsPanel({ annotations, onRemove, onNavigate }: {
   annotations: Annotation[];
   onRemove: (id: string) => void;
-  onNavigate: (source: DocumentLocation) => void;
+  onNavigate: NavigateToSource;
 }) {
   return (
     <section aria-labelledby="saved-annotations-heading" className="space-y-4">
@@ -44,7 +45,7 @@ export function AnnotationsPanel({ annotations, onRemove, onNavigate }: {
 function AnnotationItem({ annotation, onRemove, onNavigate }: {
   annotation: Annotation;
   onRemove: (id: string) => void;
-  onNavigate: (source: DocumentLocation) => void;
+  onNavigate: NavigateToSource;
 }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -71,6 +72,9 @@ function AnnotationItem({ annotation, onRemove, onNavigate }: {
         <time dateTime={annotation.created_at}>{date.format(new Date(annotation.created_at))}</time>
       </div>
       <p className="font-serif text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap">{annotation.content}</p>
+      {!!annotation.citations?.length && (
+        <CitationLinks citations={annotation.citations} documentId={annotation.document_id} onNavigate={onNavigate} />
+      )}
       <div className="flex flex-wrap items-end justify-between gap-2">
         {sources.size > 0 && (
           <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">

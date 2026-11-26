@@ -7,15 +7,16 @@ import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
 import { ModelSelect, useModelSelection } from "./model-select";
 import type { Conversation, Message } from "./types";
-import type { DocumentPassage } from "@/lib/document-location";
+import type { DocumentPassage, NavigateToSource } from "@/lib/document-location";
 import { Icon } from "@/components/ui/icon";
 import { useApiQuery } from "@/lib/api/use-api-query";
 
-export function ChatPanel({ documentId, selections, current, onRemove, renderMessageAction }: {
+export function ChatPanel({ documentId, selections, current, onRemove, onNavigate, renderMessageAction }: {
   documentId: string;
   selections: DocumentPassage[];
   current: DocumentPassage | null;
   onRemove: (passage: DocumentPassage) => void;
+  onNavigate: NavigateToSource;
   renderMessageAction: (message: Message) => ReactNode;
 }) {
   const { result, update, refresh: retry } = useApiQuery<Conversation[]>(`/api/documents/${documentId}/conversations`);
@@ -146,7 +147,7 @@ export function ChatPanel({ documentId, selections, current, onRemove, renderMes
       )}
       {active ? (
         <ConversationChat
-          key={active.id} conversationId={active.id} model={modelSelection.model}
+          key={active.id} conversationId={active.id} documentId={documentId} onNavigate={onNavigate} model={modelSelection.model}
           selections={selections} current={current} renderMessageAction={renderMessageAction}
           contextPreview={contextPreview} modelControl={modelControl}
         />

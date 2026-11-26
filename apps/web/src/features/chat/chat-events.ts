@@ -1,9 +1,11 @@
 import { fetchBrowserStream } from "@/lib/api/client";
+import type { Citation } from "@/lib/document-location";
 
 export type RequestStatus = "reserved" | "running" | "completed" | "failed" | "cancelled" | "interrupted";
 type Event =
   | { kind: "start" | "done"; messageId: string | null; status: RequestStatus }
   | { kind: "delta"; text: string }
+  | { kind: "citations"; citations: Citation[] }
   | { kind: "error" | "notice"; detail: string };
 
 const statuses = new Set<string>(["reserved", "running", "completed", "failed", "cancelled", "interrupted"]);
@@ -51,6 +53,9 @@ function decodeEvent(frame: string): Event | null {
   if (!name || !data.length) return null;
   const value = JSON.parse(data.join("\n")) as Record<string, unknown> | null;
   if (value && name === "delta" && typeof value.text === "string") return { kind: name, text: value.text };
+  if (value && name === "citations" && Array.isArray(value.citations)) {
+    return { kind: name, citations: value.citations };
+  }
   if (value && (name === "error" || name === "notice") && typeof value.detail === "string") {
     return { kind: name, detail: value.detail };
   }

@@ -172,8 +172,9 @@ async def test_production_stream_uses_voyage_and_charges_the_existing_query_bala
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("delete_conversation_first", [False, True])
 async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
-    client, api, credentials, library, database, monkeypatch,
+    client, api, credentials, library, database, monkeypatch, delete_conversation_first,
 ):
     owner, source, current, conversation = library
 
@@ -195,6 +196,10 @@ async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
         async def stream(self, request):
             self.requests.append(request)
             yield TextDelta("The zephyr valve regulates water.")
+            if "library_evidence" in request.messages[-1].content:
+                yield TextDelta(" [[")
+                yield TextDelta("S1]")
+                yield TextDelta("] [[S9]]")
             yield ProviderFinished("completed", ProviderUsage(150, 12))
 
     class Storage:
@@ -219,11 +224,18 @@ async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
     response = await client.post(f"{path}/stream", headers={**authorization, "Idempotency-Key": token}, json=body)
     assert response.status_code == 200
     assert "event: done" in response.text
+    assert "S9" not in response.text
+    stream_citations = next(
+        json.loads(frame.split("\n", 1)[1].removeprefix("data: "))["citations"]
+        for frame in response.text.strip().split("\n\n") if frame.startswith("event: citations\n")
+    )
+    assert len(stream_citations) == 1
+    assert stream_citations[0]["document_id"] == str(source)
     assert "insufficient for a document-specific question" in local.requests[0].instructions
     prompt = json.loads(local.requests[0].messages[-1].content)
     assert prompt["document_passages"][0]["text"] == "Notes"
     assert prompt["library_evidence"] == [{
-        "document": "Greenhouse manual", "location": {"kind": "text", "start": 0, "end": 20},
+        "source_id": "S1", "document": "Greenhouse manual", "location": {"kind": "text", "start": 0, "end": 20},
         "text": "The zephyr valve regulates water.",
     }]
     replay = await client.post(f"{path}/stream", headers={**authorization, "Idempotency-Key": token}, json=body)
@@ -233,11 +245,23 @@ async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
         select msg.id, msg.evidence_document_ids, req.prompt_version
         from public.messages as msg join public.ai_requests as req on req.message_id = msg.id
     """)).one()
-    assert message[1:] == ([source], "library-evidence-v1")
+    assert message[1:] == ([source], "library-evidence-v2")
+    history = (await client.get(path, headers=authorization)).json()
+    assert history[-1]["citations"] == stream_citations
+    assert history[-1]["content"].strip() == "The zephyr valve regulates water. [S1]"
     saved = await client.post(
         f"/documents/{current}/annotations", headers=authorization, json={"message_id": str(message[0])},
     )
     assert saved.status_code == 201
+    assert saved.json()["citations"] == stream_citations
+    new_index = database.scalar(text("""
+        insert into public.document_indexes (document_id, version, status, embedding_model)
+        values (:doc, 3, 'ready', 'fixture-model') returning id
+    """), {"doc": source})
+    database.execute(text("update public.documents set active_index_id = :index where id = :doc"),
+                     {"index": new_index, "doc": source})
+    database.execute(text("delete from public.document_indexes where id = :index"),
+                     {"index": stream_citations[0]["index_id"]})
 
     hosted_response = await client.post(
         f"{path}/stream", headers={**authorization, "Idempotency-Key": str(uuid4())},
@@ -246,10 +270,18 @@ async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
     assert hosted_response.status_code == 200
     assert len(hosted.requests[0].messages) == 1
     assert "library_evidence" not in json.loads(hosted.requests[0].messages[-1].content)
+    if delete_conversation_first:
+        assert (await client.delete(f"/conversations/{conversation}", headers=authorization)).status_code == 204
+    annotations = (await client.get(f"/documents/{current}/annotations", headers=authorization)).json()
+    assert annotations[0]["citations"] == stream_citations
+    if delete_conversation_first:
+        assert annotations[0]["message_id"] is None
     assert (await client.delete(f"/documents/{source}", headers=authorization)).status_code == 204
     assert database.scalar(text("select count(*) from public.annotations")) == 0
     assert database.scalar(text("select count(*) from public.messages where id = :id"), {"id": message[0]}) == 0
     assert database.scalar(text("select count(*) from public.ai_requests")) == 2
+    if delete_conversation_first:
+        return
     contextual = await client.post(
         f"{path}/stream", headers={**authorization, "Idempotency-Key": str(uuid4())}, json=body,
     )
@@ -257,3 +289,43 @@ async def test_stream_uses_library_evidence_locally_and_cleans_up_dependencies(
     assert "No library indexes are ready" in contextual.text
     assert "event: done" in contextual.text
     assert "library_evidence" not in json.loads(local.requests[-1].messages[-1].content)
+
+
+@pytest.mark.anyio
+async def test_source_deleted_during_generation_does_not_publish_citations(
+    client, api, credentials, library, database, monkeypatch,
+):
+    from app.services import chat_stream
+
+    owner, source, _, conversation = library
+    authorization = credentials(owner)
+
+    class Storage:
+        def delete(self, key):
+            assert key == "Greenhouse manual"
+
+    class Provider:
+        async def stream(self, request):
+            yield TextDelta("Supported claim [[S1]].")
+            deleted = await client.delete(f"/documents/{source}", headers=authorization)
+            assert deleted.status_code == 204
+            yield ProviderFinished("completed", ProviderUsage(150, 12))
+
+    def lexical(sessions, settings, request_id, user_id, question):
+        return retrieve_evidence(sessions, user_id, question, mode="lexical")
+
+    monkeypatch.setattr(chat_stream, "retrieve_chat_evidence", lexical)
+    api.state.settings = api.state.settings.model_copy(update={
+        "app_environment": "development", "chat_enable_ollama": True,
+    })
+    api.state.chat_providers = {OLLAMA_CHAT_MODEL.provider_key: Provider()}
+    api.state.object_storage = Storage()
+    response = await client.post(
+        f"/conversations/{conversation}/messages/stream",
+        headers={**authorization, "Idempotency-Key": str(uuid4())},
+        json={"model": OLLAMA_CHAT_MODEL.id, "question": "zephyr valve"},
+    )
+    assert response.status_code == 200
+    assert "event: citations" not in response.text
+    assert database.scalar(text("select count(*) from public.messages where role = 'assistant'")) == 0
+    assert database.scalar(text("select status from public.ai_requests")) == "interrupted"

@@ -1,4 +1,4 @@
-import type { DocumentLocation } from "@/lib/document-location";
+import type { Citation, DocumentLocation } from "@/lib/document-location";
 
 export type Annotation = {
   id: string;
@@ -6,5 +6,6 @@ export type Annotation = {
   message_id: string | null;
   content: string;
   sources: DocumentLocation[];
+  citations?: Citation[] | null;
   created_at: string;
 };

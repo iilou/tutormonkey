@@ -368,6 +368,49 @@ test("Stop closes the upstream request and quota errors leave the reader usable"
   await expect(page.getByRole("region", { name: "Text document" })).toContainText("Continue reading this.");
 });
 
+test("citations open source documents and survive saving and deleting the conversation", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  backend.setModels([{ id: "fixture-local", label: "Local model", local: true, tier: "Free local testing" }]);
+  const origin = backend.addFile("Origin.pdf", "pdf", createPdfFixture("Origin first page", "Origin second page"));
+  const pdfSource = backend.addFile("Manual.pdf", "pdf", createPdfFixture("Intro", "Cited valve page"));
+  const prefix = "Earlier instructions\n".repeat(160);
+  const textSource = backend.addFile("Readings.txt", "text", Buffer.from(prefix + "Cited valve passage\n"));
+  const provenance = { index_id: crypto.randomUUID(), chunk_id: crypto.randomUUID() };
+  backend.setReplyCitations([
+    { ...provenance, source_id: "S1", document_id: pdfSource, title: "Manual.pdf", location: { kind: "pdf", page: 2 } },
+    { ...provenance, source_id: "S2", document_id: textSource, title: "Readings.txt",
+      location: { kind: "text", start: prefix.length, end: prefix.length + "Cited valve passage".length } },
+  ]);
+  await page.goto(`/dashboard/documents/${origin}`);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Origin second page", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Cross-document evidence");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  await page.getByRole("textbox", { name: "Question" }).fill("Where is the valve?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("link", { name: "[S1] Manual.pdf, Page 2" }).click();
+  await expect(page.getByText("Cited valve page", { exact: true })).toBeVisible();
+  expect(backend.position(pdfSource)).toBeNull();
+  await page.goBack();
+  await expect(page.getByText("Origin second page", { exact: true })).toBeVisible();
+  const open = page.getByRole("button", { name: "Open chat" });
+  if (await open.isVisible()) await open.click();
+  await page.getByRole("button", { name: "Save as annotation", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved as annotation" })).toBeDisabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete conversation" }).click();
+  await expect(page.getByText("No conversations yet.")).toBeVisible();
+  await page.getByRole("tab", { name: "Annotations" }).click();
+  await page.getByRole("link", { name: /\[S2\] Readings\.txt, Text offsets/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/documents/${textSource}\\?sourceStart=${prefix.length}`));
+  await expect(page.getByRole("button", { name: "Return to reading position" })).toBeVisible();
+  expect(backend.position(textSource)).toBeNull();
+});
+
 test("library search fallback appears without interrupting the reply", async ({ page, context, backend }) => {
   await backend.authenticate(context);
   backend.setModels([{ id: "fixture-local", label: "Local model", provider: "Ollama", local: true, tier: "Free local testing" }]);

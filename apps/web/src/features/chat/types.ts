@@ -1,3 +1,5 @@
+import type { Citation } from "@/lib/document-location";
+
 export type Conversation = {
   id: string;
   document_id: string;
@@ -13,11 +15,12 @@ export type Message = {
   status: "pending" | "streaming" | "completed" | "failed" | "cancelled";
   created_at: string;
   model?: string | null;
+  citations?: Citation[] | null;
 };
 
 export type ConversationEntry =
   | { kind: "saved"; message: Message }
-  | { kind: "live"; message: Pick<Message, "role" | "content" | "status" | "model"> };
+  | { kind: "live"; message: Pick<Message, "role" | "content" | "status" | "model" | "citations"> };
 
 export type ChatModel = {
   id: string;

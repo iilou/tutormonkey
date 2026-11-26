@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.citation import Citation
+
 
 class ConversationTitle(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, hide_input_in_errors=True)
@@ -35,6 +37,7 @@ class MessageResponse(BaseModel):
     status: Literal["pending", "streaming", "completed", "failed", "cancelled"]
     created_at: AwareDatetime
     model: str | None = None
+    citations: list[Citation] | None = None
 
     @field_validator("created_at")
     @classmethod

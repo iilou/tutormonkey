@@ -6,7 +6,7 @@ import { AnnotationsPanel } from "@/features/annotations/annotations-panel";
 import { SaveAnnotationButton } from "@/features/annotations/save-annotation-button";
 import type { Annotation } from "@/features/annotations/types";
 import { ChatPanel } from "@/features/chat/chat-panel";
-import type { DocumentLocation, DocumentPassage } from "@/lib/document-location";
+import type { DocumentPassage, NavigateToSource } from "@/lib/document-location";
 import { Icon } from "@/components/ui/icon";
 import { useApiQuery } from "@/lib/api/use-api-query";
 
@@ -19,7 +19,7 @@ export function DocumentSidePanel({ documentId, selections, current, onClose, on
   current: DocumentPassage | null;
   onClose: () => void;
   onRemove: (passage: DocumentPassage) => void;
-  onNavigate: (source: DocumentLocation) => void;
+  onNavigate: NavigateToSource;
 }) {
   const [tab, setTab] = useState<Tab>("Chat");
   const chatTab = useRef<HTMLButtonElement>(null);
@@ -84,7 +84,7 @@ export function DocumentSidePanel({ documentId, selections, current, onClose, on
         className="min-h-0 flex-1 lg:overflow-auto"
       >
         <ChatPanel
-          documentId={documentId} selections={selections} current={current} onRemove={onRemove}
+          documentId={documentId} selections={selections} current={current} onRemove={onRemove} onNavigate={onNavigate}
           renderMessageAction={(message) => result.status === "ready" && (
             <SaveAnnotationButton
               documentId={documentId} messageId={message.id}

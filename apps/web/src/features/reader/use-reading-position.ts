@@ -7,6 +7,7 @@ import { fetchBrowserApi } from "@/lib/api/client";
 import type { ReadingPosition } from "@/lib/document-location";
 
 const SAVE_DELAY_MS = 450;
+const SOURCE_ORIGIN_KEY = "tutormonkey:source-origin";
 // A route change can mount a new reader before the previous one's save finishes.
 const writes = new Map<string, Promise<void>>();
 
@@ -107,6 +108,14 @@ export function useReadingPosition({ id, file_type, reading_position }: Document
     controller.current = { queue, flush };
     const cached = readPending(key, file_type);
     if (cached) queue(cached);
+    const entry = window.history.state;
+    const origin = entry?.[SOURCE_ORIGIN_KEY];
+    if (origin?.id === id) {
+      const { [SOURCE_ORIGIN_KEY]: removed, ...rest } = entry;
+      void removed;
+      window.history.replaceState(rest, "");
+      if (origin.position) setPosition(origin.position as ReadingPosition);
+    }
 
     function onVisibilityChange() {
       if (document.visibilityState === "hidden") flush();
@@ -122,6 +131,12 @@ export function useReadingPosition({ id, file_type, reading_position }: Document
 
   return {
     position, saveFailed,
+    rememberPosition: () => {
+      if (!position) return;
+      window.history.replaceState({
+        ...window.history.state, [SOURCE_ORIGIN_KEY]: { id, position },
+      }, "");
+    },
     queue: (value: ReadingPosition) => controller.current?.queue(value),
     flush: () => controller.current?.flush(),
   };
