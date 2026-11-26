@@ -20,7 +20,7 @@ export function ConversationChat({
   contextPreview: ReactNode;
   modelControl: ReactNode;
 }) {
-  const { status, hasHistory, messages, busy, waiting, canSubmit, error, send, retry, stop } =
+  const { status, hasHistory, messages, busy, waiting, canSubmit, error, notice, send, retry, stop } =
     useConversationChat(conversationId);
   const [question, setQuestion] = useState("");
   const canSend = !!model && !!question.trim() && canSubmit;
@@ -44,6 +44,7 @@ export function ConversationChat({
           <p role="status" className="text-xs text-muted-foreground">Checking for the saved reply…</p>
         )}
         {error && <p role="alert" className="rounded-lg border bg-destructive-surface p-2 text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" className="text-xs text-muted-foreground">{notice}</p>}
         <form className="space-y-2" onSubmit={(event) => {
           event.preventDefault();
           if (canSend && model) void send(question.trim(), model.id, selections, current, () => setQuestion(""));
@@ -75,8 +76,8 @@ export function ConversationChat({
           {model && (
             <p id="chat-provider-disclosure" className="px-1 text-xs leading-relaxed text-muted-foreground">
               {model.local
-                ? "Ollama processes your question, the previewed document context, and relevant conversation history on the API server."
-                : `Sending shares your question, the previewed document context, and relevant conversation history with ${model.provider ?? "the selected provider"}.`}
+                ? "Ollama uses your question, reader context, relevant history, and matching library passages on the API server."
+                : `Sending shares your question, previewed context, and relevant history with ${model.provider ?? "the selected provider"}. Library search is available with local models.`}
             </p>
           )}
         </form>

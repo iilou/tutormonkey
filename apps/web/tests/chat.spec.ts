@@ -306,7 +306,7 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
   await preview.getByText("Current page · Page 1").click();
   await expect(excerpt).toBeVisible();
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-  await expect(page.getByText(/Ollama processes.*API server/)).toBeVisible();
+  await expect(page.getByText(/Ollama uses.*matching library passages.*API server/)).toBeVisible();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   await expect(picker.locator("optgroup[label='Economy'] option")).toHaveText("Fixture model");
   await expect(picker.locator("optgroup[label='Free local testing'] option")).toHaveText("Local model");
@@ -366,6 +366,22 @@ test("Stop closes the upstream request and quota errors leave the reader usable"
   await expect(chat.getByRole("alert")).toContainText("Your daily AI budget is exhausted.");
   await expect(question).toHaveValue("Ask again.");
   await expect(page.getByRole("region", { name: "Text document" })).toContainText("Continue reading this.");
+});
+
+test("library search fallback appears without interrupting the reply", async ({ page, context, backend }) => {
+  await backend.authenticate(context);
+  backend.setModels([{ id: "fixture-local", label: "Local model", provider: "Ollama", local: true, tier: "Free local testing" }]);
+  backend.setRetrievalNotice("Library search is unavailable. Using the reader context.");
+  const id = backend.addFile("Notes.txt", "text", Buffer.from("A visible passage."));
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Open chat" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("textbox", { name: "Conversation title" }).fill("Local search");
+  await page.getByRole("button", { name: "Create conversation" }).click();
+  await page.getByRole("textbox", { name: "Question" }).fill("Explain this passage.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Library search is unavailable" })).toBeVisible();
+  await expect(page.getByText("First 👋 and final.", { exact: true })).toBeVisible();
 });
 
 test("an interrupted chat keeps history and blocks Send until the accepted reply is reconciled", async ({

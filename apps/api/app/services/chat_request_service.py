@@ -38,6 +38,10 @@ class ChatBudgetUnavailable(Exception):
     pass
 
 
+class EvidenceChanged(Exception):
+    pass
+
+
 class ChatBudgetExceeded(Exception):
     def __init__(self, scope: Literal["user", "global"]) -> None:
         self.scope = scope
@@ -47,6 +51,15 @@ class ChatBudgetExceeded(Exception):
 class ChatReservation:
     request: ChatRequestResponse
     prompt: PreparedChat | None
+    retrieval: "ChatRetrievalContext | None" = None
+
+
+@dataclass(frozen=True, slots=True)
+class ChatRetrievalContext:
+    user_id: UUID
+    document_id: UUID
+    question: str
+    input_limit: int
 
 
 class ChatRequestService:
@@ -79,9 +92,10 @@ class ChatRequestService:
                 raise ConversationNotFound()
             recent = reversed(conversations.recent_messages(conversation_id, 2 * MAX_HISTORY_TURNS))
             history = [
-                HistoryTurn(question.content, answer.content)
+                HistoryTurn(question.content, answer.content, frozenset(answer.evidence_document_ids))
                 for question, answer in pairwise(recent)
                 if question.role == "user" and answer.role == "assistant" and answer.status == "completed"
+                and (model.local or not answer.evidence_document_ids)
             ]
             prompt = build_prompt(data, history, file_type=document.file_type, file_size=document.file_size, model=model)
             cost = price_usage(
@@ -108,7 +122,11 @@ class ChatRequestService:
                 conversation_id=conversation_id, role="user", status="completed", content=data.question,
             ), answer)
             request.message_id = answer.id
-            return ChatReservation(ChatRequestResponse.model_validate(request), prompt)
+            retrieval = (
+                ChatRetrievalContext(user_id, document.id, data.question, model.max_input_tokens)
+                if model.local else None
+            )
+            return ChatReservation(ChatRequestResponse.model_validate(request), prompt, retrieval)
 
     @staticmethod
     def _replay(retry: tuple[AiRequest, UUID | None], conversation_id: UUID, model: ChatModel) -> ChatReservation:
@@ -137,8 +155,15 @@ class ChatRequestService:
                 raise ChatRequestNotFound()
             return ChatRequestResponse.model_validate(request)
 
-    def start_dispatch(self, request_id: UUID) -> bool:
+    def start_dispatch(
+        self, request_id: UUID, *, retrieval: ChatRetrievalContext | None = None,
+        evidence: set[UUID] | None = None, prompt_version: str | None = None,
+    ) -> bool:
         with self.sessions.begin() as session:
+            if retrieval is not None and evidence and not DocumentRepository(session).lock_available_ids(
+                retrieval.user_id, evidence | {retrieval.document_id},
+            ):
+                raise EvidenceChanged()
             usage, request, message = self._lock_request(session, request_id)
             if request.status != "reserved":
                 return False
@@ -148,6 +173,10 @@ class ChatRequestService:
                 return False
             request.status = "running"
             request.expires_at = now + REQUEST_LEASE
+            if prompt_version is not None:
+                request.prompt_version = prompt_version
+            if evidence:
+                message.evidence_document_ids = sorted(evidence)
             message.status = "streaming"
             return True
 

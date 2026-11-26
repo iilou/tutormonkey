@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, delete, select, update
+from sqlalchemy import ColumnElement, and_, delete, select, text, update
 from sqlalchemy.orm import Session
 
 from app.models.document import Document
@@ -18,6 +18,18 @@ class DocumentRepository:
         return self.session.scalar(
             select(Document).where(Document.id == document_id, available_to(user_id)).with_for_update()
         )
+
+    def lock_available_ids(self, user_id: UUID, document_ids: set[UUID]) -> bool:
+        found = set(self.session.scalars(
+            select(Document.id).where(Document.id.in_(document_ids), available_to(user_id))
+            .order_by(Document.id).with_for_update()
+        ))
+        return found == document_ids
+
+    def remove_evidence_dependents(self, document_id: UUID) -> None:
+        values = {"ids": [document_id]}
+        self.session.execute(text("delete from public.annotations where evidence_document_ids @> :ids"), values)
+        self.session.execute(text("delete from public.messages where evidence_document_ids @> :ids"), values)
 
     def list_owned(self, user_id: UUID) -> list[Document]:
         statement = (

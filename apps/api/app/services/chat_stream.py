@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import aclosing
 import logging
@@ -8,9 +9,11 @@ from starlette.concurrency import run_in_threadpool
 
 from app.integrations.chat_provider import ChatProvider, ProviderFinished, ProviderUsage, TextDelta
 from app.schemas.chat_request import TerminalStatus
-from app.services.chat_request_service import ChatRequestService, ChatReservation
+from app.services.chat_prompt import add_library_evidence
+from app.services.chat_request_service import ChatRequestService, ChatReservation, EvidenceChanged
+from app.services.retrieval import retrieve_evidence
 
-StreamEvent = tuple[Literal["start", "delta", "error", "done"], dict]
+StreamEvent = tuple[Literal["start", "delta", "error", "notice", "done"], dict]
 CHECKPOINT_INTERVAL = 1.0
 logger = logging.getLogger(__name__)
 
@@ -42,8 +45,32 @@ class ChatStream:
             yield "done", request.model_dump(mode="json")
             return
 
+        context = self.reservation.retrieval
+        notice = None
+        evidence = set()
+        base_prompt = prompt
+        if context is not None:
+            result = await asyncio.to_thread(
+                retrieve_evidence, self.service.sessions, context.user_id, context.question,
+            )
+            notice = result.notice
+            prompt, evidence = add_library_evidence(prompt, result.evidence, input_limit=context.input_limit)
+            if result.evidence and not evidence:
+                notice = "There is no room for library evidence in this request. Using the reader context."
+        if notice:
+            yield "notice", {"detail": notice}
+        try:
+            dispatch = await run_in_threadpool(
+                self.service.start_dispatch, request.id, retrieval=context,
+                evidence=evidence | prompt.source_documents(), prompt_version=prompt.prompt_version,
+            )
+        except EvidenceChanged:
+            prompt = base_prompt.without_history()
+            yield "notice", {"detail": "Library sources changed before the reply. Using the reader context."}
+            dispatch = await run_in_threadpool(self.service.start_dispatch, request.id)
+
         terminal = ProviderFinished("interrupted")
-        if await run_in_threadpool(self.service.start_dispatch, request.id):
+        if dispatch:
             checkpoint = 0.0
             try:
                 async with aclosing(self.provider.stream(prompt.request)) as events:

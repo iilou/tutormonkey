@@ -36,9 +36,14 @@ class AnnotationService:
         return [AnnotationResponse.model_validate(annotation) for annotation in annotations]
 
     def save_annotation(self, user_id: UUID, document_id: UUID, message_id: UUID) -> AnnotationResponse:
-        document = self.documents.lock_available(user_id, document_id)
-        if document is None:
+        message = self.repository.find_owned_response(user_id, document_id, message_id)
+        dependencies = set(message.evidence_document_ids) if message is not None else set()
+        locked = self.documents.lock_available_ids(user_id, dependencies | {document_id})
+        document = self.documents.find_owned(user_id, document_id)
+        if document is None or document.upload_status != "available":
             raise DocumentNotFound()
+        if not locked:
+            raise AnnotationResponseNotFound()
         message = self.repository.find_owned_response(user_id, document_id, message_id)
         if message is None or not message.content.strip():
             raise AnnotationResponseNotFound()
@@ -50,6 +55,7 @@ class AnnotationService:
         annotation = Annotation(
             document_id=document_id, message_id=message_id, content=message.content,
             sources=[source.model_dump() for source in sources],
+            evidence_document_ids=message.evidence_document_ids,
         )
         session = self.repository.session
         session.add(annotation)

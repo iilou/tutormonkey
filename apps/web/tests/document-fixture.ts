@@ -65,6 +65,7 @@ function createBackend() {
   const messages = new Map<string, Message[]>();
   const submittedChats: Array<{ key: string | undefined; body: unknown }> = [];
   let replyGate: ReturnType<typeof Promise.withResolvers<void>> | undefined;
+  let retrievalNotice: string | undefined;
   let quotaReached = false;
   let interruptedChats = 0;
   const messageSources = new Map<string, DocumentLocation[]>();
@@ -237,6 +238,9 @@ function createBackend() {
       });
       response.writeHead(200, { "Content-Type": "text/event-stream" });
       response.write(`event: start\ndata: ${JSON.stringify({ id, message_id: answer.id, status: "reserved" })}\n\n`);
+      if (retrievalNotice) {
+        response.write(`event: notice\ndata: ${JSON.stringify({ detail: retrievalNotice })}\n\n`);
+      }
       response.write(`event: delta\ndata: ${JSON.stringify({ text: answer.content })}\n\n`);
       if (gate) await Promise.race([gate.promise, closed.promise]);
       if (!response.destroyed) {
@@ -510,6 +514,7 @@ function createBackend() {
     failDeletion: (id: string) => deletionFailures.add(id),
     failNextConversationListing: () => { failConversationListing = true; },
     setModels: (available: ChatModel[]) => { models = available; },
+    setRetrievalNotice: (detail: string) => { retrievalNotice = detail; },
     addMessage(conversationId: string, message: Pick<Message, "role" | "content" | "status">,
       sources: DocumentLocation[] = [],
     ) {

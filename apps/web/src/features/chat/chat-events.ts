@@ -4,7 +4,7 @@ export type RequestStatus = "reserved" | "running" | "completed" | "failed" | "c
 type Event =
   | { kind: "start" | "done"; messageId: string | null; status: RequestStatus }
   | { kind: "delta"; text: string }
-  | { kind: "error"; detail: string };
+  | { kind: "error" | "notice"; detail: string };
 
 const statuses = new Set<string>(["reserved", "running", "completed", "failed", "cancelled", "interrupted"]);
 const MAX_FRAME_LENGTH = 256 * 1024;
@@ -51,7 +51,9 @@ function decodeEvent(frame: string): Event | null {
   if (!name || !data.length) return null;
   const value = JSON.parse(data.join("\n")) as Record<string, unknown> | null;
   if (value && name === "delta" && typeof value.text === "string") return { kind: name, text: value.text };
-  if (value && name === "error" && typeof value.detail === "string") return { kind: name, detail: value.detail };
+  if (value && (name === "error" || name === "notice") && typeof value.detail === "string") {
+    return { kind: name, detail: value.detail };
+  }
   if (
     value && (name === "start" || name === "done")
     && (typeof value.message_id === "string" || value.message_id === null)

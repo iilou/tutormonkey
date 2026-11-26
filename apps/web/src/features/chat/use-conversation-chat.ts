@@ -45,6 +45,7 @@ export function useConversationChat(conversationId: string) {
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState<ActiveReply | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const persisted = result.data ?? [];
   const savedReply = reply?.messageId ? persisted.find((message) => message.id === reply.messageId) : undefined;
   const awaitingReply = !!reply?.messageId && (!savedReply || isResponding(savedReply));
@@ -71,6 +72,7 @@ export function useConversationChat(conversationId: string) {
     active.current = controller;
     setBusy(true);
     setError("");
+    setNotice("");
     setReply({ question, model, content: "", status: "pending", messageId: null });
     let started = false;
     let streamError = false;
@@ -91,6 +93,9 @@ export function useConversationChat(conversationId: string) {
           case "error":
             streamError = true;
             setError(event.detail);
+            break;
+          case "notice":
+            setNotice(event.detail);
             break;
           case "done":
             setReply((value) => value && {
@@ -119,6 +124,6 @@ export function useConversationChat(conversationId: string) {
   return {
     status: result.status, hasHistory: result.data !== undefined,
     messages: displayMessages(persisted, reply, savedReply),
-    error, busy, waiting, canSubmit, send, retry: refresh, stop: () => active.current?.abort(),
+    error, notice, busy, waiting, canSubmit, send, retry: refresh, stop: () => active.current?.abort(),
   };
 }

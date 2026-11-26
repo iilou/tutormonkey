@@ -16,9 +16,9 @@ def strip_authorization(request: Request) -> None:
     request.headers.pop("authorization", None)
 
 
-def local_embedding_client() -> Client:
+def local_embedding_client(*, timeout: float = 20) -> Client:
     return Client(
-        host="http://127.0.0.1:11434", timeout=20, trust_env=False, follow_redirects=False,
+        host="http://127.0.0.1:11434", timeout=timeout, trust_env=False, follow_redirects=False,
         event_hooks={"request": [strip_authorization]},
     )
 

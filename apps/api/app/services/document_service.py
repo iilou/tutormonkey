@@ -84,6 +84,7 @@ class DocumentService:
         key = self.repository.mark_deleting(user_id, document_id)
         if key is None:
             raise DocumentNotFound()
+        self.repository.remove_evidence_dependents(document_id)
         self.repository.session.commit()
         self._require_storage().delete(key)
         self.repository.remove_deleting(user_id, document_id)
