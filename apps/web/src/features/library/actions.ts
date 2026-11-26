@@ -19,6 +19,7 @@ async function runLibraryAction<T>(action: (token: string) => Promise<T>) {
     }
     throw error;
   } finally {
+    revalidatePath("/library");
     revalidatePath("/dashboard");
   }
 }

@@ -78,18 +78,18 @@ export function TextReader({ text, initialOffset, onOffsetChange, onCapture, onC
   }
 
   return (
-    <div className="space-y-3">
-      <SelectionControl content={content} onCapture={onCapture} />
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-3 px-3 py-4 sm:px-6 sm:pt-6">
       <div
         ref={viewport}
         onScroll={captureScroll}
         role="region"
         aria-label="Text document"
         tabIndex={0}
-        className="max-h-[70dvh] min-h-24 overflow-auto rounded-md border bg-background p-4 focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-h-24 w-full max-w-[700px] flex-1 overflow-auto rounded-md border bg-card p-4 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <pre ref={content} className="wrap-anywhere whitespace-pre-wrap text-sm leading-relaxed">{text}</pre>
       </div>
+      <SelectionControl content={content} onCapture={onCapture} />
     </div>
   );
 }

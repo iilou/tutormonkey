@@ -5,7 +5,7 @@ import { fetchServerApi } from "@/lib/api/server";
 
 const collection = (id: string) => `/documents/${encodeURIComponent(id)}/annotations` as const;
 
-export function fetchAnnotations(documentId: string, accessToken: string, signal: AbortSignal) {
+export function fetchAnnotations(documentId: string, accessToken: string, signal?: AbortSignal) {
   return fetchServerApi<Annotation[]>(collection(documentId), { accessToken, signal });
 }
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ReaderIcon } from "@/features/reader/reader-icon";
 import type { Message } from "./types";
 
 const statusLabel = {
@@ -13,20 +14,27 @@ export function ConversationHistory({ messages, renderMessageAction }: {
   messages: Message[];
   renderMessageAction: (message: Message) => ReactNode;
 }) {
-  return messages.length === 0 ? <p>No messages yet.</p> : (
-    <ol aria-label="Conversation history" className="max-h-64 space-y-2 overflow-auto">
+  return messages.length === 0 ? <p className="text-muted-foreground">No messages yet.</p> : (
+    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-5">
       {messages.map((message) => (
-        <li key={message.id} className="rounded-md border bg-background p-2">
-          <p className="font-medium">
-            {message.role === "user" ? "You" : "Assistant"}
-            {message.status !== "completed" && ` · ${statusLabel[message.status]}`}
-          </p>
-          {message.model && <p className="break-all text-xs text-muted-foreground">{message.model}</p>}
-          <p className="wrap-anywhere whitespace-pre-wrap">{message.content}</p>
-          {message.id !== "live-reply" && message.role === "assistant"
-            && message.status === "completed" && message.content.trim()
-            && renderMessageAction(message)}
-        </li>
+        message.role === "user" ? (
+          <li key={message.id} className="max-w-[86%] self-end rounded-xl bg-chat-bubble px-3 py-2.5">
+            <span className="sr-only">You</span>
+            {message.status !== "completed" && <p className="text-xs text-muted-foreground">{statusLabel[message.status]}</p>}
+            <p className="wrap-anywhere whitespace-pre-wrap">{message.content}</p>
+          </li>
+        ) : (
+          <li key={message.id} className="space-y-2">
+            <p className="flex items-center gap-2 font-serif font-semibold">
+              <span className="rounded-md bg-accent p-1.5"><ReaderIcon name="chat" /></span>
+              <span>Assistant{message.status !== "completed" && ` · ${statusLabel[message.status]}`}</span>
+            </p>
+            {message.model && <p className="wrap-anywhere text-xs text-muted-foreground">{message.model}</p>}
+            <p className="font-serif text-[1.0625rem] leading-normal wrap-anywhere whitespace-pre-wrap">{message.content}</p>
+            {message.id !== "live-reply" && message.status === "completed" && message.content.trim()
+              && renderMessageAction(message)}
+          </li>
+        )
       ))}
     </ol>
   );

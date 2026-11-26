@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api/http";
 
 const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
   ssr: false,
-  loading: () => <p role="status">Loading PDF reader…</p>,
+  loading: () => <p role="status" className="m-5 text-sm text-muted-foreground">Loading PDF reader…</p>,
 });
 
 type ReaderState =
@@ -64,13 +64,13 @@ export function DocumentReader({ document, onCapture, onContextChange, sourceJum
   }, [id, file_type, file_size, attempt]);
 
   if (state.kind === "loading") {
-    return <p role="status">Loading document…</p>;
+    return <p role="status" className="m-5 text-sm text-muted-foreground">Loading document…</p>;
   }
   if (state.kind === "error") {
     return (
-      <Alert variant="destructive">
+      <Alert variant="destructive" className="m-5">
         <AlertDescription>{state.message}</AlertDescription>
-        <button type="button" className="mt-2 rounded-md border px-3 py-2" onClick={retry}>
+        <button type="button" className="button button-secondary mt-2" onClick={retry}>
           Try again
         </button>
       </Alert>
@@ -79,9 +79,9 @@ export function DocumentReader({ document, onCapture, onContextChange, sourceJum
   return (
     <>
       {saveFailed && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="m-3 shrink-0">
           <AlertDescription>Couldn’t save your reading position.</AlertDescription>
-          <button type="button" className="mt-2 rounded-md border px-3 py-2" onClick={() => void flush()}>
+          <button type="button" className="button button-secondary mt-2" onClick={() => void flush()}>
             Retry save
           </button>
         </Alert>

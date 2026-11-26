@@ -29,14 +29,38 @@ test("theme follows the system and saves a manual preference", async ({ page }) 
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(25, 25, 25)");
 
   await theme.selectOption("light");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(252, 251, 248)");
   await page.reload();
   await expect(theme).toHaveValue("light");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(252, 251, 248)");
 
   await theme.selectOption("dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(25, 25, 25)");
   await theme.selectOption("system");
   await page.emulateMedia({ colorScheme: "light" });
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(252, 251, 248)");
+});
+
+test("headings and controls use the locally served design fonts", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/sign-in");
+
+  const heading = page.getByRole("heading", { name: "Sign in" });
+  const theme = page.getByLabel("Theme");
+  const signIn = page.getByRole("button", { name: "Continue with Google" });
+  await expect(theme).toBeEnabled();
+  await expect(heading).toHaveCSS("font-family", /lora/i);
+  await expect(theme).toHaveCSS("font-family", /inter/i);
+  await expect(signIn).toHaveCSS("background-color", "rgb(69, 99, 72)");
+  const loadedFonts = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return Array.from(document.fonts, (face) => face.status === "loaded" ? face.family : "");
+  });
+  expect(loadedFonts).toEqual(expect.arrayContaining([expect.stringMatching(/inter/i), expect.stringMatching(/lora/i)]));
+
+  await page.getByRole("link", { name: "Library" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(theme).toBeFocused();
+  await expect(theme).toHaveCSS("outline-style", "solid");
+  await expect(theme).toHaveCSS("outline-color", "rgb(69, 99, 72)");
 });

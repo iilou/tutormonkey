@@ -12,7 +12,7 @@ export function SiteHeader() {
             TutorMonkey
           </Link>
           <nav aria-label="Main">
-            <NavLink href="/dashboard">Library</NavLink>
+            <NavLink href="/library">Library</NavLink>
           </nav>
         </div>
         <ThemeSelect />

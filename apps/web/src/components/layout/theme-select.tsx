@@ -5,15 +5,15 @@ import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 
-export function ThemeSelect() {
+export function ThemeSelect({ compact = false }: { compact?: boolean }) {
   const { theme, setTheme } = useTheme();
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span>Theme</span>
+      <span className={compact ? "sr-only" : undefined}>Theme</span>
       <select
-        className="min-h-9 rounded-md border border-input bg-background px-2 text-sm"
+        className={compact ? "field px-1.5 text-xs sm:px-2 sm:text-sm" : "field"}
         disabled={!hydrated}
         value={hydrated ? (theme ?? "system") : "system"}
         onChange={(event) => setTheme(event.target.value)}

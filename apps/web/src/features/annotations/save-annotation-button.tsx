@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 
 import { saveAnnotationAction } from "./actions";
 import type { Annotation } from "./types";
+import { ReaderIcon } from "@/features/reader/reader-icon";
 
 export function SaveAnnotationButton({ documentId, messageId, saved, onSaved }: {
   documentId: string;
@@ -28,9 +29,10 @@ export function SaveAnnotationButton({ documentId, messageId, saved, onSaved }: 
   }
 
   return (
-    <div className="mt-2 space-y-1">
+    <div className="space-y-1">
       <button type="button" onClick={save} disabled={saved || pending}
-        className="rounded-md border px-2 py-1 disabled:opacity-60">
+        className="button min-h-8 bg-destructive-surface px-2.5 text-xs text-destructive hover:enabled:border-destructive">
+        <ReaderIcon name="save-bookmark" />
         {saved ? "Saved as annotation" : pending ? "Saving annotation…" : "Save as annotation"}
       </button>
       {error && !saved && <p role="alert" className="text-destructive">{error}</p>}

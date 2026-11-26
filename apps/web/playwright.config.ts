@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
-const documentTests = /(?:auth|uploads|reader|deletion|chat)\.spec\.ts$/;
+const documentTests = /(?:auth|dashboard|library|uploads|reader|deletion|chat)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./tests",

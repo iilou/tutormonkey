@@ -60,6 +60,7 @@ function createBackend() {
   let currentAccessToken = "";
   let interruptNextUpload = true;
   const library = new Map<string, DocumentMetadata>();
+  let rejectedListing: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   const conversations = new Map<string, Conversation>();
   const messages = new Map<string, Message[]>();
   const submittedChats: Array<{ key: string | undefined; body: unknown }> = [];
@@ -68,6 +69,8 @@ function createBackend() {
   let interruptedChats = 0;
   const messageSources = new Map<string, ReaderLocation[]>();
   const annotations = new Map<string, Annotation>();
+  const annotationReads: string[] = [];
+  const rejectedAnnotationListings = new Map<string, ReturnType<typeof Promise.withResolvers<void>>>();
   let models: ChatModel[] = [];
   let failConversationListing = false;
   const pendingDeletions = new Map<string, DocumentMetadata>();
@@ -269,7 +272,15 @@ function createBackend() {
           json(response, 404, { code: "not_found", detail: "Completed response not found" });
         }
       } else {
-        json(response, 200, saved.reverse());
+        annotationReads.push(documentId);
+        const rejected = rejectedAnnotationListings.get(documentId);
+        if (rejected) {
+          rejectedAnnotationListings.delete(documentId);
+          await rejected.promise;
+          json(response, 503, { code: "service_unavailable", detail: "Try again." });
+        } else {
+          json(response, 200, saved.reverse());
+        }
       }
       return;
     }
@@ -331,6 +342,13 @@ function createBackend() {
     }
     if (url.pathname === "/documents" && authorized) {
       apiCalls++;
+      if (rejectedListing) {
+        const listing = rejectedListing;
+        rejectedListing = undefined;
+        await listing.promise;
+        json(response, 503, { code: "service_unavailable", detail: "Try again." });
+        return;
+      }
       json(response, 200, [...library.values()]);
       return;
     }
@@ -398,6 +416,7 @@ function createBackend() {
       positionDelays.delete(id);
       await wait;
       document.reading_position = position;
+      document.updated_at = new Date().toISOString();
       savingPositions.delete(id);
       response.writeHead(204).end();
       return;
@@ -461,6 +480,16 @@ function createBackend() {
     failDownloads: (id: string, count: number) => downloadFailures.set(id, count),
     delayDownload: (id: string) => delayedDownloads.add(id),
     failNextDeletionListing: () => { failDeletionListing = true; },
+    holdNextFailedListing() {
+      rejectedListing = Promise.withResolvers<void>();
+      return rejectedListing.resolve;
+    },
+    annotationReads,
+    holdNextFailedAnnotationListing(documentId: string) {
+      const listing = Promise.withResolvers<void>();
+      rejectedAnnotationListings.set(documentId, listing);
+      return listing.resolve;
+    },
     failMetadata: (id: string) => metadataFailures.add(id),
     failDeletion: (id: string) => deletionFailures.add(id),
     failNextConversationListing: () => { failConversationListing = true; },
@@ -475,14 +504,19 @@ function createBackend() {
         ...existing, { ...message, id, created_at: new Date().toISOString() },
       ]);
     },
+    addAnnotation(documentId: string, content: string, sources: ReaderLocation[] = []) {
+      const id = randomUUID();
+      annotations.set(id, {
+        id, document_id: documentId, message_id: null, content, sources, created_at: new Date().toISOString(),
+      });
+    },
     delayPositionSave(id: string) {
       const gate = Promise.withResolvers<void>();
       positionDelays.set(id, gate.promise);
       return { started: () => savingPositions.has(id), release: () => gate.resolve() };
     },
-    addFile(title: string, fileType: "pdf" | "text", bytes: Buffer) {
+    addFile(title: string, fileType: "pdf" | "text", bytes: Buffer, created = new Date().toISOString()) {
       const id = randomUUID();
-      const created = new Date().toISOString();
       library.set(id, {
         id, title, file_type: fileType, file_size: bytes.byteLength, upload_status: "available",
         reading_position: null, created_at: created, updated_at: created,

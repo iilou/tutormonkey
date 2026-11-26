@@ -9,7 +9,7 @@ export function RetryButton() {
   return (
     <button
       type="button"
-      className="mt-2 rounded-md border px-3 py-2 text-sm disabled:opacity-60"
+      className="button button-secondary mt-2"
       disabled={pending}
       onClick={() => startTransition(() => router.refresh())}
     >

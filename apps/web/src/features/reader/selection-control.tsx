@@ -46,16 +46,16 @@ export function SelectionControl({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
       <button
         type="button"
-        className="rounded-md border bg-secondary px-3 py-2 text-sm"
+        className="button min-h-8 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
         onMouseDown={(event) => event.preventDefault()}
         onClick={capture}
       >
         Capture selection
       </button>
-      {message && <p role="status" className="text-sm">{message}</p>}
+      {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
     </div>
   );
 }

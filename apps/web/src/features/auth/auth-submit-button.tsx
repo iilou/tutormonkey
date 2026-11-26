@@ -5,9 +5,11 @@ import { useFormStatus } from "react-dom";
 export function AuthSubmitButton({
   label,
   pendingLabel,
+  secondary = false,
 }: {
   label: string;
   pendingLabel: string;
+  secondary?: boolean;
 }) {
   const { pending } = useFormStatus();
 
@@ -15,7 +17,7 @@ export function AuthSubmitButton({
     <button
       type="submit"
       disabled={pending}
-      className="min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
+      className={secondary ? "button button-secondary" : "button button-primary"}
     >
       {pending ? pendingLabel : label}
     </button>

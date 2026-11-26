@@ -37,6 +37,7 @@ function putFile(authorization: UploadAuthorization, file: File, onProgress: (pe
 export function UploadForm() {
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
+  const [expanded, setExpanded] = useState(false);
   const [stage, setStage] = useState<"authorizing" | "uploading" | "verifying" | null>(null);
   const [progress, setProgress] = useState(0);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -78,11 +79,25 @@ export function UploadForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <label className="block text-sm font-medium" htmlFor="document-file">Choose a PDF or text file</label>
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="max-w-full sm:ml-auto sm:text-right lg:mt-3">
+      <button
+        type="button"
+        className="button button-primary min-h-10.5 px-5 lg:min-w-47"
+        aria-expanded={expanded}
+        aria-controls="library-upload"
+        onClick={() => setExpanded(!expanded)}
+      >
+        Upload document
+      </button>
+      <form
+        id="library-upload"
+        hidden={!expanded}
+        onSubmit={submit}
+        className="mt-3 w-88 max-w-full space-y-3 rounded-lg border bg-card p-4 text-left"
+      >
+        <label className="block text-sm font-medium" htmlFor="document-file">Choose a PDF or text file</label>
         <input
-          className="min-w-0 max-w-full text-sm file:mr-2 file:rounded-md file:border file:bg-secondary file:px-2 file:py-1"
+          className="w-full min-w-0 text-sm file:mr-2 file:rounded-md file:border file:bg-secondary file:px-2 file:py-1 disabled:opacity-60"
           id="document-file"
           type="file"
           ref={fileInput}
@@ -90,22 +105,20 @@ export function UploadForm() {
           disabled={stage !== null}
           onChange={() => setFeedback(null)}
         />
-        <button
-          type="submit"
-          disabled={stage !== null}
-          className="min-h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-60"
-        >
+        <button type="submit" disabled={stage !== null} className="button button-primary">
           Upload
         </button>
-      </div>
-      {stage === "authorizing" && <p role="status">Preparing upload…</p>}
-      {stage === "uploading" && <progress aria-label="Upload progress" max={100} value={progress} />}
-      {stage === "verifying" && <p role="status">Verifying file…</p>}
-      {feedback && (
-        <Alert variant={feedback.ok ? "success" : "destructive"}>
-          <AlertDescription>{feedback.text}</AlertDescription>
-        </Alert>
-      )}
-    </form>
+        {stage === "authorizing" && <p role="status" className="text-sm">Preparing upload…</p>}
+        {stage === "uploading" && (
+          <progress aria-label="Upload progress" className="block w-full accent-primary" max={100} value={progress} />
+        )}
+        {stage === "verifying" && <p role="status" className="text-sm">Verifying file…</p>}
+        {feedback && (
+          <Alert variant={feedback.ok ? "success" : "destructive"}>
+            <AlertDescription>{feedback.text}</AlertDescription>
+          </Alert>
+        )}
+      </form>
+    </div>
   );
 }

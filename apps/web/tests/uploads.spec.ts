@@ -2,12 +2,20 @@ import { expect, test } from "./document-fixture";
 
 test("uploads show progress, support retry, and display validation errors", async ({ page, context, backend }) => {
   await backend.authenticate(context);
-  await page.goto("/dashboard");
+  await page.goto("/library");
+  const disclosure = page.getByRole("button", { name: "Upload document" });
   const file = page.getByLabel("Choose a PDF or text file");
   const upload = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(file).toBeHidden();
+  await disclosure.focus();
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await expect(file).toBeFocused();
   await file.setInputFiles({ name: "retry.txt", mimeType: "text/plain", buffer: Buffer.from("Notes") });
   await upload.click();
   await expect(page.getByRole("progressbar", { name: "Upload progress" })).toBeVisible();
+  await expect(upload).toBeDisabled();
   await expect(page.getByText("The upload didn’t finish. Try again.")).toBeVisible();
   const interrupted = page.getByRole("listitem").filter({ hasText: "retry.txt" });
   await expect(interrupted.getByText("Pending", { exact: true })).toBeVisible();

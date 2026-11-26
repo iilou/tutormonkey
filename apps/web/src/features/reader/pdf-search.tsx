@@ -1,7 +1,7 @@
 "use client";
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 
 import { findPdfMatches, normalizeQuery, readPdfPageText } from "@/features/reader/pdf-matches";
 
@@ -10,11 +10,13 @@ export function PdfSearch({
   page,
   goToPage,
   highlight,
+  inputRef,
 }: {
   document: PDFDocumentProxy;
   page: number;
   goToPage: (page: number) => void;
   highlight: (query: string) => void;
+  inputRef: RefObject<HTMLInputElement | null>;
 }) {
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<number[]>([]);
@@ -61,12 +63,14 @@ export function PdfSearch({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <form onSubmit={search} className="flex max-w-full flex-wrap items-center gap-2">
-        <label htmlFor="pdf-search" className="text-sm">Find in PDF</label>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <form onSubmit={search} className="flex min-w-0 items-center gap-2">
+        <label htmlFor="pdf-search" className="sr-only">Find in PDF</label>
         <input
           id="pdf-search"
+          ref={inputRef}
           type="search"
+          placeholder="Find in PDF"
           value={query}
           onChange={(event) => {
             active.current?.abort();
@@ -75,17 +79,17 @@ export function PdfSearch({
             setStatus("");
             highlight("");
           }}
-          className="w-42 max-w-full rounded-md border border-input bg-background px-2 py-1"
+          className="field w-42 min-w-0 placeholder:text-muted-foreground"
         />
-        <button className="rounded-md border bg-secondary px-2 py-1 text-sm">Search</button>
+        <button className="button button-secondary">Search</button>
       </form>
       {matches.length > 0 && (
         <>
-          <button type="button" className="rounded-md border px-2 py-1 text-sm"
+          <button type="button" className="button button-secondary"
             onClick={() => goToPage(matches.findLast((number) => number < page) ?? matches.at(-1)!)}>
             Previous match
           </button>
-          <button type="button" className="rounded-md border px-2 py-1 text-sm"
+          <button type="button" className="button button-secondary"
             onClick={() => goToPage(matches.find((number) => number > page) ?? matches[0])}>
             Next match
           </button>

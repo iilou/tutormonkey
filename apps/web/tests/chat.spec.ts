@@ -145,7 +145,7 @@ test("opening the desktop chat keeps the text reader near its current passage", 
     `Paragraph ${index} ${"Content with enough words to wrap at narrower widths. ".repeat(4)}\n`,
   ).join("");
   const id = backend.addFile("Wrapped text.txt", "text", Buffer.from(text));
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/dashboard/documents/${id}`);
   const reader = page.getByRole("region", { name: "Text document" });
   await reader.evaluate((element) => { element.scrollTop = 2_200; });
@@ -156,6 +156,12 @@ test("opening the desktop chat keeps the text reader near its current passage", 
   expect(paragraph).toBeTruthy();
   await page.getByRole("button", { name: "Open chat" }).click();
   const passage = page.getByRole("region", { name: "Context preview" });
+  await expect(passage).toContainText(paragraph!);
+  const width = await reader.evaluate((element) => element.clientWidth);
+  const handle = page.getByRole("separator", { name: "Resize document tools" });
+  await handle.focus();
+  await handle.press("End");
+  await expect.poll(() => reader.evaluate((element) => element.clientWidth)).toBeLessThan(width);
   await expect(passage).toContainText(paragraph!);
   expect(backend.position(id)).toEqual(position);
   await page.getByRole("button", { name: "Close chat" }).click();
@@ -178,7 +184,7 @@ test("saved annotations survive conversation deletion and reopen their supplied 
   const conversationId = await conversation.inputValue();
   backend.addMessage(conversationId, {
     role: "assistant", status: "completed", content: "<b>Keep this reply</b>",
-  }, [{ kind: "pdf", page: 2 }]);
+  }, [{ kind: "pdf", page: 2 }, { kind: "pdf", page: 2 }]);
   backend.addMessage(conversationId, {
     role: "assistant", status: "cancelled", content: "Partial reply",
   });
@@ -195,6 +201,7 @@ test("saved annotations survive conversation deletion and reopen their supplied 
   await chat.press("ArrowRight");
   await expect(annotations).toBeFocused();
   const panel = page.getByRole("tabpanel", { name: "Annotations" });
+  await expect(panel.getByRole("heading", { name: "Saved annotations" })).toBeVisible();
   await expect(panel.getByText("<b>Keep this reply</b>")).toBeVisible();
   await expect(panel.locator("b")).toHaveCount(0);
   await expect(page.getByRole("spinbutton", { name: "Page" })).toHaveValue("1");
@@ -207,6 +214,7 @@ test("saved annotations survive conversation deletion and reopen their supplied 
   await open.click();
   await annotations.click();
   await expect(panel.getByText("<b>Keep this reply</b>")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Page 2" })).toHaveCount(1);
   await panel.getByRole("button", { name: "Page 2" }).click();
   const pdf = page.getByRole("region", { name: "PDF page" });
   await expect(pdf.getByText("Supplied page")).toBeVisible();
@@ -229,7 +237,13 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
   await page.getByRole("button", { name: "New conversation" }).click();
   await page.getByRole("textbox", { name: "Conversation title" }).fill("Streaming");
   await page.getByRole("button", { name: "Create conversation" }).click();
-  await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Initial page");
+  const preview = page.getByRole("region", { name: "Context preview" });
+  const excerpt = preview.getByText("Initial page", { exact: true });
+  await expect(preview.getByText("Current page · Page 1")).toBeVisible();
+  await expect(excerpt).toBeHidden();
+  await preview.getByText("Current page · Page 1").click();
+  await expect(excerpt).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
   await expect(page.getByText(/Ollama processes.*API server/)).toBeVisible();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   await expect(picker.locator("optgroup[label='Economy'] option")).toHaveText("Fixture model");
@@ -242,7 +256,7 @@ test("chat streams a frozen PDF context and reloads the completed reply", async 
     await expect(page.getByText("First 👋", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(page.getByRole("region", { name: "Context preview" })).toContainText("Next page text");
+    await expect(preview.getByText("Next page text", { exact: true })).toBeVisible();
     expect(backend.submittedChats).toEqual([{
       key: expect.any(String),
       body: { question: "Explain this page.", model: "fixture", selections: [],

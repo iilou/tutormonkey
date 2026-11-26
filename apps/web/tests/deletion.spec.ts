@@ -5,7 +5,7 @@ import { createPdfFixture } from "./pdf-fixture";
 test("deletion revokes file access and can be retried after reload", async ({ page, context, backend }) => {
   await backend.authenticate(context);
   const pdfId = backend.addFile("Reader fixture.pdf", "pdf", createPdfFixture("Opening page"));
-  await page.goto("/dashboard");
+  await page.goto("/library");
   const signed = await page.request.get(`/api/documents/${pdfId}/content-url`);
   const { content_url: oldUrl } = await signed.json();
   expect((await page.request.get(oldUrl)).ok()).toBe(true);

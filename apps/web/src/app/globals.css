@@ -3,56 +3,88 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --tm-background: #ffffff;
-  --tm-sidebar: #f7f7f5;
-  --tm-surface: #fafaf8;
-  --tm-border: #e9e9e7;
-  --tm-text: #222222;
-  --tm-text-muted: #737373;
-  --tm-sage: #47785b;
-  --tm-sage-soft: #e7f0e9;
-  --tm-rose: #b97589;
-  --tm-rose-soft: #f7e8ed;
-  --tm-rose-text: #944b66;
+  --white-50: #ffffff;
+  --white-100: #fcfbf8;
+  --white-200: #f8f7f3;
+  --white-300: #f0efeb;
+  --white-400: #e5e3df;
+  --white-500: #d5d3cf;
+  --white-600: #c1bfba;
+  --parchment-50: #faf7f2;
+  --parchment-100: #f7f3ed;
+  --parchment-200: #f3eee6;
+  --parchment-300: #eae2d6;
+  --parchment-400: #dcd1c1;
+  --parchment-500: #c6b7a3;
+  --parchment-600: #a99a85;
+  --charcoal-50: #dedad7;
+  --charcoal-100: #b6b0ab;
+  --charcoal-200: #8e8781;
+  --charcoal-300: #746b65;
+  --charcoal-400: #49413c;
+  --charcoal-500: #2a2522;
+  --charcoal-600: #191614;
+  --green-50: #f1f5f0;
+  --green-100: #e5eee4;
+  --green-200: #c3d4c1;
+  --green-300: #92ad93;
+  --green-400: #5e7d61;
+  --green-500: #456348;
+  --green-600: #304633;
+  --pink-50: #fcf3f6;
+  --pink-100: #f3e5ea;
+  --pink-200: #e8ccd5;
+  --pink-300: #d6a9b7;
+  --pink-400: #c08a9a;
+  --pink-500: #a26378;
+  --pink-600: #80465a;
 
-  --background: var(--tm-background);
-  --foreground: var(--tm-text);
-  --card: var(--tm-surface);
+  --background: var(--white-100);
+  --foreground: var(--charcoal-500);
+  --card: var(--white-50);
   --card-foreground: var(--foreground);
-  --popover: var(--background);
+  --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: var(--tm-sage);
-  --primary-foreground: #ffffff;
-  --secondary: var(--tm-sidebar);
+  --primary: var(--green-500);
+  --primary-foreground: var(--white-50);
+  --secondary: var(--white-200);
   --secondary-foreground: var(--foreground);
-  --muted: var(--secondary);
-  --muted-foreground: var(--tm-text-muted);
-  --accent: var(--tm-sage-soft);
-  --accent-foreground: var(--foreground);
-  --destructive: var(--tm-rose-text);
-  --destructive-surface: var(--tm-rose-soft);
-  --border: var(--tm-border);
-  --input: var(--muted-foreground);
+  --muted: var(--parchment-50);
+  --muted-foreground: var(--charcoal-300);
+  --accent: var(--green-100);
+  --accent-foreground: var(--primary);
+  --chat-bubble: var(--parchment-200);
+  --destructive: var(--pink-600);
+  --destructive-surface: var(--pink-100);
+  --border: var(--parchment-400);
+  --input: var(--charcoal-200);
   --ring: var(--primary);
   --radius: 0.5rem;
 }
 
 .dark {
-  --tm-background: #191919;
-  --tm-sidebar: #242424;
-  --tm-surface: #2b2b2b;
-  --tm-border: #353535;
-  --tm-text: #f4f4f4;
-  --tm-text-muted: #b5b5b5;
-  --tm-sage: #7ca98c;
-  --tm-sage-soft: #293d31;
-  --tm-rose: #d49aaa;
-  --tm-rose-soft: #442c37;
-  --tm-rose-text: #e9b7c6;
-  --primary-foreground: var(--tm-background);
+  --background: #191919;
+  --foreground: #f4f4f4;
+  --card: #2b2b2b;
+  --primary: #7ca98c;
+  --primary-foreground: var(--background);
+  --secondary: #242424;
+  --muted: var(--secondary);
+  --muted-foreground: #b5b5b5;
+  --accent: #293d31;
+  --accent-foreground: var(--foreground);
+  --chat-bubble: var(--card);
+  --destructive: #e9b7c6;
+  --destructive-surface: #442c37;
+  --border: #353535;
+  --input: var(--muted-foreground);
 }
 
 @theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-lora), Georgia, serif;
+  --spacing-control: 2.25rem;
+  --spacing-icon: 1.125rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -67,6 +99,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-chat-bubble: var(--chat-bubble);
   --color-destructive: var(--destructive);
   --color-destructive-surface: var(--destructive-surface);
   --color-border: var(--border);
@@ -83,12 +116,40 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 
-  a:focus-visible,
-  select:focus-visible,
-  button:focus-visible {
-    @apply outline-2 outline-offset-4 outline-ring;
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-serif;
+  }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-control items-center justify-center gap-2 rounded-md border border-transparent px-3 text-sm font-medium disabled:opacity-60;
+  }
+
+  .button-primary {
+    @apply bg-primary text-primary-foreground;
+  }
+
+  .button-primary:not(:disabled):hover {
+    @apply bg-primary/90;
+  }
+
+  .button-secondary {
+    @apply border-border bg-secondary text-secondary-foreground;
+  }
+
+  .button-secondary:not(:disabled):hover {
+    @apply bg-accent text-accent-foreground;
+  }
+
+  .field {
+    @apply min-h-control rounded-md border border-input bg-background px-2 text-sm disabled:opacity-60;
   }
 }

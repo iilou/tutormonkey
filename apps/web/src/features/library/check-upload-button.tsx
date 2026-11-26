@@ -13,7 +13,7 @@ export function CheckUploadButton({ documentId }: { documentId: string }) {
       <button
         type="button"
         disabled={pending}
-        className="rounded-md border bg-secondary px-2 py-1 text-sm disabled:opacity-60"
+        className="button button-secondary"
         onClick={() => startTransition(async () => {
           setError(null);
           try {

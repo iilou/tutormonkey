@@ -17,10 +17,10 @@ export function ModelSelect({ models, model, setSelected, unavailable, retry }: 
   const groups = Map.groupBy(models, (item) => item.tier);
   return (
     <div className="space-y-1">
-      <label className="block font-medium" htmlFor="chat-model">Model</label>
+      <label className="sr-only" htmlFor="chat-model">Model</label>
       <select
         id="chat-model"
-        className="w-full rounded-md border border-input bg-background px-2 py-1"
+        className="field w-full min-w-0 cursor-pointer border-transparent bg-transparent text-xs hover:border-border"
         value={model?.id ?? ""}
         disabled={models.length === 0}
         onChange={(event) => setSelected(event.target.value)}

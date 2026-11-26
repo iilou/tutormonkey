@@ -12,7 +12,7 @@ test("PDF reader recovers, supports keyboard navigation, and restores position",
   backend.failMetadata(pdfId);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/dashboard");
+  await page.goto("/library");
   const documentLink = page.getByRole("link", { name: "Reader fixture.pdf" });
   await expect(documentLink).toBeVisible();
   const deletionError = page.getByText("Couldn’t check pending deletions.");
@@ -50,7 +50,10 @@ test("PDF reader recovers, supports keyboard navigation, and restores position",
   await expect.poll(() => pdf.locator("canvas").evaluate((canvas) => canvas.getBoundingClientRect().width))
     .toBeGreaterThan(originalWidth);
 
+  const find = page.getByRole("button", { name: "Find in PDF" });
+  await find.click();
   const search = page.getByRole("searchbox", { name: "Find in PDF" });
+  await expect(search).toBeFocused();
   await search.fill("LIGHTHOUSE");
   await search.press("Enter");
   await expect(page.getByText("2 matching pages")).toBeVisible();
@@ -70,6 +73,11 @@ test("PDF reader recovers, supports keyboard navigation, and restores position",
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.getByRole("button", { name: "Next match" })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+  await search.focus();
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(find).toBeFocused();
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("pdf-match")?.size)).toBe(1);
   await expect.poll(() => backend.position(pdfId)).toEqual({ page: 2 });
   await expect.poll(() => page.evaluate((id) => sessionStorage.getItem(`tutormonkey:pending-position:${id}`), pdfId)).toBeNull();
   await page.reload();
@@ -81,7 +89,7 @@ test("text reader preserves and restores a bounded plain-text view", async ({ pa
   const text = "A\u{1f642}<b>literal</b>\n\n" + "Another line.\n".repeat(150);
   const textId = backend.addFile("Literal fixture.txt", "text", Buffer.from(text));
   backend.failDownloads(textId, 2);
-  await page.goto("/dashboard");
+  await page.goto("/library");
   await page.getByRole("link", { name: "Literal fixture.txt" }).click();
   await expect(page.getByText("Couldn’t open the file.")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
@@ -119,21 +127,87 @@ test("text reader preserves and restores a bounded plain-text view", async ({ pa
 test("a corrupt PDF keeps the library link available", async ({ page, context, backend }) => {
   await backend.authenticate(context);
   backend.addFile("Corrupt fixture.pdf", "pdf", Buffer.from("%PDF-unreadable"));
-  await page.goto("/dashboard");
+  await page.goto("/library");
   await page.getByRole("link", { name: "Corrupt fixture.pdf" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Couldn’t render this PDF.");
-  await expect(page.getByRole("link", { name: "Back to library" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to library" }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(page.getByRole("link", { name: "Corrupt fixture.pdf" })).toBeVisible();
 });
 
 test("a search phrase split across PDF text runs is highlighted", async ({ page, context, backend }) => {
   await backend.authenticate(context);
   const id = backend.addFile("Split phrase.pdf", "pdf", createPdfFixture("Second\nlighthouse"));
   await page.goto(`/dashboard/documents/${id}`);
+  await page.getByRole("button", { name: "Find in PDF" }).click();
   const search = page.getByRole("searchbox", { name: "Find in PDF" });
   await search.fill("second lighthouse");
   await search.press("Enter");
   await expect(page.getByText("1 matching page")).toBeVisible();
   await expect.poll(() => page.evaluate(() => CSS.highlights.get("pdf-match")?.size)).toBe(1);
+});
+
+test("reader tools resize with pointer and keyboard while preserving the visible page", async ({
+  page, context, backend,
+}) => {
+  await backend.authenticate(context);
+  const id = backend.addFile("Resizable.pdf", "pdf", createPdfFixture("First page", "Second page"));
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await page.goto(`/dashboard/documents/${id}`);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  const header = page.getByRole("banner");
+  await expect(header).toHaveCSS("height", "56px");
+  await page.getByRole("button", { name: "Next page" }).click();
+  const reader = page.getByRole("region", { name: "PDF page" });
+  await expect(reader.getByText("Second page")).toBeVisible();
+
+  const toggle = header.getByRole("button", { name: /chat/i });
+  const panel = page.getByRole("complementary", { name: "Document chat" });
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  const handle = panel.getByRole("separator", { name: "Resize document tools" });
+  await expect(panel).toHaveCSS("width", "440px");
+  await handle.focus();
+  await handle.press("Shift+ArrowLeft");
+  await expect(panel).toHaveCSS("width", "520px");
+  await handle.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "320");
+  await handle.press("End");
+  await expect(handle).toHaveAttribute("aria-valuenow", "640");
+
+  const bounds = (await handle.boundingBox())!;
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 70, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(panel).toHaveCSS("width", "570px");
+  await expect(reader.getByText("Second page")).toBeVisible();
+
+  const chatTab = panel.getByRole("tab", { name: "Chat", exact: true });
+  const annotationsTab = panel.getByRole("tab", { name: "Annotations" });
+  await chatTab.focus();
+  await chatTab.press("ArrowRight");
+  await expect(annotationsTab).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("button", { name: "Close document tools" }).click();
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(annotationsTab).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toHaveCSS("width", "570px");
+
+  await page.setViewportSize({ width: 800, height: 750 });
+  await expect(handle).toBeHidden();
+  await expect(panel).toHaveCSS("width", "800px");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(800);
+  await expect(reader.getByText("Second page")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await expect.poll(() => header.getByRole("heading").evaluate((element) => element.clientWidth)).toBeGreaterThan(70);
 });
 
 test("reopening a reader preserves a position queued behind an in-flight save", async ({ page, context, backend }) => {

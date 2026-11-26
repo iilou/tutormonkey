@@ -24,7 +24,7 @@ export default async function HomePage() {
       <Link
         href={session ? "/dashboard" : "/sign-in"}
         prefetch={false}
-        className="inline-flex min-h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
+        className="button button-primary"
       >
         {session ? "Dashboard" : "Sign in"}
       </Link>
