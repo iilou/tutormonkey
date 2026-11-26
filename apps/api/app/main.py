@@ -2,6 +2,9 @@ import asyncio
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
+from redis import Redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 from sqlalchemy.orm import sessionmaker
 
 from app.api.annotations import router as annotations_router
@@ -17,9 +20,11 @@ from app.core.config import Settings
 from app.core.database import create_database_engine
 from app.core.security import SupabaseTokenVerifier
 from app.integrations.chat_clients import configured_chat_providers
-from app.integrations.r2 import R2Storage
+from app.integrations.ingestion_queue import IngestionQueue
+from app.integrations.r2 import configured_r2_storage
 from app.services.chat_recovery import recover_chat_requests
 from app.services.chat_request_service import ChatRequestService
+from app.services.ingestion_dispatch import dispatch_ingestion
 
 
 def create_app() -> FastAPI:
@@ -35,16 +40,26 @@ def create_app() -> FastAPI:
         stop = asyncio.Event()
         try:
             async with AsyncExitStack() as stack:
-                recovery = None
+                background_tasks = []
                 if sessions is not None:
                     app.state.chat_providers = await stack.enter_async_context(configured_chat_providers(settings))
-                    recovery = asyncio.create_task(recover_chat_requests(ChatRequestService(sessions, settings), stop))
+                    if settings.ingestion_redis_url:
+                        redis = Redis.from_url(
+                            settings.ingestion_redis_url.get_secret_value(),
+                            socket_connect_timeout=2, socket_timeout=2,
+                            retry=Retry(NoBackoff(), 0),
+                        )
+                        stack.callback(redis.close)
+                        queue = IngestionQueue(redis)
+                        background_tasks.append(asyncio.create_task(dispatch_ingestion(sessions, queue, stop)))
+                    background_tasks.append(asyncio.create_task(
+                        recover_chat_requests(ChatRequestService(sessions, settings), stop),
+                    ))
                 try:
                     yield
                 finally:
-                    if recovery is not None:
-                        stop.set()
-                        await recovery
+                    stop.set()
+                    await asyncio.gather(*background_tasks)
                     app.state.chat_providers = {}
         finally:
             if engine is not None:
@@ -61,17 +76,7 @@ def create_app() -> FastAPI:
     api.state.database_sessions = sessions
     api.state.settings = settings
     api.state.chat_providers = {}
-    api.state.object_storage = (
-        R2Storage(
-            settings.r2_account_id,
-            settings.r2_access_key_id.get_secret_value(),
-            settings.r2_secret_access_key.get_secret_value(),
-            settings.r2_bucket_name,
-        )
-        if settings.r2_account_id and settings.r2_access_key_id
-        and settings.r2_secret_access_key and settings.r2_bucket_name
-        else None
-    )
+    api.state.object_storage = configured_r2_storage(settings)
     register_error_handlers(api)
     api.include_router(health_router)
     api.include_router(auth_router)

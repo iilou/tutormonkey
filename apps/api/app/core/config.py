@@ -27,6 +27,7 @@ class Settings(BaseModel):
     anthropic_api_key: SecretStr | None = None
     app_environment: Literal["production", "development"] = "production"
     chat_enable_ollama: bool = False
+    ingestion_redis_url: SecretStr | None = None
 
     @property
     def chat_budget_configured(self) -> bool:
@@ -43,6 +44,12 @@ class Settings(BaseModel):
         )
         if any(values) and not all(values):
             raise ValueError("Set all four R2 variables together")
+        return self
+
+    @model_validator(mode="after")
+    def validate_ingestion_settings(self) -> "Settings":
+        if self.ingestion_redis_url and self.app_environment != "development":
+            raise ValueError("Local ingestion requires TUTORMONKEY_ENV=development")
         return self
 
     @field_validator("database_url")
@@ -89,4 +96,5 @@ class Settings(BaseModel):
             anthropic_api_key=environ.get("ANTHROPIC_API_KEY", "").strip() or None,
             app_environment=environ.get("TUTORMONKEY_ENV", "production"),
             chat_enable_ollama=environ.get("CHAT_ENABLE_OLLAMA", "false"),
+            ingestion_redis_url=environ.get("INGESTION_REDIS_URL", "").strip() or None,
         )

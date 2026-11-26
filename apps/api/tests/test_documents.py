@@ -190,6 +190,14 @@ async def test_uploads_are_owner_scoped_and_only_valid_bytes_become_available(
     assert {doc["id"] for doc in listed if doc["upload_status"] == "available"} == {text_id, pdf_id}
     assert all("storage_key" not in doc and "upload_url" not in doc for doc in listed)
     assert (await client.get("/documents", headers=other_headers)).json() == []
+    assert {
+        (str(document_id), version, status, attempts)
+        for document_id, version, status, attempts in database.execute(text("""
+            select job.document_id, idx.version, job.status, job.attempts
+            from public.ingestion_jobs as job
+            join public.document_indexes as idx on idx.id = job.index_id
+        """))
+    } == {(text_id, 1, "pending", 0), (pdf_id, 1, "pending", 0)}
 
 
 @pytest.mark.anyio

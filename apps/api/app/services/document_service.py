@@ -5,6 +5,7 @@ from app.integrations.r2 import (
 )
 from app.models.document import Document
 from app.repositories.document_repository import DocumentRepository
+from app.repositories.ingestion_repository import IngestionRepository
 from app.schemas.document import (
     CreateDocumentUpload, DeletionResponse, DocumentContentUrl, DocumentResponse,
     DocumentUploadResponse, PdfReadingPosition, TextReadingPosition,
@@ -150,6 +151,7 @@ class DocumentService:
             if current.upload_status != "available":
                 raise UploadConflict("The upload is no longer pending. Start a new upload.")
             return DocumentResponse.model_validate(current)
+        IngestionRepository(self.repository.session).create_initial_job(document_id)
         result = DocumentResponse.model_validate(verified)
         self.repository.session.commit()
         return result

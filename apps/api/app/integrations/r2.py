@@ -4,7 +4,19 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from app.core.config import Settings
+
 UPLOAD_HEADERS = {"Content-Type": "application/octet-stream", "If-None-Match": "*"}
+
+
+def configured_r2_storage(settings: Settings) -> "R2Storage | None":
+    if not (settings.r2_account_id and settings.r2_access_key_id
+            and settings.r2_secret_access_key and settings.r2_bucket_name):
+        return None
+    return R2Storage(
+        settings.r2_account_id, settings.r2_access_key_id.get_secret_value(),
+        settings.r2_secret_access_key.get_secret_value(), settings.r2_bucket_name,
+    )
 
 
 class StorageUnavailable(Exception):
