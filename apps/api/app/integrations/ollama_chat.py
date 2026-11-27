@@ -13,13 +13,9 @@ from app.integrations.chat_provider import (
 
 
 class OllamaChatProvider:
-    def __init__(
-        self, client: AsyncClient, *, timeout_seconds: float = PROVIDER_TIMEOUT_SECONDS,
-        options: dict[str, int | float] | None = None,
-    ) -> None:
+    def __init__(self, client: AsyncClient, *, timeout_seconds: float = PROVIDER_TIMEOUT_SECONDS) -> None:
         self.client = client
         self.timeout_seconds = timeout_seconds
-        self.options = options or {}
 
     async def stream(self, request: ProviderRequest) -> AsyncGenerator[ProviderEvent, None]:
         model = CHAT_MODELS[request.model_id]
@@ -35,7 +31,6 @@ class OllamaChatProvider:
                     options={
                         "num_predict": request.max_output_tokens,
                         "num_ctx": model.max_input_tokens + request.max_output_tokens,
-                        **self.options,
                     },
                 )
             async with aclosing(stream):

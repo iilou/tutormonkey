@@ -57,6 +57,8 @@ Discover actual commands from package.json, pyproject.toml and repository docume
 
 Milestone 1 is complete only after demonstrating sign-in, PDF/text upload, reading and selection, restored reading position, deletion and two-account isolation.
 
-## Later milestones
+## Evaluation milestones
 
-When explicitly authorized, use a shared ingestion and RAG pipeline for production and local evaluations. PostgreSQL remains authoritative; Redis/RQ dispatches jobs. Version indexes and preserve source provenance. Compare retrieval variants using fixed datasets and generation settings; measure quality, latency and cost before selecting optimizations. Calibrate judges against human labels, report paired statistical comparisons and add regression gates only post-MVP. Never claim unmeasured performance.
+Milestones 1–3 focus on functional product development, software correctness, reliability and evaluation readiness. Verify their behavior with deterministic software tests and functional checks. Preserve independently callable retrieval and generation, versioned indexes, source provenance and operational usage, timing and cost data.
+
+Formal AI evaluation begins in Milestone 4. Dataset construction, quality metrics, baseline and benchmark comparisons, judges, and evaluation reports belong to that milestone.

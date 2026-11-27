@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from decimal import Decimal
 from os import environ
 from uuid import uuid4
@@ -13,9 +14,11 @@ from app.integrations.chat_provider import ProviderFinished, ProviderUsage, Text
 from app.integrations.ollama_embeddings import EmbeddingUnavailable, OllamaEmbeddings, local_embedding_client
 from app.repositories.retrieval_repository import RetrievalRepository
 from app.schemas.chat_prompt import ChatPromptInput
+from app.schemas.reader_context import TextSource
+from app.schemas.retrieval import EvidencePassage
 from app.services.chat_prompt import add_library_evidence, build_prompt
 from app.services import retrieval
-from app.services.retrieval import retrieve_evidence
+from app.services.retrieval import reciprocal_rank_fusion, rerank_by_local_coverage, retrieve_evidence
 
 
 @pytest.fixture
@@ -56,7 +59,18 @@ def library(database, document_api):
     return owner, source, current, conversation
 
 
-def test_semantic_and_keyword_baselines_only_search_owned_active_indexes(document_api, library, monkeypatch):
+def test_fusion_favors_passages_present_in_both_lists_and_reranks_locally():
+    first = EvidencePassage(uuid4(), uuid4(), uuid4(), "first", TextSource(kind="text", start=0, end=1), "valve", 1)
+    second = replace(first, chunk_id=uuid4(), content="valve water control")
+    third = replace(first, chunk_id=uuid4(), content="pump")
+    fused = reciprocal_rank_fusion([first, second], [third, first])
+    assert fused[0].chunk_id == first.chunk_id
+    assert [row.chunk_id for row in rerank_by_local_coverage("Which valve controls water?", fused)][:2] == [
+        second.chunk_id, first.chunk_id,
+    ]
+
+
+def test_semantic_and_keyword_search_only_owned_active_indexes(document_api, library, monkeypatch):
     owner, source, _, _ = library
     with document_api() as session:
         dense = RetrievalRepository(session, owner).dense("fixture-model", [1, 0], 5)

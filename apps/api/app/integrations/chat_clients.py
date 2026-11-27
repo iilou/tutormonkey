@@ -26,9 +26,7 @@ def model_available(model: ChatModel, settings: Settings, configured_providers: 
 
 
 @asynccontextmanager
-async def configured_chat_providers(
-    settings: Settings, *, ollama_options: dict[str, int | float] | None = None,
-) -> AsyncIterator[dict[str, ChatProvider]]:
+async def configured_chat_providers(settings: Settings) -> AsyncIterator[dict[str, ChatProvider]]:
     providers: dict[str, ChatProvider] = {}
     async with AsyncExitStack() as stack:
         if settings.chat_budget_configured:
@@ -55,7 +53,7 @@ async def configured_chat_providers(
                 logger.warning("The local Ollama model catalog is unavailable.")
             else:
                 installed_ids = {model.model for model in installed.models}
-                provider = OllamaChatProvider(ollama, options=ollama_options)
+                provider = OllamaChatProvider(ollama)
                 for model in CHAT_MODELS.values():
                     if model.local and model.id in installed_ids:
                         providers[model.provider_key] = provider
