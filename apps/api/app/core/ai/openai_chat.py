@@ -1,0 +1,79 @@
+from collections.abc import Iterator
+
+import openai
+
+from app.core.ai.chat import (
+    BUSY_MESSAGE,
+    FAILED_MESSAGE,
+    TIMEOUT_MESSAGE,
+    TIMEOUT_SECONDS,
+    UNAVAILABLE_MESSAGE,
+    ChatEvent,
+    ChatFinished,
+    ChatProviderError,
+    ChatRequest,
+    TextDelta,
+)
+from app.core.config import settings
+
+
+class OpenAIChat:
+    def __init__(self) -> None:
+        api_key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else None
+        self.client = openai.OpenAI(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
+
+    def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
+        messages = [{"role": message.role, "content": message.content} for message in request.messages]
+        reasoning_effort = "low" if request.model.thinking else "none"
+
+        try:
+            stream = self.client.responses.create(
+                model=request.model.id,
+                instructions=request.instructions,
+                input=messages,
+                max_output_tokens=request.model.max_output_tokens,
+                reasoning={"effort": reasoning_effort},
+                store=False,
+                truncation="disabled",
+                service_tier="default",
+                prompt_cache_options={"mode": "explicit"},
+                stream=True,
+            )
+            with stream:
+                for event in stream:
+                    if event.type in ("response.output_text.delta", "response.refusal.delta"):
+                        yield TextDelta(event.delta)
+
+                    elif event.type == "response.completed":
+                        yield finished(event.response, hit_output_limit=False)
+                        return
+
+                    elif event.type == "response.incomplete":
+                        details = event.response.incomplete_details
+                        if details is None or details.reason != "max_output_tokens":
+                            raise ChatProviderError(FAILED_MESSAGE)
+                        yield finished(event.response, hit_output_limit=True)
+                        return
+
+                    elif event.type in ("response.failed", "error"):
+                        raise ChatProviderError(FAILED_MESSAGE)
+
+        except openai.RateLimitError:
+            raise ChatProviderError(BUSY_MESSAGE) from None
+        except openai.APITimeoutError:
+            raise ChatProviderError(TIMEOUT_MESSAGE) from None
+        except openai.APIError:
+            raise ChatProviderError(UNAVAILABLE_MESSAGE) from None
+
+        raise ChatProviderError(FAILED_MESSAGE)
+
+
+def finished(response, hit_output_limit: bool) -> ChatFinished:
+    usage = response.usage
+    if usage is None:
+        return ChatFinished(input_tokens=0, output_tokens=0, hit_output_limit=hit_output_limit)
+    return ChatFinished(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        hit_output_limit=hit_output_limit,
+    )

@@ -1,0 +1,72 @@
+export type PdfLocation = { kind: "pdf"; page: number };
+
+export type TextLocation = { kind: "text"; start: number; end: number };
+
+export type DocumentLocation = PdfLocation | TextLocation;
+
+export type ReaderPassage = DocumentLocation & { text: string };
+
+export type ReadingPosition = { page: number } | { offset: number };
+
+export type FileType = "pdf" | "text";
+
+export type UploadStatus = "pending" | "available" | "failed";
+
+export type IndexStatus = "queued" | "processing" | "ready" | "failed";
+
+export type DocumentMetadata = {
+  id: string;
+  title: string;
+  file_type: FileType;
+  file_size: number;
+  upload_status: UploadStatus;
+  index_status: IndexStatus | null;
+  index_error: string | null;
+  reading_position: ReadingPosition | null;
+  created_at: string;
+};
+
+export type Citation = {
+  source_id: string;
+  document_id: string;
+  title: string;
+  location: DocumentLocation;
+  available: boolean;
+};
+
+export type Conversation = {
+  id: string;
+  document_id: string;
+  title: string;
+  created_at: string;
+};
+
+export type MessageStatus = "completed" | "stopped" | "failed";
+
+export type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  status: MessageStatus;
+  model: string | null;
+  citations: Citation[];
+  created_at: string;
+};
+
+export type ChatModel = {
+  id: string;
+  label: string;
+  provider: string;
+  tier: string;
+  is_local: boolean;
+};
+
+export type Annotation = {
+  id: string;
+  document_id: string;
+  message_id: string | null;
+  content: string;
+  sources: DocumentLocation[];
+  citations: Citation[];
+  created_at: string;
+};

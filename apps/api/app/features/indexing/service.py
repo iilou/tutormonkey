@@ -1,0 +1,93 @@
+from uuid import UUID
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from app.core import storage
+from app.core.ai.embeddings import Embedder, embedding_cost
+from app.core.config import settings
+from app.core.models import Chunk, Document
+from app.core.usage import record_usage, spent_today
+from app.features.indexing.chunking import IndexingError, chunk_file
+
+EMBEDDING_BATCH_SIZE = 16
+
+
+def claim_next_document(db: Session) -> Document | None:
+    query = (
+        select(Document)
+        .where(Document.index_status == "queued")
+        .order_by(Document.created_at)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    document = db.scalar(query)
+    if document is None:
+        return None
+
+    document.index_status = "processing"
+    db.commit()
+    return document
+
+
+def index_document(db: Session, document: Document, embedder: Embedder) -> None:
+    try:
+        data = storage.read_file(document.storage_key, max_bytes=document.file_size)
+    except storage.StorageError:
+        raise IndexingError("The stored file couldn't be read. Retry indexing.") from None
+
+    chunks = chunk_file(data, document.file_type)
+
+    is_paid = embedder.usd_per_million_tokens > 0
+    if is_paid and spent_today(db, "embedding") >= settings.embedding_daily_limit_usd:
+        raise IndexingError("Today's indexing budget is used up. Retry tomorrow.")
+
+    vectors = []
+    tokens = 0
+    for batch_start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
+        batch = chunks[batch_start : batch_start + EMBEDDING_BATCH_SIZE]
+        result = embedder.embed_documents([chunk.text for chunk in batch])
+        vectors.extend(result.vectors)
+        tokens += result.tokens
+
+    db.execute(delete(Chunk).where(Chunk.document_id == document.id))
+    for chunk_index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
+        db.add(
+            Chunk(
+                document_id=document.id,
+                chunk_index=chunk_index,
+                text=chunk.text,
+                embedding=vector,
+                embedding_model=embedder.model_name,
+                location=chunk.location,
+            )
+        )
+
+    record_usage(
+        db,
+        user_id=document.user_id,
+        kind="embedding",
+        model=embedder.model_name,
+        input_tokens=tokens,
+        output_tokens=0,
+        cost=embedding_cost(embedder, tokens),
+    )
+    document.index_status = "ready"
+    document.index_error = None
+    db.commit()
+
+
+def mark_failed(db: Session, document_id: UUID, message: str) -> None:
+    db.rollback()
+    document = db.get(Document, document_id)
+    if document is None:
+        return
+
+    document.index_status = "failed"
+    document.index_error = message
+    db.commit()
+
+
+def requeue_interrupted_documents(db: Session) -> None:
+    db.execute(update(Document).where(Document.index_status == "processing").values(index_status="queued"))
+    db.commit()

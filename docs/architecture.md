@@ -1,0 +1,178 @@
+# TutorMonkey architecture
+
+TutorMonkey is a private document reader. Users upload PDFs and text files, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
+
+## 1. System overview
+
+```mermaid
+flowchart TB
+    browser["Browser<br/>Next.js pages + React Query"]
+    next["Next.js server<br/>Sign-in, session check, page shells"]
+    api["FastAPI<br/>All app logic and authorization"]
+    worker["Indexing worker<br/>python -m app.features.indexing.worker"]
+    auth["Supabase Auth<br/>Google sign-in, JWT signing"]
+    db[("PostgreSQL + pgvector")]
+    r2[("Private Cloudflare R2")]
+    ai["AI adapters<br/>OpenAI, Anthropic, Voyage<br/>Ollama in development"]
+
+    browser -->|"Pages"| next
+    browser -->|"JSON and SSE with bearer token"| api
+    browser <-->|"Signed upload and download URLs"| r2
+    next <-->|"OAuth and session cookies"| auth
+    api -->|"Verify JWT with JWKS"| auth
+    api --> db
+    api --> r2
+    api --> ai
+    worker -->|"Poll queued documents"| db
+    worker --> r2
+    worker --> ai
+```
+
+- The browser talks to FastAPI directly, with the Supabase access token as a bearer token.
+- Next.js only handles sign-in and checks the session before rendering a page.
+- PostgreSQL is the only queue: the worker picks up documents whose `index_status` is `queued` (`FOR UPDATE SKIP LOCKED`). There is no Redis.
+
+## 2. Backend: vertical slices
+
+```
+apps/api/app/
+  main.py              app, CORS, routers
+  core/                shared plumbing; never imports a feature
+    config.py          settings from environment variables
+    db.py              engine and session dependency
+    auth.py            Supabase JWT check -> CurrentUserId
+    models.py          every table
+    schemas.py         Location and Citation shapes used by several features
+    storage.py         R2 signed URLs, read, delete
+    usage.py           ai_usage rows and daily spend totals
+    ai/                adapters: chat.py + openai/anthropic/ollama, embeddings.py + voyage/ollama
+  features/
+    documents/         upload, check file, read URL, reading position, delete
+    indexing/          chunking + worker (no HTTP routes)
+    conversations/     list, create, rename, delete, list messages
+    chat/              model list, library search, prompt, streaming reply
+    annotations/       save a reply, list, delete
+```
+
+Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`.
+
+## 3. Upload and indexing
+
+```mermaid
+sequenceDiagram
+    actor B as Browser
+    participant A as FastAPI
+    participant D as PostgreSQL
+    participant R as R2
+    participant W as Worker
+
+    B->>A: POST /documents/uploads
+    A->>D: Insert pending document
+    A-->>B: Signed PUT URL
+    B->>R: PUT file
+    B->>A: POST /documents/{id}/complete
+    A->>R: Read file
+    A->>A: Check it is a readable PDF or UTF-8 text
+    A->>D: upload_status = available, index_status = queued
+    W->>D: Claim oldest queued document
+    W->>R: Read file
+    W->>W: Chunk text, embed in batches
+    W->>D: Replace chunks, index_status = ready
+```
+
+- A failure sets `index_status = failed` with a readable `index_error`, and the user can retry.
+- On start-up the worker re-queues anything left in `processing`, so run exactly one worker.
+- Text locations are counted in JavaScript string positions, so the browser can jump straight to them.
+
+## 4. Chat
+
+```mermaid
+sequenceDiagram
+    actor B as Browser
+    participant A as FastAPI
+    participant D as PostgreSQL
+    participant M as Model provider
+
+    B->>A: POST /conversations/{id}/messages/stream
+    A->>D: Check ownership and today's spend
+    A->>D: Save the question
+    A->>A: Embed question, find closest chunks in the user's library
+    A->>M: Stream the prompt
+    loop text
+        M-->>A: delta
+        A-->>B: SSE delta
+    end
+    A->>D: Save reply with citations and one ai_usage row
+    A-->>B: SSE done
+```
+
+- The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
+- The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
+- The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
+
+## 5. Deletion
+
+Deleting a document removes the R2 file, then the row. Conversations, messages, annotations and chunks cascade. Replies and annotations in other documents that cited it are kept, and the API marks those citations `available: false` so the UI shows "source deleted".
+
+## 6. Frontend
+
+```
+apps/web/src/
+  app/                 routes; documents/[documentId]/_components composes reader + chat + annotations
+  components/          shared UI, layouts, error fallback
+  config/              env.ts, paths.ts
+  features/            annotations, auth, chat, library, reader
+    <feature>/api/     one file per API call: fetcher + query options + hook
+  lib/                 api-client.ts, react-query.ts, supabase, auth
+  types/api.ts         API shapes
+  testing/             Vitest + MSW setup
+```
+
+ESLint stops features from importing each other, and stops shared code from importing features.
+
+## 7. Data model
+
+```mermaid
+erDiagram
+    DOCUMENTS ||--o{ CHUNKS : "split into"
+    DOCUMENTS ||--o{ CONVERSATIONS : has
+    CONVERSATIONS ||--o{ MESSAGES : contains
+    DOCUMENTS ||--o{ ANNOTATIONS : has
+    MESSAGES |o--o| ANNOTATIONS : "saved as"
+
+    DOCUMENTS {
+        uuid id PK
+        uuid user_id
+        text upload_status
+        text index_status
+        text index_error
+        jsonb reading_position
+    }
+    CHUNKS {
+        uuid document_id FK
+        int chunk_index
+        vector embedding
+        text embedding_model
+        jsonb location
+    }
+    MESSAGES {
+        uuid conversation_id FK
+        text role
+        text status
+        jsonb reader_context
+        jsonb citations
+    }
+    ANNOTATIONS {
+        uuid document_id FK
+        uuid message_id FK
+        jsonb sources
+        jsonb citations
+    }
+    AI_USAGE {
+        uuid user_id
+        text kind
+        numeric cost
+    }
+```
+
+The schema is one migration: `supabase/migrations/20261128000000_initial_schema.sql`.

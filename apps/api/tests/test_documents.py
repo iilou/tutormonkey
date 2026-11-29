@@ -1,0 +1,134 @@
+from io import BytesIO
+
+from pypdf import PdfWriter
+from sqlalchemy import text
+
+
+def make_pdf() -> bytes:
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def test_upload_text_file(client, create_user, upload_document):
+    _, headers = create_user()
+
+    document = upload_document(headers, title="notes.txt", content=b"Some notes.")
+
+    assert document["upload_status"] == "available"
+    assert document["file_type"] == "text"
+    assert document["index_status"] == "queued"
+
+
+def test_upload_pdf(client, create_user, upload_document):
+    _, headers = create_user()
+
+    document = upload_document(headers, title="paper.pdf", content=make_pdf())
+
+    assert document["file_type"] == "pdf"
+
+
+def test_upload_too_large_is_rejected(client, create_user, fake_storage):
+    _, headers = create_user()
+
+    response = client.post("/documents/uploads", json={"title": "big.txt", "file_size": 10**9}, headers=headers)
+
+    assert response.status_code == 413
+
+
+def test_complete_before_file_arrives(client, create_user, fake_storage):
+    _, headers = create_user()
+    started = client.post("/documents/uploads", json={"title": "a.txt", "file_size": 5}, headers=headers).json()
+
+    response = client.post(f"/documents/{started['document_id']}/complete", headers=headers)
+
+    assert response.status_code == 409
+    document = client.get(f"/documents/{started['document_id']}", headers=headers).json()
+    assert document["upload_status"] == "pending"
+
+
+def test_invalid_file_marks_upload_failed(client, create_user, fake_storage):
+    _, headers = create_user()
+    content = b"not really a pdf"
+    started = client.post("/documents/uploads", json={"title": "fake.pdf", "file_size": len(content)}, headers=headers)
+    storage_key = started.json()["upload_url"].removeprefix("https://upload.test/")
+    fake_storage[storage_key] = content
+
+    response = client.post(f"/documents/{started.json()['document_id']}/complete", headers=headers)
+
+    assert response.status_code == 422
+    document = client.get(f"/documents/{started.json()['document_id']}", headers=headers).json()
+    assert document["upload_status"] == "failed"
+
+
+def test_other_users_cannot_see_a_document(client, create_user, upload_document):
+    _, owner_headers = create_user()
+    _, stranger_headers = create_user()
+    document = upload_document(owner_headers)
+
+    assert client.get(f"/documents/{document['id']}", headers=stranger_headers).status_code == 404
+    assert client.get(f"/documents/{document['id']}/content-url", headers=stranger_headers).status_code == 404
+    assert client.delete(f"/documents/{document['id']}", headers=stranger_headers).status_code == 404
+    assert client.get("/documents", headers=stranger_headers).json() == []
+
+
+def test_content_url(client, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers)
+
+    response = client.get(f"/documents/{document['id']}/content-url", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["content_url"].startswith("https://download.test/documents/")
+
+
+def test_save_reading_position(client, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers, content=b"0123456789")
+
+    response = client.put(f"/documents/{document['id']}/reading-position", json={"offset": 4}, headers=headers)
+
+    assert response.status_code == 204
+    saved = client.get(f"/documents/{document['id']}", headers=headers).json()
+    assert saved["reading_position"] == {"offset": 4}
+
+
+def test_reading_position_must_match_file_type(client, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers)
+
+    response = client.put(f"/documents/{document['id']}/reading-position", json={"page": 2}, headers=headers)
+
+    assert response.status_code == 422
+
+
+def test_retry_only_works_after_a_failure(client, create_user, upload_document, session):
+    _, headers = create_user()
+    document = upload_document(headers)
+
+    assert client.post(f"/documents/{document['id']}/index/retry", headers=headers).status_code == 409
+
+    session.execute(
+        text("update documents set index_status = 'failed', index_error = 'x' where id = :id"),
+        {"id": document["id"]},
+    )
+    session.commit()
+    response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["index_status"] == "queued"
+    assert response.json()["index_error"] is None
+
+
+def test_delete_document_removes_file_and_row(client, create_user, upload_document, fake_storage):
+    _, headers = create_user()
+    document = upload_document(headers)
+    client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+
+    response = client.delete(f"/documents/{document['id']}", headers=headers)
+
+    assert response.status_code == 204
+    assert fake_storage == {}
+    assert client.get(f"/documents/{document['id']}", headers=headers).status_code == 404

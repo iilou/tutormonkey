@@ -1,0 +1,38 @@
+import { http, HttpResponse } from "msw";
+
+import type { Annotation, DocumentMetadata } from "@/types/api";
+
+export const API_URL = "http://api.test";
+
+export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentMetadata {
+  return {
+    id: "doc-1",
+    title: "Biology notes.pdf",
+    file_type: "pdf",
+    file_size: 2048,
+    upload_status: "available",
+    index_status: "ready",
+    index_error: null,
+    reading_position: { page: 3 },
+    created_at: "2026-11-01T10:00:00Z",
+    ...changes,
+  };
+}
+
+export function makeAnnotation(changes: Partial<Annotation> = {}): Annotation {
+  return {
+    id: "annotation-1",
+    document_id: "doc-1",
+    message_id: "message-1",
+    content: "Mitochondria make energy [[S1]].",
+    sources: [{ kind: "pdf", page: 2 }],
+    citations: [],
+    created_at: "2026-11-02T10:00:00Z",
+    ...changes,
+  };
+}
+
+export const handlers = [
+  http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument()])),
+  http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
+];

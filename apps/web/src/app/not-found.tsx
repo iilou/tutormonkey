@@ -1,4 +1,4 @@
-import { SiteLayout } from "@/components/layout/site-layout";
+import { SiteLayout } from "@/components/layouts/site-layout";
 
 export default function NotFound() {
   return (

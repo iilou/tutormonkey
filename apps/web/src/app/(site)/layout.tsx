@@ -1,1 +1,1 @@
-export { SiteLayout as default } from "@/components/layout/site-layout";
+export { SiteLayout as default } from "@/components/layouts/site-layout";

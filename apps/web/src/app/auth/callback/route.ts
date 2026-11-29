@@ -1,26 +1,23 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-import { getAppOrigin } from "@/lib/supabase/config";
-import { createRequestAuthClient } from "@/lib/supabase/server";
+import { env } from "@/config/env";
+import { paths } from "@/config/paths";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  let destination = "/sign-in?error=oauth";
+  let destination = paths.signIn.getHref("oauth");
+
   if (code) {
-    const supabase = await createRequestAuthClient({ writable: true });
-    if (supabase) {
-      const flowId = request.nextUrl.searchParams.get("sb_flow_id") ?? undefined;
-      const { data, error } = await supabase.auth.exchangeCodeForSession(code, { flowId });
-      if (!error && data.session) {
-        destination = "/dashboard";
-      }
+    const supabase = await createSupabaseServerClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) {
+      destination = paths.library.getHref();
     }
   }
-  return NextResponse.redirect(new URL(destination, getAppOrigin()), {
+
+  return NextResponse.redirect(new URL(destination, env.APP_URL), {
     status: 303,
-    headers: {
-      "Cache-Control": "private, no-store",
-      "Referrer-Policy": "no-referrer",
-    },
+    headers: { "Referrer-Policy": "no-referrer" },
   });
 }

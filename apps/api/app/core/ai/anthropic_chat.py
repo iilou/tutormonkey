@@ -1,0 +1,79 @@
+from collections.abc import Iterator
+
+import anthropic
+
+from app.core.ai.chat import (
+    BUSY_MESSAGE,
+    FAILED_MESSAGE,
+    TIMEOUT_MESSAGE,
+    TIMEOUT_SECONDS,
+    UNAVAILABLE_MESSAGE,
+    ChatEvent,
+    ChatFinished,
+    ChatProviderError,
+    ChatRequest,
+    TextDelta,
+)
+from app.core.config import settings
+
+
+class AnthropicChat:
+    def __init__(self) -> None:
+        api_key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
+        self.client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
+
+    def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
+        messages = [{"role": message.role, "content": message.content} for message in request.messages]
+        thinking_type = "between_tools" if request.model.thinking else "disabled"
+
+        input_tokens = 0
+        output_tokens = 0
+        stop_reason = None
+
+        try:
+            stream = self.client.messages.create(
+                model=request.model.id,
+                system=request.instructions,
+                messages=messages,
+                max_tokens=request.model.max_output_tokens,
+                extra_body={"thinking": {"type": thinking_type}},
+                stream=True,
+            )
+            with stream:
+                for event in stream:
+                    if event.type == "message_start":
+                        input_tokens = count_input_tokens(event.message.usage)
+
+                    elif event.type == "content_block_delta" and event.delta.type == "text_delta":
+                        yield TextDelta(event.delta.text)
+
+                    elif event.type == "message_delta":
+                        stop_reason = event.delta.stop_reason or stop_reason
+                        output_tokens = event.usage.output_tokens
+
+                    elif event.type == "message_stop":
+                        break
+
+        except anthropic.RateLimitError:
+            raise ChatProviderError(BUSY_MESSAGE) from None
+        except anthropic.APITimeoutError:
+            raise ChatProviderError(TIMEOUT_MESSAGE) from None
+        except anthropic.APIStatusError as error:
+            if error.status_code == 529:
+                raise ChatProviderError(BUSY_MESSAGE) from None
+            raise ChatProviderError(UNAVAILABLE_MESSAGE) from None
+        except anthropic.APIError:
+            raise ChatProviderError(UNAVAILABLE_MESSAGE) from None
+
+        if stop_reason in ("end_turn", "stop_sequence"):
+            yield ChatFinished(input_tokens, output_tokens)
+        elif stop_reason == "max_tokens":
+            yield ChatFinished(input_tokens, output_tokens, hit_output_limit=True)
+        else:
+            raise ChatProviderError(FAILED_MESSAGE)
+
+
+def count_input_tokens(usage) -> int:
+    cache_written = usage.cache_creation_input_tokens or 0
+    cache_read = usage.cache_read_input_tokens or 0
+    return usage.input_tokens + cache_written + cache_read

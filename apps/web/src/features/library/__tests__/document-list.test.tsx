@@ -1,0 +1,56 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+
+import { API_URL, makeDocument } from "@/testing/mocks/handlers";
+import { server } from "@/testing/mocks/server";
+import { renderWithQueryClient } from "@/testing/test-utils";
+
+import { DocumentList } from "../components/document-list";
+
+test("shows the user's documents", async () => {
+  renderWithQueryClient(<DocumentList />);
+
+  expect(await screen.findByRole("link", { name: "Biology notes.pdf" })).toHaveAttribute("href", "/documents/doc-1");
+  expect(screen.getByText("Page 3")).toBeInTheDocument();
+  expect(screen.getByText("Index ready")).toBeInTheDocument();
+});
+
+test("filters documents by title", async () => {
+  const essay = makeDocument({ id: "doc-2", title: "History essay.txt", file_type: "text" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("History essay.txt");
+
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "history");
+
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.getByText("History essay.txt")).toBeInTheDocument();
+});
+
+test("retries failed indexing", async () => {
+  const failed = makeDocument({ index_status: "failed", index_error: "No text could be found in this file." });
+  const queued = makeDocument({ index_status: "queued" });
+  let hasRetried = false;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json([hasRetried ? queued : failed])),
+    http.post(`${API_URL}/documents/doc-1/index/retry`, () => {
+      hasRetried = true;
+      return HttpResponse.json(queued);
+    }),
+  );
+  renderWithQueryClient(<DocumentList />);
+  expect(await screen.findByText("No text could be found in this file.")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Retry indexing" }));
+
+  expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
+});
+
+test("shows an error when the library can't load", async () => {
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json({ detail: "Down" }, { status: 503 })));
+
+  renderWithQueryClient(<DocumentList />);
+
+  expect(await screen.findByText("Couldn’t load your library.")).toBeInTheDocument();
+});

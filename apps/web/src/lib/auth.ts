@@ -2,42 +2,23 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createRequestAuthClient } from "@/lib/supabase/server";
+import { paths } from "@/config/paths";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export async function getVerifiedSession({ writable = false } = {}) {
-  const supabase = await createRequestAuthClient({ writable });
-  const config = getSupabaseConfig();
-  if (!supabase || !config) {
+export async function getSignedInUserId() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  const isSignedIn = !error && data?.claims.role === "authenticated";
+  if (!isSignedIn) {
     return null;
   }
-
-  // The session supplies the raw bearer token. Claims verification establishes identity.
-  const { data: { session } } = await supabase.auth.getSession();
-  const accessToken = session?.access_token;
-  if (!accessToken) {
-    return null;
-  }
-
-  const { data, error } = await supabase.auth.getClaims(accessToken);
-  const claims = data?.claims;
-  if (
-    error ||
-    !claims?.sub ||
-    claims.iss !== `${config.url}/auth/v1` ||
-    claims.role !== "authenticated" ||
-    ![claims.aud].flat().includes("authenticated")
-  ) {
-    return null;
-  }
-
-  return { userId: claims.sub, accessToken };
+  return data.claims.sub;
 }
 
-export async function requireSession() {
-  const session = await getVerifiedSession();
-  if (!session) {
-    redirect("/sign-in");
+export async function requireSignedIn() {
+  const userId = await getSignedInUserId();
+  if (!userId) {
+    redirect(paths.signIn.getHref());
   }
-  return session;
+  return userId;
 }

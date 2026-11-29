@@ -7,14 +7,14 @@ dependencies = [
     "boto3>=1.44,<2",
     "fastapi>=0.165.0,<1",
     "httpx>=0.28.1,<1",
-    "llama-index-core>=0.14,<0.15",
     "ollama>=0.6.3,<1",
     "openai>=2,<3",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.14.4,<3",
+    "pydantic-settings>=2.16.3",
     "pyjwt[crypto]>=2.15,<3",
     "pypdf>=6.21.4,<7",
-    "rq>=2.8,<4",
     "sqlalchemy>=2.0,<2.1",
     "uvicorn[standard]>=0.54.0,<1",
 ]
@@ -22,7 +22,20 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9,<10",
+    "ruff>=0.17.6",
 ]
 
 [tool.uv]
 package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/conftest.py" = ["E402"]

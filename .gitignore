@@ -1,19 +1,41 @@
+# Frontend (apps/web)
 node_modules/
 .next/
 out/
 next-env.d.ts
 *.tsbuildinfo
-playwright-report/
-test-results/
 apps/web/public/pdfjs/
+coverage/
+
+# Backend (apps/api)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.uv-cache/
+
+# Supabase CLI local state (not the committed schema in supabase/migrations/)
 supabase/.branches/
 supabase/.temp/
 
-.venv/
-__pycache__/
-.pytest_cache/
-
+# Secrets
 .env
 .env.*
 !.env.example
-.agents
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Agent tooling
+.agents/
+.claude
+
+# Scratch docs (not meant to be committed)
+docs/outline.md
+docs/refactor_notes.md
+docs/ui_plan.md

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
-import { ThemeProvider } from "@/components/layout/theme-provider";
+import { AppProvider } from "@/app/provider";
 
 import "./globals.css";
 
@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${lora.variable}`} suppressHydrationWarning>
       <body>
-        <ThemeProvider>
+        <AppProvider>
           <a
             href="#main-content"
             className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             Skip to content
           </a>
           {children}
-        </ThemeProvider>
+        </AppProvider>
       </body>
     </html>
   );

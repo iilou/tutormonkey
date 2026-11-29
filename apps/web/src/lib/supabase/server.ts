@@ -3,44 +3,30 @@ import "server-only";
 import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-import { getAppOrigin, getSupabaseConfig } from "@/lib/supabase/config";
+import { env } from "@/config/env";
 
-export function createAuthClient(cookieMethods: CookieMethodsServer) {
-  const config = getSupabaseConfig();
-  if (!config) {
-    return null;
-  }
-
-  return createServerClient(config.url, config.key, {
+export function createSupabaseClientWithCookies(cookieMethods: CookieMethodsServer) {
+  return createServerClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
     cookies: cookieMethods,
     cookieOptions: {
-      httpOnly: true,
       sameSite: "lax",
-      secure: getAppOrigin().startsWith("https:"),
+      secure: env.APP_URL.startsWith("https:"),
       path: "/",
-    },
-    global: {
-      fetch(input, init) {
-        const timeout = AbortSignal.timeout(5000);
-        const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-        return fetch(input, { ...init, signal, cache: "no-store", redirect: "error" });
-      },
     },
   });
 }
 
-export async function createRequestAuthClient(
-  { writable = false }: { writable?: boolean } = {},
-) {
+export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
-  return createAuthClient({
+  return createSupabaseClientWithCookies({
     getAll: () => cookieStore.getAll(),
     setAll(cookiesToSet) {
-      // Proxy refreshes cookies before rendering Server Components.
-      if (writable) {
+      try {
         for (const { name, value, options } of cookiesToSet) {
           cookieStore.set(name, value, options);
         }
+      } catch {
+        return;
       }
     },
   });

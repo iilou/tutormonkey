@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-import { cn } from "@/lib/utils";
+import { cn } from "@/utils/cn";
 
 const variants = {
   default: "bg-card text-card-foreground",
