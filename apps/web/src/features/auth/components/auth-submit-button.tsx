@@ -2,24 +2,26 @@
 
 import { useFormStatus } from "react-dom";
 
+import { Button } from "@/components/ui/button";
+
 export function AuthSubmitButton({
   label,
   pendingLabel,
-  secondary = false,
+  variant = "primary",
 }: {
   label: string;
   pendingLabel: string;
-  secondary?: boolean;
+  variant?: "primary" | "ghost";
 }) {
   const { pending } = useFormStatus();
+  let text = label;
+  if (pending) {
+    text = pendingLabel;
+  }
 
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className={secondary ? "button button-secondary" : "button button-primary"}
-    >
-      {pending ? pendingLabel : label}
-    </button>
+    <Button type="submit" variant={variant} disabled={pending}>
+      {text}
+    </Button>
   );
 }

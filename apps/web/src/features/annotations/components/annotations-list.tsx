@@ -1,7 +1,11 @@
 "use client";
 
+import { FileText, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+import { Button, IconButton } from "@/components/ui/button";
 import { CitationLinks } from "@/components/ui/citation-links";
-import { Icon } from "@/components/ui/icon";
+import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
 import { showCitationMarkers } from "@/utils/citations";
 import { formatDateTime } from "@/utils/format";
@@ -19,14 +23,14 @@ export function AnnotationsList({ documentId, onGoToLocation }: AnnotationsListP
   const annotationsQuery = useAnnotations({ documentId });
 
   if (annotationsQuery.isPending) {
-    return <p role="status">Loading annotations…</p>;
+    return <p role="status" className="text-fg-muted">Loading annotations…</p>;
   }
 
   if (annotationsQuery.isError) {
     return (
-      <p role="alert">
+      <p role="alert" className="text-danger">
         Couldn’t load annotations.{" "}
-        <button type="button" className="underline" onClick={() => annotationsQuery.refetch()}>
+        <button type="button" className="underline underline-offset-2" onClick={() => annotationsQuery.refetch()}>
           Retry annotations
         </button>
       </p>
@@ -34,30 +38,30 @@ export function AnnotationsList({ documentId, onGoToLocation }: AnnotationsListP
   }
 
   const annotations = annotationsQuery.data;
+  let countLabel = `${annotations.length} saved responses`;
+  if (annotations.length === 1) {
+    countLabel = "1 saved response";
+  }
 
   return (
-    <section aria-labelledby="saved-annotations-heading" className="space-y-4">
-      <header className="space-y-1">
-        <h2 id="saved-annotations-heading" className="text-xl font-semibold">
+    <section aria-labelledby="saved-annotations-heading" className="flex flex-col gap-4">
+      <header className="flex items-baseline justify-between gap-2">
+        <h2 id="saved-annotations-heading" className="text-sm tracking-[-0.01em]">
           Saved annotations
         </h2>
-        <p className="text-xs text-muted-foreground">
-          {annotations.length} saved {annotations.length === 1 ? "response" : "responses"} from this document
-        </p>
+        <p className="font-mono text-xs text-fg-muted tabular-nums">{countLabel}</p>
       </header>
-      {annotations.length > 0 ? (
-        <ul role="list" aria-label="Saved annotations" className="space-y-3">
+      {annotations.length > 0 && (
+        <ul role="list" aria-label="Saved annotations" className="border-t border-line">
           {annotations.map((annotation) => (
             <AnnotationItem key={annotation.id} annotation={annotation} onGoToLocation={onGoToLocation} />
           ))}
         </ul>
-      ) : (
-        <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-muted-foreground">
-          <Icon name="annotation-bookmark" />
-          <div className="space-y-1">
-            <p className="font-serif text-foreground">No saved annotations.</p>
-            <p className="text-xs">Save an assistant response from the Chat tab to keep it with this document.</p>
-          </div>
+      )}
+      {annotations.length === 0 && (
+        <div className="border-t border-line pt-4">
+          <p className="text-fg">No saved annotations.</p>
+          <p className="mt-1 text-fg-muted">Save an assistant response from the Chat tab to keep it with this document.</p>
         </div>
       )}
     </section>
@@ -71,22 +75,31 @@ function AnnotationItem({
   annotation: Annotation;
   onGoToLocation: (location: DocumentLocation) => void;
 }) {
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const deleteAnnotation = useDeleteAnnotation();
 
-  function confirmAndDelete() {
-    const confirmed = window.confirm("Delete this annotation?");
-    if (confirmed) {
-      deleteAnnotation.mutate({ documentId: annotation.document_id, annotationId: annotation.id });
-    }
+  function deleteConfirmed() {
+    setIsConfirmOpen(false);
+    deleteAnnotation.mutate({ documentId: annotation.document_id, annotationId: annotation.id });
   }
 
   return (
-    <li className="space-y-3 rounded-lg border bg-card p-4">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Icon name="annotation-bookmark" />
-        <time dateTime={annotation.created_at}>{formatDateTime(annotation.created_at)}</time>
+    <li className="flex flex-col gap-3 border-b border-line py-4">
+      <div className="flex items-center justify-between gap-2">
+        <time dateTime={annotation.created_at} className="font-mono text-xs text-fg-muted">
+          {formatDateTime(annotation.created_at)}
+        </time>
+        <IconButton
+          label="Delete annotation"
+          size="sm"
+          className="-mr-1 hover:text-danger"
+          disabled={deleteAnnotation.isPending}
+          onClick={() => setIsConfirmOpen(true)}
+        >
+          <Trash2 />
+        </IconButton>
       </div>
-      <p className="font-serif text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap">
+      <p className="max-w-[65ch] text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-fg">
         {showCitationMarkers(annotation.content)}
       </p>
       {annotation.citations.length > 0 && (
@@ -96,39 +109,31 @@ function AnnotationItem({
           onGoToLocation={onGoToLocation}
         />
       )}
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        {annotation.sources.length > 0 && (
-          <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">
-            {annotation.sources.map((source) => (
-              <li key={locationLabel(source)}>
-                <button
-                  type="button"
-                  onClick={() => onGoToLocation(source)}
-                  className="button min-h-8 bg-accent px-2 text-xs text-accent-foreground hover:border-input"
-                >
-                  <Icon name="context-file" />
-                  {locationLabel(source)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <button
-          type="button"
-          aria-label="Delete annotation"
-          title="Delete annotation"
-          onClick={confirmAndDelete}
-          disabled={deleteAnnotation.isPending}
-          className="button ml-auto size-8 min-h-8 shrink-0 px-0 hover:enabled:bg-destructive-surface"
-        >
-          <Icon name="trash" />
-        </button>
-      </div>
+      {annotation.sources.length > 0 && (
+        <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-1.5">
+          {annotation.sources.map((source) => (
+            <li key={locationLabel(source)}>
+              <Button variant="secondary" size="sm" onClick={() => onGoToLocation(source)}>
+                <FileText />
+                {locationLabel(source)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {deleteAnnotation.error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-danger">
           {deleteAnnotation.error.message}
         </p>
       )}
+      <ConfirmModal
+        open={isConfirmOpen}
+        title="Delete annotation?"
+        message="This saved response is removed from the document. This cannot be undone."
+        confirmLabel="Delete"
+        onCancel={() => setIsConfirmOpen(false)}
+        onConfirm={deleteConfirmed}
+      />
     </li>
   );
 }

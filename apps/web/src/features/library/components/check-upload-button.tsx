@@ -1,22 +1,28 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useCompleteUpload } from "../api/complete-upload";
 
 export function CheckUploadButton({ documentId }: { documentId: string }) {
   const completeUpload = useCompleteUpload();
+  let label = "Check upload";
+  if (completeUpload.isPending) {
+    label = "Checking…";
+  }
 
   return (
     <div>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="sm"
         disabled={completeUpload.isPending}
-        className="button button-secondary"
         onClick={() => completeUpload.mutate(documentId)}
       >
-        {completeUpload.isPending ? "Checking…" : "Check upload"}
-      </button>
+        {label}
+      </Button>
       {completeUpload.error && (
-        <p role="status" className="mt-2 text-sm text-destructive">
+        <p role="status" className="mt-2 text-xs text-danger">
           {completeUpload.error.message}
         </p>
       )}

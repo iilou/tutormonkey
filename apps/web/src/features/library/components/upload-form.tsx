@@ -1,11 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Upload } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/input";
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
 
@@ -42,43 +45,43 @@ export function UploadForm() {
   const fileError = form.formState.errors.files?.message;
 
   return (
-    <div className="max-w-full sm:ml-auto sm:text-right lg:mt-3">
-      <button
-        type="button"
-        className="button button-primary min-h-10.5 px-5 lg:min-w-47"
+    <div className="relative">
+      <Button
+        variant="primary"
         aria-expanded={expanded}
         aria-controls="library-upload"
         onClick={() => setExpanded(!expanded)}
       >
+        <Upload />
         Upload document
-      </button>
+      </Button>
       <form
         id="library-upload"
         hidden={!expanded}
         onSubmit={form.handleSubmit(submit)}
-        className="mt-3 w-88 max-w-full space-y-3 rounded-lg border bg-card p-4 text-left"
+        className="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2.5rem)] space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-4 shadow-floating"
       >
-        <label className="block text-sm font-medium" htmlFor="document-file">
+        <Label className="block" htmlFor="document-file">
           Choose a PDF or text file
-        </label>
+        </Label>
         <input
-          className="w-full min-w-0 text-sm file:mr-2 file:rounded-md file:border file:bg-secondary file:px-2 file:py-1 disabled:opacity-60"
+          className="w-full min-w-0 text-sm text-fg-secondary file:mr-3 file:h-7 file:rounded-control file:border-0 file:bg-button-secondary file:px-2 file:text-sm file:font-medium file:text-button-secondary-fg disabled:text-fg-disabled"
           id="document-file"
           type="file"
           disabled={isBusy}
           {...form.register("files", { onChange: () => uploadDocument.reset() })}
         />
-        <button type="submit" disabled={isBusy} className="button button-primary">
+        <Button type="submit" variant="primary" size="sm" disabled={isBusy}>
           Upload
-        </button>
-        {fileError && <p className="text-sm text-destructive">{fileError}</p>}
+        </Button>
+        {fileError && <p className="text-danger">{fileError}</p>}
         {stage && stage !== "uploading" && (
-          <p role="status" className="text-sm">
+          <p role="status" className="text-fg-muted">
             {stageLabels[stage]}
           </p>
         )}
         {stage === "uploading" && (
-          <progress aria-label="Upload progress" className="block w-full accent-primary" max={100} value={progress} />
+          <progress aria-label="Upload progress" className="block h-1 w-full accent-fg" max={100} value={progress} />
         )}
         {uploadDocument.isSuccess && (
           <Alert variant="success">

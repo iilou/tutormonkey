@@ -32,10 +32,20 @@ test("deletes an annotation after confirming", async () => {
       return new HttpResponse(null, { status: 204 });
     }),
   );
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Delete annotation" }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   expect(await screen.findByText("No saved annotations.")).toBeInTheDocument();
+});
+
+test("keeps the annotation when deleting is cancelled", async () => {
+  renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Delete annotation" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("Mitochondria make energy [S1].")).toBeInTheDocument();
 });

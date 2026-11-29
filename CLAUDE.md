@@ -2,6 +2,7 @@
 
 TutorMonkey is a private document reader with AI chat over the open document and the user's whole library.
 Read [docs/architecture.md](docs/architecture.md) before changing anything structural.
+Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 
 ## Layout
 

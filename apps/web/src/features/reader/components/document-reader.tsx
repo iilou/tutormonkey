@@ -1,9 +1,11 @@
 "use client";
 
+import { Undo2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage, ReadingPosition } from "@/types/api";
 
 import { downloadDocument } from "../api/download-document";
@@ -14,7 +16,7 @@ import { TextReader } from "./text-reader";
 const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
   ssr: false,
   loading: () => (
-    <p role="status" className="m-5 text-sm text-muted-foreground">
+    <p role="status" className="m-6 text-fg-muted">
       Loading PDF reader…
     </p>
   ),
@@ -120,7 +122,7 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
 
   if (state.kind === "loading") {
     return (
-      <p role="status" className="m-5 text-sm text-muted-foreground">
+      <p role="status" className="m-6 text-fg-muted">
         Loading document…
       </p>
     );
@@ -130,9 +132,9 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
     return (
       <Alert variant="destructive" className="m-5">
         <AlertDescription>Couldn’t open the file.</AlertDescription>
-        <button type="button" className="button button-secondary mt-2" onClick={retry}>
+        <Button variant="secondary" size="sm" className="mt-2" onClick={retry}>
           Try again
-        </button>
+        </Button>
       </Alert>
     );
   }
@@ -140,15 +142,17 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
   return (
     <>
       {returnTo && (
-        <div className="shrink-0 border-b bg-background px-3 py-1">
-          <button
-            type="button"
-            className="button button-secondary"
+        <div className="shrink-0 border-b border-line px-4 py-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2"
             disabled={jump?.returning}
             onClick={() => setJump({ target: returnTo, returning: true })}
           >
+            <Undo2 />
             Return to reading position
-          </button>
+          </Button>
         </div>
       )}
       {jumpFailed && (

@@ -17,8 +17,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   const { error } = await searchParams;
 
   return (
-    <div className="max-w-xl space-y-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+    <div className="flex max-w-xl flex-col items-start gap-6">
+      <h1 className="text-2xl tracking-[-0.02em]">Sign in</h1>
       {error === "oauth" && (
         <Alert variant="destructive">
           <AlertDescription>Google sign-in didn’t finish. Try again.</AlertDescription>

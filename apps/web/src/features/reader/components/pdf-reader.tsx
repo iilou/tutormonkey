@@ -6,7 +6,9 @@ import { ErrorBoundary } from "react-error-boundary";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
-import { Icon } from "@/components/ui/icon";
+import { ChevronLeft, ChevronRight, Minus, Plus, Search } from "lucide-react";
+
+import { Button, IconButton } from "@/components/ui/button";
 import { highlightPdfPage, readPdfPageText } from "../utils/pdf-matches";
 import { PdfSearch } from "./pdf-search";
 import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
@@ -26,7 +28,7 @@ const options = {
   maxImageSize: 32_000_000,
 };
 
-const toolbarButton = "button size-8 min-h-8 px-0 hover:enabled:bg-accent";
+const floatingPanel = "pointer-events-auto max-w-full rounded-floating border border-line-strong bg-surface-elevated shadow-floating";
 
 export function PdfReader({
   bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange, jump, applyJump,
@@ -138,9 +140,9 @@ export function PdfReader({
   }
 
   const failure = (
-    <div role="alert" className="m-5 space-y-2 text-sm">
-      <p>Couldn’t render this PDF.</p>
-      <button type="button" className="button button-secondary" onClick={onRetry}>Try again</button>
+    <div role="alert" className="m-6 space-y-3">
+      <p className="text-danger">Couldn’t render this PDF.</p>
+      <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
     </div>
   );
 
@@ -151,10 +153,9 @@ export function PdfReader({
   return (
     <ErrorBoundary fallback={failure}>
       <div className="relative isolate flex min-h-0 flex-1 flex-col">
-        <style>{"::highlight(pdf-match) { background-color: #ffda66; color: #1a1a1a; }"}</style>
         <div
           ref={viewport} tabIndex={0} role="region" aria-label="PDF page"
-          className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
+          className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
         >
           <div ref={content} className="flex w-max min-w-full justify-center py-6">
             <Document
@@ -169,7 +170,7 @@ export function PdfReader({
               }}
               onLoadError={() => setFailed(true)}
               onPassword={() => setFailed(true)}
-              loading={<p role="status">Loading PDF…</p>}
+              loading={<p role="status" className="text-fg-muted">Loading PDF…</p>}
               error={failure}
             >
               {pdf && width > 0 && (
@@ -178,11 +179,11 @@ export function PdfReader({
                   pageNumber={page}
                   width={width}
                   scale={zoom / 100}
-                  className="shadow-sm ring-1 ring-border"
+                  className="document-page bg-document"
                   devicePixelRatio={Math.min(window.devicePixelRatio, 2)}
                   renderAnnotationLayer={false}
                   onRenderTextLayerSuccess={syncHighlights}
-                  loading={<p role="status">Loading page…</p>}
+                  loading={<p role="status" className="text-fg-muted">Loading page…</p>}
                   error={failure}
                 />
               )}
@@ -196,7 +197,7 @@ export function PdfReader({
             <div
               id="reader-pdf-search"
               hidden={!searchOpen}
-              className="pointer-events-auto max-w-full rounded-lg border bg-background/90 p-2 shadow-sm"
+              className={`${floatingPanel} p-2`}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   event.preventDefault();
@@ -207,50 +208,40 @@ export function PdfReader({
             >
               <PdfSearch document={pdf} page={page} goToPage={goToPage} highlight={setQuery} inputRef={searchInput} />
             </div>
-            <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center rounded-lg border bg-background/85 px-1 py-0.5 shadow-sm" aria-label="PDF controls" role="group">
-              <button
-                type="button" className={toolbarButton} aria-label="Previous page" title="Previous page"
-                disabled={page <= 1} onClick={() => goToPage(page - 1)}
-              >
-                <Icon name="left" />
-              </button>
-              <form onSubmit={submitPage} className="flex items-center gap-1 whitespace-nowrap text-xs">
+            <div className={`${floatingPanel} flex flex-wrap items-center justify-center gap-0.5 p-1`} aria-label="PDF controls" role="group">
+              <IconButton label="Previous page" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
+                <ChevronLeft />
+              </IconButton>
+              <form onSubmit={submitPage} className="flex items-center gap-1 font-mono text-xs whitespace-nowrap text-fg-muted tabular-nums">
                 <label htmlFor="pdf-page-number" className="sr-only">Page</label>
                 <input
                   type="number" id="pdf-page-number" min={1} max={pdf.numPages}
                   required value={pageInput} onChange={(event) => setPageInput(event.target.value)}
-                  className="h-7 w-10 rounded bg-transparent px-1 text-center [appearance:textfield] hover:bg-secondary [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="h-7 w-9 rounded-control bg-transparent text-center text-fg [appearance:textfield] hover:bg-hover focus-visible:bg-hover focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
-                <span>of {pdf.numPages}</span>
-                <button type="submit" className="button min-h-7 px-1 text-xs hover:bg-accent">Go</button>
+                <span>/ {pdf.numPages}</span>
+                <Button type="submit" variant="ghost" size="sm" className="px-1.5 font-sans">Go</Button>
               </form>
-              <button
-                type="button" className={toolbarButton} aria-label="Next page" title="Next page"
-                disabled={page >= pdf.numPages} onClick={() => goToPage(page + 1)}
-              >
-                <Icon name="right" />
-              </button>
-              <div className="flex items-center border-s ps-1">
-                <button
-                  type="button" className={toolbarButton} aria-label="Zoom out" title="Zoom out"
-                  disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}
-                >
-                  <Icon name="minus" />
-                </button>
-                <output aria-label="Zoom" className="min-w-9 text-center text-xs">{zoom}%</output>
-                <button
-                  type="button" className={toolbarButton} aria-label="Zoom in" title="Zoom in"
-                  disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}
-                >
-                  <Icon name="plus" />
-                </button>
-                <button
-                  ref={searchToggle} type="button" className={toolbarButton} aria-label="Find in PDF" title="Find in PDF"
+              <IconButton label="Next page" size="sm" disabled={page >= pdf.numPages} onClick={() => goToPage(page + 1)}>
+                <ChevronRight />
+              </IconButton>
+              <div className="flex items-center gap-0.5 border-s border-line ps-1">
+                <IconButton label="Zoom out" size="sm" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
+                  <Minus />
+                </IconButton>
+                <output aria-label="Zoom" className="min-w-10 text-center font-mono text-xs text-fg-muted tabular-nums">
+                  {zoom}%
+                </output>
+                <IconButton label="Zoom in" size="sm" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}>
+                  <Plus />
+                </IconButton>
+                <IconButton
+                  ref={searchToggle} label="Find in PDF" size="sm"
                   aria-controls="reader-pdf-search" aria-expanded={searchOpen}
                   onClick={() => setSearchOpen(!searchOpen)}
                 >
-                  <Icon name="search" />
-                </button>
+                  <Search />
+                </IconButton>
               </div>
             </div>
           </div>

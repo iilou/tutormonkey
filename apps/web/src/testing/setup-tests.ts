@@ -4,6 +4,32 @@ import { cleanup } from "@testing-library/react";
 
 import { server } from "./mocks/server";
 
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+    this.querySelector<HTMLElement>("button, input, textarea, select, [tabindex]")?.focus();
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    const wasOpen = this.hasAttribute("open");
+    this.removeAttribute("open");
+    if (wasOpen) {
+      this.dispatchEvent(new Event("close"));
+    }
+  };
+}
+
+if (!HTMLElement.prototype.showPopover) {
+  HTMLElement.prototype.showPopover = function showPopover() {
+    this.style.display = "block";
+  };
+  HTMLElement.prototype.hidePopover = function hidePopover() {
+    this.style.display = "";
+  };
+  HTMLElement.prototype.togglePopover = function togglePopover() {
+    return true;
+  };
+}
+
 vi.mock("@/lib/supabase/browser", () => ({
   getAccessToken: async () => "test-token",
 }));

@@ -46,9 +46,12 @@ export function PanelResizeHandle({ width, min, max, onResize, controls }: {
         }
       }}
       onLostPointerCapture={() => { drag.current = null; }}
-      className="absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none items-center justify-center select-none focus-visible:outline-2 focus-visible:outline-ring lg:flex"
+      className="group absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none justify-center select-none focus-visible:outline-none lg:flex"
     >
-      <span aria-hidden="true" className="h-9 w-1 rounded-full bg-input" />
+      <span
+        aria-hidden="true"
+        className="h-full w-px transition-colors duration-150 ease-out group-hover:bg-fg-muted group-focus-visible:bg-fg"
+      />
     </div>
   );
 }

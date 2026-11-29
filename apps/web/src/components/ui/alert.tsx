@@ -3,9 +3,9 @@ import type { ComponentProps } from "react";
 import { cn } from "@/utils/cn";
 
 const variants = {
-  default: "bg-card text-card-foreground",
-  success: "bg-accent text-accent-foreground",
-  destructive: "bg-destructive-surface text-destructive",
+  default: "border-line bg-surface text-fg-secondary",
+  success: "border-line bg-surface text-fg",
+  destructive: "border-danger/30 bg-danger-surface text-danger",
 };
 
 type AlertProps = ComponentProps<"div"> & {
@@ -17,7 +17,7 @@ export function Alert({ className, variant = "default", ...props }: AlertProps) 
     <div
       data-slot="alert"
       role="status"
-      className={cn("rounded-lg border px-4 py-3 text-sm", variants[variant], className)}
+      className={cn("rounded-control border px-4 py-3 text-sm", variants[variant], className)}
       {...props}
     />
   );

@@ -5,7 +5,7 @@ import type { Citation, DocumentLocation } from "@/types/api";
 import { locationLabel } from "@/utils/locations";
 
 const linkStyle =
-  "button min-h-8 max-w-full whitespace-normal bg-accent px-2 text-left text-xs text-accent-foreground hover:border-input";
+  "inline-flex min-h-7 max-w-full items-center rounded-control bg-surface-subtle px-2 py-1 text-left text-xs text-fg-secondary transition-colors duration-150 ease-out hover:bg-hover hover:text-fg";
 
 type CitationLinksProps = {
   citations: Citation[];
@@ -37,7 +37,7 @@ function CitationLink({
   const label = `[${citation.source_id}] ${citation.title}, ${locationLabel(citation.location)}`;
 
   if (!citation.available) {
-    return <span className="text-xs text-muted-foreground">{label} · source deleted</span>;
+    return <span className="text-xs text-fg-muted">{label} · source deleted</span>;
   }
 
   if (citation.document_id === currentDocumentId) {

@@ -28,7 +28,7 @@ The structure mirrors bulletproof-react's `apps/nextjs-app`.
 - Server Components only check the session (`lib/auth.ts`) and render client features. Data loading happens in React Query hooks.
 - Forms use react-hook-form with a zod schema.
 - No barrel `index.ts` files.
-- UI styling stays minimal for now. Reuse the existing Tailwind classes and components.
+- Follow `docs/DESIGN.md`. Build UI from the primitives in `src/components/ui` (Button, Input, Grid/Cell, Modal, Menu, Tabs) and the color tokens in `globals.css`; icons come from `lucide-react`.
 
 ## Checks
 

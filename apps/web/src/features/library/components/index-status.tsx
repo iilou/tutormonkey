@@ -1,6 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import type { DocumentMetadata } from "@/types/api";
+import { cn } from "@/utils/cn";
 
 import { useRetryIndexing } from "../api/retry-indexing";
 
@@ -19,25 +21,30 @@ export function IndexStatus({ document }: { document: DocumentMetadata }) {
   }
 
   const isFailed = status === "failed";
+  let retryLabel = "Retry indexing";
+  if (retryIndexing.isPending) {
+    retryLabel = "Retrying…";
+  }
 
   return (
-    <div className="min-w-0 text-xs text-muted-foreground">
+    <div className="min-w-0 text-xs text-fg-muted">
       <div role="status">
-        <span className={isFailed ? "font-medium text-destructive" : undefined}>{labels[status]}</span>
-        {isFailed && document.index_error && <p>{document.index_error}</p>}
+        <span className={cn(isFailed && "text-danger")}>{labels[status]}</span>
+        {isFailed && document.index_error && <p className="mt-1">{document.index_error}</p>}
       </div>
       {isFailed && (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          className="mt-2"
           onClick={() => retryIndexing.mutate(document.id)}
           disabled={retryIndexing.isPending}
-          className="button mt-1 min-h-8 px-2 text-xs"
         >
-          {retryIndexing.isPending ? "Retrying…" : "Retry indexing"}
-        </button>
+          {retryLabel}
+        </Button>
       )}
       {retryIndexing.error && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-danger">
           {retryIndexing.error.message}
         </p>
       )}

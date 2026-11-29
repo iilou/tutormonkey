@@ -1,6 +1,8 @@
 "use client";
 
-import { Icon } from "@/components/ui/icon";
+import { Bookmark, BookmarkCheck } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import { useSaveAnnotation } from "../api/save-annotation";
 
@@ -21,18 +23,20 @@ export function SaveAnnotationButton({ documentId, messageId, isSaved }: SaveAnn
   }
 
   return (
-    <div className="space-y-1">
-      <button
-        type="button"
+    <div className="flex flex-col gap-1">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 self-start disabled:opacity-100"
         onClick={() => saveAnnotation.mutate({ documentId, messageId })}
         disabled={isSaved || saveAnnotation.isPending}
-        className="button min-h-8 bg-destructive-surface px-2.5 text-xs text-destructive hover:enabled:border-destructive"
       >
-        <Icon name="save-bookmark" />
+        {isSaved && <BookmarkCheck className="text-fg" />}
+        {!isSaved && <Bookmark />}
         {label}
-      </button>
+      </Button>
       {saveAnnotation.error && !isSaved && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-danger">
           {saveAnnotation.error.message}
         </p>
       )}

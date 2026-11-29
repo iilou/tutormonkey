@@ -47,6 +47,33 @@ test("retries failed indexing", async () => {
   expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
 });
 
+test("deletes a document after confirming", async () => {
+  let isDeleted = false;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json(isDeleted ? [] : [makeDocument()])),
+    http.delete(`${API_URL}/documents/doc-1`, () => {
+      isDeleted = true;
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderWithQueryClient(<DocumentList />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Delete Biology notes.pdf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+  expect(await screen.findByText("No documents yet.")).toBeInTheDocument();
+});
+
+test("keeps the document when deleting is cancelled", async () => {
+  renderWithQueryClient(<DocumentList />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Delete Biology notes.pdf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
+});
+
 test("shows an error when the library can't load", async () => {
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json({ detail: "Down" }, { status: 503 })));
 

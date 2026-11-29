@@ -3,6 +3,10 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { fieldStyles } from "@/components/ui/input";
+import { cn } from "@/utils/cn";
+
 import { findPdfMatches, normalizeQuery, readPdfPageText } from "../utils/pdf-matches";
 
 export function PdfSearch({
@@ -79,23 +83,21 @@ export function PdfSearch({
             setStatus("");
             highlight("");
           }}
-          className="field w-42 min-w-0 placeholder:text-muted-foreground"
+          className={cn(fieldStyles, "w-44 min-w-0")}
         />
-        <button className="button button-secondary">Search</button>
+        <Button type="submit" variant="secondary">Search</Button>
       </form>
       {matches.length > 0 && (
         <>
-          <button type="button" className="button button-secondary"
-            onClick={() => goToPage(matches.findLast((number) => number < page) ?? matches.at(-1)!)}>
+          <Button variant="ghost" onClick={() => goToPage(matches.findLast((number) => number < page) ?? matches.at(-1)!)}>
             Previous match
-          </button>
-          <button type="button" className="button button-secondary"
-            onClick={() => goToPage(matches.find((number) => number > page) ?? matches[0])}>
+          </Button>
+          <Button variant="ghost" onClick={() => goToPage(matches.find((number) => number > page) ?? matches[0])}>
             Next match
-          </button>
+          </Button>
         </>
       )}
-      {status && <p role="status" className="text-sm">{status}</p>}
+      {status && <p role="status" className="text-fg-muted">{status}</p>}
     </div>
   );
 }

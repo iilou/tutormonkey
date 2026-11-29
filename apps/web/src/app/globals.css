@@ -1,130 +1,127 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 :root {
-  --white-50: #ffffff;
-  --white-100: #fcfbf8;
-  --white-200: #f8f7f3;
-  --white-300: #f0efeb;
-  --white-400: #e5e3df;
-  --white-500: #d5d3cf;
-  --white-600: #c1bfba;
-  --parchment-50: #faf7f2;
-  --parchment-100: #f7f3ed;
-  --parchment-200: #f3eee6;
-  --parchment-300: #eae2d6;
-  --parchment-400: #dcd1c1;
-  --parchment-500: #c6b7a3;
-  --parchment-600: #a99a85;
-  --charcoal-50: #dedad7;
-  --charcoal-100: #b6b0ab;
-  --charcoal-200: #8e8781;
-  --charcoal-300: #746b65;
-  --charcoal-400: #49413c;
-  --charcoal-500: #2a2522;
-  --charcoal-600: #191614;
-  --green-50: #f1f5f0;
-  --green-100: #e5eee4;
-  --green-200: #c3d4c1;
-  --green-300: #92ad93;
-  --green-400: #5e7d61;
-  --green-500: #456348;
-  --green-600: #304633;
-  --pink-50: #fcf3f6;
-  --pink-100: #f3e5ea;
-  --pink-200: #e8ccd5;
-  --pink-300: #d6a9b7;
-  --pink-400: #c08a9a;
-  --pink-500: #a26378;
-  --pink-600: #80465a;
+  --bg: #08090a;
+  --surface: #101112;
 
-  --background: var(--white-100);
-  --foreground: var(--charcoal-500);
-  --card: var(--white-50);
-  --card-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --primary: var(--green-500);
-  --primary-foreground: var(--white-50);
-  --secondary: var(--white-200);
-  --secondary-foreground: var(--foreground);
-  --muted: var(--parchment-50);
-  --muted-foreground: var(--charcoal-300);
-  --accent: var(--green-100);
-  --accent-foreground: var(--primary);
-  --chat-bubble: var(--parchment-200);
-  --destructive: var(--pink-600);
-  --destructive-surface: var(--pink-100);
-  --border: var(--parchment-400);
-  --input: var(--charcoal-200);
-  --ring: var(--primary);
-  --radius: 0.5rem;
+  --text-primary: #f5f5f5;
+  --text-secondary: #b7bcc3;
+  --text-muted: #8a8f98;
+  --text-disabled: #62666d;
+
+  --button-primary-bg: #f5f5f5;
+  --button-primary-text: #08090a;
+  --button-secondary-bg: #131517;
+  --button-secondary-text: #f5f5f5;
+
+  --hover-surface: #1c1e21;
+  --active-surface: #23262a;
+
+  --surface-elevated: #161718;
+  --surface-subtle: #1b1c1d;
+
+  --border-default: #242628;
+  --border-strong: #303234;
+  --border-faint: #1a1b1d;
+
+  --danger: #e06c6c;
+  --danger-surface: #1f1213;
+
+  --document-bg: #fafaf9;
+  --document-fg: #1a1a1a;
+  --document-highlight: #ffda66;
+
+  --shadow-floating: 0 4px 12px rgb(0 0 0 / 0.15);
+
+  color-scheme: dark;
 }
 
-.dark {
-  --background: #191919;
-  --foreground: #f4f4f4;
-  --card: #2b2b2b;
-  --primary: #7ca98c;
-  --primary-foreground: var(--background);
-  --secondary: #242424;
-  --muted: var(--secondary);
-  --muted-foreground: #b5b5b5;
-  --accent: #293d31;
-  --accent-foreground: var(--foreground);
-  --chat-bubble: var(--card);
-  --destructive: #e9b7c6;
-  --destructive-surface: #442c37;
-  --border: #353535;
-  --input: var(--muted-foreground);
+.light {
+  color-scheme: light;
+  --danger-surface: #fbecec;
+
+  --bg: #f7f6f5;
+  --surface: #efeeed;
+
+  --text-primary: #0a0a0a;
+  --text-secondary: #48433c;
+  --text-muted: #757067;
+  --text-disabled: #9d9992;
+
+  --button-primary-bg: #0a0a0a;
+  --button-primary-text: #f7f6f5;
+  --button-secondary-bg: #eceae8;
+  --button-secondary-text: #0a0a0a;
+
+  --hover-surface: #e3e1de;
+  --active-surface: #dcd9d5;
+
+  --surface-elevated: #e9e8e7;
+  --surface-subtle: #e4e3e2;
+
+  --border-default: #dbd9d7;
+  --border-strong: #cfcdcb;
+  --border-faint: #e5e4e2;
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-serif: var(--font-lora), Georgia, serif;
-  --spacing-control: 2.25rem;
-  --spacing-icon: 1.125rem;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-chat-bubble: var(--chat-bubble);
-  --color-destructive: var(--destructive);
-  --color-destructive-surface: var(--destructive-surface);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+
+
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-hover: var(--hover-surface);
+  --color-active: var(--active-surface);
+
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-fg-disabled: var(--text-disabled);
+
+  --color-button-primary: var(--button-primary-bg);
+  --color-button-primary-fg: var(--button-primary-text);
+  --color-button-secondary: var(--button-secondary-bg);
+  --color-button-secondary-fg: var(--button-secondary-text);
+
+  --color-line: var(--border-default);
+  --color-line-strong: var(--border-strong);
+  --color-line-faint: var(--border-faint);
+
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+
+  --color-document: var(--document-bg);
+  --color-document-fg: var(--document-fg);
+  --color-document-highlight: var(--document-highlight);
+
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-floating: 8px;
+
+  --shadow-floating: var(--shadow-floating);
 }
 
 @layer base {
   * {
-    @apply border-border;
+    @apply border-line;
   }
 
   body {
-    @apply bg-background font-sans text-foreground antialiased;
+    @apply bg-canvas font-sans text-sm text-fg-secondary antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-serif;
+    @apply font-medium text-fg;
   }
 
   :where(a, button):focus-visible {
-    @apply outline-2 outline-offset-2 outline-ring;
+    @apply outline-2 outline-offset-2 outline-fg-muted;
   }
 
   :where(input, select, textarea):focus {
@@ -132,7 +129,7 @@
   }
 
   :where(input, select, textarea):focus-visible {
-    box-shadow: inset 0 -2px var(--ring);
+    @apply border-line-strong;
   }
 
   @media (forced-colors: active) {
@@ -140,30 +137,23 @@
       outline: 2px solid Highlight;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+    }
+  }
 }
 
-@layer components {
-  .button {
-    @apply inline-flex min-h-control items-center justify-center gap-2 rounded-md border border-transparent px-3 text-sm font-medium disabled:opacity-60;
-  }
+::highlight(pdf-match) {
+  background-color: var(--document-highlight);
+  color: var(--document-fg);
+}
 
-  .button-primary {
-    @apply bg-primary text-primary-foreground;
-  }
-
-  .button-primary:not(:disabled):hover {
-    @apply bg-primary/90;
-  }
-
-  .button-secondary {
-    @apply border-border bg-secondary text-secondary-foreground;
-  }
-
-  .button-secondary:not(:disabled):hover {
-    @apply bg-accent text-accent-foreground;
-  }
-
-  .field {
-    @apply min-h-control rounded-md border border-transparent bg-secondary px-2 text-sm disabled:opacity-60;
-  }
+.document-page ::selection {
+  background-color: color-mix(in srgb, var(--document-highlight) 55%, transparent);
+  color: var(--document-fg);
 }

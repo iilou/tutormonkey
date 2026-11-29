@@ -1,8 +1,9 @@
 "use client";
 
+import { ArrowUp, Square } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { Icon } from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/button";
 import type { ChatModel, DocumentLocation, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
@@ -35,7 +36,8 @@ export function ConversationChat({
   const messagesQuery = useMessages({ conversationId });
   const chat = useChatStream(conversationId);
   const [question, setQuestion] = useState("");
-  const canSend = model !== undefined && question.trim() !== "" && !chat.isStreaming && messagesQuery.isSuccess;
+  const hasQuestion = question.trim() !== "";
+  const canSend = model !== undefined && hasQuestion && !chat.isStreaming && messagesQuery.isSuccess;
 
   function send() {
     if (!canSend) {
@@ -47,19 +49,19 @@ export function ConversationChat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:min-h-72">
-      <div className="min-h-24 max-h-[50dvh] flex-1 space-y-3 overflow-auto px-4 py-4 sm:px-5 lg:max-h-none">
+      <div className="max-h-[50dvh] min-h-24 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:max-h-none">
         {messagesQuery.isPending && (
-          <p role="status" className="text-muted-foreground">
+          <p role="status" className="text-fg-muted">
             Loading messages…
           </p>
         )}
         {messagesQuery.isError && (
-          <div role="alert" className="rounded-lg border bg-destructive-surface p-3 text-destructive">
+          <p role="alert" className="text-danger">
             Couldn’t load messages.{" "}
-            <button type="button" className="underline" onClick={() => messagesQuery.refetch()}>
+            <button type="button" className="underline underline-offset-2" onClick={() => messagesQuery.refetch()}>
               Retry messages
             </button>
-          </div>
+          </p>
         )}
         {messagesQuery.isSuccess && (
           <MessageList
@@ -71,25 +73,24 @@ export function ConversationChat({
           />
         )}
       </div>
-      <div className="shrink-0 space-y-2 px-3 pt-2 pb-3 sm:px-4">
+      <div className="shrink-0 space-y-2 px-4 pb-4 sm:px-6">
         {chat.error && (
-          <p role="alert" className="rounded-lg border bg-destructive-surface p-2 text-sm text-destructive">
+          <p role="alert" className="text-danger">
             {chat.error}
           </p>
         )}
         {chat.notice && (
-          <p role="status" className="text-xs text-muted-foreground">
+          <p role="status" className="text-xs text-fg-muted">
             {chat.notice}
           </p>
         )}
         <form
-          className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
             send();
           }}
         >
-          <div className="space-y-2 rounded-xl border bg-card p-3">
+          <div className="space-y-2 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating">
             {contextPreview}
             {model && (
               <>
@@ -104,45 +105,26 @@ export function ConversationChat({
                   placeholder="Ask about this document…"
                   onChange={(event) => setQuestion(event.target.value)}
                   disabled={chat.isStreaming}
-                  aria-describedby="chat-provider-disclosure"
-                  className="block min-h-14 max-h-32 w-full resize-y rounded-sm bg-transparent py-1 font-serif text-sm placeholder:text-muted-foreground disabled:opacity-60"
+                  className="block max-h-32 min-h-12 w-full resize-none bg-transparent text-sm text-fg placeholder:text-fg-muted focus-visible:outline-none disabled:text-fg-disabled"
                 />
               </>
             )}
-            <div className="flex flex-wrap items-end gap-2 border-t pt-2">
+            <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">{modelControl}</div>
-              {model && (
-                <button
-                  type="submit"
-                  disabled={!canSend}
-                  aria-label="Send"
-                  title="Send"
-                  className="button button-primary size-9 shrink-0 px-0"
-                >
-                  <Icon name="send" />
-                </button>
-              )}
               {chat.isStreaming && (
-                <button type="button" onClick={chat.stop} className="button button-secondary px-2">
-                  Stop
-                </button>
+                <IconButton label="Stop" variant="secondary" size="sm" onClick={chat.stop}>
+                  <Square />
+                </IconButton>
+              )}
+              {model && !chat.isStreaming && (
+                <IconButton type="submit" label="Send" variant="primary" size="sm" disabled={!canSend}>
+                  <ArrowUp />
+                </IconButton>
               )}
             </div>
           </div>
-          {model && (
-            <p id="chat-provider-disclosure" className="px-1 text-xs leading-relaxed text-muted-foreground">
-              {providerDisclosure(model)}
-            </p>
-          )}
         </form>
       </div>
     </div>
   );
-}
-
-function providerDisclosure(model: ChatModel) {
-  if (model.is_local) {
-    return "Ollama answers on the API server using your question, the reader context, recent history, and matching library passages.";
-  }
-  return `${model.provider} receives your question, the reader context, recent history, and matching library passages.`;
 }

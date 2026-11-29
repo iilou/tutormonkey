@@ -1,5 +1,8 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+
+import { Menu, type MenuItem } from "@/components/ui/menu";
 import type { ChatModel } from "@/types/api";
 
 type ModelSelectProps = {
@@ -10,37 +13,25 @@ type ModelSelectProps = {
 };
 
 export function ModelSelect({ models, selectedModel, onSelect, emptyLabel }: ModelSelectProps) {
-  const modelsByTier = Map.groupBy(models, (model) => model.tier);
+  const items: MenuItem[] = models.map((model) => ({
+    label: `${model.label} · ${model.tier}`,
+    checked: model.id === selectedModel?.id,
+    onSelect: () => onSelect(model.id),
+  }));
+  const triggerText = selectedModel?.label ?? emptyLabel;
 
   return (
-    <div className="space-y-1">
-      <label className="sr-only" htmlFor="chat-model">
-        Model
-      </label>
-      <div className="relative">
-        <select
-          id="chat-model"
-          className="field w-full min-w-0 appearance-none rounded-lg bg-secondary ps-3 pe-8 text-xs font-medium accent-muted-foreground enabled:cursor-pointer enabled:hover:bg-foreground/10 [&_option]:bg-card [&_option]:text-foreground [&_optgroup]:bg-card [&_optgroup]:text-foreground"
-          value={selectedModel?.id ?? ""}
-          disabled={models.length === 0}
-          onChange={(event) => onSelect(event.target.value)}
-        >
-          {models.length === 0 && <option value="">{emptyLabel}</option>}
-          {Array.from(modelsByTier, ([tier, tierModels]) => (
-            <optgroup key={tier} label={tier}>
-              {tierModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute end-3 top-1/2 size-1.5 -translate-y-2/3 rotate-45 border-e border-b border-muted-foreground"
-        />
-      </div>
-    </div>
+    <Menu
+      items={items}
+      disabled={models.length === 0}
+      triggerLabel={`Model: ${triggerText}`}
+      className="-ml-1 max-w-full px-1 text-xs"
+      trigger={
+        <>
+          <span className="truncate">{triggerText}</span>
+          <ChevronDown className="text-fg-muted" />
+        </>
+      }
+    />
   );
 }

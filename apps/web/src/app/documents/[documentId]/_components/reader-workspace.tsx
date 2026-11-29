@@ -1,9 +1,10 @@
 "use client";
 
+import { PanelRight } from "lucide-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
 import { appendSelectedPassage } from "@/features/chat/utils/selected-passages";
 import { useDocument } from "@/features/library/api/get-document";
 import { IndexStatus } from "@/features/library/components/index-status";
@@ -33,7 +34,7 @@ export function ReaderWorkspace({ documentId, initialLocation }: ReaderWorkspace
     return (
       <>
         <ReaderHeader title="Document" />
-        <main id="main-content" tabIndex={-1} className="px-4 py-6 text-sm text-muted-foreground">
+        <main id="main-content" tabIndex={-1} className="px-4 py-6 text-sm text-fg-muted">
           <p role="status">Loading document…</p>
         </main>
       </>
@@ -99,6 +100,13 @@ function AvailableDocumentWorkspace({
     }
   }, [isPanelOpen]);
 
+  let panelToggleLabel = "Open chat — AI Chat";
+  let panelToggleVariant: "primary" | "secondary" = "secondary";
+  if (isPanelOpen) {
+    panelToggleLabel = "Close chat — AI Chat";
+    panelToggleVariant = "primary";
+  }
+
   function togglePanel() {
     setHasOpenedPanel(true);
     setIsPanelOpen(!isPanelOpen);
@@ -125,18 +133,18 @@ function AvailableDocumentWorkspace({
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
       <ReaderHeader title={document.title} fileType={document.file_type}>
-        <button
+        <Button
           ref={panelToggle}
-          type="button"
-          aria-label={isPanelOpen ? "Close chat — AI Chat" : "Open chat — AI Chat"}
+          variant={panelToggleVariant}
+          size="sm"
+          aria-label={panelToggleLabel}
           aria-expanded={isPanelOpen}
           aria-controls={PANEL_ID}
           onClick={togglePanel}
-          className="button shrink-0 gap-1 bg-accent px-2 text-xs text-accent-foreground hover:border-input sm:gap-2 sm:px-3 sm:text-sm"
         >
-          <Icon name="panel" />
+          <PanelRight />
           AI Chat
-        </button>
+        </Button>
       </ReaderHeader>
       <main
         ref={workspace}
@@ -145,9 +153,9 @@ function AvailableDocumentWorkspace({
         style={{ "--reader-panel-width": `${panelWidth}px` } as CSSProperties}
         className="lg:flex lg:min-h-0 lg:flex-1"
       >
-        <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-muted lg:h-auto lg:min-h-0">
+        <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-canvas lg:h-auto lg:min-h-0">
           {document.index_status && (
-            <div className="shrink-0 border-b bg-card px-4 py-2">
+            <div className="shrink-0 border-b border-line px-4 py-2">
               <IndexStatus document={document} />
             </div>
           )}
@@ -165,7 +173,7 @@ function AvailableDocumentWorkspace({
           aria-label="Document chat"
           hidden={!isPanelOpen}
           tabIndex={-1}
-          className="min-w-0 scroll-mt-14 border-t bg-background lg:relative lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s lg:border-t-0"
+          className="min-w-0 scroll-mt-14 border-t border-line bg-canvas lg:relative lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s lg:border-t-0"
         >
           <PanelResizeHandle
             controls={PANEL_ID}

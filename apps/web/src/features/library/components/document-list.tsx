@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Cell, Grid } from "@/components/ui/cell";
+import { fieldStyles, Input } from "@/components/ui/input";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
@@ -16,14 +19,13 @@ import { DeleteDocumentButton } from "./delete-document-button";
 import { FileTypeBadge } from "./file-type-badge";
 import { IndexStatus } from "./index-status";
 
-const uploadStatusStyles = {
-  available: { label: "Available", className: "bg-accent text-accent-foreground" },
-  pending: { label: "Pending", className: "bg-muted text-muted-foreground" },
-  failed: { label: "Failed", className: "bg-destructive-surface text-destructive" },
+const uploadStatusLabels = {
+  available: null,
+  pending: "Upload pending",
+  failed: "Upload failed",
 };
 
 const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
-const columns = "@2xl:grid-cols-[minmax(0,5fr)_minmax(0,2.75fr)_minmax(5.25rem,1fr)_minmax(7.5rem,1.35fr)]";
 
 type SortOrder = "newest" | "oldest" | "title";
 type FileTypeFilter = "all" | "pdf" | "text";
@@ -36,7 +38,7 @@ export function DocumentList() {
 
   if (documentsQuery.isPending) {
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="text-fg-muted">
         Loading library…
       </p>
     );
@@ -46,30 +48,38 @@ export function DocumentList() {
     return (
       <Alert variant="destructive">
         <AlertDescription>Couldn’t load your library.</AlertDescription>
-        <button type="button" className="button button-secondary mt-2" onClick={() => documentsQuery.refetch()}>
+        <Button variant="secondary" size="sm" className="mt-2" onClick={() => documentsQuery.refetch()}>
           Try again
-        </button>
+        </Button>
       </Alert>
     );
   }
 
   const allDocuments = documentsQuery.data;
   const visibleDocuments = filterAndSort(allDocuments, search, fileType, sortOrder);
+  let countLabel = `${visibleDocuments.length} documents`;
+  if (visibleDocuments.length === 1) {
+    countLabel = "1 document";
+  }
+  let emptyLabel = "No documents yet.";
+  if (allDocuments.length > 0) {
+    emptyLabel = "No matching documents.";
+  }
 
   return (
-    <div className="@container space-y-6">
-      <div className="grid gap-3 @sm:grid-cols-2 @2xl:grid-cols-[minmax(0,1fr)_10.5rem_9.5rem] @2xl:gap-4">
-        <input
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
           type="search"
           aria-label="Search documents"
           placeholder="Search documents"
-          className="field min-h-11 min-w-0 px-3 placeholder:text-muted-foreground @sm:col-span-2 @2xl:col-span-1"
+          className="min-w-48 flex-1"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         <select
           aria-label="Sort documents"
-          className="field min-h-11 min-w-0 px-3"
+          className={cn(fieldStyles, "w-auto pr-8")}
           value={sortOrder}
           onChange={(event) => setSortOrder(event.target.value as SortOrder)}
         >
@@ -79,7 +89,7 @@ export function DocumentList() {
         </select>
         <select
           aria-label="File type"
-          className="field min-h-11 min-w-0 px-3"
+          className={cn(fieldStyles, "w-auto pr-8")}
           value={fileType}
           onChange={(event) => setFileType(event.target.value as FileTypeFilter)}
         >
@@ -88,76 +98,63 @@ export function DocumentList() {
           <option value="text">Text</option>
         </select>
       </div>
-      <p role="status" className="text-sm text-muted-foreground">
-        {visibleDocuments.length} {visibleDocuments.length === 1 ? "document" : "documents"}
+      <p role="status" className="font-mono text-xs text-fg-muted tabular-nums">
+        {countLabel}
       </p>
-      {visibleDocuments.length === 0 ? (
-        <p className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-          {allDocuments.length > 0 ? "No matching documents." : "No documents yet."}
-        </p>
-      ) : (
-        <div className="rounded-xl border bg-card">
-          <div
-            aria-hidden="true"
-            className={cn(
-              "hidden min-h-12 items-center gap-4 rounded-t-xl border-b bg-muted px-4 text-xs font-medium text-muted-foreground @2xl:grid",
-              columns,
-            )}
-          >
-            <span>Name</span>
-            <span>Reading position</span>
-            <span>Status</span>
-          </div>
-          <ul role="list" aria-label="Documents" className="divide-y">
-            {visibleDocuments.map((document) => (
-              <DocumentRow key={document.id} document={document} />
-            ))}
-          </ul>
-        </div>
+      {visibleDocuments.length === 0 && <p className="border-t border-line pt-4 text-fg-muted">{emptyLabel}</p>}
+      {visibleDocuments.length > 0 && (
+        <Grid role="list" aria-label="Documents" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+          {visibleDocuments.map((document) => (
+            <DocumentCell key={document.id} document={document} />
+          ))}
+        </Grid>
       )}
     </div>
   );
 }
 
-function DocumentRow({ document }: { document: DocumentMetadata }) {
-  const status = uploadStatusStyles[document.upload_status];
+function DocumentCell({ document }: { document: DocumentMetadata }) {
   const isAvailable = document.upload_status === "available";
+  const uploadStatus = uploadStatusLabels[document.upload_status];
 
   return (
-    <li className={cn("grid min-h-22 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 @2xl:gap-4", columns)}>
-      <div className="col-span-2 flex min-w-0 items-center gap-3 @2xl:col-span-1 @2xl:gap-4">
+    <Cell role="listitem" interactive={isAvailable} className="relative gap-3">
+      <div className="flex items-center justify-between gap-2">
         <FileTypeBadge type={document.file_type} />
-        <div className="min-w-0 space-y-1">
-          {isAvailable ? (
-            <Link
-              href={paths.document.getHref(document.id)}
-              prefetch={false}
-              className="font-serif wrap-anywhere text-base font-medium hover:underline"
-            >
-              {document.title}
-            </Link>
-          ) : (
-            <p className="font-serif wrap-anywhere text-base font-medium">{document.title}</p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {formatFileSize(document.file_size)}
-            {" · "}
-            <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
-          </p>
+        <div className="relative z-10 -my-1 -mr-2">
+          <DeleteDocumentButton documentId={document.id} title={document.title} />
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">{readingPositionLabel(document.reading_position)}</p>
-      <div className="grid justify-items-start gap-1.5">
-        <span className={cn("w-fit rounded-full px-2.5 py-1 text-xs font-medium", status.className)}>
-          {status.label}
-        </span>
-        <IndexStatus document={document} />
+      <div className="flex min-w-0 flex-col gap-1">
+        {isAvailable && (
+          <Link
+            href={paths.document.getHref(document.id)}
+            prefetch={false}
+            className="font-medium wrap-anywhere text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
+          >
+            {document.title}
+          </Link>
+        )}
+        {!isAvailable && <p className="font-medium wrap-anywhere text-fg">{document.title}</p>}
+        <p className="font-mono text-xs text-fg-muted tabular-nums">
+          {formatFileSize(document.file_size)}
+          {" · "}
+          <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
+        </p>
       </div>
-      <div className="col-span-2 grid justify-items-start gap-2 wrap-anywhere @2xl:col-span-1 @2xl:justify-items-end">
-        {document.upload_status === "pending" && <CheckUploadButton documentId={document.id} />}
-        <DeleteDocumentButton documentId={document.id} title={document.title} />
+      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-t border-line-faint pt-3">
+        <p className="text-fg-secondary">{readingPositionLabel(document.reading_position)}</p>
+        <div className="relative z-10 text-right">
+          {uploadStatus && <p className="text-xs text-danger">{uploadStatus}</p>}
+          <IndexStatus document={document} />
+        </div>
       </div>
-    </li>
+      {document.upload_status === "pending" && (
+        <div className="relative z-10">
+          <CheckUploadButton documentId={document.id} />
+        </div>
+      )}
+    </Cell>
   );
 }
 
@@ -179,6 +176,9 @@ function filterAndSort(
       return titleOrder.compare(a.title, b.title);
     }
     const newerFirst = Date.parse(b.created_at) - Date.parse(a.created_at);
-    return sortOrder === "newest" ? newerFirst : -newerFirst;
+    if (sortOrder === "newest") {
+      return newerFirst;
+    }
+    return -newerFirst;
   });
 }

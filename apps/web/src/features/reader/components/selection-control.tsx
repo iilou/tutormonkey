@@ -1,7 +1,9 @@
 "use client";
 
+import { TextSelect } from "lucide-react";
 import { type RefObject, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import type { ReaderPassage } from "@/types/api";
 
 export function SelectionControl({
@@ -43,15 +45,21 @@ export function SelectionControl({
 
   return (
     <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
-      <button
-        type="button"
-        className="button pointer-events-auto min-h-8 bg-background/85 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+      <Button
+        variant="secondary"
+        size="sm"
+        className="pointer-events-auto shadow-floating"
         onMouseDown={(event) => event.preventDefault()}
         onClick={capture}
       >
+        <TextSelect />
         Capture selection
-      </button>
-      {message && <p role="status" className="rounded bg-background/85 px-2 py-1 text-xs text-muted-foreground">{message}</p>}
+      </Button>
+      {message && (
+        <p role="status" className="rounded-control bg-surface-elevated px-2 py-1 text-xs text-fg-muted">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

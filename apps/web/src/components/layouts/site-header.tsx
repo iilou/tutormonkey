@@ -2,20 +2,21 @@ import Link from "next/link";
 
 import { NavLink } from "@/components/layouts/nav-link";
 import { ThemeSelect } from "@/components/layouts/theme-select";
+import { paths } from "@/config/paths";
 
 export function SiteHeader() {
   return (
-    <header className="border-b bg-secondary">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-8">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Link href="/" className="rounded-sm font-semibold tracking-tight">
+    <header className="border-b border-line bg-canvas">
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="flex items-center gap-4">
+          <Link href={paths.home.getHref()} className="text-sm font-medium tracking-[-0.01em] text-fg">
             TutorMonkey
           </Link>
-          <nav aria-label="Main">
-            <NavLink href="/library">Library</NavLink>
+          <nav aria-label="Main" className="border-s border-line ps-3">
+            <NavLink href={paths.library.getHref()}>Library</NavLink>
           </nav>
         </div>
-        <ThemeSelect />
+        <ThemeSelect compact />
       </div>
     </header>
   );
