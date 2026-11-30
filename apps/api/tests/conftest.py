@@ -30,9 +30,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, storage
 from app.core.config import settings
-from app.features.chat import rewrite, search, service
+from app.features.chat import rerank, rewrite, search, service
 from app.main import app
-from tests.fakes import FakeChatProvider, FakeEmbedder
+from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker
 
 MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase" / "migrations"
 
@@ -97,6 +97,7 @@ def test_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "voyage_api_key", None)
     monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
+    monkeypatch.setattr(settings, "rerank_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "library_search_enabled", True)
     monkeypatch.setattr(settings, "rewrite_model", "qwen3:4b")
     monkeypatch.setattr(settings, "query_log_path", str(tmp_path / "logs" / "queries.jsonl"))
@@ -183,11 +184,13 @@ def fake_ai(monkeypatch):
         provider: FakeChatProvider,
         embedder: FakeEmbedder | None = None,
         rewriter: FakeChatProvider | None = None,
+        reranker: FakeReranker | None = None,
     ) -> FakeChatProvider:
         rewrite_provider = rewriter or FakeChatProvider(["rewritten query"])
         monkeypatch.setattr(service, "get_chat_provider", lambda model: provider)
         monkeypatch.setattr(rewrite, "get_chat_provider", lambda model: rewrite_provider)
         monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder())
+        monkeypatch.setattr(rerank, "get_reranker", lambda: reranker or FakeReranker())
         return provider
 
     return use

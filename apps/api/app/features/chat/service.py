@@ -18,9 +18,9 @@ from app.core.schemas import Citation
 from app.core.usage import record_usage, spent_today
 from app.features.chat.prompt import HistoryTurn, build_prompt, estimate_tokens, find_cited_sources
 from app.features.chat.query_log import QueryTrace, describe_evidence
+from app.features.chat.retrieval import retrieve
 from app.features.chat.rewrite import rewrite_query
 from app.features.chat.schemas import ChatInput, LibraryPassage, ReaderPassage
-from app.features.chat.search import search_library
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
 
@@ -140,7 +140,7 @@ def find_evidence(trace: QueryTrace, db: Session, chat: NewChat) -> tuple[list[L
         return [], None
     query = rewrite_query(trace, db, chat.user_id, chat.question, chat.context, chat.history)
     trace.rewritten_query = query
-    return search_library(trace, db, chat.user_id, query)
+    return retrieve(trace, db, chat.user_id, query, strategy="hybrid_rerank")
 
 
 def save_reply(

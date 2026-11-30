@@ -1,0 +1,221 @@
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select, text
+
+from app.core.ai.embeddings import EmbeddingError
+from app.core.models import AiUsage, Chunk
+from app.features.chat import rerank, retrieval, retrieve_cli, search
+from app.features.chat.query_log import QueryTrace
+from app.features.chat.retrieval import fuse, retrieve
+from app.features.chat.schemas import LibraryPassage
+from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
+
+
+class BrokenEmbedder(FakeEmbedder):
+    def embed_query(self, text):
+        raise EmbeddingError("down")
+
+
+@pytest.fixture
+def library(session, create_user, upload_document, monkeypatch):
+    user_id, headers = create_user()
+    document = upload_document(headers, content=b"Botany notes.")
+    chunk_index = 0
+
+    def add(text: str, position: int, owner_document: dict | None = None) -> Chunk:
+        nonlocal chunk_index
+        chunk = Chunk(
+            document_id=(owner_document or document)["id"],
+            chunk_index=chunk_index,
+            text=text,
+            embedding=vector_pointing_at(position),
+            embedding_model=FakeEmbedder.model_name,
+            location={"kind": "text", "start": 0, "end": len(text)},
+        )
+        chunk_index += 1
+        session.add(chunk)
+        session.commit()
+        return chunk
+
+    def use(embedder: FakeEmbedder | None = None, reranker: FakeReranker | None = None) -> None:
+        monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder(query_position=3))
+        monkeypatch.setattr(rerank, "get_reranker", lambda: reranker or FakeReranker())
+
+    use()
+    return {"user_id": user_id, "add": add, "use": use, "upload": upload_document, "create_user": create_user}
+
+
+def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[list[str], QueryTrace, str | None]:
+    trace = QueryTrace(user_id=library["user_id"], conversation_id=None, question=query)
+    passages, notice = retrieve(trace, session, library["user_id"], query, strategy, limit)
+    return [passage.text for passage in passages], trace, notice
+
+
+def make_passage(name: str) -> LibraryPassage:
+    return LibraryPassage(chunk_id=uuid4(), score=0, document_id=uuid4(), title=name, location={}, text=name)
+
+
+def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+
+    keyword_texts, _, _ = run(session, library, "zygomorphic", "bm25")
+    dense_texts, _, _ = run(session, library, "zygomorphic", "dense", limit=1)
+
+    assert keyword_texts == ["Orchids have zygomorphic flowers."]
+    assert dense_texts == ["The mitochondria is the powerhouse of the cell."]
+
+
+def test_bm25_matches_word_stems_and_any_word(session, library):
+    library["add"]("She was running every morning.", position=5)
+    library["add"]("Nothing relevant here.", position=6)
+
+    texts, _, _ = run(session, library, "how often do they run outside?", "bm25")
+
+    assert texts == ["She was running every morning."]
+
+
+def test_bm25_with_only_stopwords_returns_nothing(session, library):
+    library["add"]("The cell.", position=3)
+
+    texts, _, _ = run(session, library, "what is this about?", "bm25")
+
+    assert texts == []
+
+
+def test_bm25_handles_quotes_and_symbols(session, library):
+    library["add"]("O'Brien wrote about cells.", position=3)
+
+    texts, _, _ = run(session, library, "O'Brien's & (cells) | !notes", "bm25")
+
+    assert texts == ["O'Brien wrote about cells."]
+
+
+def test_hybrid_contains_keyword_only_and_dense_only_hits(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+
+    texts, trace, _ = run(session, library, "zygomorphic", "hybrid", limit=2)
+
+    assert texts == ["Orchids have zygomorphic flowers.", "The mitochondria is the powerhouse of the cell."]
+    assert [stage["stage"] for stage in trace.stages] == ["keyword", "embed", "dense", "fusion"]
+
+
+def test_fuse_orders_by_reciprocal_rank():
+    first, second, third = make_passage("first"), make_passage("second"), make_passage("third")
+    trace = QueryTrace(user_id=uuid4(), conversation_id=None, question="q")
+
+    fused = fuse(trace, [[first, second], [third, second]], limit=3)
+
+    assert [passage.text for passage in fused] == ["second", "first", "third"]
+    assert fused[0].score == pytest.approx(1 / 62 + 1 / 62)
+
+
+def test_hybrid_rerank_follows_the_reranker(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+    reranker = FakeReranker(reverse=True)
+    library["use"](reranker=reranker)
+
+    texts, trace, _ = run(session, library, "zygomorphic", "hybrid_rerank", limit=1)
+
+    assert texts == ["The mitochondria is the powerhouse of the cell."]
+    assert reranker.calls[0][0] == "zygomorphic"
+    rerank_stage = trace.stages[-1]
+    assert rerank_stage["stage"] == "rerank"
+    assert rerank_stage["model"] == "fake-reranker"
+    assert len(rerank_stage["dropped_chunk_ids"]) == 1
+
+
+def test_rerank_usage_is_recorded(session, library):
+    library["add"]("The cell.", position=3)
+
+    run(session, library, "cell", "hybrid_rerank")
+
+    usage = session.scalar(select(AiUsage).where(AiUsage.kind == "rerank"))
+    assert usage.model == "fake-reranker"
+    assert usage.input_tokens == 7
+
+
+def test_rerank_failure_falls_back_to_hybrid_order(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+    library["use"](reranker=FakeReranker(fail=True))
+
+    texts, trace, notice = run(session, library, "zygomorphic", "hybrid_rerank")
+
+    assert texts == ["Orchids have zygomorphic flowers.", "The mitochondria is the powerhouse of the cell."]
+    assert trace.stages[-1]["error"] == "Reranker is down."
+    assert notice is None
+
+
+def test_paid_reranker_over_the_daily_cap_is_skipped(session, library, test_settings, monkeypatch):
+    library["add"]("The cell.", position=3)
+    reranker = FakeReranker(usd_per_million_tokens=Decimal("0.02"))
+    library["use"](reranker=reranker)
+    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(0))
+
+    texts, trace, _ = run(session, library, "cell", "hybrid_rerank")
+
+    assert texts == ["The cell."]
+    assert reranker.calls == []
+    assert trace.stages[-1]["error"] == "Reranking is paused for today."
+
+
+def test_hybrid_keeps_keyword_results_when_dense_fails(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["use"](embedder=BrokenEmbedder())
+
+    texts, trace, notice = run(session, library, "zygomorphic", "hybrid")
+
+    assert texts == ["Orchids have zygomorphic flowers."]
+    assert notice is None
+    assert trace.errors == ["Library search is unavailable right now. Answering from the reader context only."]
+
+
+def test_hybrid_returns_the_notice_when_nothing_is_found_and_dense_fails(session, library):
+    library["use"](embedder=BrokenEmbedder())
+
+    texts, _, notice = run(session, library, "zygomorphic", "hybrid")
+
+    assert texts == []
+    assert notice == "Library search is unavailable right now. Answering from the reader context only."
+
+
+@pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "hybrid_rerank"])
+def test_no_strategy_returns_another_users_chunks(session, library, strategy):
+    library["add"]("Mine mentions zygomorphic orchids.", position=3)
+    _, other_headers = library["create_user"]()
+    other_document = library["upload"](other_headers, content=b"Theirs.")
+    library["add"]("Theirs mentions zygomorphic orchids too.", position=3, owner_document=other_document)
+
+    texts, _, _ = run(session, library, "zygomorphic", strategy)
+
+    assert texts == ["Mine mentions zygomorphic orchids."]
+
+
+def test_cli_prints_ranked_chunks(session, library, capsys):
+    chunk = library["add"]("Orchids have zygomorphic flowers.", position=5)
+
+    retrieve_cli.main(["zygomorphic", "--user", str(library["user_id"]), "--strategy", "bm25"])
+
+    output = capsys.readouterr().out
+    assert str(chunk.id) in output
+    assert "keyword" in output
+
+
+def test_hybrid_keeps_dense_results_when_keyword_search_breaks(session, library, monkeypatch):
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+
+    def broken_keyword_search(trace, db, user_id, query, limit):
+        db.execute(text("select missing_column from chunks"))
+
+    monkeypatch.setattr(retrieval, "keyword_search", broken_keyword_search)
+
+    texts, trace, notice = run(session, library, "cell", "hybrid_rerank")
+
+    assert texts == ["The mitochondria is the powerhouse of the cell."]
+    assert notice is None
+    assert trace.errors[0].startswith("keyword search failed:")

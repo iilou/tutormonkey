@@ -45,7 +45,7 @@ apps/api/app/
     schemas.py         Location and Citation shapes used by several features
     storage.py         R2 signed URLs, read, delete
     usage.py           ai_usage rows and daily spend totals
-    ai/                adapters: chat.py + openai/anthropic/ollama, embeddings.py + voyage/ollama
+    ai/                adapters: chat.py + openai/anthropic/ollama, embeddings.py + voyage/ollama, rerankers.py + voyage/ollama
   features/
     documents/         upload, check file, read URL, reading position, delete
     indexing/          chunking + worker (no HTTP routes)
@@ -97,7 +97,8 @@ sequenceDiagram
     A->>D: Check ownership and today's spend
     A->>D: Save the question
     A->>M: Rewrite question into a standalone search query (REWRITE_MODEL)
-    A->>A: Embed query, find closest chunks in the user's library
+    A->>D: Keyword search (tsvector) and dense search (pgvector), fused with RRF
+    A->>M: Rerank the top candidates (Voyage rerank-3-lite, local qwen3:0.6b as a yes/no judge)
     A->>M: Stream the prompt
     loop text
         M-->>A: delta
@@ -109,6 +110,7 @@ sequenceDiagram
 
 - The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
 - Before searching, `REWRITE_MODEL` turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
+- Retrieval lives in `features/chat/retrieval.py` with four strategies: `bm25` (Postgres full-text, `ts_rank_cd`), `dense`, `hybrid` (reciprocal rank fusion of both) and `hybrid_rerank`. Chat always uses `hybrid_rerank`; the others exist for evals and can be run with `python -m app.features.chat.retrieve_cli`. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
 - Every chat request appends one JSON line to `QUERY_LOG_PATH` (default `logs/queries.jsonl`): query ID, question, rewritten query, per-stage latency, chunk IDs and scores, chunks dropped by the evidence budget, tokens, model, answer and cited chunk IDs. Chunk text is never logged. Logging errors are swallowed.
 - The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.

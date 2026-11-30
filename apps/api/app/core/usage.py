@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.models import AiUsage
 
-UsageKind = Literal["chat", "embedding"]
+UsageKind = Literal["chat", "embedding", "rerank"]
 
 
 def spent_today(db: Session, kind: UsageKind, user_id: UUID | None = None) -> Decimal:

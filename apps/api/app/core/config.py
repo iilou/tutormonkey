@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     chat_daily_limit_usd: Decimal = Decimal(0)
     embedding_daily_limit_usd: Decimal = Decimal(0)
+    rerank_daily_limit_usd: Decimal = Decimal(0)
 
     library_search_enabled: bool = True
     rewrite_model: str = "claude-haiku-5-5"

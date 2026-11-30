@@ -11,7 +11,7 @@ from app.features.chat.prompt import HistoryTurn, build_rewrite_prompt
 from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import MAX_QUESTION_CHARACTERS, ReaderPassage
 
-REWRITE_OUTPUT_TOKENS = 100
+REWRITE_OUTPUT_TOKENS = 60
 
 
 @traced("rewrite")
@@ -49,8 +49,17 @@ def rewrite_query(
         record_rewrite_usage(db, user_id, model, finished)
 
     rewritten = clean_rewrite("".join(parts))
+    details["raw_rewrite"] = rewritten
+    was_cut_off = finished is not None and finished.hit_output_limit
+    if was_cut_off:
+        details["error"] = "Rewrite was cut off."
+        return question
     if not rewritten:
         details["error"] = "Rewrite was empty."
+        return question
+    is_multiline = len(rewritten.splitlines()) > 1
+    if is_multiline:
+        details["error"] = "Rewrite was more than one line."
         return question
     return rewritten
 

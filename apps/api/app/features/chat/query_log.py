@@ -17,7 +17,7 @@ write_lock = threading.Lock()
 @dataclass
 class QueryTrace:
     user_id: UUID
-    conversation_id: UUID
+    conversation_id: UUID | None
     question: str
     query_id: str = field(default_factory=lambda: uuid4().hex)
     started_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())

@@ -10,21 +10,17 @@ from app.core.usage import record_usage, spent_today
 from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import LibraryPassage
 
-SEARCH_LIMIT = 6
-
 SEARCH_PAUSED_NOTICE = "Library search is paused for today. Answering from the reader context only."
 SEARCH_UNAVAILABLE_NOTICE = "Library search is unavailable right now. Answering from the reader context only."
 
 
-def search_library(
+def dense_search(
     trace: QueryTrace,
     db: Session,
     user_id: UUID,
     query: str,
+    limit: int,
 ) -> tuple[list[LibraryPassage], str | None]:
-    if not settings.library_search_enabled:
-        return [], None
-
     embedder = get_embedder()
     is_paid = embedder.usd_per_million_tokens > 0
     if is_paid and spent_today(db, "embedding") >= settings.embedding_daily_limit_usd:
@@ -50,7 +46,7 @@ def search_library(
     db.commit()
 
     query_vector = embeddings.vectors[0]
-    passages = find_closest_chunks(trace, db, user_id, query_vector, embedder.model_name)
+    passages = find_closest_chunks(trace, db, user_id, query_vector, embedder.model_name, limit)
     return passages, None
 
 
@@ -61,6 +57,7 @@ def find_closest_chunks(
     user_id: UUID,
     query_vector: list[float],
     embedding_model: str,
+    limit: int,
 ) -> list[LibraryPassage]:
     distance = Chunk.embedding.cosine_distance(query_vector).label("distance")
     query = (
@@ -68,7 +65,7 @@ def find_closest_chunks(
         .join(Document, Document.id == Chunk.document_id)
         .where(Document.user_id == user_id, Chunk.embedding_model == embedding_model)
         .order_by(distance)
-        .limit(SEARCH_LIMIT)
+        .limit(limit)
     )
 
     passages = []

@@ -45,7 +45,15 @@ def test_each_query_writes_one_log_line_with_every_stage(client, conversation, f
     assert record["question"] == "What does it do?"
     assert record["rewritten_query"] == "rewritten query"
     assert record["errors"] == []
-    assert [item["stage"] for item in record["stages"]] == ["rewrite", "embed", "dense", "generation"]
+    assert [item["stage"] for item in record["stages"]] == [
+        "rewrite",
+        "keyword",
+        "embed",
+        "dense",
+        "fusion",
+        "rerank",
+        "generation",
+    ]
     assert all(isinstance(item["latency_ms"], int) for item in record["stages"])
 
     dense = stage(record, "dense")
@@ -186,3 +194,26 @@ def test_log_never_shows_another_users_chunks(
 
     dense = stage(read_log(test_settings)[0], "dense")
     assert [chunk["chunk_id"] for chunk in dense["chunks"]] == [str(own.id)]
+
+
+def test_cut_off_rewrite_falls_back_to_the_original_question(client, conversation, fake_ai, test_settings):
+    embedder = FakeEmbedder()
+    rewriter = FakeChatProvider(["We are given the reader's question"], hit_output_limit=True)
+    fake_ai(FakeChatProvider(["OK"]), embedder, rewriter)
+
+    ask(client, conversation, question="what are embeddings")
+
+    assert embedder.queries == ["what are embeddings"]
+    rewrite_stage = stage(read_log(test_settings)[0], "rewrite")
+    assert rewrite_stage["error"] == "Rewrite was cut off."
+    assert rewrite_stage["raw_rewrite"] == "We are given the reader's question"
+
+
+def test_multiline_rewrite_falls_back_to_the_original_question(client, conversation, fake_ai, test_settings):
+    embedder = FakeEmbedder()
+    fake_ai(FakeChatProvider(["OK"]), embedder, FakeChatProvider(["We are given:\n- a question"]))
+
+    ask(client, conversation, question="what are embeddings")
+
+    assert embedder.queries == ["what are embeddings"]
+    assert stage(read_log(test_settings)[0], "rewrite")["error"] == "Rewrite was more than one line."
