@@ -17,7 +17,9 @@ from app.core.models import Conversation, Document, Message
 from app.core.schemas import Citation
 from app.core.usage import record_usage, spent_today
 from app.features.chat.prompt import HistoryTurn, build_prompt, estimate_tokens, find_cited_sources
-from app.features.chat.schemas import ChatInput, ReaderPassage
+from app.features.chat.query_log import QueryTrace, describe_evidence
+from app.features.chat.rewrite import rewrite_query
+from app.features.chat.schemas import ChatInput, LibraryPassage, ReaderPassage
 from app.features.chat.search import search_library
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
@@ -74,9 +76,18 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
 
 
 def stream_reply(chat: NewChat) -> Iterator[str]:
+    trace = QueryTrace(user_id=chat.user_id, conversation_id=chat.conversation_id, question=chat.question)
+    try:
+        yield from answer_question(chat, trace)
+    finally:
+        trace.write()
+
+
+def answer_question(chat: NewChat, trace: QueryTrace) -> Iterator[str]:
     with open_session() as db:
-        evidence, notice = search_library(db, chat.user_id, chat.question)
+        evidence, notice = find_evidence(trace, db, chat)
         if notice:
+            trace.errors.append(notice)
             yield server_sent_event("notice", {"detail": notice})
 
         request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
@@ -86,23 +97,35 @@ def stream_reply(chat: NewChat) -> Iterator[str]:
         status = "stopped"
         error_message = None
 
-        try:
-            for event in get_chat_provider(chat.model).stream(request):
-                if isinstance(event, TextDelta):
-                    reply_parts.append(event.text)
-                    yield server_sent_event("delta", {"text": event.text})
-                else:
-                    finished = event
-            status = "completed"
-        except ChatProviderError as error:
-            status = "failed"
-            error_message = str(error)
-        except Exception:
-            logger.exception("Chat reply failed.")
-            status = "failed"
-            error_message = FAILED_MESSAGE
-        finally:
-            reply = save_reply(db, chat, request, "".join(reply_parts), status, finished, sources)
+        with trace.stage("generation") as details:
+            try:
+                for event in get_chat_provider(chat.model).stream(request):
+                    if isinstance(event, TextDelta):
+                        reply_parts.append(event.text)
+                        yield server_sent_event("delta", {"text": event.text})
+                    else:
+                        finished = event
+                status = "completed"
+            except ChatProviderError as error:
+                status = "failed"
+                error_message = str(error)
+            except Exception:
+                logger.exception("Chat reply failed.")
+                status = "failed"
+                error_message = FAILED_MESSAGE
+            finally:
+                content = "".join(reply_parts)
+                reply = save_reply(db, chat, request, content, status, finished, sources)
+                input_tokens, output_tokens = count_tokens(request, content, finished)
+                details.update(
+                    model=chat.model.id,
+                    status=status,
+                    error=error_message,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    answer=content,
+                    **describe_evidence(evidence, sources, reply.citations),
+                )
 
         if finished is not None and finished.hit_output_limit:
             yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
@@ -110,6 +133,14 @@ def stream_reply(chat: NewChat) -> Iterator[str]:
             yield server_sent_event("error", {"detail": error_message})
 
         yield server_sent_event("done", {"message_id": str(reply.id), "status": status, "citations": reply.citations})
+
+
+def find_evidence(trace: QueryTrace, db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
+    if not settings.library_search_enabled:
+        return [], None
+    query = rewrite_query(trace, db, chat.user_id, chat.question, chat.context, chat.history)
+    trace.rewritten_query = query
+    return search_library(trace, db, chat.user_id, query)
 
 
 def save_reply(
@@ -133,14 +164,7 @@ def save_reply(
     )
     db.add(reply)
 
-    if finished is not None:
-        input_tokens = finished.input_tokens
-        output_tokens = finished.output_tokens
-    else:
-        prompt_text = request.instructions + "".join(message.content for message in request.messages)
-        input_tokens = estimate_tokens(prompt_text)
-        output_tokens = estimate_tokens(content)
-
+    input_tokens, output_tokens = count_tokens(request, content, finished)
     record_usage(
         db,
         user_id=chat.user_id,
@@ -152,6 +176,13 @@ def save_reply(
     )
     db.commit()
     return reply
+
+
+def count_tokens(request: ChatRequest, content: str, finished: ChatFinished | None) -> tuple[int, int]:
+    if finished is not None:
+        return finished.input_tokens, finished.output_tokens
+    prompt_text = request.instructions + "".join(message.content for message in request.messages)
+    return estimate_tokens(prompt_text), estimate_tokens(content)
 
 
 def get_document_for_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Document:

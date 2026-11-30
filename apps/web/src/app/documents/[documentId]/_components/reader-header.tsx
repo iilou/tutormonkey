@@ -6,9 +6,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import type { FileType } from "@/types/api";
 
-export function ReaderHeader({ title, fileType, children }: {
+export function ReaderHeader({ title, fileType, status, children }: {
   title: string;
   fileType?: FileType;
+  status?: ReactNode;
   children?: ReactNode;
 }) {
   let fileTypeLabel = "Text";
@@ -40,8 +41,9 @@ export function ReaderHeader({ title, fileType, children }: {
             {fileTypeLabel}
           </span>
         )}
+        {status}
       </div>
-      <ThemeSelect compact />
+      <ThemeSelect />
       {children}
     </header>
   );

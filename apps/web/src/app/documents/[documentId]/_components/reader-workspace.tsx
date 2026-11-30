@@ -132,7 +132,11 @@ function AvailableDocumentWorkspace({
 
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh">
-      <ReaderHeader title={document.title} fileType={document.file_type}>
+      <ReaderHeader
+        title={document.title}
+        fileType={document.file_type}
+        status={<IndexStatus document={document} layout="inline" />}
+      >
         <Button
           ref={panelToggle}
           variant={panelToggleVariant}
@@ -154,11 +158,6 @@ function AvailableDocumentWorkspace({
         className="lg:flex lg:min-h-0 lg:flex-1"
       >
         <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-canvas lg:h-auto lg:min-h-0">
-          {document.index_status && (
-            <div className="shrink-0 border-b border-line px-4 py-2">
-              <IndexStatus document={document} />
-            </div>
-          )}
           <DocumentReader
             ref={reader}
             document={document}

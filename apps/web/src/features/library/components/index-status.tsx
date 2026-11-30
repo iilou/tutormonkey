@@ -13,13 +13,19 @@ const labels = {
   failed: "Indexing failed",
 };
 
-export function IndexStatus({ document }: { document: DocumentMetadata }) {
+type IndexStatusProps = {
+  document: DocumentMetadata;
+  layout?: "stacked" | "inline";
+};
+
+export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) {
   const retryIndexing = useRetryIndexing();
   const status = document.index_status;
   if (!status) {
     return null;
   }
 
+  const isInline = layout === "inline";
   const isFailed = status === "failed";
   let retryLabel = "Retry indexing";
   if (retryIndexing.isPending) {
@@ -27,16 +33,23 @@ export function IndexStatus({ document }: { document: DocumentMetadata }) {
   }
 
   return (
-    <div className="min-w-0 text-xs text-fg-muted">
-      <div role="status">
-        <span className={cn(isFailed && "text-danger")}>{labels[status]}</span>
-        {isFailed && document.index_error && <p className="mt-1">{document.index_error}</p>}
+    <div className={cn("min-w-0 text-xs text-fg-muted", isInline && "flex shrink-0 items-center gap-2 ps-2")}>
+      <div role="status" className={cn(isInline && "flex items-center gap-2")}>
+        {isInline && (
+          <span aria-hidden="true" className={cn("size-2 rounded-full bg-fg-muted", isFailed && "bg-danger")} />
+        )}
+        <span className={cn(isFailed && "text-danger", isInline && "sr-only sm:not-sr-only")}>{labels[status]}</span>
+        {isFailed && document.index_error && (
+          <p className={cn("mt-1", isInline && "sr-only lg:not-sr-only")} title={document.index_error}>
+            <span className={cn(isInline && "block max-w-64 truncate")}>{document.index_error}</span>
+          </p>
+        )}
       </div>
       {isFailed && (
         <Button
           variant="secondary"
           size="sm"
-          className="mt-2"
+          className={cn(!isInline && "mt-2")}
           onClick={() => retryIndexing.mutate(document.id)}
           disabled={retryIndexing.isPending}
         >
@@ -44,7 +57,7 @@ export function IndexStatus({ document }: { document: DocumentMetadata }) {
         </Button>
       )}
       {retryIndexing.error && (
-        <p role="alert" className="text-danger">
+        <p role="alert" className={cn("text-danger", isInline && "max-w-48 truncate")} title={retryIndexing.error.message}>
           {retryIndexing.error.message}
         </p>
       )}

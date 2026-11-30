@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </NavLink>
         </nav>
         <div className="flex w-full items-center justify-between gap-3 border-t border-line pt-3 lg:mt-auto lg:px-5 lg:py-4">
-          <ThemeSelect compact />
+          <ThemeSelect />
           <form action={signOut}>
             <AuthSubmitButton label="Sign out" pendingLabel="Signing out…" variant="ghost" />
           </form>

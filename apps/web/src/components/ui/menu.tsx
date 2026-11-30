@@ -37,7 +37,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
     }
     menu.showPopover();
     placeMenu(menu, triggerButton, align);
-    focusItem(menu, 0);
+    focusStartingItem(menu);
 
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target as Node;
@@ -64,12 +64,19 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
     item.onSelect();
   }
 
+  function openWithArrows(event: KeyboardEvent<HTMLButtonElement>) {
+    const isArrowKey = event.key === "ArrowDown" || event.key === "ArrowUp";
+    if (!isArrowKey) {
+      return;
+    }
+    event.preventDefault();
+    setIsOpen(true);
+  }
+
   function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-    const menu = event.currentTarget;
-    const itemCount = menu.querySelectorAll("[role=menuitem]").length;
-    const currentIndex = Array.from(menu.querySelectorAll("[role=menuitem]")).indexOf(
-      document.activeElement as Element,
-    );
+    const menuItems = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]"));
+    const itemCount = menuItems.length;
+    const currentIndex = menuItems.indexOf(document.activeElement as HTMLElement);
     let nextIndex: number;
     if (event.key === "ArrowDown") {
       nextIndex = (currentIndex + 1) % itemCount;
@@ -87,10 +94,15 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
       setIsOpen(false);
       return;
     } else {
+      const isTypedCharacter = event.key.length === 1;
+      const isShortcut = event.ctrlKey || event.metaKey || event.altKey;
+      if (isTypedCharacter && !isShortcut) {
+        focusNextMatch(menuItems, currentIndex, event.key);
+      }
       return;
     }
     event.preventDefault();
-    focusItem(menu, nextIndex);
+    menuItems[nextIndex]?.focus();
   }
 
   return (
@@ -104,6 +116,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
         aria-label={triggerLabel}
         disabled={disabled}
         onClick={() => setIsOpen((wasOpen) => !wasOpen)}
+        onKeyDown={openWithArrows}
         className={buttonStyles({ variant: "ghost", size: "sm", className })}
       >
         {trigger}
@@ -123,6 +136,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
               type="button"
               role="menuitem"
               tabIndex={-1}
+              data-checked={item.checked}
               onClick={() => selectItem(item)}
               className={cn(
                 "flex h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm",
@@ -162,7 +176,18 @@ function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "en
   menu.style.right = "auto";
 }
 
-function focusItem(menu: HTMLElement, index: number) {
-  const items = menu.querySelectorAll<HTMLElement>("[role=menuitem]");
-  items[index]?.focus();
+function focusStartingItem(menu: HTMLElement) {
+  const checkedItem = menu.querySelector<HTMLElement>("[data-checked=true]");
+  const firstItem = menu.querySelector<HTMLElement>("[role=menuitem]");
+  const startingItem = checkedItem ?? firstItem;
+  startingItem?.focus();
+}
+
+function focusNextMatch(menuItems: HTMLElement[], currentIndex: number, typedCharacter: string) {
+  const itemsAfterCurrent = menuItems.slice(currentIndex + 1);
+  const itemsUpToCurrent = menuItems.slice(0, currentIndex + 1);
+  const searchOrder = [...itemsAfterCurrent, ...itemsUpToCurrent];
+  const prefix = typedCharacter.toLocaleLowerCase();
+  const match = searchOrder.find((item) => item.textContent?.toLocaleLowerCase().startsWith(prefix));
+  match?.focus();
 }

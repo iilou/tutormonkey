@@ -17,12 +17,14 @@ class FakeEmbedder:
 
     def __init__(self, query_position: int = 0) -> None:
         self.query_position = query_position
+        self.queries: list[str] = []
 
     def embed_documents(self, texts: list[str]) -> Embeddings:
         vectors = [vector_pointing_at(index % EMBEDDING_DIMENSIONS) for index, _ in enumerate(texts)]
         return Embeddings(vectors=vectors, tokens=10 * len(texts))
 
     def embed_query(self, text: str) -> Embeddings:
+        self.queries.append(text)
         return Embeddings(vectors=[vector_pointing_at(self.query_position)], tokens=5)
 
 

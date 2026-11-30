@@ -7,6 +7,7 @@ from app.core.ai.embeddings import EmbeddingError, embedding_cost, get_embedder
 from app.core.config import settings
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
+from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import LibraryPassage
 
 SEARCH_LIMIT = 6
@@ -15,7 +16,12 @@ SEARCH_PAUSED_NOTICE = "Library search is paused for today. Answering from the r
 SEARCH_UNAVAILABLE_NOTICE = "Library search is unavailable right now. Answering from the reader context only."
 
 
-def search_library(db: Session, user_id: UUID, question: str) -> tuple[list[LibraryPassage], str | None]:
+def search_library(
+    trace: QueryTrace,
+    db: Session,
+    user_id: UUID,
+    query: str,
+) -> tuple[list[LibraryPassage], str | None]:
     if not settings.library_search_enabled:
         return [], None
 
@@ -25,7 +31,10 @@ def search_library(db: Session, user_id: UUID, question: str) -> tuple[list[Libr
         return [], SEARCH_PAUSED_NOTICE
 
     try:
-        embeddings = embedder.embed_query(question)
+        with trace.stage("embed") as details:
+            details["embedding_model"] = embedder.model_name
+            embeddings = embedder.embed_query(query)
+            details["tokens"] = embeddings.tokens
     except EmbeddingError:
         return [], SEARCH_UNAVAILABLE_NOTICE
 
@@ -40,20 +49,22 @@ def search_library(db: Session, user_id: UUID, question: str) -> tuple[list[Libr
     )
     db.commit()
 
-    question_vector = embeddings.vectors[0]
-    passages = find_closest_chunks(db, user_id, question_vector, embedder.model_name)
+    query_vector = embeddings.vectors[0]
+    passages = find_closest_chunks(trace, db, user_id, query_vector, embedder.model_name)
     return passages, None
 
 
+@traced("dense")
 def find_closest_chunks(
+    trace: QueryTrace,
     db: Session,
     user_id: UUID,
-    question_vector: list[float],
+    query_vector: list[float],
     embedding_model: str,
 ) -> list[LibraryPassage]:
-    distance = Chunk.embedding.cosine_distance(question_vector)
+    distance = Chunk.embedding.cosine_distance(query_vector).label("distance")
     query = (
-        select(Chunk, Document.title)
+        select(Chunk, Document.title, distance)
         .join(Document, Document.id == Chunk.document_id)
         .where(Document.user_id == user_id, Chunk.embedding_model == embedding_model)
         .order_by(distance)
@@ -61,8 +72,10 @@ def find_closest_chunks(
     )
 
     passages = []
-    for chunk, title in db.execute(query):
+    for chunk, title, chunk_distance in db.execute(query):
         passage = LibraryPassage(
+            chunk_id=chunk.id,
+            score=1 - chunk_distance,
             document_id=chunk.document_id,
             title=title,
             location=chunk.location,

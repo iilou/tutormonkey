@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     embedding_daily_limit_usd: Decimal = Decimal(0)
 
     library_search_enabled: bool = True
+    rewrite_model: str = "claude-haiku-5-5"
+    query_log_path: str = "logs/queries.jsonl"
 
     @property
     def is_production(self) -> bool:

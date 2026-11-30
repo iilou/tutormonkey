@@ -30,7 +30,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, storage
 from app.core.config import settings
+from app.features.chat import rewrite, search, service
 from app.main import app
+from tests.fakes import FakeChatProvider, FakeEmbedder
 
 MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase" / "migrations"
 
@@ -88,7 +90,7 @@ def session(database_engine, monkeypatch) -> Iterator[Session]:
 
 
 @pytest.fixture(autouse=True)
-def test_settings(monkeypatch):
+def test_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "environment", "development")
     monkeypatch.setattr(settings, "openai_api_key", None)
     monkeypatch.setattr(settings, "anthropic_api_key", None)
@@ -96,6 +98,8 @@ def test_settings(monkeypatch):
     monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "library_search_enabled", True)
+    monkeypatch.setattr(settings, "rewrite_model", "qwen3:4b")
+    monkeypatch.setattr(settings, "query_log_path", str(tmp_path / "logs" / "queries.jsonl"))
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     return settings
 
@@ -171,3 +175,27 @@ def upload_document(client, fake_storage):
         return completed.json()
 
     return upload
+
+
+@pytest.fixture
+def fake_ai(monkeypatch):
+    def use(
+        provider: FakeChatProvider,
+        embedder: FakeEmbedder | None = None,
+        rewriter: FakeChatProvider | None = None,
+    ) -> FakeChatProvider:
+        rewrite_provider = rewriter or FakeChatProvider(["rewritten query"])
+        monkeypatch.setattr(service, "get_chat_provider", lambda model: provider)
+        monkeypatch.setattr(rewrite, "get_chat_provider", lambda model: rewrite_provider)
+        monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder())
+        return provider
+
+    return use
+
+
+@pytest.fixture
+def conversation(client, create_user, upload_document):
+    user_id, headers = create_user()
+    document = upload_document(headers, content=b"The mitochondria is the powerhouse of the cell.")
+    created = client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+    return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}

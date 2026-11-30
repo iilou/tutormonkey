@@ -28,6 +28,32 @@ test("filters documents by title", async () => {
   expect(screen.getByText("History essay.txt")).toBeInTheDocument();
 });
 
+test("filters documents by file type", async () => {
+  const essay = makeDocument({ id: "doc-2", title: "History essay.txt", file_type: "text" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("History essay.txt");
+
+  await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Text" }));
+
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.getByText("History essay.txt")).toBeInTheDocument();
+});
+
+test("sorts documents by name", async () => {
+  const essay = makeDocument({ id: "doc-2", title: "Algebra.txt", file_type: "text" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Algebra.txt");
+
+  await userEvent.click(screen.getByRole("button", { name: "Sort documents: Newest uploaded" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Name A–Z" }));
+
+  const titles = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(titles).toEqual(["Algebra.txt", "Biology notes.pdf"]);
+});
+
 test("retries failed indexing", async () => {
   const failed = makeDocument({ index_status: "failed", index_error: "No text could be found in this file." });
   const queued = makeDocument({ index_status: "queued" });

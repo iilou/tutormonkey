@@ -44,6 +44,8 @@ class ModelOut(BaseModel):
 
 
 class LibraryPassage(BaseModel):
+    chunk_id: UUID
+    score: float
     document_id: UUID
     title: str
     location: dict

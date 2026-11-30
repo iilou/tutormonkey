@@ -96,7 +96,8 @@ sequenceDiagram
     B->>A: POST /conversations/{id}/messages/stream
     A->>D: Check ownership and today's spend
     A->>D: Save the question
-    A->>A: Embed question, find closest chunks in the user's library
+    A->>M: Rewrite question into a standalone search query (REWRITE_MODEL)
+    A->>A: Embed query, find closest chunks in the user's library
     A->>M: Stream the prompt
     loop text
         M-->>A: delta
@@ -107,6 +108,8 @@ sequenceDiagram
 ```
 
 - The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
+- Before searching, `REWRITE_MODEL` turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
+- Every chat request appends one JSON line to `QUERY_LOG_PATH` (default `logs/queries.jsonl`): query ID, question, rewritten query, per-stage latency, chunk IDs and scores, chunks dropped by the evidence budget, tokens, model, answer and cited chunk IDs. Chunk text is never logged. Logging errors are swallowed.
 - The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
 

@@ -16,7 +16,7 @@ export function SiteHeader() {
             <NavLink href={paths.library.getHref()}>Library</NavLink>
           </nav>
         </div>
-        <ThemeSelect compact />
+        <ThemeSelect />
       </div>
     </header>
   );

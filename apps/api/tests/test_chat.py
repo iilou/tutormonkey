@@ -1,11 +1,10 @@
 import json
 from decimal import Decimal
 
-import pytest
 from sqlalchemy import select
 
 from app.core.models import AiUsage, Chunk
-from app.features.chat import search, service
+from app.features.chat import service
 from app.features.chat.schemas import ChatInput
 from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
 
@@ -18,24 +17,6 @@ def parse_events(body: str) -> list[tuple[str, dict]]:
         event_line, data_line = block.split("\n")
         events.append((event_line.removeprefix("event: "), json.loads(data_line.removeprefix("data: "))))
     return events
-
-
-@pytest.fixture
-def fake_ai(monkeypatch):
-    def use(provider: FakeChatProvider, embedder: FakeEmbedder | None = None) -> FakeChatProvider:
-        monkeypatch.setattr(service, "get_chat_provider", lambda model: provider)
-        monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder())
-        return provider
-
-    return use
-
-
-@pytest.fixture
-def conversation(client, create_user, upload_document):
-    user_id, headers = create_user()
-    document = upload_document(headers, content=b"The mitochondria is the powerhouse of the cell.")
-    created = client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
-    return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}
 
 
 def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL, context=None):
@@ -137,7 +118,7 @@ def test_hosted_model_usage_is_recorded(client, conversation, fake_ai, test_sett
 
     ask(client, conversation, model="gpt-6-luna")
 
-    usage = session.scalar(select(AiUsage).where(AiUsage.kind == "chat"))
+    usage = session.scalar(select(AiUsage).where(AiUsage.kind == "chat", AiUsage.model == "gpt-6-luna"))
     assert usage.input_tokens == 100
     assert usage.output_tokens == 20
     assert usage.cost == Decimal("0.00002")

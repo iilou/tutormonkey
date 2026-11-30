@@ -6,10 +6,10 @@ import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Cell, Grid } from "@/components/ui/cell";
-import { fieldStyles, Input } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
-import { cn } from "@/utils/cn";
 import { formatDate, formatFileSize } from "@/utils/format";
 import { readingPositionLabel } from "@/utils/locations";
 
@@ -27,8 +27,20 @@ const uploadStatusLabels = {
 
 const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-type SortOrder = "newest" | "oldest" | "title";
-type FileTypeFilter = "all" | "pdf" | "text";
+const sortOptions = [
+  { value: "newest", label: "Newest uploaded" },
+  { value: "oldest", label: "Oldest uploaded" },
+  { value: "title", label: "Name A–Z" },
+] as const;
+
+const fileTypeOptions = [
+  { value: "all", label: "All files" },
+  { value: "pdf", label: "PDF" },
+  { value: "text", label: "Text" },
+] as const;
+
+type SortOrder = (typeof sortOptions)[number]["value"];
+type FileTypeFilter = (typeof fileTypeOptions)[number]["value"];
 
 export function DocumentList() {
   const documentsQuery = useDocuments();
@@ -77,26 +89,8 @@ export function DocumentList() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <select
-          aria-label="Sort documents"
-          className={cn(fieldStyles, "w-auto pr-8")}
-          value={sortOrder}
-          onChange={(event) => setSortOrder(event.target.value as SortOrder)}
-        >
-          <option value="newest">Newest uploaded</option>
-          <option value="oldest">Oldest uploaded</option>
-          <option value="title">Name A–Z</option>
-        </select>
-        <select
-          aria-label="File type"
-          className={cn(fieldStyles, "w-auto pr-8")}
-          value={fileType}
-          onChange={(event) => setFileType(event.target.value as FileTypeFilter)}
-        >
-          <option value="all">All files</option>
-          <option value="pdf">PDF</option>
-          <option value="text">Text</option>
-        </select>
+        <Select label="Sort documents" options={sortOptions} value={sortOrder} onChange={setSortOrder} />
+        <Select label="File type" options={fileTypeOptions} value={fileType} onChange={setFileType} />
       </div>
       <p role="status" className="font-mono text-xs text-fg-muted tabular-nums">
         {countLabel}

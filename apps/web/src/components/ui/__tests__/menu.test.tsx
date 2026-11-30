@@ -48,6 +48,55 @@ test("arrow keys move between items", async () => {
   expect(screen.getByRole("menuitem", { name: "Smart" })).toHaveFocus();
 });
 
+test("opens on the checked item", async () => {
+  render(
+    <Menu
+      trigger="Select model"
+      items={[
+        { label: "Fast", onSelect: vi.fn() },
+        { label: "Smart", onSelect: vi.fn(), checked: true },
+      ]}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Select model" }));
+
+  expect(screen.getByRole("menuitem", { name: /Smart/ })).toHaveFocus();
+});
+
+test.each(["{ArrowDown}", "{ArrowUp}"])("%s on the trigger opens the menu", async (arrowKey) => {
+  const { onSelectFast, trigger } = renderMenu();
+  trigger.focus();
+
+  await userEvent.keyboard(arrowKey);
+
+  expect(screen.getByRole("menuitem", { name: /Fast/ })).toHaveFocus();
+  expect(onSelectFast).not.toHaveBeenCalled();
+});
+
+test("typing a letter cycles through the items that start with it", async () => {
+  render(
+    <Menu
+      trigger="Select model"
+      items={[
+        { label: "Fast", onSelect: vi.fn() },
+        { label: "Smart", onSelect: vi.fn() },
+        { label: "Slow", onSelect: vi.fn() },
+      ]}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Select model" }));
+
+  await userEvent.keyboard("s");
+  expect(screen.getByRole("menuitem", { name: "Smart" })).toHaveFocus();
+
+  await userEvent.keyboard("S");
+  expect(screen.getByRole("menuitem", { name: "Slow" })).toHaveFocus();
+
+  await userEvent.keyboard("s");
+  expect(screen.getByRole("menuitem", { name: "Smart" })).toHaveFocus();
+});
+
 test("escape closes the menu", async () => {
   const { trigger } = renderMenu();
   await userEvent.click(trigger);
