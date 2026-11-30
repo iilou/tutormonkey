@@ -4,7 +4,7 @@ import { ArrowUp, Square } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
-import type { ChatModel, DocumentLocation, Message, ReaderPassage } from "@/types/api";
+import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
@@ -19,7 +19,6 @@ type ConversationChatProps = {
   context: ReaderPassage[];
   contextPreview: ReactNode;
   modelControl: ReactNode;
-  onGoToLocation: (location: DocumentLocation) => void;
   renderMessageAction: (message: Message) => ReactNode;
 };
 
@@ -30,7 +29,6 @@ export function ConversationChat({
   context,
   contextPreview,
   modelControl,
-  onGoToLocation,
   renderMessageAction,
 }: ConversationChatProps) {
   const messagesQuery = useMessages({ conversationId });
@@ -68,7 +66,7 @@ export function ConversationChat({
             messages={messagesQuery.data}
             liveReply={chat.liveReply}
             documentId={documentId}
-            onGoToLocation={onGoToLocation}
+            conversationId={conversationId}
             renderMessageAction={renderMessageAction}
           />
         )}

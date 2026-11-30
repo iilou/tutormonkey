@@ -36,6 +36,14 @@ export function parseSourceLocation(params: SearchParams): DocumentLocation | nu
   return null;
 }
 
+export function parseConversationId(params: SearchParams): string | null {
+  const value = params.conversation;
+  if (Array.isArray(value)) {
+    return value[0] || null;
+  }
+  return value || null;
+}
+
 function readPositiveInteger(value: string | string[] | undefined) {
   if (typeof value !== "string" || !/^\d{1,15}$/.test(value)) {
     return null;

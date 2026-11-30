@@ -103,11 +103,7 @@ function AnnotationItem({
         {showCitationMarkers(annotation.content)}
       </p>
       {annotation.citations.length > 0 && (
-        <CitationLinks
-          citations={annotation.citations}
-          currentDocumentId={annotation.document_id}
-          onGoToLocation={onGoToLocation}
-        />
+        <CitationLinks citations={annotation.citations} currentDocumentId={annotation.document_id} />
       )}
       {annotation.sources.length > 0 && (
         <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-1.5">

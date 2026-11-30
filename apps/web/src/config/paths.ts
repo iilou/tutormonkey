@@ -14,15 +14,24 @@ export const paths = {
     getHref: () => "/library",
   },
   document: {
-    getHref: (documentId: string, source?: DocumentLocation) => {
+    getHref: (documentId: string, source?: DocumentLocation, conversationId?: string) => {
       const base = `/documents/${encodeURIComponent(documentId)}`;
-      if (!source) {
+      const params = new URLSearchParams();
+      if (source?.kind === "pdf") {
+        params.set("sourcePage", String(source.page));
+      }
+      if (source?.kind === "text") {
+        params.set("sourceStart", String(source.start));
+        params.set("sourceEnd", String(source.end));
+      }
+      if (conversationId) {
+        params.set("conversation", conversationId);
+      }
+      const query = params.toString();
+      if (!query) {
         return base;
       }
-      if (source.kind === "pdf") {
-        return `${base}?sourcePage=${source.page}`;
-      }
-      return `${base}?sourceStart=${source.start}&sourceEnd=${source.end}`;
+      return `${base}?${query}`;
     },
   },
 } as const;

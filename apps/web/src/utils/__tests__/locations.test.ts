@@ -1,6 +1,6 @@
 import { paths } from "@/config/paths";
 
-import { locationLabel, parseSourceLocation, readingPositionLabel } from "../locations";
+import { locationLabel, parseConversationId, parseSourceLocation, readingPositionLabel } from "../locations";
 
 test("reads a PDF page from the URL", () => {
   expect(parseSourceLocation({ sourcePage: "4" })).toEqual({ kind: "pdf", page: 4 });
@@ -22,6 +22,20 @@ test("builds document links that round-trip", () => {
 
   expect(href.startsWith("/documents/doc-1?")).toBe(true);
   expect(parseSourceLocation(params)).toEqual({ kind: "text", start: 3, end: 9 });
+});
+
+test("reads the conversation from the URL", () => {
+  expect(parseConversationId({ conversation: "conv-1" })).toBe("conv-1");
+  expect(parseConversationId({ conversation: ["conv-1", "conv-2"] })).toBe("conv-1");
+  expect(parseConversationId({ conversation: "" })).toBeNull();
+  expect(parseConversationId({})).toBeNull();
+});
+
+test("builds document links that keep the conversation", () => {
+  const href = paths.document.getHref("doc-1", { kind: "pdf", page: 2 }, "conv-1");
+
+  expect(href).toBe("/documents/doc-1?sourcePage=2&conversation=conv-1");
+  expect(paths.document.getHref("doc-1")).toBe("/documents/doc-1");
 });
 
 test("labels locations and reading positions", () => {

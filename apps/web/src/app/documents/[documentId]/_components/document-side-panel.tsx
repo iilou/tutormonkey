@@ -17,6 +17,7 @@ const TAB_PREFIX = "reader";
 
 type DocumentSidePanelProps = {
   documentId: string;
+  initialConversationId: string | null;
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
   onClose: () => void;
@@ -26,6 +27,7 @@ type DocumentSidePanelProps = {
 
 export function DocumentSidePanel({
   documentId,
+  initialConversationId,
   selections,
   currentPassage,
   onClose,
@@ -64,10 +66,10 @@ export function DocumentSidePanel({
       <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTab} className="min-h-0 flex-1 lg:overflow-auto">
         <ChatPanel
           documentId={documentId}
+          initialConversationId={initialConversationId}
           selections={selections}
           currentPassage={currentPassage}
           onRemoveSelection={onRemoveSelection}
-          onGoToLocation={onGoToLocation}
           renderMessageAction={(message) =>
             annotationsQuery.isSuccess && (
               <SaveAnnotationButton

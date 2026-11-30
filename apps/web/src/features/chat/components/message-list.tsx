@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { CitationLinks } from "@/components/ui/citation-links";
-import type { DocumentLocation, Message } from "@/types/api";
+import type { Message } from "@/types/api";
 
 import type { LiveReply } from "../hooks/use-chat-stream";
 import { MessageContent } from "./message-content";
@@ -15,11 +15,17 @@ type MessageListProps = {
   messages: Message[];
   liveReply: LiveReply | null;
   documentId: string;
-  onGoToLocation: (location: DocumentLocation) => void;
+  conversationId: string;
   renderMessageAction: (message: Message) => ReactNode;
 };
 
-export function MessageList({ messages, liveReply, documentId, onGoToLocation, renderMessageAction }: MessageListProps) {
+export function MessageList({
+  messages,
+  liveReply,
+  documentId,
+  conversationId,
+  renderMessageAction,
+}: MessageListProps) {
   if (messages.length === 0 && !liveReply) {
     return <p className="text-fg-muted">No messages yet.</p>;
   }
@@ -43,7 +49,7 @@ export function MessageList({ messages, liveReply, documentId, onGoToLocation, r
               <CitationLinks
                 citations={message.citations}
                 currentDocumentId={documentId}
-                onGoToLocation={onGoToLocation}
+                conversationId={conversationId}
               />
             )}
             {canAct && <div className="border-t border-line-faint pt-2">{renderMessageAction(message)}</div>}

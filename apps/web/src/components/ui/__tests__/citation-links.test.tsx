@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
 import type { Citation } from "@/types/api";
 
@@ -16,25 +15,23 @@ function makeCitation(changes: Partial<Citation>): Citation {
   };
 }
 
-test("jumps within the current document", async () => {
-  const onGoToLocation = vi.fn();
-  render(<CitationLinks citations={[makeCitation({})]} currentDocumentId="doc-1" onGoToLocation={onGoToLocation} />);
+test("links within the current document and keeps the conversation", () => {
+  render(<CitationLinks citations={[makeCitation({})]} currentDocumentId="doc-1" conversationId="conv-1" />);
 
-  await userEvent.click(screen.getByRole("button", { name: "[S1] Notes, Page 2" }));
-
-  expect(onGoToLocation).toHaveBeenCalledWith({ kind: "pdf", page: 2 });
+  const link = screen.getByRole("link", { name: "[S1] Notes, Page 2" });
+  expect(link).toHaveAttribute("href", "/documents/doc-1?sourcePage=2&conversation=conv-1");
 });
 
-test("links to other documents", () => {
+test("links to other documents without the conversation", () => {
   const citation = makeCitation({ document_id: "doc-2" });
-  render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" onGoToLocation={vi.fn()} />);
+  render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" conversationId="conv-1" />);
 
   expect(screen.getByRole("link")).toHaveAttribute("href", "/documents/doc-2?sourcePage=2");
 });
 
 test("marks citations to deleted documents", () => {
   const citation = makeCitation({ document_id: "doc-2", available: false });
-  render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" onGoToLocation={vi.fn()} />);
+  render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" />);
 
   expect(screen.getByText(/source deleted/)).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();

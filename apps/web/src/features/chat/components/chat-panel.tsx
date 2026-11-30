@@ -6,7 +6,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { ConfirmModal } from "@/components/ui/modal";
-import type { Conversation, DocumentLocation, Message, ReaderPassage } from "@/types/api";
+import type { Conversation, Message, ReaderPassage } from "@/types/api";
 
 import { useDeleteConversation } from "../api/delete-conversation";
 import { useConversations } from "../api/get-conversations";
@@ -18,24 +18,24 @@ import { ModelSelect } from "./model-select";
 
 type ChatPanelProps = {
   documentId: string;
+  initialConversationId?: string | null;
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
   onRemoveSelection: (passage: ReaderPassage) => void;
-  onGoToLocation: (location: DocumentLocation) => void;
   renderMessageAction: (message: Message) => ReactNode;
 };
 
 export function ChatPanel({
   documentId,
+  initialConversationId = null,
   selections,
   currentPassage,
   onRemoveSelection,
-  onGoToLocation,
   renderMessageAction,
 }: ChatPanelProps) {
   const conversationsQuery = useConversations({ documentId });
   const modelsQuery = useModels();
-  const [selectedConversationId, setSelectedConversationId] = useState("");
+  const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
 
@@ -118,7 +118,6 @@ export function ChatPanel({
           context={context}
           contextPreview={contextPreview}
           modelControl={modelControl}
-          onGoToLocation={onGoToLocation}
           renderMessageAction={renderMessageAction}
         />
       )}

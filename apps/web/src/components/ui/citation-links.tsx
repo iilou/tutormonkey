@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { paths } from "@/config/paths";
-import type { Citation, DocumentLocation } from "@/types/api";
+import type { Citation } from "@/types/api";
 import { locationLabel } from "@/utils/locations";
 
 const linkStyle =
@@ -10,15 +10,15 @@ const linkStyle =
 type CitationLinksProps = {
   citations: Citation[];
   currentDocumentId: string;
-  onGoToLocation: (location: DocumentLocation) => void;
+  conversationId?: string;
 };
 
-export function CitationLinks({ citations, currentDocumentId, onGoToLocation }: CitationLinksProps) {
+export function CitationLinks({ citations, currentDocumentId, conversationId }: CitationLinksProps) {
   return (
     <ul aria-label="Cited sources" className="flex min-w-0 flex-wrap gap-2">
       {citations.map((citation) => (
         <li key={citation.source_id} className="min-w-0 max-w-full wrap-anywhere">
-          <CitationLink citation={citation} currentDocumentId={currentDocumentId} onGoToLocation={onGoToLocation} />
+          <CitationLink citation={citation} currentDocumentId={currentDocumentId} conversationId={conversationId} />
         </li>
       ))}
     </ul>
@@ -28,11 +28,11 @@ export function CitationLinks({ citations, currentDocumentId, onGoToLocation }: 
 function CitationLink({
   citation,
   currentDocumentId,
-  onGoToLocation,
+  conversationId,
 }: {
   citation: Citation;
   currentDocumentId: string;
-  onGoToLocation: (location: DocumentLocation) => void;
+  conversationId?: string;
 }) {
   const label = `[${citation.source_id}] ${citation.title}, ${locationLabel(citation.location)}`;
 
@@ -40,16 +40,15 @@ function CitationLink({
     return <span className="text-xs text-fg-muted">{label} · source deleted</span>;
   }
 
-  if (citation.document_id === currentDocumentId) {
-    return (
-      <button type="button" className={linkStyle} onClick={() => onGoToLocation(citation.location)}>
-        {label}
-      </button>
-    );
+  const isSameDocument = citation.document_id === currentDocumentId;
+  let keptConversationId: string | undefined;
+  if (isSameDocument) {
+    keptConversationId = conversationId;
   }
+  const href = paths.document.getHref(citation.document_id, citation.location, keptConversationId);
 
   return (
-    <Link className={linkStyle} prefetch={false} href={paths.document.getHref(citation.document_id, citation.location)}>
+    <Link className={linkStyle} prefetch={false} href={href}>
       {label}
     </Link>
   );

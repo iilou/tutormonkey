@@ -47,3 +47,33 @@ test("offers to retry failed indexing from the header", async () => {
   expect(header.getByText("No text could be found in this file.")).toBeInTheDocument();
   expect(header.getByRole("button", { name: "Retry indexing" })).toBeInTheDocument();
 });
+
+test("opens the chat on the conversation named in the URL", async () => {
+  const conversations = [
+    { id: "conv-new", document_id: "doc-1", title: "Newest", created_at: "2026-11-30T10:00:00Z" },
+    { id: "conv-old", document_id: "doc-1", title: "Older", created_at: "2026-11-29T10:00:00Z" },
+  ];
+  server.use(
+    http.get(`${API_URL}/documents/doc-1`, () => HttpResponse.json(makeDocument())),
+    http.get(`${API_URL}/documents/doc-1/conversations`, () => HttpResponse.json(conversations)),
+    http.get(`${API_URL}/models`, () => HttpResponse.json([])),
+    http.get(`${API_URL}/conversations/:conversationId/messages`, ({ params }) =>
+      HttpResponse.json([
+        {
+          id: `question-${params.conversationId}`,
+          role: "user",
+          content: `Question in ${params.conversationId}`,
+          status: "completed",
+          model: null,
+          citations: [],
+          created_at: "2026-11-29T10:00:00Z",
+        },
+      ]),
+    ),
+  );
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+
+  expect(await screen.findByText("Question in conv-old")).toBeInTheDocument();
+  expect(screen.queryByText("Question in conv-new")).not.toBeInTheDocument();
+});

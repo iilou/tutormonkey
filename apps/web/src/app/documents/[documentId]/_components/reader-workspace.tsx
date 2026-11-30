@@ -25,9 +25,10 @@ const MIN_READER_WIDTH = 480;
 type ReaderWorkspaceProps = {
   documentId: string;
   initialLocation: DocumentLocation | null;
+  initialConversationId?: string | null;
 };
 
-export function ReaderWorkspace({ documentId, initialLocation }: ReaderWorkspaceProps) {
+export function ReaderWorkspace({ documentId, initialLocation, initialConversationId = null }: ReaderWorkspaceProps) {
   const documentQuery = useDocument({ documentId });
 
   if (documentQuery.isPending) {
@@ -55,18 +56,27 @@ export function ReaderWorkspace({ documentId, initialLocation }: ReaderWorkspace
     );
   }
 
-  return <AvailableDocumentWorkspace document={document} initialLocation={initialLocation} />;
+  return (
+    <AvailableDocumentWorkspace
+      document={document}
+      initialLocation={initialLocation}
+      initialConversationId={initialConversationId}
+    />
+  );
 }
 
 function AvailableDocumentWorkspace({
   document,
   initialLocation,
+  initialConversationId,
 }: {
   document: DocumentMetadata;
   initialLocation: DocumentLocation | null;
+  initialConversationId: string | null;
 }) {
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
+  const opensWithChat = initialConversationId !== null;
+  const [isPanelOpen, setIsPanelOpen] = useState(opensWithChat);
+  const [hasOpenedPanel, setHasOpenedPanel] = useState(opensWithChat);
   const [preferredWidth, setPreferredWidth] = useState(DEFAULT_PANEL_WIDTH);
   const [containerWidth, setContainerWidth] = useState(0);
   const [selections, setSelections] = useState<ReaderPassage[]>([]);
@@ -184,6 +194,7 @@ function AvailableDocumentWorkspace({
           {hasOpenedPanel && (
             <DocumentSidePanel
               documentId={document.id}
+              initialConversationId={initialConversationId}
               selections={selections}
               currentPassage={currentPassage}
               onClose={closePanel}
