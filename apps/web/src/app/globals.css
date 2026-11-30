@@ -159,3 +159,7 @@
   background-color: color-mix(in srgb, var(--document-highlight) 55%, transparent);
   color: var(--document-fg);
 }
+
+.document-page .textLayer ::selection {
+  color: transparent;
+}

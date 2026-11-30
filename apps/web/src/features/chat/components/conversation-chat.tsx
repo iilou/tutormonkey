@@ -47,7 +47,7 @@ export function ConversationChat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:min-h-72">
-      <div className="max-h-[50dvh] min-h-24 flex-1 overflow-auto px-4 py-5 sm:px-6 lg:max-h-none">
+      <div className="max-h-[50dvh] min-h-24 flex-1 overflow-auto px-4 py-5 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)] sm:px-6 lg:max-h-none">
         {messagesQuery.isPending && (
           <p role="status" className="text-fg-muted">
             Loading messages…

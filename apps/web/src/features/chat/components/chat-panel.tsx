@@ -73,7 +73,7 @@ export function ChatPanel({
         </p>
       )}
       {conversationsQuery.isSuccess && (
-        <div className="shrink-0 px-4 pt-3 sm:px-6">
+        <div className="shrink-0 px-4 pt-3 pb-2 sm:px-6">
           <div className="flex items-center justify-between gap-2">
             {activeConversation && (
               <ConversationMenu

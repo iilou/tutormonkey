@@ -117,6 +117,7 @@ The component rules below were measured from the reference sites (business.x.com
 
 - Transition `color`, `background-color` and `border-color` only, 120ms to 150ms, `cubic-bezier(0, 0, 0.2, 1)`.
 - Floating layers may fade in with `opacity` over 150ms. Nothing slides more than 4px.
+- Chat messages fade out over the top 20px of their scroll area. No other edge fades.
 - No bounce, spring, parallax, looping animation, scroll-triggered reveals or blur effects.
 - Respect `prefers-reduced-motion`: disable all transitions.
 

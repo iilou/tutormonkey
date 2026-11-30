@@ -6,13 +6,15 @@ import { type RefObject, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ReaderPassage } from "@/types/api";
 
+import { pageOfNode } from "../utils/pdf-pages";
+
 export function SelectionControl({
   content,
-  page,
+  isPdf = false,
   onCapture,
 }: {
   content: RefObject<HTMLElement | null>;
-  page?: number;
+  isPdf?: boolean;
   onCapture: (passage: ReaderPassage) => string | undefined;
 }) {
   const [message, setMessage] = useState("");
@@ -31,7 +33,12 @@ export function SelectionControl({
       setMessage("Select text in the document first.");
       return;
     }
-    if (page !== undefined) {
+    if (isPdf) {
+      const page = pageOfNode(range.startContainer);
+      if (page === null) {
+        setMessage("Select text in the document first.");
+        return;
+      }
       setMessage(onCapture({ kind: "pdf", page, text }) ?? `Captured selection on page ${page}.`);
       return;
     }
