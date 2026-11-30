@@ -6,7 +6,7 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 
 import { GallerySection } from "./gallery-section";
 
-const variants = ["primary", "secondary", "ghost", "danger"] as const;
+const variants = ["primary", "secondary", "outline", "ghost", "danger"] as const;
 const sizes = ["sm", "md", "lg"] as const;
 const icons = [ArrowLeft, Bookmark, Copy, FileText, MessageSquare, PanelRight, Plus, Search, Send, Trash2];
 
@@ -17,7 +17,7 @@ export function StaticGallery() {
         <div className="flex flex-col gap-4">
           {variants.map((variant) => (
             <div key={variant} className="flex flex-wrap items-center gap-3">
-              <span className="w-20 font-mono text-xs text-fg-muted">{variant}</span>
+              <span className="w-20 text-xs text-fg-muted">{variant}</span>
               {sizes.map((size) => (
                 <Button key={size} variant={variant} size={size}>
                   <PanelRight />
@@ -33,7 +33,7 @@ export function StaticGallery() {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-3">
-            <span className="w-20 font-mono text-xs text-fg-muted">icon</span>
+            <span className="w-20 text-xs text-fg-muted">icon</span>
             {sizes.map((size) => (
               <IconButton key={size} label={`Close ${size}`} size={size}>
                 <PanelRight />
@@ -91,7 +91,7 @@ export function StaticGallery() {
           {icons.slice(0, 4).map((IconComponent, index) => (
             <IconComponent key={`large-${index}`} className="size-5 text-fg" />
           ))}
-          <kbd className="inline-flex size-4 items-center justify-center rounded-chip bg-surface-subtle font-mono text-2xs">
+          <kbd className="inline-flex size-4 items-center justify-center rounded-chip bg-surface-subtle text-2xs">
             K
           </kbd>
         </div>

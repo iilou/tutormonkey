@@ -12,19 +12,20 @@ The component rules below were measured from the reference sites (business.x.com
 
 ## Colors
 
-- Use only the tokens in `:root` from [ui_plan.md](ui_plan.md), defined once in the global stylesheet or Tailwind theme.
+- Use only the tokens in the Tailwind theme.
 - Never hardcode hex, rgb, hsl or oklch values in components, inline styles or SVG.
 - Dark mode is the designed theme. Light mode inverts the token values; do not hand-design a second palette.
 - No accent color. White on near-black is the whole palette. Status colors (error, success) need approval before they are added as tokens.
 
 ## Typography
 
-- Geist for UI and reading text. Geist Mono for code, IDs, page numbers and counts.
+- Geist only, for everything. No monospace font; use `tabular-nums` for numbers that line up.
 - Sizes: 11, 12, 14, 16, 20, 24. Nothing else.
 - 14px for controls, labels, lists, metadata and chat answers. 16px for document text and panel tabs. 20 and 24 for page titles only.
 - Weights: 400 for body, 500 for headings, buttons and active labels. Never 600 or 700. Bold headlines are not what makes the references feel bold; tight tracking and high contrast are.
 - Headings at 20px and up: `letter-spacing: -0.02em`. 14 to 16px headings: `-0.01em`. Body text: normal.
-- Text color carries hierarchy: `--text-primary` titles and active items, `--text-secondary` body, `--text-muted` metadata and inactive items, `--text-disabled` disabled only.
+- Text color carries hierarchy: `--text-primary` titles and active items, `--text-secondary` body, `--text-muted` metadata and inactive items, `--text-hover` hovered nav items, `--text-disabled` disabled only.
+- Greys are neutral, with no blue or warm tint.
 - Tables, counts, prices, page numbers: `font-variant-numeric: tabular-nums`.
 - Reading blocks: `max-width: 65ch`.
 - All-caps only at 11 to 12px with `letter-spacing: 0.04em`, sparingly. Prefer numbered labels (below) over all-caps.
@@ -41,25 +42,36 @@ The component rules below were measured from the reference sites (business.x.com
 
 | Size | Height | Horizontal padding | Text |
 |------|--------|--------------------|------|
-| Small | 28px | 8px | 14px, 500 |
-| Default | 32px | 12px | 14px, 500 |
-| Large | 40px | 16px | 14px, 500 |
+| Small | 28px | 12px | 14px, 500 |
+| Default | 32px | 16px | 14px, 500 |
+| Large | 40px | 20px | 14px, 500 |
 
-- Radius 6px on every size.
+- Buttons are pills: fully round on every size, like business.x.com. A button sitting in the corner of a container may override the radius through `className` (for example `rounded-control`) to match it.
 - Primary: `--button-primary-bg` with `--button-primary-text`. One per view.
-- Secondary: `--button-secondary-bg` fill and a 1px inset `--border-faint` ring. No visible outline border.
+- Secondary: `--button-secondary-bg` fill and a 1px inset `--border-faint` ring.
+- Outline: no fill, `--text-primary`, 1px inset `--border-strong` ring; on hover `--hover-surface`. Like the business.x.com "Sign in" button. Use for quiet account actions such as Sign out.
 - Ghost: no fill, `--text-muted`; on hover `--hover-surface` and `--text-primary`. Use for toolbar actions and nav.
-- Icon button: square, same height as its size, icon 16px, ghost style by default.
-- A button may carry a trailing keyboard-hint chip: 16px square, radius 4px, `--surface-subtle` fill, 11px Geist Mono, `--text-muted`. Leading icons are 16px, 8px gap to the label.
-- No outlined buttons, no pill buttons, no shadows on buttons.
+- Icon button: circular, same height as its size, icon 16px, ghost style by default.
+- A button may carry a trailing keyboard-hint chip: 16px square, radius 4px, `--surface-subtle` fill, 11px Geist, `--text-muted`. Leading icons are 16px, 8px gap to the label.
+- No shadows on buttons.
 
 ### Tabs and numbered labels
 
 - Tabs are a row of equal-width items, each with a number and a label: `01 Chat`, `02 Annotations`.
-- Number in Geist Mono `--text-muted`, 8px gap, label in `--text-secondary`.
+- Number in `--text-muted` with `tabular-nums`, 8px gap, label in `--text-secondary`.
 - Each tab has a 1px bottom line across its full width. Inactive: `--border-default` line. Active: label `--text-primary` and a 1px `--text-primary` line.
 - No pill tabs, no filled tab backgrounds, no sliding highlight blob.
 - The same `01 Label` pattern titles sections inside a panel, at 14px `--text-muted`.
+
+### Navigation links
+
+- Text only, never a fill or border, in any state.
+- Inactive `--text-muted`, hover `--text-hover`, current page `--text-primary`.
+
+### Status pills
+
+- Short statuses such as "Index ready" sit in a muted pill: 20px tall, 8px horizontal padding, fully round, `--surface-subtle` fill, 12px `--text-muted`.
+- Errors are not pills. They stay as `--danger` text with their action.
 
 ### Grid cells (panels, library, lists)
 
@@ -74,6 +86,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Height 32px, horizontal padding 12px, radius 6px.
 - Fill `--surface`, 1px `--border-default`. Focus: border `--border-strong`, no glow.
 - Placeholder `--text-muted`. Label above at 14px `--text-secondary`, 8px gap.
+- Toolbar fields (the library search and its sort/filter selects) are pills: fully round, transparent, 1px `--border-default`, and no change on focus. A search field with text shows a clear (x) button whether or not it has focus.
 - Underline-only input (from the Figma prototype) is allowed for inline titles: no fill, 1px `--border-default` bottom line, a leading `--text-muted` glyph such as `#`.
 
 ### Floating layers (menus, popovers, chat composer, dialogs)
@@ -91,9 +104,9 @@ The component rules below were measured from the reference sites (business.x.com
 
 - 0: grid cells, panels, page structure.
 - 4px: keyboard-hint chips, inline code.
-- 6px: buttons, inputs, small controls.
+- 6px: inputs and small controls.
 - 8px: floating layers.
-- Fully round: avatars and status dots only.
+- Fully round: buttons, icon buttons, toolbar fields, status pills, avatars and status dots.
 
 ## Borders
 
@@ -127,7 +140,7 @@ components:
 - Glow or colored shadows. Shadows anywhere except floating layers.
 - Emoji icons or emoji in UI copy.
 - Rounded floating cards for page content. Use grid cells.
-- Pill buttons, pill tabs, pill inputs.
+- Pill tabs.
 - Centered-everything hero sections. Left-align and use the width of the surface.
 - Purple, blue-violet or any accent color.
 - Soft pastel SaaS styling: heavy rounding, card stacks, a border on every element.

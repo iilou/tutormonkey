@@ -12,7 +12,7 @@ export default function PrimitivesPage() {
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-12 px-6 py-12">
       <header className="flex flex-col gap-2">
-        <p className="font-mono text-sm text-fg-muted">dev / primitives</p>
+        <p className="text-sm text-fg-muted">dev / primitives</p>
         <h1 className="text-2xl font-medium tracking-[-0.02em]">Primitives</h1>
       </header>
       <StaticGallery />

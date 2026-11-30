@@ -12,8 +12,36 @@ test("shows the user's documents", async () => {
   renderWithQueryClient(<DocumentList />);
 
   expect(await screen.findByRole("link", { name: "Biology notes.pdf" })).toHaveAttribute("href", "/documents/doc-1");
-  expect(screen.getByText("Page 3")).toBeInTheDocument();
+  expect(screen.getByText("page 3")).toBeInTheDocument();
   expect(screen.getByText("Index ready")).toBeInTheDocument();
+});
+
+test("shows a clear button whenever the search has text", async () => {
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Biology notes.pdf");
+  expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
+
+  const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
+  await userEvent.type(searchbox, "history");
+  await userEvent.tab();
+
+  expect(searchbox).not.toHaveFocus();
+  expect(screen.getByRole("button", { name: "Clear search" })).toBeInTheDocument();
+});
+
+test("clearing the search shows every document again", async () => {
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Biology notes.pdf");
+  const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
+  await userEvent.type(searchbox, "history");
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+  expect(searchbox).toHaveValue("");
+  expect(searchbox).toHaveFocus();
+  expect(screen.getByText("Biology notes.pdf")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
 });
 
 test("filters documents by title", async () => {

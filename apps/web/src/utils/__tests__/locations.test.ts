@@ -40,6 +40,7 @@ test("builds document links that keep the conversation", () => {
 
 test("labels locations and reading positions", () => {
   expect(locationLabel({ kind: "pdf", page: 2 })).toBe("Page 2");
-  expect(readingPositionLabel({ offset: 1200 })).toBe("Offset 1,200");
-  expect(readingPositionLabel(null)).toBe("No saved position");
+  expect(readingPositionLabel({ page: 46 })).toBe("page 46");
+  expect(readingPositionLabel({ offset: 1200 })).toBe("offset 1,200");
+  expect(readingPositionLabel(null)).toBe("no saved position");
 });

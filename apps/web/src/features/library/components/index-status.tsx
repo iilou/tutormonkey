@@ -27,6 +27,7 @@ export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) 
 
   const isInline = layout === "inline";
   const isFailed = status === "failed";
+  const isPill = !isInline && !isFailed;
   let retryLabel = "Retry indexing";
   if (retryIndexing.isPending) {
     retryLabel = "Retrying…";
@@ -38,7 +39,15 @@ export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) 
         {isInline && (
           <span aria-hidden="true" className={cn("size-2 rounded-full bg-fg-muted", isFailed && "bg-danger")} />
         )}
-        <span className={cn(isFailed && "text-danger", isInline && "sr-only sm:not-sr-only")}>{labels[status]}</span>
+        <span
+          className={cn(
+            isFailed && "text-danger",
+            isInline && "sr-only sm:not-sr-only",
+            isPill && "inline-flex h-5 items-center rounded-full bg-surface-subtle px-2",
+          )}
+        >
+          {labels[status]}
+        </span>
         {isFailed && document.index_error && (
           <p className={cn("mt-1", isInline && "sr-only lg:not-sr-only")} title={document.index_error}>
             <span className={cn(isInline && "block max-w-64 truncate")}>{document.index_error}</span>

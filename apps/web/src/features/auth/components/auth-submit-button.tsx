@@ -11,7 +11,7 @@ export function AuthSubmitButton({
 }: {
   label: string;
   pendingLabel: string;
-  variant?: "primary" | "ghost";
+  variant?: "primary" | "outline" | "ghost";
 }) {
   const { pending } = useFormStatus();
   let text = label;

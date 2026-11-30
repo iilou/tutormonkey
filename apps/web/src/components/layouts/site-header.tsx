@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { NavLink } from "@/components/layouts/nav-link";
-import { ThemeSelect } from "@/components/layouts/theme-select";
+import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { paths } from "@/config/paths";
 
 export function SiteHeader() {
@@ -16,7 +16,7 @@ export function SiteHeader() {
             <NavLink href={paths.library.getHref()}>Library</NavLink>
           </nav>
         </div>
-        <ThemeSelect />
+        <ThemeToggle />
       </div>
     </header>
   );

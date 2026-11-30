@@ -212,7 +212,7 @@ export function PdfReader({
               <IconButton label="Previous page" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
                 <ChevronLeft />
               </IconButton>
-              <form onSubmit={submitPage} className="flex items-center gap-1 font-mono text-xs whitespace-nowrap text-fg-muted tabular-nums">
+              <form onSubmit={submitPage} className="flex items-center gap-1 text-xs whitespace-nowrap text-fg-muted tabular-nums">
                 <label htmlFor="pdf-page-number" className="sr-only">Page</label>
                 <input
                   type="number" id="pdf-page-number" min={1} max={pdf.numPages}
@@ -229,7 +229,7 @@ export function PdfReader({
                 <IconButton label="Zoom out" size="sm" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
                   <Minus />
                 </IconButton>
-                <output aria-label="Zoom" className="min-w-10 text-center font-mono text-xs text-fg-muted tabular-nums">
+                <output aria-label="Zoom" className="min-w-10 text-center text-xs text-fg-muted tabular-nums">
                   {zoom}%
                 </output>
                 <IconButton label="Zoom in" size="sm" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}>

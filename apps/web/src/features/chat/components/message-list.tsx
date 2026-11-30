@@ -80,7 +80,7 @@ function QuestionBubble({ content }: { content: string }) {
 
 function AssistantMeta({ model, status }: { model: string | null; status: string | null }) {
   return (
-    <p className="flex items-center justify-between gap-2 font-mono text-xs text-fg-muted">
+    <p className="flex items-center justify-between gap-2 text-xs text-fg-muted">
       <span className="truncate">
         <span className="sr-only">Assistant </span>
         {model ?? "assistant"}

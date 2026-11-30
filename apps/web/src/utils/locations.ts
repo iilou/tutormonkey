@@ -11,12 +11,12 @@ export function locationLabel(location: DocumentLocation) {
 
 export function readingPositionLabel(position: ReadingPosition | null) {
   if (!position) {
-    return "No saved position";
+    return "no saved position";
   }
   if ("page" in position) {
-    return `Page ${numberFormat.format(position.page)}`;
+    return `page ${numberFormat.format(position.page)}`;
   }
-  return `Offset ${numberFormat.format(position.offset)}`;
+  return `offset ${numberFormat.format(position.offset)}`;
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;

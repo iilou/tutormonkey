@@ -33,3 +33,11 @@ test("an icon button is named by its label", () => {
 
   expect(screen.getByRole("button", { name: "Close panel" })).toBeInTheDocument();
 });
+
+test("a button's corner radius can be overridden", () => {
+  render(<Button className="rounded-control">Save</Button>);
+
+  const button = screen.getByRole("button", { name: "Save" });
+  expect(button).toHaveClass("rounded-control");
+  expect(button).not.toHaveClass("rounded-full");
+});

@@ -61,14 +61,14 @@ export function Tabs<Id extends string>({ label, idPrefix, tabs, activeTab, onCh
               "transition-colors duration-150 ease-out focus-visible:-outline-offset-2 aria-selected:border-fg",
             )}
           >
-            <span aria-hidden="true" className="font-mono text-fg-muted tabular-nums">
+            <span aria-hidden="true" className="text-fg-muted tabular-nums">
               {number}
             </span>
             <span className="truncate text-fg-secondary group-hover:text-fg group-aria-selected:text-fg">
               {tab.label}
             </span>
             {tab.badge !== undefined && (
-              <span className="font-mono text-xs text-fg-muted tabular-nums">{tab.badge}</span>
+              <span className="text-xs text-fg-muted tabular-nums">{tab.badge}</span>
             )}
           </button>
         );

@@ -4,7 +4,7 @@ export function GallerySection({ number, title, children }: { number: string; ti
   return (
     <section className="flex flex-col gap-4">
       <h2 className="flex gap-2 text-sm font-normal text-fg-muted">
-        <span className="font-mono">{number}</span>
+        <span className="tabular-nums">{number}</span>
         <span>{title}</span>
       </h2>
       {children}

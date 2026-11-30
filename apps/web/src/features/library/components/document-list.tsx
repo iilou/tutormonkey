@@ -1,22 +1,22 @@
 "use client";
 
+import { X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Cell, Grid } from "@/components/ui/cell";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
-import { formatDate, formatFileSize } from "@/utils/format";
+import { formatDate } from "@/utils/format";
 import { readingPositionLabel } from "@/utils/locations";
 
 import { useDocuments } from "../api/get-documents";
 import { CheckUploadButton } from "./check-upload-button";
 import { DeleteDocumentButton } from "./delete-document-button";
-import { FileTypeBadge } from "./file-type-badge";
 import { IndexStatus } from "./index-status";
 
 const uploadStatusLabels = {
@@ -24,6 +24,8 @@ const uploadStatusLabels = {
   pending: "Upload pending",
   failed: "Upload failed",
 };
+
+const toolbarSelectStyles = "rounded-full bg-transparent px-4";
 
 const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
@@ -44,6 +46,7 @@ type FileTypeFilter = (typeof fileTypeOptions)[number]["value"];
 
 export function DocumentList() {
   const documentsQuery = useDocuments();
+  const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [fileType, setFileType] = useState<FileTypeFilter>("all");
@@ -78,21 +81,48 @@ export function DocumentList() {
     emptyLabel = "No matching documents.";
   }
 
+  const hasSearch = search !== "";
+
+  function clearSearch() {
+    setSearch("");
+    searchRef.current?.focus();
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          aria-label="Search documents"
-          placeholder="Search documents"
-          className="min-w-48 flex-1"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
+        <div className="relative min-w-48 flex-1">
+          <Input
+            ref={searchRef}
+            type="search"
+            aria-label="Search documents"
+            placeholder="Search documents"
+            className="rounded-full bg-transparent pr-9 pl-4 focus-visible:border-line [&::-webkit-search-cancel-button]:appearance-none"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          {hasSearch && (
+            <IconButton label="Clear search" size="sm" className="absolute top-0.5 right-0.5" onClick={clearSearch}>
+              <X />
+            </IconButton>
+          )}
+        </div>
+        <Select
+          label="Sort documents"
+          options={sortOptions}
+          value={sortOrder}
+          onChange={setSortOrder}
+          className={toolbarSelectStyles}
         />
-        <Select label="Sort documents" options={sortOptions} value={sortOrder} onChange={setSortOrder} />
-        <Select label="File type" options={fileTypeOptions} value={fileType} onChange={setFileType} />
+        <Select
+          label="File type"
+          options={fileTypeOptions}
+          value={fileType}
+          onChange={setFileType}
+          className={toolbarSelectStyles}
+        />
       </div>
-      <p role="status" className="font-mono text-xs text-fg-muted tabular-nums">
+      <p role="status" className="text-xs text-fg-muted tabular-nums">
         {countLabel}
       </p>
       {visibleDocuments.length === 0 && <p className="border-t border-line pt-4 text-fg-muted">{emptyLabel}</p>}
@@ -113,12 +143,6 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
 
   return (
     <Cell role="listitem" interactive={isAvailable} className="relative gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <FileTypeBadge type={document.file_type} />
-        <div className="relative z-10 -my-1 -mr-2">
-          <DeleteDocumentButton documentId={document.id} title={document.title} />
-        </div>
-      </div>
       <div className="flex min-w-0 flex-col gap-1">
         {isAvailable && (
           <Link
@@ -130,24 +154,22 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
           </Link>
         )}
         {!isAvailable && <p className="font-medium wrap-anywhere text-fg">{document.title}</p>}
-        <p className="font-mono text-xs text-fg-muted tabular-nums">
-          {formatFileSize(document.file_size)}
-          {" · "}
+        <p className="text-xs text-fg-muted tabular-nums">
           <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
+          {" · "}
+          <span>{readingPositionLabel(document.reading_position)}</span>
         </p>
       </div>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-t border-line-faint pt-3">
-        <p className="text-fg-secondary">{readingPositionLabel(document.reading_position)}</p>
-        <div className="relative z-10 text-right">
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-line-faint pt-3">
+        <div className="relative z-10 flex min-w-0 flex-col items-start gap-2">
           {uploadStatus && <p className="text-xs text-danger">{uploadStatus}</p>}
           <IndexStatus document={document} />
+          {document.upload_status === "pending" && <CheckUploadButton documentId={document.id} />}
+        </div>
+        <div className="relative z-10 -my-1 -mr-2 self-start">
+          <DeleteDocumentButton documentId={document.id} title={document.title} />
         </div>
       </div>
-      {document.upload_status === "pending" && (
-        <div className="relative z-10">
-          <CheckUploadButton documentId={document.id} />
-        </div>
-      )}
     </Cell>
   );
 }

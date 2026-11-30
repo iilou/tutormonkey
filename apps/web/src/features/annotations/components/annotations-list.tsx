@@ -49,7 +49,7 @@ export function AnnotationsList({ documentId, onGoToLocation }: AnnotationsListP
         <h2 id="saved-annotations-heading" className="text-sm tracking-[-0.01em]">
           Saved annotations
         </h2>
-        <p className="font-mono text-xs text-fg-muted tabular-nums">{countLabel}</p>
+        <p className="text-xs text-fg-muted tabular-nums">{countLabel}</p>
       </header>
       {annotations.length > 0 && (
         <ul role="list" aria-label="Saved annotations" className="border-t border-line">
@@ -86,7 +86,7 @@ function AnnotationItem({
   return (
     <li className="flex flex-col gap-3 border-b border-line py-4">
       <div className="flex items-center justify-between gap-2">
-        <time dateTime={annotation.created_at} className="font-mono text-xs text-fg-muted">
+        <time dateTime={annotation.created_at} className="text-xs text-fg-muted">
           {formatDateTime(annotation.created_at)}
         </time>
         <IconButton

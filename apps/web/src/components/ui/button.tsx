@@ -6,6 +6,7 @@ import { cn } from "@/utils/cn";
 const variants = {
   primary: "bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
   secondary: "bg-button-secondary text-button-secondary-fg inset-ring inset-ring-line-faint hover:bg-hover",
+  outline: "bg-transparent text-fg inset-ring inset-ring-line-strong hover:bg-hover",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
   danger: "bg-danger-surface text-danger hover:bg-danger/15",
 };
@@ -13,14 +14,15 @@ const variants = {
 const hintVariants = {
   primary: "bg-button-primary-fg/10 text-button-primary-fg/60",
   secondary: "bg-surface-subtle text-fg-muted",
+  outline: "bg-surface-subtle text-fg-muted",
   ghost: "bg-surface-subtle text-fg-muted",
   danger: "bg-danger/15 text-danger/70",
 };
 
 const sizes = {
-  sm: "h-7 px-2",
-  md: "h-8 px-3",
-  lg: "h-10 px-4",
+  sm: "h-7 px-3",
+  md: "h-8 px-4",
+  lg: "h-10 px-5",
 };
 
 const iconSizes = {
@@ -40,7 +42,7 @@ type StyleOptions = {
 
 export function buttonStyles({ variant = "secondary", size = "md", className }: StyleOptions) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap",
+    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap",
     "transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-50",
     "[&_svg]:size-4 [&_svg]:shrink-0",
     variants[variant],
@@ -125,7 +127,7 @@ function ButtonContent({
       <kbd
         aria-hidden="true"
         className={cn(
-          "-mr-1 inline-flex size-4 items-center justify-center rounded-chip font-mono text-2xs",
+          "-mr-1 inline-flex size-4 items-center justify-center rounded-chip text-2xs",
           hintVariants[variant],
         )}
       >

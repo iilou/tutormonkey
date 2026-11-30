@@ -1,7 +1,7 @@
 import { ArrowLeft, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ThemeSelect } from "@/components/layouts/theme-select";
+import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import type { FileType } from "@/types/api";
@@ -22,7 +22,7 @@ export function ReaderHeader({ title, fileType, status, children }: {
       <ButtonLink
         href={paths.library.getHref()}
         prefetch={false}
-        variant="secondary"
+        variant="ghost"
         size="sm"
         aria-label="Back to library"
         title="Back to library"
@@ -37,13 +37,13 @@ export function ReaderHeader({ title, fileType, status, children }: {
           {title}
         </h1>
         {fileType && (
-          <span className="hidden shrink-0 font-mono text-2xs tracking-[0.04em] text-fg-muted uppercase sm:inline">
+          <span className="hidden shrink-0 text-2xs tracking-[0.04em] text-fg-muted uppercase sm:inline">
             {fileTypeLabel}
           </span>
         )}
         {status}
       </div>
-      <ThemeSelect />
+      <ThemeToggle />
       {children}
     </header>
   );
