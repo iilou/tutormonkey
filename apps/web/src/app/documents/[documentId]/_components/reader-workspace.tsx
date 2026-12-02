@@ -141,7 +141,7 @@ function AvailableDocumentWorkspace({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh">
+    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-clip">
       <ReaderHeader
         title={document.title}
         fileType={document.file_type}

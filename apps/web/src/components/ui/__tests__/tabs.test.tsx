@@ -33,26 +33,31 @@ test("shows numbered tabs and selects the first", () => {
   expect(screen.getByRole("tabpanel", { name: "Chat" })).toHaveTextContent("Chat panel");
 });
 
-test("arrow keys move and wrap between tabs", async () => {
+test("clicking a tab selects it and shows its panel", async () => {
+  render(<TabsHarness />);
+
+  await userEvent.click(screen.getByRole("tab", { name: "Annotations" }));
+
+  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tabpanel", { name: "Annotations" })).toHaveTextContent("Annotations panel");
+});
+
+test("arrow keys do not switch tabs", async () => {
   render(<TabsHarness />);
   await userEvent.click(screen.getByRole("tab", { name: "Chat" }));
 
   await userEvent.keyboard("{ArrowRight}");
-  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveFocus();
 
-  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-  expect(screen.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("home and end jump to the first and last tab", async () => {
+test("every tab is reachable with the tab key", async () => {
   render(<TabsHarness />);
-  await userEvent.click(screen.getByRole("tab", { name: "Chat" }));
 
-  await userEvent.keyboard("{End}");
-  expect(screen.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
-
-  await userEvent.keyboard("{Home}");
-  expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "false");
+  await userEvent.tab();
+  expect(screen.getByRole("tab", { name: "Chat" })).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByRole("tab", { name: "Notes" })).toHaveFocus();
 });

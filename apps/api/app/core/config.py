@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     r2_access_key_id: str
     r2_secret_access_key: SecretStr
     r2_bucket_name: str
-    upload_max_bytes: int = 10 * 1024 * 1024
+    upload_max_bytes: int = 100 * 1024 * 1024
     upload_url_ttl_seconds: int = 300
 
     openai_api_key: SecretStr | None = None
