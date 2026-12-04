@@ -10,7 +10,7 @@ flowchart TB
     next["Next.js server<br/>Sign-in, session check, page shells"]
     api["FastAPI<br/>All app logic and authorization"]
     worker["Indexing worker<br/>python -m app.features.indexing.worker"]
-    auth["Supabase Auth<br/>Google sign-in, JWT signing"]
+    auth["Supabase Auth<br/>Google and email/password sign-in, JWT signing"]
     db[("PostgreSQL + pgvector")]
     r2[("Private Cloudflare R2")]
     ai["AI adapters<br/>OpenAI, Anthropic, Voyage<br/>Ollama in development"]
@@ -30,6 +30,9 @@ flowchart TB
 
 - The browser talks to FastAPI directly, with the Supabase access token as a bearer token.
 - Next.js only handles sign-in and checks the session before rendering a page.
+- Sign-in is Google or email/password; sign-up asks for a username, email and password. Login accepts a username or an email: a server action turns a username into an email with `public.email_for_username`, which only the service role can call, so Next.js holds `SUPABASE_SECRET_KEY` (server-only, `src/config/server-env.ts`). The browser never sees another user's email.
+- Email confirmation is on. Supabase links a Google sign-in to an existing account with the same verified email; confirmation stops someone pre-registering a victim's email with their own password. Forgot password sends a recovery link through `/auth/callback?next=/reset-password`.
+- Supabase's built-in mailer only reaches project team addresses and is rate-limited. Set up custom SMTP before inviting users, or confirmation and reset emails won't arrive. An unconfirmed sign-up keeps its username until the user is deleted.
 - PostgreSQL is the only queue: the worker picks up documents whose `index_status` is `queued` (`FOR UPDATE SKIP LOCKED`). There is no Redis.
 
 ## 2. Backend: vertical slices
@@ -110,7 +113,7 @@ sequenceDiagram
 
 - The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
 - Before searching, `REWRITE_MODEL` turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
-- Retrieval lives in `features/chat/retrieval.py` with four strategies: `bm25` (Postgres full-text, `ts_rank_cd`), `dense`, `hybrid` (reciprocal rank fusion of both) and `hybrid_rerank`. Chat always uses `hybrid_rerank`; the others exist for evals and can be run with `python -m app.features.chat.retrieve_cli`. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
+- Retrieval lives in `features/chat/retrieval.py` with five strategies: `bm25` (BM25 over the Postgres full-text vectors, with word rarity counted per user), `dense`, `hybrid` (reciprocal rank fusion of both), `dense_rerank` and `hybrid_rerank`. Chat always uses `hybrid_rerank`; the others exist for evals and can be run with `python -m app.features.chat.retrieve_cli`. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
 - Every chat request appends one JSON line to `QUERY_LOG_PATH` (default `logs/queries.jsonl`): query ID, question, rewritten query, per-stage latency, chunk IDs and scores, chunks dropped by the evidence budget, tokens, model, answer and cited chunk IDs. Chunk text is never logged. Logging errors are swallowed.
 - The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
@@ -178,6 +181,10 @@ erDiagram
         text kind
         numeric cost
     }
+    PROFILES {
+        uuid user_id PK
+        text username
+    }
 ```
 
-The schema is one migration: `supabase/migrations/20261128000000_initial_schema.sql`.
+The schema lives in `supabase/migrations/`. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.

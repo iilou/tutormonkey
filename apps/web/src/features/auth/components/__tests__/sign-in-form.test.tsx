@@ -1,0 +1,57 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { signInWithPassword } from "../../password-actions";
+import { SignInForm } from "../sign-in-form";
+
+vi.mock("../../password-actions", () => ({ signInWithPassword: vi.fn() }));
+
+const signIn = vi.mocked(signInWithPassword);
+
+beforeEach(() => {
+  signIn.mockReset();
+});
+
+async function submit(identifier: string, password: string) {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Username or email"), identifier);
+  await user.type(screen.getByLabelText("Password"), password);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+test("sends a username as typed", async () => {
+  signIn.mockResolvedValue({});
+  render(<SignInForm />);
+
+  await submit("ada_l", "correct horse");
+
+  expect(signIn).toHaveBeenCalledWith({ identifier: "ada_l", password: "correct horse" });
+});
+
+test("sends an email as typed", async () => {
+  signIn.mockResolvedValue({});
+  render(<SignInForm />);
+
+  await submit("ada@example.com", "correct horse");
+
+  expect(signIn).toHaveBeenCalledWith({ identifier: "ada@example.com", password: "correct horse" });
+});
+
+test("shows the server error", async () => {
+  signIn.mockResolvedValue({ error: "Wrong username, email or password." });
+  render(<SignInForm />);
+
+  await submit("ada_l", "wrong password");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Wrong username, email or password.");
+});
+
+test("asks for both fields before calling the server", async () => {
+  render(<SignInForm />);
+
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  expect(await screen.findByText("Enter your username or email.")).toBeInTheDocument();
+  expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+  expect(signIn).not.toHaveBeenCalled();
+});

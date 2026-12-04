@@ -1,15 +1,64 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.core.models import Chunk, Document
 from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import LibraryPassage
 
 TEXT_SEARCH_CONFIG = "english"
-STEMMED_QUERY_CONFIG = "simple"
-LENGTH_NORMALIZATION = 1
+TERM_SATURATION = 1.2
+LENGTH_NORMALIZATION = 0.75
+
+BM25_QUERY = text("""
+    with user_chunks as (
+        select chunks.id, chunks.search_vector
+        from chunks
+        join documents on documents.id = chunks.document_id
+        where documents.user_id = :user_id
+    ),
+    corpus as (
+        select count(*) as chunk_count, avg(length(search_vector)) as average_length
+        from user_chunks
+    ),
+    terms as (
+        select
+            query_terms.lexeme,
+            ln(1 + (corpus.chunk_count - count(user_chunks.id) + 0.5) / (count(user_chunks.id) + 0.5)) as idf
+        from unnest(cast(:lexemes as text[]), cast(:term_queries as text[])) as query_terms(lexeme, term_query)
+        cross join corpus
+        left join user_chunks on user_chunks.search_vector @@ to_tsquery('simple', query_terms.term_query)
+        group by query_terms.lexeme, corpus.chunk_count
+    ),
+    matches as (
+        select
+            user_chunks.id,
+            terms.idf,
+            cardinality(entry.positions) as term_frequency,
+            length(user_chunks.search_vector) as chunk_length
+        from user_chunks
+        cross join lateral unnest(user_chunks.search_vector) as entry
+        join terms on terms.lexeme = entry.lexeme
+        where user_chunks.search_vector @@ to_tsquery('simple', :any_term_query)
+    ),
+    scores as (
+        select
+            matches.id,
+            sum(
+                matches.idf * matches.term_frequency * (:k1 + 1)
+                / (matches.term_frequency + :k1 * (1 - :b + :b * matches.chunk_length / corpus.average_length))
+            ) as score
+        from matches
+        cross join corpus
+        group by matches.id
+    )
+    select chunks.id, chunks.document_id, chunks.location, chunks.text, documents.title, scores.score
+    from scores
+    join chunks on chunks.id = scores.id
+    join documents on documents.id = chunks.document_id
+    order by scores.score desc, chunks.id
+    limit :limit
+""")
 
 
 @traced("keyword")
@@ -20,40 +69,38 @@ def keyword_search(
     query: str,
     limit: int,
 ) -> list[LibraryPassage]:
-    search_query = any_word_query(db, query)
-    if search_query is None:
+    lexemes = query_lexemes(db, query)
+    if not lexemes:
         return []
 
-    rank = func.ts_rank_cd(Chunk.search_vector, search_query, LENGTH_NORMALIZATION).label("rank")
-    statement = (
-        select(Chunk, Document.title, rank)
-        .join(Document, Document.id == Chunk.document_id)
-        .where(Document.user_id == user_id, Chunk.search_vector.op("@@")(search_query))
-        .order_by(rank.desc(), Chunk.id)
-        .limit(limit)
-    )
+    term_queries = [quote_lexeme(lexeme) for lexeme in lexemes]
+    parameters = {
+        "user_id": user_id,
+        "lexemes": lexemes,
+        "term_queries": term_queries,
+        "any_term_query": " | ".join(term_queries),
+        "k1": TERM_SATURATION,
+        "b": LENGTH_NORMALIZATION,
+        "limit": limit,
+    }
 
     passages = []
-    for chunk, title, chunk_rank in db.execute(statement):
+    for row in db.execute(BM25_QUERY, parameters):
         passage = LibraryPassage(
-            chunk_id=chunk.id,
-            score=chunk_rank,
-            document_id=chunk.document_id,
-            title=title,
-            location=chunk.location,
-            text=chunk.text,
+            chunk_id=row.id,
+            score=row.score,
+            document_id=row.document_id,
+            title=row.title,
+            location=row.location,
+            text=row.text,
         )
         passages.append(passage)
     return passages
 
 
-def any_word_query(db: Session, query: str):
+def query_lexemes(db: Session, query: str) -> list[str]:
     words = func.tsvector_to_array(func.to_tsvector(TEXT_SEARCH_CONFIG, query))
-    lexemes = db.scalar(select(words))
-    if not lexemes:
-        return None
-    quoted = [quote_lexeme(lexeme) for lexeme in lexemes]
-    return func.to_tsquery(STEMMED_QUERY_CONFIG, " | ".join(quoted))
+    return db.scalar(select(words)) or []
 
 
 def quote_lexeme(lexeme: str) -> str:

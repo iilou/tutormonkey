@@ -10,8 +10,8 @@ from app.features.chat.rerank import rerank_passages
 from app.features.chat.schemas import LibraryPassage
 from app.features.chat.search import SEARCH_UNAVAILABLE_NOTICE, dense_search
 
-Strategy = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]
-STRATEGIES: tuple[Strategy, ...] = ("bm25", "dense", "hybrid", "hybrid_rerank")
+Strategy = Literal["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"]
+STRATEGIES: tuple[Strategy, ...] = ("bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank")
 
 KEYWORD_CANDIDATES = 30
 DENSE_CANDIDATES = 30
@@ -35,7 +35,11 @@ def retrieve(
     if strategy == "hybrid":
         return hybrid_search(trace, db, user_id, query, limit)
 
-    candidates, notice = hybrid_search(trace, db, user_id, query, max(RERANK_CANDIDATES, limit))
+    candidate_limit = max(RERANK_CANDIDATES, limit)
+    if strategy == "dense_rerank":
+        candidates, notice = dense_search(trace, db, user_id, query, candidate_limit)
+    else:
+        candidates, notice = hybrid_search(trace, db, user_id, query, candidate_limit)
     return rerank_passages(trace, db, user_id, query, candidates, limit), notice
 
 

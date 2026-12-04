@@ -9,6 +9,7 @@ from app.core.config import settings
 
 ISSUER = f"{settings.supabase_url}/auth/v1"
 ALLOWED_ALGORITHMS = ["ES256", "RS256"]
+CLOCK_SKEW_SECONDS = 30
 
 signing_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=3)
 bearer = HTTPBearer(auto_error=False)
@@ -36,6 +37,7 @@ def verify_token(token: str) -> UUID:
         algorithms=ALLOWED_ALGORITHMS,
         issuer=ISSUER,
         audience="authenticated",
+        leeway=CLOCK_SKEW_SECONDS,
         options={"require": ["sub", "iss", "aud", "exp", "iat"]},
     )
     if claims.get("role") != "authenticated":

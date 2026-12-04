@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
+import { cn } from "@/utils/cn";
 import { formatDate } from "@/utils/format";
 import { readingPositionLabel } from "@/utils/locations";
 
@@ -140,6 +141,11 @@ export function DocumentList() {
 function DocumentCell({ document }: { document: DocumentMetadata }) {
   const isAvailable = document.upload_status === "available";
   const uploadStatus = uploadStatusLabels[document.upload_status];
+  const hasFooterButton = document.index_status === "failed" || document.upload_status === "pending";
+  let deletePlacement = "-my-1 self-start";
+  if (hasFooterButton) {
+    deletePlacement = "self-end";
+  }
 
   return (
     <Cell role="listitem" interactive={isAvailable} className="relative gap-3">
@@ -166,7 +172,7 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
           <IndexStatus document={document} />
           {document.upload_status === "pending" && <CheckUploadButton documentId={document.id} />}
         </div>
-        <div className="relative z-10 -my-1 -mr-2 self-start">
+        <div className={cn("relative z-10 -mr-2", deletePlacement)}>
           <DeleteDocumentButton documentId={document.id} title={document.title} />
         </div>
       </div>

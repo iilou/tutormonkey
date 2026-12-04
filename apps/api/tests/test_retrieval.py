@@ -7,6 +7,7 @@ from sqlalchemy import select, text
 from app.core.ai.embeddings import EmbeddingError
 from app.core.models import AiUsage, Chunk
 from app.features.chat import rerank, retrieval, retrieve_cli, search
+from app.features.chat.keyword_search import keyword_search
 from app.features.chat.query_log import QueryTrace
 from app.features.chat.retrieval import fuse, retrieve
 from app.features.chat.schemas import LibraryPassage
@@ -93,6 +94,38 @@ def test_bm25_handles_quotes_and_symbols(session, library):
     assert texts == ["O'Brien wrote about cells."]
 
 
+def test_bm25_ranks_a_rare_word_above_a_common_repeated_word(session, library):
+    for position in range(4):
+        library["add"]("Flowers flowers flowers flowers bloom.", position=position)
+    library["add"]("Orchids have zygomorphic petals.", position=5)
+
+    texts, _, _ = run(session, library, "zygomorphic flowers", "bm25")
+
+    assert texts[0] == "Orchids have zygomorphic petals."
+    assert len(texts) == 5
+
+
+def test_bm25_word_rarity_only_counts_the_users_own_chunks(session, library):
+    library["add"]("Orchids have zygomorphic petals.", position=3)
+    library["add"]("Roses have red petals.", position=4)
+    before = keyword_scores(session, library, "zygomorphic petals")
+
+    _, other_headers = library["create_user"]()
+    other_document = library["upload"](other_headers, content=b"Theirs.")
+    for position in range(5):
+        library["add"]("Zygomorphic zygomorphic petals.", position=position, owner_document=other_document)
+    after = keyword_scores(session, library, "zygomorphic petals")
+
+    assert after == before
+    assert [text for text, _ in after] == ["Orchids have zygomorphic petals.", "Roses have red petals."]
+
+
+def keyword_scores(session, library, query: str) -> list[tuple[str, float]]:
+    trace = QueryTrace(user_id=library["user_id"], conversation_id=None, question=query)
+    passages = keyword_search(trace, session, library["user_id"], query, 10)
+    return [(passage.text, passage.score) for passage in passages]
+
+
 def test_hybrid_contains_keyword_only_and_dense_only_hits(session, library):
     library["add"]("Orchids have zygomorphic flowers.", position=5)
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
@@ -127,6 +160,22 @@ def test_hybrid_rerank_follows_the_reranker(session, library):
     assert rerank_stage["stage"] == "rerank"
     assert rerank_stage["model"] == "fake-reranker"
     assert len(rerank_stage["dropped_chunk_ids"]) == 1
+
+
+def test_dense_rerank_reranks_dense_candidates(session, library):
+    library["add"]("Orchids have zygomorphic flowers.", position=5)
+    library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
+    reranker = FakeReranker(reverse=True)
+    library["use"](reranker=reranker)
+
+    texts, trace, _ = run(session, library, "zygomorphic", "dense_rerank", limit=1)
+
+    assert texts == ["Orchids have zygomorphic flowers."]
+    assert reranker.calls[0][1] == [
+        "The mitochondria is the powerhouse of the cell.",
+        "Orchids have zygomorphic flowers.",
+    ]
+    assert [stage["stage"] for stage in trace.stages] == ["embed", "dense", "rerank"]
 
 
 def test_rerank_usage_is_recorded(session, library):
@@ -184,7 +233,7 @@ def test_hybrid_returns_the_notice_when_nothing_is_found_and_dense_fails(session
     assert notice == "Library search is unavailable right now. Answering from the reader context only."
 
 
-@pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "hybrid_rerank"])
+@pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"])
 def test_no_strategy_returns_another_users_chunks(session, library, strategy):
     library["add"]("Mine mentions zygomorphic orchids.", position=3)
     _, other_headers = library["create_user"]()

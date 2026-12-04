@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 
 export const fieldStyles = cn(
-  "h-8 w-full rounded-control border border-line bg-surface px-3 text-sm text-fg",
+  "h-8 w-full rounded-control border border-line px-3 text-sm text-fg",
   "placeholder:text-fg-muted transition-colors duration-150 ease-out",
   "focus-visible:border-line-strong disabled:cursor-not-allowed disabled:text-fg-disabled",
 );

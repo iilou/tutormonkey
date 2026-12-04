@@ -38,7 +38,7 @@ MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase" / "migrations"
 
 SUPABASE_TEST_SETUP = """
     create schema auth;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
     create role anon nologin;
     create role authenticated nologin;
     create role service_role nologin;

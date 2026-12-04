@@ -44,21 +44,22 @@ export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) 
             isFailed && "text-danger",
             isInline && "sr-only sm:not-sr-only",
             isPill && "inline-flex h-5 items-center rounded-full bg-surface-subtle px-2",
+            "font-medium"
           )}
         >
           {labels[status]}
         </span>
         {isFailed && document.index_error && (
-          <p className={cn("mt-1", isInline && "sr-only lg:not-sr-only")} title={document.index_error}>
-            <span className={cn(isInline && "block max-w-64 truncate")}>{document.index_error}</span>
+          <p className={cn("mt-0", isInline && "sr-only lg:not-sr-only")} title={document.index_error}>
+            <span className={cn(isInline && "block max-w-64 truncate text-xs")}>{document.index_error}</span>
           </p>
         )}
       </div>
       {isFailed && (
         <Button
-          variant="secondary"
+          variant="outline"
           size="sm"
-          className={cn(!isInline && "mt-2")}
+          className={cn(!isInline && "mt-2", isInline && "shrink-0")}
           onClick={() => retryIndexing.mutate(document.id)}
           disabled={retryIndexing.isPending}
         >

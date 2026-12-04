@@ -23,6 +23,15 @@ def mean(values: list[float]) -> float:
     return round(sum(values) / len(values), DECIMALS)
 
 
+def first_hit_ranks(coverage: list[set[int]], evidence_count: int) -> list[int | None]:
+    ranks: list[int | None] = [None] * evidence_count
+    for rank, covered in enumerate(coverage, start=1):
+        for index in covered:
+            if ranks[index] is None:
+                ranks[index] = rank
+    return ranks
+
+
 def recall_at(coverage: list[set[int]], evidence_count: int, k: int) -> float:
     found = set().union(*coverage[:k])
     return len(found) / evidence_count

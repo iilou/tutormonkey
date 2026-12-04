@@ -13,6 +13,7 @@ export async function signInWithGoogle() {
     options: {
       redirectTo: new URL(paths.authCallback.getHref(), env.APP_URL).href,
       skipBrowserRedirect: true,
+      queryParams: { prompt: "select_account" },
     },
   });
   if (error || !data.url) {

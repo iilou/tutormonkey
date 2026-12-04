@@ -42,7 +42,7 @@ type StyleOptions = {
 
 export function buttonStyles({ variant = "secondary", size = "md", className }: StyleOptions) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap",
     "transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-50",
     "[&_svg]:size-4 [&_svg]:shrink-0",
     variants[variant],

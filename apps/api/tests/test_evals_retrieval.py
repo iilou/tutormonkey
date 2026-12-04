@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -9,7 +10,8 @@ from app.features.chat import rerank, search
 from app.features.chat.schemas import LibraryPassage
 from evals import retrieval_eval
 from evals.labels import covered_evidence, find_unresolved_evidence
-from evals.metrics import ndcg_at, precision_at, recall_at, reciprocal_rank
+from evals.metrics import first_hit_ranks, ndcg_at, precision_at, recall_at, reciprocal_rank
+from evals.report import format_misses
 from evals.retrieval_eval import EvalError, evaluate
 from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
 
@@ -82,6 +84,12 @@ GOLDEN_ROWS = [
 ]
 
 
+def test_first_hit_ranks_keeps_the_best_rank_per_evidence_item():
+    coverage = [set(), {1}, {0, 1}, {0}]
+
+    assert first_hit_ranks(coverage, evidence_count=3) == [3, 2, None]
+
+
 def test_recall_counts_each_evidence_item_once():
     coverage = [{0}, {0}, set(), {1}]
 
@@ -148,7 +156,7 @@ def test_label_check_rejects_chunks_from_another_embedding_model(session, librar
 def test_evaluate_scores_answerable_rows(session, library, use_models):
     user_id = library(MONEY_CHUNKS)
 
-    results = evaluate(session, user_id, GOLDEN_ROWS, ["bm25"])
+    results, questions = evaluate(session, user_id, GOLDEN_ROWS, ["bm25"])
 
     assert results["scored"] == 2
     assert results["skipped_unanswerable"] == 1
@@ -163,6 +171,12 @@ def test_evaluate_scores_answerable_rows(session, library, use_models):
     }
     assert results["by_tag"]["exact-term"] == {"count": 1, "recall@5": {"bm25": 1.0}}
     assert "unanswerable" not in results["by_tag"]
+    assert [question["id"] for question in questions] == ["q1", "q2"]
+    first = questions[0]["strategies"]["bm25"]
+    assert first["evidence_ranks"] == [1]
+    assert first["top_5"][0] == {"document": "money.txt", "page": None, "relevant": True}
+    assert [passage["relevant"] for passage in first["top_5"][1:]] == [False] * (len(first["top_5"]) - 1)
+    assert first["scores"]["mrr"] == 1.0
 
 
 def test_evaluate_refuses_free_models(session, library, use_models):
@@ -197,11 +211,32 @@ def test_main_writes_results_and_prints_tables(session, library, use_models, mon
 
     retrieval_eval.main(["--user", str(user_id), "--golden", str(golden), "--strategies", "bm25", "dense"])
 
-    written = list((tmp_path / "results").glob("retrieval_*_golden_v9.json"))
-    assert len(written) == 1
-    results = json.loads(written[0].read_text(encoding="utf-8"))
+    summaries = list((tmp_path / "results").glob("retrieval_*_golden_v9.json"))
+    question_files = list((tmp_path / "results").glob("retrieval_*_golden_v9_questions.jsonl"))
+    assert len(summaries) == 1
+    assert len(question_files) == 1
+    timestamp = summaries[0].name.split("_")[1]
+    assert datetime.strptime(timestamp, "%Y-%m-%dT%H%M")
+    results = json.loads(summaries[0].read_text(encoding="utf-8"))
     assert results["golden_file"] == "golden_v9.jsonl"
     assert list(results["strategies"]) == ["bm25", "dense"]
+    question_lines = question_files[0].read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line)["id"] for line in question_lines] == ["q1", "q2"]
     output = capsys.readouterr().out
     assert "| strategy | recall@5 |" in output
     assert "| exact-term | 1 |" in output
+    assert "Missed by every strategy in the top 50: none" in output
+    assert "Missed by hybrid_rerank" not in output
+
+
+def test_misses_name_questions_production_ranks_too_low():
+    def question(question_id: str, recall_at_5: float, recall_at_50: float) -> dict:
+        scores = {"recall@5": recall_at_5, "recall@50": recall_at_50}
+        return {"id": question_id, "strategies": {"hybrid_rerank": {"scores": scores}}}
+
+    questions = [question("q1", 1.0, 1.0), question("q2", 0.5, 1.0), question("q3", 0.0, 0.0)]
+
+    misses = format_misses(questions)
+
+    assert "Missed by every strategy in the top 50: q3" in misses
+    assert "Missed by hybrid_rerank in the top 5: q2, q3" in misses

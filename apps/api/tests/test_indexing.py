@@ -81,6 +81,29 @@ def test_index_document_saves_chunks(session, create_user, fake_storage):
     assert usage.kind == "embedding"
 
 
+def test_chunks_are_embedded_in_large_batches(session, create_user, fake_storage):
+    class CountingEmbedder(FakeEmbedder):
+        def __init__(self) -> None:
+            super().__init__()
+            self.batch_sizes: list[int] = []
+
+        def embed_documents(self, texts):
+            self.batch_sizes.append(len(texts))
+            return super().embed_documents(texts)
+
+    user_id, _ = create_user()
+    text = " ".join(f"word{index}" for index in range(30000)).encode()
+    fake_storage["key"] = text
+    document = add_document(session, user_id, "key", size=len(text))
+    embedder = CountingEmbedder()
+
+    index_document(session, document, embedder)
+
+    assert len(embedder.batch_sizes) > 1
+    assert all(size == 128 for size in embedder.batch_sizes[:-1])
+    assert embedder.batch_sizes[-1] <= 128
+
+
 def test_reindexing_replaces_old_chunks(session, create_user, fake_storage):
     user_id, _ = create_user()
     fake_storage["key"] = b"Some text to index."

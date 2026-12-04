@@ -10,7 +10,7 @@ from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
 from app.features.indexing.chunking import IndexingError, chunk_file
 
-EMBEDDING_BATCH_SIZE = 16
+EMBEDDING_BATCH_SIZE = 128
 
 
 def claim_next_document(db: Session) -> Document | None:
