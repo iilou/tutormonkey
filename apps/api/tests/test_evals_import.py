@@ -131,6 +131,17 @@ def test_bad_span_rows_are_reported(tmp_path, corpus, spans, message):
         run_import(tmp_path, corpus, spans=spans)
 
 
+def test_agent_rows_can_be_allowed_in_every_split_and_tag(tmp_path, corpus):
+    questions = [[*row[:6], "claude"] for row in QUESTIONS]
+    sheet = build_sheet(tmp_path / "golden.xlsx", questions)
+
+    with pytest.raises(GoldenError, match="must be written by a human"):
+        import_golden(sheet, corpus, tmp_path / "out.jsonl")
+    rows = import_golden(sheet, corpus, tmp_path / "out.jsonl", allow_agent_rows=True)
+
+    assert [row["source"] for row in rows] == ["claude", "claude", "claude"]
+
+
 def test_every_problem_is_reported_at_once(tmp_path, corpus):
     questions = [*QUESTIONS, QUESTIONS[0]]
     spans = [["q001", "cells.txt", None, "The mitochondria", 7], *SPANS]

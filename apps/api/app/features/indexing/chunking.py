@@ -1,7 +1,7 @@
+import re
 from dataclasses import dataclass
-from io import BytesIO
 
-from pypdf import PdfReader, apply_configuration
+import pypdfium2 as pdfium
 
 from app.core.schemas import js_length
 
@@ -10,7 +10,9 @@ CHUNK_OVERLAP = 160
 MAX_CHUNKS = 10000
 MAX_PAGES = 1000
 MAX_PAGE_TEXT = 60_000
-MAX_DECOMPRESSED_STREAM_BYTES = 50 * 1024 * 1024
+LINE_BREAK_HYPHEN = "￾"
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+UNREADABLE_PDF_MESSAGE = "The text in this PDF couldn't be read."
 
 
 class IndexingError(Exception):
@@ -48,30 +50,40 @@ def chunk_pdf(data: bytes) -> list[TextChunk]:
 
 
 def read_pdf_pages(data: bytes) -> list[str]:
-    pages = []
     try:
-        with apply_configuration(
-            array_based_stream_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
-            zlib_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
-            lzw_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
-            run_length_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
-            brotli_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
-            stream_decoding_work_maximum_length=4 * MAX_DECOMPRESSED_STREAM_BYTES,
-        ):
-            reader = PdfReader(BytesIO(data), strict=True)
-            if len(reader.pages) > MAX_PAGES:
-                raise IndexingError(f"PDFs can have at most {MAX_PAGES} pages.")
+        document = pdfium.PdfDocument(data)
+    except Exception:
+        raise IndexingError(UNREADABLE_PDF_MESSAGE) from None
 
-            for page_number, page in enumerate(reader.pages, start=1):
-                page_text = page.extract_text().replace("\x00", "")
-                if len(page_text) > MAX_PAGE_TEXT:
-                    raise IndexingError(f"Page {page_number} has too much text to index.")
-                pages.append(page_text)
+    try:
+        page_count = len(document)
+        if page_count > MAX_PAGES:
+            raise IndexingError(f"PDFs can have at most {MAX_PAGES} pages.")
+        return [read_page_text(document, page_number) for page_number in range(1, page_count + 1)]
     except IndexingError:
         raise
     except Exception:
-        raise IndexingError("The text in this PDF couldn't be read.") from None
-    return pages
+        raise IndexingError(UNREADABLE_PDF_MESSAGE) from None
+    finally:
+        document.close()
+
+
+def read_page_text(document: pdfium.PdfDocument, page_number: int) -> str:
+    page = document[page_number - 1]
+    text_page = page.get_textpage()
+    raw_text = text_page.get_text_range()
+    text_page.close()
+    page.close()
+
+    page_text = clean_page_text(raw_text)
+    if len(page_text) > MAX_PAGE_TEXT:
+        raise IndexingError(f"Page {page_number} has too much text to index.")
+    return page_text
+
+
+def clean_page_text(raw_text: str) -> str:
+    joined = raw_text.replace(LINE_BREAK_HYPHEN, "").replace("\r\n", "\n")
+    return CONTROL_CHARACTERS.sub(" ", joined)
 
 
 def chunk_text_file(text: str) -> list[TextChunk]:

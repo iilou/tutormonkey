@@ -44,5 +44,4 @@ def run_worker() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
     run_worker()

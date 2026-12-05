@@ -17,7 +17,7 @@ class GoldenError(Exception):
     pass
 
 
-def read_sheet(path: Path, corpus_documents: set[str]) -> list[dict]:
+def read_sheet(path: Path, corpus_documents: set[str], allow_agent_rows: bool = False) -> list[dict]:
     workbook = load_workbook(path, read_only=True, data_only=True)
     errors: list[str] = []
     questions = [to_question(row, errors) for row in read_rows(workbook, "questions", QUESTION_COLUMNS, errors)]
@@ -28,6 +28,8 @@ def read_sheet(path: Path, corpus_documents: set[str]) -> list[dict]:
     check_unique_ids(questions, errors)
     for question in questions:
         check_question(question, errors)
+        if not allow_agent_rows:
+            check_author(question, errors)
 
     if errors:
         raise GoldenError("The sheet has problems:\n" + "\n".join(errors))
@@ -140,9 +142,11 @@ def check_question(question: dict, errors: list[str]) -> None:
     if "multi-hop" in question["tags"] and len(essential_spans) < 2:
         errors.append(f"{where}: a multi-hop row needs at least two spans graded 2.")
 
+
+def check_author(question: dict, errors: list[str]) -> None:
     needs_human = question["split"] == "test" or any(tag in HUMAN_ONLY_TAGS for tag in question["tags"])
     if needs_human and question["source"] != "human":
-        errors.append(f"{where}: test, unanswerable and multi-hop rows must be written by a human.")
+        errors.append(f"{question['id']}: test, unanswerable and multi-hop rows must be written by a human.")
 
 
 def text(value) -> str:
