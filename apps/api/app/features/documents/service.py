@@ -90,8 +90,9 @@ def get_content_url(db: Session, user_id: UUID, document_id: UUID) -> str:
 
 def retry_indexing(db: Session, user_id: UUID, document_id: UUID) -> Document:
     document = get_available_document(db, user_id, document_id)
-    if document.index_status != "failed":
-        raise HTTPException(status_code=409, detail="Only failed indexing can be retried.")
+    can_reindex = document.index_status in ("ready", "failed")
+    if not can_reindex:
+        raise HTTPException(status_code=409, detail="Only ready or failed documents can be re-indexed.")
 
     document.index_status = "queued"
     document.index_error = None

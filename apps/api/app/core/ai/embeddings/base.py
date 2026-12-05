@@ -61,3 +61,26 @@ def embed_query(embedder: Embedder, text: str) -> Embeddings:
             cost_details={"total": float(cost)},
         )
     return embeddings
+
+
+def embed_documents(embedder: Embedder, texts: list[str]) -> Embeddings:
+    observation_context = get_client().start_as_current_observation(
+        name="embed-documents",
+        as_type="embedding",
+        model=embedder.model_name,
+        input={"chunks": len(texts)},
+    )
+    with observation_context as observation:
+        try:
+            embeddings = embedder.embed_documents(texts)
+        except Exception as error:
+            observation.update(level="ERROR", status_message=str(error))
+            raise
+
+        cost = embedding_cost(embedder, embeddings.tokens)
+        observation.update(
+            output={"vectors": len(embeddings.vectors)},
+            usage_details={"input": embeddings.tokens},
+            cost_details={"total": float(cost)},
+        )
+    return embeddings

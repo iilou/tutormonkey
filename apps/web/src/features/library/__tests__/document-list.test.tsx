@@ -96,9 +96,37 @@ test("retries failed indexing", async () => {
   renderWithQueryClient(<DocumentList />);
   expect(await screen.findByText("No text could be found in this file.")).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Retry indexing" }));
+  await userEvent.click(screen.getByRole("button", { name: "Retry indexing Biology notes.pdf" }));
 
   expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
+});
+
+test("re-indexes a ready document", async () => {
+  const ready = makeDocument({ index_status: "ready" });
+  const queued = makeDocument({ index_status: "queued" });
+  let hasRetried = false;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json([hasRetried ? queued : ready])),
+    http.post(`${API_URL}/documents/doc-1/index/retry`, () => {
+      hasRetried = true;
+      return HttpResponse.json(queued);
+    }),
+  );
+  renderWithQueryClient(<DocumentList />);
+  expect(await screen.findByText("Index ready")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Re-index Biology notes.pdf" }));
+
+  expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /index Biology notes.pdf/i })).not.toBeInTheDocument();
+});
+
+test.each(["queued", "processing"] as const)("offers no re-index while indexing is %s", async (status) => {
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument({ index_status: status })])));
+  renderWithQueryClient(<DocumentList />);
+
+  expect(await screen.findByText("Biology notes.pdf")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /index Biology notes.pdf/i })).not.toBeInTheDocument();
 });
 
 test("deletes a document after confirming", async () => {

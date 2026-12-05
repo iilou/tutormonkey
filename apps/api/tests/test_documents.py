@@ -1,5 +1,6 @@
 from io import BytesIO
 
+import pytest
 from pypdf import PdfWriter
 from sqlalchemy import text
 
@@ -104,22 +105,49 @@ def test_reading_position_must_match_file_type(client, create_user, upload_docum
     assert response.status_code == 422
 
 
-def test_retry_only_works_after_a_failure(client, create_user, upload_document, session):
+@pytest.mark.parametrize("status", ["queued", "processing"])
+def test_documents_being_indexed_cannot_be_reindexed(client, create_user, upload_document, session, status):
     _, headers = create_user()
     document = upload_document(headers)
+    set_index_status(session, document["id"], status)
 
-    assert client.post(f"/documents/{document['id']}/index/retry", headers=headers).status_code == 409
+    response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
 
-    session.execute(
-        text("update documents set index_status = 'failed', index_error = 'x' where id = :id"),
-        {"id": document["id"]},
-    )
-    session.commit()
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize("status", ["ready", "failed"])
+def test_ready_and_failed_documents_can_be_reindexed(client, create_user, upload_document, session, status):
+    _, headers = create_user()
+    document = upload_document(headers)
+    set_index_status(session, document["id"], status)
+
     response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
 
     assert response.status_code == 200
     assert response.json()["index_status"] == "queued"
     assert response.json()["index_error"] is None
+
+
+def test_other_users_cannot_reindex_a_document(client, create_user, upload_document, session):
+    _, owner_headers = create_user()
+    _, stranger_headers = create_user()
+    document = upload_document(owner_headers)
+    set_index_status(session, document["id"], "ready")
+
+    response = client.post(f"/documents/{document['id']}/index/retry", headers=stranger_headers)
+
+    assert response.status_code == 404
+    owner_view = client.get(f"/documents/{document['id']}", headers=owner_headers).json()
+    assert owner_view["index_status"] == "ready"
+
+
+def set_index_status(session, document_id: str, status: str) -> None:
+    session.execute(
+        text("update documents set index_status = :status, index_error = 'x' where id = :id"),
+        {"status": status, "id": document_id},
+    )
+    session.commit()
 
 
 def test_delete_document_removes_file_and_row(client, create_user, upload_document, fake_storage):

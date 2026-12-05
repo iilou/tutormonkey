@@ -141,7 +141,7 @@ export function DocumentList() {
 function DocumentCell({ document }: { document: DocumentMetadata }) {
   const isAvailable = document.upload_status === "available";
   const uploadStatus = uploadStatusLabels[document.upload_status];
-  const hasFooterButton = document.index_status === "failed" || document.upload_status === "pending";
+  const hasFooterButton = document.upload_status === "pending";
   let deletePlacement = "-my-1 self-start";
   if (hasFooterButton) {
     deletePlacement = "self-end";

@@ -1,10 +1,11 @@
 from uuid import UUID
 
+from langfuse import get_client
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core import storage
-from app.core.ai.embeddings.base import Embedder, embedding_cost
+from app.core.ai.embeddings.base import Embedder, embed_documents, embedding_cost
 from app.core.config import settings
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
@@ -46,7 +47,7 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     tokens = 0
     for batch_start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
         batch = chunks[batch_start : batch_start + EMBEDDING_BATCH_SIZE]
-        result = embedder.embed_documents([chunk.text for chunk in batch])
+        result = embed_documents(embedder, [chunk.text for chunk in batch])
         vectors.extend(result.vectors)
         tokens += result.tokens
 
@@ -75,6 +76,7 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     document.index_status = "ready"
     document.index_error = None
     db.commit()
+    get_client().update_current_span(output={"chunks": len(chunks), "tokens": tokens})
 
 
 def mark_failed(db: Session, document_id: UUID, message: str) -> None:
