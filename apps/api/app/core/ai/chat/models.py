@@ -47,14 +47,6 @@ CHAT_MODELS = [
         output_usd_per_million=Decimal("0.50"),
     ),
     ChatModel(
-        id="gpt-6.1-terra",
-        label="GPT-6.1 Terra",
-        provider="openai",
-        tier="Intermediate",
-        input_usd_per_million=Decimal("1.00"),
-        output_usd_per_million=Decimal("5.00"),
-    ),
-    ChatModel(
         id="gpt-6.2-sol",
         label="GPT-6.2 Sol",
         provider="openai",

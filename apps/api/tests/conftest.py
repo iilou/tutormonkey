@@ -17,6 +17,7 @@ os.environ.update(
         "R2_ACCESS_KEY_ID": "test-key",
         "R2_SECRET_ACCESS_KEY": "test-secret",
         "R2_BUCKET_NAME": "test-bucket",
+        "TRACING_ENABLED": "false",
     }
 )
 
@@ -24,11 +25,14 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
+from langfuse import Langfuse
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core import auth, db, storage
+from app.core import auth, db, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
@@ -89,8 +93,25 @@ def session(database_engine, monkeypatch) -> Iterator[Session]:
     connection.close()
 
 
+@pytest.fixture(scope="session")
+def span_exporter() -> InMemorySpanExporter:
+    return InMemorySpanExporter()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def langfuse_client(span_exporter) -> Langfuse:
+    return Langfuse(
+        public_key="pk-lf-test",
+        secret_key="sk-lf-test",
+        base_url="http://127.0.0.1:9",
+        span_exporter=span_exporter,
+        tracer_provider=TracerProvider(),
+    )
+
+
 @pytest.fixture(autouse=True)
-def test_settings(monkeypatch, tmp_path):
+def test_settings(monkeypatch, tmp_path, langfuse_client):
+    monkeypatch.setattr(tracing, "start_tracing", lambda: langfuse_client)
     monkeypatch.setattr(settings, "environment", "development")
     monkeypatch.setattr(settings, "openai_api_key", None)
     monkeypatch.setattr(settings, "anthropic_api_key", None)
@@ -98,9 +119,9 @@ def test_settings(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "rerank_daily_limit_usd", 0)
+    monkeypatch.setattr(settings, "embedding_provider", "voyage")
+    monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
-    monkeypatch.setattr(settings, "rewrite_model", "qwen3:4b")
-    monkeypatch.setattr(settings, "query_log_path", str(tmp_path / "logs" / "queries.jsonl"))
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     return settings
 

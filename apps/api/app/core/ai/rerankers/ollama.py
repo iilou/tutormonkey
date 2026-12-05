@@ -4,7 +4,7 @@ from decimal import Decimal
 import httpx
 import ollama
 
-from app.core.ai.rerankers import RerankError, Reranking
+from app.core.ai.rerankers.base import RerankError, Reranking
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 TIMEOUT_SECONDS = 20

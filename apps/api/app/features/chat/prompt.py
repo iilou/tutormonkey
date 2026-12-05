@@ -2,8 +2,8 @@ import json
 import re
 from dataclasses import dataclass
 
-from app.core.ai.chat import ChatRequest, PromptMessage
-from app.core.ai.chat_models import ChatModel
+from app.core.ai.chat.base import ChatRequest, PromptMessage
+from app.core.ai.chat.models import ChatModel
 from app.core.schemas import Citation
 from app.features.chat.schemas import LibraryPassage, ReaderPassage
 
@@ -28,6 +28,8 @@ REWRITE_INSTRUCTIONS = (
     'Example: if the conversation was about RAG and the question is "how does it pick passages?", '
     "reply: how does retrieval-augmented generation select passages"
 )
+CHAT_PROMPT_VERSION = "chat-v1"
+REWRITE_PROMPT_VERSION = "rewrite-v1"
 MAX_HISTORY_TURNS = 6
 REWRITE_HISTORY_TURNS = 3
 MAX_EVIDENCE_CHARACTERS = 6_000
@@ -64,6 +66,7 @@ def build_prompt(
         model=model,
         instructions=INSTRUCTIONS,
         messages=[*history_messages, current_message],
+        prompt_version=CHAT_PROMPT_VERSION,
     )
     return request, sources
 
@@ -81,7 +84,12 @@ def build_rewrite_prompt(
         "recent_conversation": [{"question": turn.question, "answer": turn.answer} for turn in recent_turns],
     }
     message = PromptMessage("user", json.dumps(data, ensure_ascii=False))
-    return ChatRequest(model=model, instructions=REWRITE_INSTRUCTIONS, messages=[message])
+    return ChatRequest(
+        model=model,
+        instructions=REWRITE_INSTRUCTIONS,
+        messages=[message],
+        prompt_version=REWRITE_PROMPT_VERSION,
+    )
 
 
 def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[Citation], list[dict]]:

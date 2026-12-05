@@ -1,11 +1,12 @@
+import logging
 from typing import Literal
 from uuid import UUID
 
+from langfuse import get_client, observe
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.features.chat.keyword_search import keyword_search
-from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.rerank import rerank_passages
 from app.features.chat.schemas import LibraryPassage
 from app.features.chat.search import SEARCH_UNAVAILABLE_NOTICE, dense_search
@@ -13,38 +14,64 @@ from app.features.chat.search import SEARCH_UNAVAILABLE_NOTICE, dense_search
 Strategy = Literal["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"]
 STRATEGIES: tuple[Strategy, ...] = ("bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank")
 
-KEYWORD_CANDIDATES = 30
-DENSE_CANDIDATES = 30
+KEYWORD_CANDIDATES = 25
+DENSE_CANDIDATES = 25
 RRF_K = 60
-RERANK_CANDIDATES = 20
-FINAL_LIMIT = 6
+FINAL_LIMIT = 5
+
+logger = logging.getLogger(__name__)
 
 
+@observe(name="retrieve", as_type="retriever", capture_input=False, capture_output=False)
 def retrieve(
-    trace: QueryTrace,
     db: Session,
     user_id: UUID,
     query: str,
     strategy: Strategy,
     limit: int = FINAL_LIMIT,
 ) -> tuple[list[LibraryPassage], str | None]:
-    if strategy == "bm25":
-        return keyword_search(trace, db, user_id, query, limit), None
-    if strategy == "dense":
-        return dense_search(trace, db, user_id, query, limit)
-    if strategy == "hybrid":
-        return hybrid_search(trace, db, user_id, query, limit)
+    langfuse = get_client()
+    langfuse.update_current_span(input={"query": query, "strategy": strategy, "limit": limit})
 
-    candidate_limit = max(RERANK_CANDIDATES, limit)
+    passages, notice = run_strategy(db, user_id, query, strategy, limit)
+
+    step_output = {"passages": [passage.model_dump(mode="json") for passage in passages], "notice": notice}
+    langfuse.update_current_span(output=step_output)
+    return passages, notice
+
+
+def run_strategy(
+    db: Session,
+    user_id: UUID,
+    query: str,
+    strategy: Strategy,
+    limit: int,
+) -> tuple[list[LibraryPassage], str | None]:
+    if strategy == "bm25":
+        return keyword_search(db, user_id, query, limit), None
+    if strategy == "dense":
+        return dense_search(db, user_id, query, limit)
+    if strategy == "hybrid":
+        return hybrid_search(db, user_id, query, limit)
+
     if strategy == "dense_rerank":
-        candidates, notice = dense_search(trace, db, user_id, query, candidate_limit)
+        candidates, notice = dense_search(db, user_id, query, max(DENSE_CANDIDATES, limit))
     else:
-        candidates, notice = hybrid_search(trace, db, user_id, query, candidate_limit)
-    return rerank_passages(trace, db, user_id, query, candidates, limit), notice
+        candidates, notice = hybrid_candidates(db, user_id, query, limit)
+    return rerank_passages(db, user_id, query, candidates, limit), notice
 
 
 def hybrid_search(
-    trace: QueryTrace,
+    db: Session,
+    user_id: UUID,
+    query: str,
+    limit: int,
+) -> tuple[list[LibraryPassage], str | None]:
+    candidates, notice = hybrid_candidates(db, user_id, query, limit)
+    return candidates[:limit], notice
+
+
+def hybrid_candidates(
     db: Session,
     user_id: UUID,
     query: str,
@@ -57,33 +84,32 @@ def hybrid_search(
     notice = None
 
     try:
-        keyword_passages = keyword_search(trace, db, user_id, query, keyword_limit)
+        keyword_passages = keyword_search(db, user_id, query, keyword_limit)
     except SQLAlchemyError as error:
-        notice = record_retriever_failure(trace, db, "keyword", error)
+        notice = record_retriever_failure(db, "keyword", error)
 
     try:
-        dense_passages, dense_notice = dense_search(trace, db, user_id, query, dense_limit)
+        dense_passages, dense_notice = dense_search(db, user_id, query, dense_limit)
         notice = dense_notice or notice
     except SQLAlchemyError as error:
-        notice = record_retriever_failure(trace, db, "dense", error)
+        notice = record_retriever_failure(db, "dense", error)
 
-    fused = fuse(trace, [keyword_passages, dense_passages], limit)
+    fused = fuse([keyword_passages, dense_passages], keyword_limit + dense_limit)
     if not fused:
         return fused, notice
 
     if notice:
-        trace.errors.append(notice)
+        logger.warning("Hybrid search continued without one retriever: %s", notice)
     return fused, None
 
 
-def record_retriever_failure(trace: QueryTrace, db: Session, retriever: str, error: SQLAlchemyError) -> str:
+def record_retriever_failure(db: Session, retriever: str, error: SQLAlchemyError) -> str:
     db.rollback()
-    trace.errors.append(f"{retriever} search failed: {error.orig or error}")
+    logger.warning("%s search failed: %s", retriever, error.orig or error)
     return SEARCH_UNAVAILABLE_NOTICE
 
 
-@traced("fusion")
-def fuse(trace: QueryTrace, ranked_lists: list[list[LibraryPassage]], limit: int) -> list[LibraryPassage]:
+def fuse(ranked_lists: list[list[LibraryPassage]], limit: int) -> list[LibraryPassage]:
     scores: dict[UUID, float] = {}
     passages: dict[UUID, LibraryPassage] = {}
     for ranked in ranked_lists:

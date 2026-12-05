@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,13 +30,25 @@ class Settings(BaseSettings):
     embedding_daily_limit_usd: Decimal = Decimal(0)
     rerank_daily_limit_usd: Decimal = Decimal(0)
 
+    embedding_provider: Literal["voyage", "ollama"] = "voyage"
+    rerank_provider: Literal["voyage", "ollama"] = "voyage"
     library_search_enabled: bool = True
-    rewrite_model: str = "claude-haiku-5-5"
-    query_log_path: str = "logs/queries.jsonl"
+
+    tracing_enabled: bool = True
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
 
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
+
+    @model_validator(mode="after")
+    def check_local_providers(self) -> "Settings":
+        uses_ollama = "ollama" in (self.embedding_provider, self.rerank_provider)
+        if self.is_production and uses_ollama:
+            raise ValueError("Ollama embeddings and reranking are only available outside production.")
+        return self
 
     @field_validator("database_url")
     @classmethod

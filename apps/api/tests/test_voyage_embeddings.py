@@ -1,9 +1,11 @@
+from types import SimpleNamespace
+
 import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.core.ai import voyage_embeddings
-from app.core.ai.embeddings import EmbeddingError
+from app.core.ai.embeddings import voyage as voyage_embeddings
+from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import EMBEDDING_DIMENSIONS
 
 
@@ -21,7 +23,8 @@ def voyage(test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "voyage_api_key", SecretStr("key"))
     queued: list[httpx.Response] = []
     sleeps: list[float] = []
-    monkeypatch.setattr(voyage_embeddings.httpx, "post", lambda *args, **kwargs: queued.pop(0))
+    client = SimpleNamespace(post=lambda *args, **kwargs: queued.pop(0))
+    monkeypatch.setattr(voyage_embeddings, "get_client", lambda: client)
     monkeypatch.setattr(voyage_embeddings.time, "sleep", sleeps.append)
     return queued, sleeps
 

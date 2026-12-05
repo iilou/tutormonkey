@@ -1,8 +1,9 @@
 from collections.abc import Iterator
+from functools import cache
 
 import anthropic
 
-from app.core.ai.chat import (
+from app.core.ai.chat.base import (
     BUSY_MESSAGE,
     FAILED_MESSAGE,
     TIMEOUT_MESSAGE,
@@ -19,8 +20,7 @@ from app.core.config import settings
 
 class AnthropicChat:
     def __init__(self) -> None:
-        api_key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
-        self.client = anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
+        self.client = get_client()
 
     def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
         messages = [{"role": message.role, "content": message.content} for message in request.messages]
@@ -71,6 +71,12 @@ class AnthropicChat:
             yield ChatFinished(input_tokens, output_tokens, hit_output_limit=True)
         else:
             raise ChatProviderError(FAILED_MESSAGE)
+
+
+@cache
+def get_client() -> anthropic.Anthropic:
+    api_key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else None
+    return anthropic.Anthropic(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
 
 
 def count_input_tokens(usage) -> int:

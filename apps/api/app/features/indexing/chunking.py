@@ -38,6 +38,17 @@ def chunk_file(data: bytes, file_type: str) -> list[TextChunk]:
 
 def chunk_pdf(data: bytes) -> list[TextChunk]:
     chunks = []
+    for page_number, page_text in enumerate(read_pdf_pages(data), start=1):
+        for start, end in split_into_ranges(page_text):
+            text = page_text[start:end].strip()
+            if text:
+                location = {"kind": "pdf", "page": page_number}
+                chunks.append(TextChunk(text, location))
+    return chunks
+
+
+def read_pdf_pages(data: bytes) -> list[str]:
+    pages = []
     try:
         with apply_configuration(
             array_based_stream_maximum_output_length=MAX_DECOMPRESSED_STREAM_BYTES,
@@ -55,17 +66,12 @@ def chunk_pdf(data: bytes) -> list[TextChunk]:
                 page_text = page.extract_text().replace("\x00", "")
                 if len(page_text) > MAX_PAGE_TEXT:
                     raise IndexingError(f"Page {page_number} has too much text to index.")
-
-                for start, end in split_into_ranges(page_text):
-                    text = page_text[start:end].strip()
-                    if text:
-                        location = {"kind": "pdf", "page": page_number}
-                        chunks.append(TextChunk(text, location))
+                pages.append(page_text)
     except IndexingError:
         raise
     except Exception:
         raise IndexingError("The text in this PDF couldn't be read.") from None
-    return chunks
+    return pages
 
 
 def chunk_text_file(text: str) -> list[TextChunk]:

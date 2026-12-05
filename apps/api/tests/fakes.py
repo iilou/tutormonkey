@@ -1,8 +1,8 @@
 from decimal import Decimal
 
-from app.core.ai.chat import ChatFinished, ChatProviderError, ChatRequest, TextDelta
-from app.core.ai.embeddings import Embeddings
-from app.core.ai.rerankers import RerankError, Reranking
+from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
+from app.core.ai.embeddings.base import Embeddings
+from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
 
 

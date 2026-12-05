@@ -6,18 +6,26 @@ from itertools import pairwise
 from uuid import UUID
 
 from fastapi import HTTPException
+from langfuse import get_client, observe, propagate_attributes
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat import FAILED_MESSAGE, ChatFinished, ChatProviderError, ChatRequest, TextDelta, get_chat_provider
-from app.core.ai.chat_models import ChatModel, find_available_chat_model
+from app.core.ai.chat.base import (
+    FAILED_MESSAGE,
+    ChatFinished,
+    ChatProviderError,
+    ChatRequest,
+    TextDelta,
+    get_chat_provider,
+    stream_chat,
+)
+from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.models import Conversation, Document, Message
 from app.core.schemas import Citation
 from app.core.usage import record_usage, spent_today
 from app.features.chat.prompt import HistoryTurn, build_prompt, estimate_tokens, find_cited_sources
-from app.features.chat.query_log import QueryTrace, describe_evidence
 from app.features.chat.retrieval import retrieve
 from app.features.chat.rewrite import rewrite_query
 from app.features.chat.schemas import ChatInput, LibraryPassage, ReaderPassage
@@ -75,19 +83,21 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
     )
 
 
+@observe(name="chat-reply", capture_input=False, capture_output=False)
 def stream_reply(chat: NewChat) -> Iterator[str]:
-    trace = QueryTrace(user_id=chat.user_id, conversation_id=chat.conversation_id, question=chat.question)
-    try:
-        yield from answer_question(chat, trace)
-    finally:
-        trace.write()
+    get_client().update_current_span(input=chat.question)
+    with propagate_attributes(
+        user_id=str(chat.user_id),
+        session_id=str(chat.conversation_id),
+        trace_name="chat-reply",
+    ):
+        yield from reply_events(chat)
 
 
-def answer_question(chat: NewChat, trace: QueryTrace) -> Iterator[str]:
+def reply_events(chat: NewChat) -> Iterator[str]:
     with open_session() as db:
-        evidence, notice = find_evidence(trace, db, chat)
+        evidence, notice = find_evidence(db, chat)
         if notice:
-            trace.errors.append(notice)
             yield server_sent_event("notice", {"detail": notice})
 
         request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
@@ -97,35 +107,33 @@ def answer_question(chat: NewChat, trace: QueryTrace) -> Iterator[str]:
         status = "stopped"
         error_message = None
 
-        with trace.stage("generation") as details:
-            try:
-                for event in get_chat_provider(chat.model).stream(request):
-                    if isinstance(event, TextDelta):
-                        reply_parts.append(event.text)
-                        yield server_sent_event("delta", {"text": event.text})
-                    else:
-                        finished = event
-                status = "completed"
-            except ChatProviderError as error:
-                status = "failed"
-                error_message = str(error)
-            except Exception:
-                logger.exception("Chat reply failed.")
-                status = "failed"
-                error_message = FAILED_MESSAGE
-            finally:
-                content = "".join(reply_parts)
-                reply = save_reply(db, chat, request, content, status, finished, sources)
-                input_tokens, output_tokens = count_tokens(request, content, finished)
-                details.update(
-                    model=chat.model.id,
-                    status=status,
-                    error=error_message,
-                    input_tokens=input_tokens,
-                    output_tokens=output_tokens,
-                    answer=content,
-                    **describe_evidence(evidence, sources, reply.citations),
-                )
+        try:
+            for event in stream_chat(get_chat_provider(chat.model), request):
+                if isinstance(event, TextDelta):
+                    reply_parts.append(event.text)
+                    yield server_sent_event("delta", {"text": event.text})
+                else:
+                    finished = event
+            status = "completed"
+        except ChatProviderError as error:
+            status = "failed"
+            error_message = str(error)
+        except Exception:
+            logger.exception("Chat reply failed.")
+            status = "failed"
+            error_message = FAILED_MESSAGE
+        finally:
+            content = "".join(reply_parts)
+            reply = save_reply(db, chat, request, content, status, finished, sources)
+            get_client().update_current_span(
+                output=content,
+                metadata={
+                    "model": chat.model.id,
+                    "status": status,
+                    "prompt_version": request.prompt_version,
+                    "message_id": str(reply.id),
+                },
+            )
 
         if finished is not None and finished.hit_output_limit:
             yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
@@ -135,14 +143,14 @@ def answer_question(chat: NewChat, trace: QueryTrace) -> Iterator[str]:
         yield server_sent_event("done", {"message_id": str(reply.id), "status": status, "citations": reply.citations})
 
 
-def find_evidence(trace: QueryTrace, db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
+def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
     if not settings.library_search_enabled:
         return [], None
-    query = rewrite_query(trace, db, chat.user_id, chat.question, chat.context, chat.history)
-    trace.rewritten_query = query
-    return retrieve(trace, db, chat.user_id, query, strategy="hybrid_rerank")
+    query = rewrite_query(db, chat.user_id, chat.model, chat.question, chat.context, chat.history)
+    return retrieve(db, chat.user_id, query, strategy="hybrid_rerank")
 
 
+@observe(name="save-reply", capture_input=False, capture_output=False)
 def save_reply(
     db: Session,
     chat: NewChat,
@@ -159,6 +167,7 @@ def save_reply(
         content=content,
         status=status,
         model=chat.model.id,
+        prompt_version=request.prompt_version,
         reader_context=[passage.model_dump() for passage in chat.context],
         citations=[citation.model_dump(mode="json") for citation in cited],
     )
@@ -175,6 +184,8 @@ def save_reply(
         cost=chat.model.cost(input_tokens, output_tokens),
     )
     db.commit()
+
+    get_client().update_current_span(output={"status": status})
     return reply
 
 

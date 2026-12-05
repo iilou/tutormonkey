@@ -1,7 +1,7 @@
 import logging
 import time
 
-from app.core.ai.embeddings import EmbeddingError, get_embedder
+from app.core.ai.embeddings.base import EmbeddingError, get_embedder
 from app.core.config import settings
 from app.core.db import open_session
 from app.features.indexing.chunking import IndexingError

@@ -16,6 +16,8 @@ __pycache__/
 .mypy_cache/
 .uv-cache/
 logs/
+apps/api/evals/results/*
+!apps/api/evals/results/baseline_retrieval.json
 
 # Supabase CLI local state (not the committed schema in supabase/migrations/)
 supabase/.branches/

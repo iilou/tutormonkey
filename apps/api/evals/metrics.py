@@ -1,67 +1,45 @@
 import math
+from uuid import UUID
 
-DECIMALS = 4
+K = 5
+ESSENTIAL_GRADE = 2
+METRICS = ("hit@5", "mrr", "precision@5", "ndcg@5")
 
 
-def score_question(coverage: list[set[int]], evidence_count: int) -> dict[str, float]:
+def score_question(ranked_ids: list[UUID], grades: dict[UUID, int]) -> dict[str, float]:
+    ranked_grades = [grades.get(chunk_id, 0) for chunk_id in ranked_ids[:K]]
+    ideal_grades = sorted(grades.values(), reverse=True)[:K]
     return {
-        "recall@5": recall_at(coverage, evidence_count, 5),
-        "recall@20": recall_at(coverage, evidence_count, 20),
-        "recall@50": recall_at(coverage, evidence_count, 50),
-        "precision@5": precision_at(coverage, 5),
-        "mrr": reciprocal_rank(coverage),
-        "ndcg@10": ndcg_at(coverage, evidence_count, 10),
+        "hit@5": hit(ranked_grades),
+        "mrr": reciprocal_rank(ranked_grades),
+        "precision@5": precision(ranked_grades),
+        "ndcg@5": ndcg(ranked_grades, ideal_grades),
     }
 
 
-def mean_scores(scores: list[dict[str, float]]) -> dict[str, float]:
-    names = scores[0].keys()
-    return {name: mean([score[name] for score in scores]) for name in names}
+def hit(ranked_grades: list[int]) -> float:
+    is_hit = any(grade >= ESSENTIAL_GRADE for grade in ranked_grades)
+    return float(is_hit)
 
 
-def mean(values: list[float]) -> float:
-    return round(sum(values) / len(values), DECIMALS)
-
-
-def first_hit_ranks(coverage: list[set[int]], evidence_count: int) -> list[int | None]:
-    ranks: list[int | None] = [None] * evidence_count
-    for rank, covered in enumerate(coverage, start=1):
-        for index in covered:
-            if ranks[index] is None:
-                ranks[index] = rank
-    return ranks
-
-
-def recall_at(coverage: list[set[int]], evidence_count: int, k: int) -> float:
-    found = set().union(*coverage[:k])
-    return len(found) / evidence_count
-
-
-def precision_at(coverage: list[set[int]], k: int) -> float:
-    relevant = sum(1 for covered in coverage[:k] if covered)
-    return relevant / k
-
-
-def reciprocal_rank(coverage: list[set[int]]) -> float:
-    for rank, covered in enumerate(coverage, start=1):
-        if covered:
+def reciprocal_rank(ranked_grades: list[int]) -> float:
+    for rank, grade in enumerate(ranked_grades, start=1):
+        if grade >= ESSENTIAL_GRADE:
             return 1 / rank
     return 0.0
 
 
-def ndcg_at(coverage: list[set[int]], evidence_count: int, k: int) -> float:
-    found: set[int] = set()
-    actual = 0.0
-    for rank, covered in enumerate(coverage[:k], start=1):
-        is_new_hit = bool(covered - found)
-        if is_new_hit:
-            actual += discount(rank)
-        found |= covered
-
-    ideal_hits = min(evidence_count, k)
-    ideal = sum(discount(rank) for rank in range(1, ideal_hits + 1))
-    return actual / ideal
+def precision(ranked_grades: list[int]) -> float:
+    relevant = sum(1 for grade in ranked_grades if grade >= 1)
+    return relevant / K
 
 
-def discount(rank: int) -> float:
-    return 1 / math.log2(rank + 1)
+def ndcg(ranked_grades: list[int], ideal_grades: list[int]) -> float:
+    ideal = discounted_gain(ideal_grades)
+    if ideal == 0:
+        return 0.0
+    return discounted_gain(ranked_grades) / ideal
+
+
+def discounted_gain(grades: list[int]) -> float:
+    return sum(grade / math.log2(rank + 1) for rank, grade in enumerate(grades, start=1))

@@ -1,14 +1,14 @@
+import logging
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import select, text
 
-from app.core.ai.embeddings import EmbeddingError
+from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk
-from app.features.chat import rerank, retrieval, retrieve_cli, search
+from app.features.chat import rerank, retrieval, search
 from app.features.chat.keyword_search import keyword_search
-from app.features.chat.query_log import QueryTrace
 from app.features.chat.retrieval import fuse, retrieve
 from app.features.chat.schemas import LibraryPassage
 from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
@@ -48,10 +48,9 @@ def library(session, create_user, upload_document, monkeypatch):
     return {"user_id": user_id, "add": add, "use": use, "upload": upload_document, "create_user": create_user}
 
 
-def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[list[str], QueryTrace, str | None]:
-    trace = QueryTrace(user_id=library["user_id"], conversation_id=None, question=query)
-    passages, notice = retrieve(trace, session, library["user_id"], query, strategy, limit)
-    return [passage.text for passage in passages], trace, notice
+def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[list[str], str | None]:
+    passages, notice = retrieve(session, library["user_id"], query, strategy, limit)
+    return [passage.text for passage in passages], notice
 
 
 def make_passage(name: str) -> LibraryPassage:
@@ -62,8 +61,8 @@ def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
     library["add"]("Orchids have zygomorphic flowers.", position=5)
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
 
-    keyword_texts, _, _ = run(session, library, "zygomorphic", "bm25")
-    dense_texts, _, _ = run(session, library, "zygomorphic", "dense", limit=1)
+    keyword_texts, _ = run(session, library, "zygomorphic", "bm25")
+    dense_texts, _ = run(session, library, "zygomorphic", "dense", limit=1)
 
     assert keyword_texts == ["Orchids have zygomorphic flowers."]
     assert dense_texts == ["The mitochondria is the powerhouse of the cell."]
@@ -73,7 +72,7 @@ def test_bm25_matches_word_stems_and_any_word(session, library):
     library["add"]("She was running every morning.", position=5)
     library["add"]("Nothing relevant here.", position=6)
 
-    texts, _, _ = run(session, library, "how often do they run outside?", "bm25")
+    texts, _ = run(session, library, "how often do they run outside?", "bm25")
 
     assert texts == ["She was running every morning."]
 
@@ -81,7 +80,7 @@ def test_bm25_matches_word_stems_and_any_word(session, library):
 def test_bm25_with_only_stopwords_returns_nothing(session, library):
     library["add"]("The cell.", position=3)
 
-    texts, _, _ = run(session, library, "what is this about?", "bm25")
+    texts, _ = run(session, library, "what is this about?", "bm25")
 
     assert texts == []
 
@@ -89,7 +88,7 @@ def test_bm25_with_only_stopwords_returns_nothing(session, library):
 def test_bm25_handles_quotes_and_symbols(session, library):
     library["add"]("O'Brien wrote about cells.", position=3)
 
-    texts, _, _ = run(session, library, "O'Brien's & (cells) | !notes", "bm25")
+    texts, _ = run(session, library, "O'Brien's & (cells) | !notes", "bm25")
 
     assert texts == ["O'Brien wrote about cells."]
 
@@ -99,7 +98,7 @@ def test_bm25_ranks_a_rare_word_above_a_common_repeated_word(session, library):
         library["add"]("Flowers flowers flowers flowers bloom.", position=position)
     library["add"]("Orchids have zygomorphic petals.", position=5)
 
-    texts, _, _ = run(session, library, "zygomorphic flowers", "bm25")
+    texts, _ = run(session, library, "zygomorphic flowers", "bm25")
 
     assert texts[0] == "Orchids have zygomorphic petals."
     assert len(texts) == 5
@@ -121,8 +120,7 @@ def test_bm25_word_rarity_only_counts_the_users_own_chunks(session, library):
 
 
 def keyword_scores(session, library, query: str) -> list[tuple[str, float]]:
-    trace = QueryTrace(user_id=library["user_id"], conversation_id=None, question=query)
-    passages = keyword_search(trace, session, library["user_id"], query, 10)
+    passages = keyword_search(session, library["user_id"], query, 10)
     return [(passage.text, passage.score) for passage in passages]
 
 
@@ -130,17 +128,15 @@ def test_hybrid_contains_keyword_only_and_dense_only_hits(session, library):
     library["add"]("Orchids have zygomorphic flowers.", position=5)
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
 
-    texts, trace, _ = run(session, library, "zygomorphic", "hybrid", limit=2)
+    texts, _ = run(session, library, "zygomorphic", "hybrid", limit=2)
 
     assert texts == ["Orchids have zygomorphic flowers.", "The mitochondria is the powerhouse of the cell."]
-    assert [stage["stage"] for stage in trace.stages] == ["keyword", "embed", "dense", "fusion"]
 
 
 def test_fuse_orders_by_reciprocal_rank():
     first, second, third = make_passage("first"), make_passage("second"), make_passage("third")
-    trace = QueryTrace(user_id=uuid4(), conversation_id=None, question="q")
 
-    fused = fuse(trace, [[first, second], [third, second]], limit=3)
+    fused = fuse([[first, second], [third, second]], limit=3)
 
     assert [passage.text for passage in fused] == ["second", "first", "third"]
     assert fused[0].score == pytest.approx(1 / 62 + 1 / 62)
@@ -152,14 +148,29 @@ def test_hybrid_rerank_follows_the_reranker(session, library):
     reranker = FakeReranker(reverse=True)
     library["use"](reranker=reranker)
 
-    texts, trace, _ = run(session, library, "zygomorphic", "hybrid_rerank", limit=1)
+    texts, _ = run(session, library, "zygomorphic", "hybrid_rerank", limit=1)
 
     assert texts == ["The mitochondria is the powerhouse of the cell."]
     assert reranker.calls[0][0] == "zygomorphic"
-    rerank_stage = trace.stages[-1]
-    assert rerank_stage["stage"] == "rerank"
-    assert rerank_stage["model"] == "fake-reranker"
-    assert len(rerank_stage["dropped_chunk_ids"]) == 1
+    assert len(reranker.calls[0][1]) == 2
+
+
+def test_hybrid_rerank_reranks_25_from_each_retriever_and_returns_5(session, library):
+    for number in range(30):
+        library["add"](f"Zygomorphic orchid note {number}.", position=5)
+        library["add"](f"Cell biology note {number}.", position=3)
+    reranker = FakeReranker()
+    library["use"](reranker=reranker)
+
+    passages, notice = retrieve(session, library["user_id"], "zygomorphic", "hybrid_rerank")
+
+    reranked_texts = reranker.calls[0][1]
+    keyword_hits = [text for text in reranked_texts if text.startswith("Zygomorphic")]
+    dense_hits = [text for text in reranked_texts if text.startswith("Cell")]
+    assert len(keyword_hits) == 25
+    assert len(dense_hits) == 25
+    assert len(passages) == 5
+    assert notice is None
 
 
 def test_dense_rerank_reranks_dense_candidates(session, library):
@@ -168,14 +179,13 @@ def test_dense_rerank_reranks_dense_candidates(session, library):
     reranker = FakeReranker(reverse=True)
     library["use"](reranker=reranker)
 
-    texts, trace, _ = run(session, library, "zygomorphic", "dense_rerank", limit=1)
+    texts, _ = run(session, library, "zygomorphic", "dense_rerank", limit=1)
 
     assert texts == ["Orchids have zygomorphic flowers."]
     assert reranker.calls[0][1] == [
         "The mitochondria is the powerhouse of the cell.",
         "Orchids have zygomorphic flowers.",
     ]
-    assert [stage["stage"] for stage in trace.stages] == ["embed", "dense", "rerank"]
 
 
 def test_rerank_usage_is_recorded(session, library):
@@ -188,46 +198,49 @@ def test_rerank_usage_is_recorded(session, library):
     assert usage.input_tokens == 7
 
 
-def test_rerank_failure_falls_back_to_hybrid_order(session, library):
+def test_rerank_failure_falls_back_to_hybrid_order(session, library, caplog):
     library["add"]("Orchids have zygomorphic flowers.", position=5)
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
     library["use"](reranker=FakeReranker(fail=True))
 
-    texts, trace, notice = run(session, library, "zygomorphic", "hybrid_rerank")
+    with caplog.at_level(logging.WARNING):
+        texts, notice = run(session, library, "zygomorphic", "hybrid_rerank")
 
     assert texts == ["Orchids have zygomorphic flowers.", "The mitochondria is the powerhouse of the cell."]
-    assert trace.stages[-1]["error"] == "Reranker is down."
+    assert "Reranking failed: Reranker is down." in caplog.text
     assert notice is None
 
 
-def test_paid_reranker_over_the_daily_cap_is_skipped(session, library, test_settings, monkeypatch):
+def test_paid_reranker_over_the_daily_cap_is_skipped(session, library, test_settings, monkeypatch, caplog):
     library["add"]("The cell.", position=3)
     reranker = FakeReranker(usd_per_million_tokens=Decimal("0.02"))
     library["use"](reranker=reranker)
     monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(0))
 
-    texts, trace, _ = run(session, library, "cell", "hybrid_rerank")
+    with caplog.at_level(logging.WARNING):
+        texts, _ = run(session, library, "cell", "hybrid_rerank")
 
     assert texts == ["The cell."]
     assert reranker.calls == []
-    assert trace.stages[-1]["error"] == "Reranking is paused for today."
+    assert "Reranking is paused for today." in caplog.text
 
 
-def test_hybrid_keeps_keyword_results_when_dense_fails(session, library):
+def test_hybrid_keeps_keyword_results_when_dense_fails(session, library, caplog):
     library["add"]("Orchids have zygomorphic flowers.", position=5)
     library["use"](embedder=BrokenEmbedder())
 
-    texts, trace, notice = run(session, library, "zygomorphic", "hybrid")
+    with caplog.at_level(logging.WARNING):
+        texts, notice = run(session, library, "zygomorphic", "hybrid")
 
     assert texts == ["Orchids have zygomorphic flowers."]
     assert notice is None
-    assert trace.errors == ["Library search is unavailable right now. Answering from the reader context only."]
+    assert "Hybrid search continued without one retriever" in caplog.text
 
 
 def test_hybrid_returns_the_notice_when_nothing_is_found_and_dense_fails(session, library):
     library["use"](embedder=BrokenEmbedder())
 
-    texts, _, notice = run(session, library, "zygomorphic", "hybrid")
+    texts, notice = run(session, library, "zygomorphic", "hybrid")
 
     assert texts == []
     assert notice == "Library search is unavailable right now. Answering from the reader context only."
@@ -240,31 +253,22 @@ def test_no_strategy_returns_another_users_chunks(session, library, strategy):
     other_document = library["upload"](other_headers, content=b"Theirs.")
     library["add"]("Theirs mentions zygomorphic orchids too.", position=3, owner_document=other_document)
 
-    texts, _, _ = run(session, library, "zygomorphic", strategy)
+    texts, _ = run(session, library, "zygomorphic", strategy)
 
     assert texts == ["Mine mentions zygomorphic orchids."]
 
 
-def test_cli_prints_ranked_chunks(session, library, capsys):
-    chunk = library["add"]("Orchids have zygomorphic flowers.", position=5)
-
-    retrieve_cli.main(["zygomorphic", "--user", str(library["user_id"]), "--strategy", "bm25"])
-
-    output = capsys.readouterr().out
-    assert str(chunk.id) in output
-    assert "keyword" in output
-
-
-def test_hybrid_keeps_dense_results_when_keyword_search_breaks(session, library, monkeypatch):
+def test_hybrid_keeps_dense_results_when_keyword_search_breaks(session, library, monkeypatch, caplog):
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
 
-    def broken_keyword_search(trace, db, user_id, query, limit):
+    def broken_keyword_search(db, user_id, query, limit):
         db.execute(text("select missing_column from chunks"))
 
     monkeypatch.setattr(retrieval, "keyword_search", broken_keyword_search)
 
-    texts, trace, notice = run(session, library, "cell", "hybrid_rerank")
+    with caplog.at_level(logging.WARNING):
+        texts, notice = run(session, library, "cell", "hybrid_rerank")
 
     assert texts == ["The mitochondria is the powerhouse of the cell."]
     assert notice is None
-    assert trace.errors[0].startswith("keyword search failed:")
+    assert "keyword search failed:" in caplog.text

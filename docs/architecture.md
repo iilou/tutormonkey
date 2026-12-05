@@ -48,7 +48,8 @@ apps/api/app/
     schemas.py         Location and Citation shapes used by several features
     storage.py         R2 signed URLs, read, delete
     usage.py           ai_usage rows and daily spend totals
-    ai/                adapters: chat.py + openai/anthropic/ollama, embeddings.py + voyage/ollama, rerankers.py + voyage/ollama
+    tracing.py         builds the one Langfuse client @observe uses
+    ai/                adapters: chat/ (base + openai/anthropic/ollama), embeddings/ (base + voyage/ollama), rerankers/ (base + voyage/ollama)
   features/
     documents/         upload, check file, read URL, reading position, delete
     indexing/          chunking + worker (no HTTP routes)
@@ -57,7 +58,7 @@ apps/api/app/
     annotations/       save a reply, list, delete
 ```
 
-Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`.
+Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`; `EMBEDDING_PROVIDER` and `RERANK_PROVIDER` choose `voyage` (default) or `ollama`.
 
 ## 3. Upload and indexing
 
@@ -99,9 +100,9 @@ sequenceDiagram
     B->>A: POST /conversations/{id}/messages/stream
     A->>D: Check ownership and today's spend
     A->>D: Save the question
-    A->>M: Rewrite question into a standalone search query (REWRITE_MODEL)
+    A->>M: Rewrite question into a standalone search query (the chat's own model)
     A->>D: Keyword search (tsvector) and dense search (pgvector), fused with RRF
-    A->>M: Rerank the top candidates (Voyage rerank-3-lite, local qwen3:0.6b as a yes/no judge)
+    A->>M: Rerank every fused candidate (Voyage rerank-3-lite, or local qwen3:0.6b as a yes/no judge)
     A->>M: Stream the prompt
     loop text
         M-->>A: delta
@@ -112,9 +113,11 @@ sequenceDiagram
 ```
 
 - The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
-- Before searching, `REWRITE_MODEL` turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
-- Retrieval lives in `features/chat/retrieval.py` with five strategies: `bm25` (BM25 over the Postgres full-text vectors, with word rarity counted per user), `dense`, `hybrid` (reciprocal rank fusion of both), `dense_rerank` and `hybrid_rerank`. Chat always uses `hybrid_rerank`; the others exist for evals and can be run with `python -m app.features.chat.retrieve_cli`. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
-- Every chat request appends one JSON line to `QUERY_LOG_PATH` (default `logs/queries.jsonl`): query ID, question, rewritten query, per-stage latency, chunk IDs and scores, chunks dropped by the evidence budget, tokens, model, answer and cited chunk IDs. Chunk text is never logged. Logging errors are swallowed.
+- Before searching, the model chosen for the chat turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
+- Retrieval lives in `features/chat/retrieval.py` with five strategies: `bm25` (BM25 over the Postgres full-text vectors, with word rarity counted per user), `dense`, `hybrid` (reciprocal rank fusion of both), `dense_rerank` and `hybrid_rerank`. Chat always uses `hybrid_rerank`: keyword and dense search return 25 passages each, every fused candidate is reranked, and the top 5 are sent (5 chunks fit the 6,000-character evidence budget). The other strategies are kept for eval experiments. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
+- Silent fallbacks (rewrite, rerank, a failed retriever) log a warning.
+- Every chat reply is traced to Langfuse (see section 8).
+- Each assistant message stores `prompt_version` (`CHAT_PROMPT_VERSION` in `features/chat/prompt.py`). Bump it when the prompt changes.
 - The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
 
@@ -167,6 +170,7 @@ erDiagram
         uuid conversation_id FK
         text role
         text status
+        text prompt_version
         jsonb reader_context
         jsonb citations
     }
@@ -188,3 +192,13 @@ erDiagram
 ```
 
 The schema lives in `supabase/migrations/`. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
+
+## 8. Tracing
+
+`core/tracing.py` builds the one Langfuse client per process (`start_tracing()`, called from the app lifespan and the retrieval eval). It sends traces to Langfuse Cloud when `TRACING_ENABLED` is true and `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set; otherwise it registers a disabled client so `@observe` stays silent.
+
+- One trace per chat reply: `chat-reply` (user ID, conversation as session) → `rewrite` generation → `retrieve` (→ `embed-query`, `rerank`) → `chat` generation. Generations carry model, tokens, cost, time to first token, output tokens per second and the prompt version.
+- Code is traced with Langfuse's `@observe` and `get_client().update_current_*`. Model calls go through `stream_chat`, `rerank_documents` and `embed_query` in `core/ai/*/base.py`, so features don't trace model calls themselves. `embed_query` uses `start_as_current_observation(as_type="embedding")` because `update_current_generation` would retype the span. The indexing worker isn't traced.
+- `stream_reply` is an `@observe`d generator. Starlette steps through it in a thread pool, and Langfuse's generator wrapper runs every step in the context it captured, so children nest correctly.
+- Tracing fails open: export runs in a background thread, and a failed export is logged by the SDK. If Langfuse is down, chat works as before.
+- **Data:** traces hold full prompts, retrieved passages and answers, so users' document text goes to Langfuse, a third-party processor. A privacy policy that says so is required before the beta (open).

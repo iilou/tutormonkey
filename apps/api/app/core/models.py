@@ -65,6 +65,7 @@ class Message(Base):
     content: Mapped[str]
     status: Mapped[str]
     model: Mapped[str | None]
+    prompt_version: Mapped[str | None]
     reader_context: Mapped[list | None] = mapped_column(JSONB)
     citations: Mapped[list | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())

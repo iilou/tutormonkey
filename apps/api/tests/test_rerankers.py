@@ -5,9 +5,9 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.core.ai import voyage_reranker
-from app.core.ai.ollama_reranker import yes_probability
-from app.core.ai.rerankers import RerankError
+from app.core.ai.rerankers import voyage as voyage_reranker
+from app.core.ai.rerankers.base import RerankError
+from app.core.ai.rerankers.ollama import yes_probability
 
 
 def candidate(token: str, probability: float) -> SimpleNamespace:
@@ -35,7 +35,7 @@ def test_voyage_scores_are_returned_in_input_order(test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "voyage_api_key", SecretStr("key"))
     sent = {}
 
-    def post(url, json, headers, timeout):
+    def post(url, json, headers):
         sent.update(json)
         payload = {
             "data": [{"index": 1, "relevance_score": 0.9}, {"index": 0, "relevance_score": 0.2}],
@@ -43,7 +43,7 @@ def test_voyage_scores_are_returned_in_input_order(test_settings, monkeypatch):
         }
         return voyage_response(payload)
 
-    monkeypatch.setattr(voyage_reranker.httpx, "post", post)
+    monkeypatch.setattr(voyage_reranker, "get_client", lambda: SimpleNamespace(post=post))
 
     reranking = voyage_reranker.VoyageReranker().rerank("query", ["first", "second"])
 
@@ -54,7 +54,8 @@ def test_voyage_scores_are_returned_in_input_order(test_settings, monkeypatch):
 
 def test_voyage_errors_become_rerank_errors(test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "voyage_api_key", SecretStr("key"))
-    monkeypatch.setattr(voyage_reranker.httpx, "post", lambda *args, **kwargs: voyage_response({}, status=500))
+    failing_client = SimpleNamespace(post=lambda *args, **kwargs: voyage_response({}, status=500))
+    monkeypatch.setattr(voyage_reranker, "get_client", lambda: failing_client)
 
     with pytest.raises(RerankError):
         voyage_reranker.VoyageReranker().rerank("query", ["first"])

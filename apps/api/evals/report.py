@@ -1,29 +1,65 @@
 import json
+import shutil
+from datetime import datetime
 from pathlib import Path
 
-PRODUCTION_STRATEGY = "hybrid_rerank"
-RERANK_NOTE = (
-    "Each strategy returns 50 results per question. dense_rerank and hybrid_rerank rerank all 50 candidates "
-    "(production reranks 20), so their recall@50 equals dense's and hybrid's by construction."
-)
+from evals.gate import BASELINE_FILE, GATE_METRIC, GATE_STRATEGY, LATEST_FILE
+from evals.metrics import METRICS
+from evals.stats import paired_difference
+
+FILE_TIMESTAMP_FORMAT = "%Y-%m-%dT%H%M"
 
 
-def format_strategy_table(strategies: dict[str, dict[str, float]]) -> str:
-    metric_names = list(next(iter(strategies.values())))
+def print_report(summary: dict, baseline: dict | None) -> None:
+    print(format_strategy_table(summary["strategies"]))
+    print()
+    print(format_group_table("tag", summary["by_tag"]))
+    print()
+    print(format_group_table("source", summary["by_source"]))
+    comparison = compare_with_baseline(summary, baseline)
+    if comparison:
+        print()
+        print(comparison)
+
+
+def format_strategy_table(strategies: dict[str, dict]) -> str:
     rows = []
-    for strategy, scores in strategies.items():
-        cells = [f"{scores[name]:.3f}" for name in metric_names]
-        rows.append([strategy, *cells])
-    return format_table(["strategy", *metric_names], rows)
+    for strategy, intervals in strategies.items():
+        rows.append([strategy, *[format_interval(intervals[metric]) for metric in METRICS]])
+    return format_table(["strategy", *METRICS], rows)
 
 
-def format_tag_table(by_tag: dict[str, dict], metric: str) -> str:
-    strategies = list(next(iter(by_tag.values()))[metric])
+def format_group_table(label: str, groups: dict[str, dict]) -> str:
+    strategies = list(next(iter(groups.values()))[GATE_METRIC])
     rows = []
-    for tag, summary in by_tag.items():
-        cells = [f"{summary[metric][strategy]:.3f}" for strategy in strategies]
-        rows.append([tag, str(summary["count"]), *cells])
-    return format_table([f"tag ({metric})", "n", *strategies], rows)
+    for name, group in groups.items():
+        intervals = [format_interval(group[GATE_METRIC][strategy]) for strategy in strategies]
+        rows.append([name, str(group["count"]), *intervals])
+    return format_table([f"{label} ({GATE_METRIC})", "n", *strategies], rows)
+
+
+def compare_with_baseline(summary: dict, baseline: dict | None) -> str | None:
+    if baseline is None:
+        return None
+    current_scores = summary["question_scores"].get(GATE_STRATEGY)
+    baseline_scores = baseline.get("question_scores", {}).get(GATE_STRATEGY)
+    if current_scores is None or baseline_scores is None:
+        return None
+
+    after = {question_id: scores[GATE_METRIC] for question_id, scores in current_scores.items()}
+    before = {question_id: scores[GATE_METRIC] for question_id, scores in baseline_scores.items()}
+    difference = paired_difference(after, before)
+    if difference is None:
+        return "The baseline shares no questions with this run."
+    return (
+        f"{GATE_STRATEGY} {GATE_METRIC} vs baseline: {difference['mean']:+.3f} "
+        f"[{difference['low']:+.3f}, {difference['high']:+.3f}] over {difference['questions']} paired questions. "
+        "Reported only; the gate uses point estimates."
+    )
+
+
+def format_interval(interval: dict[str, float]) -> str:
+    return f"{interval['mean']:.3f} [{interval['low']:.3f}, {interval['high']:.3f}]"
 
 
 def format_table(header: list[str], rows: list[list[str]]) -> str:
@@ -36,39 +72,23 @@ def format_row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def format_misses(questions: list[dict]) -> str:
-    never_found = [question["id"] for question in questions if is_missed_by_all(question)]
-    lines = [f"Missed by every strategy in the top 50: {join_ids(never_found)}"]
+def write_results(directory: Path, summary: dict, questions: list[dict], save_baseline: bool) -> list[Path]:
+    directory.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.fromisoformat(summary["run_at"]).strftime(FILE_TIMESTAMP_FORMAT)
+    golden_name = Path(summary["golden_file"]).stem
+    base_name = f"retrieval_{timestamp}_{golden_name}_{summary['split']}"
 
-    ran_production = all(PRODUCTION_STRATEGY in question["strategies"] for question in questions)
-    if ran_production:
-        production_misses = [question["id"] for question in questions if is_missed_in_production(question)]
-        lines.append(f"Missed by {PRODUCTION_STRATEGY} in the top 5: {join_ids(production_misses)}")
-    return "\n".join(lines)
-
-
-def is_missed_by_all(question: dict) -> bool:
-    results = question["strategies"].values()
-    return all(result["scores"]["recall@50"] < 1 for result in results)
-
-
-def is_missed_in_production(question: dict) -> bool:
-    result = question["strategies"][PRODUCTION_STRATEGY]
-    return result["scores"]["recall@5"] < 1
-
-
-def join_ids(ids: list[str]) -> str:
-    if not ids:
-        return "none"
-    return ", ".join(ids)
-
-
-def write_results(path: Path, results: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-
-
-def write_questions(path: Path, questions: list[dict]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path = directory / f"{base_name}.json"
+    questions_path = directory / f"{base_name}_questions.jsonl"
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     lines = [json.dumps(question, ensure_ascii=False) + "\n" for question in questions]
-    path.write_text("".join(lines), encoding="utf-8")
+    questions_path.write_text("".join(lines), encoding="utf-8")
+
+    latest_path = directory / LATEST_FILE
+    shutil.copyfile(summary_path, latest_path)
+    paths = [summary_path, questions_path, latest_path]
+    if save_baseline:
+        baseline_path = directory / BASELINE_FILE
+        shutil.copyfile(summary_path, baseline_path)
+        paths.append(baseline_path)
+    return paths

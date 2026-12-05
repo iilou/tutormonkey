@@ -28,7 +28,7 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 - A feature may read any table from `app/core/models.py`. It must never import another feature. Duplicating a small query is fine.
 - No repository layer and no service classes. Services are plain functions that take `db: Session` and `user_id`.
 - Services raise `HTTPException` with a message the user can read. There is no global error registry.
-- Every LLM or embedding call goes through the adapters in `app/core/ai/`. Ollama is only available when `ENVIRONMENT` is not `production`.
+- Every LLM or embedding call goes through the adapters in `app/core/ai/`. Ollama (chat, embeddings, reranking) is only available when `ENVIRONMENT` is not `production`.
 - Every private query is scoped to the signed-in user. Test cross-user access for every new endpoint.
 
 ## Working agreement
@@ -45,7 +45,8 @@ Backend (in `apps/api`):
 - `uv run uvicorn app.main:app --reload` — API on port 8000
 - `uv run python -m app.features.indexing.worker` — indexing worker (run exactly one)
 - `uv run pytest` — tests; needs a local Postgres with pgvector, see `apps/api/tests/conftest.py`
-- `uv run ruff check app tests` and `uv run ruff format app tests`
+- `uv run ruff check app tests evals` and `uv run ruff format app tests evals`
+- `uv run python -m evals.retrieval --user <id>` then `uv run pytest evals/test_gate.py` — retrieval eval and gate, see docs/suggestions/evals_and_obs.md
 
 Frontend (in `apps/web`):
 

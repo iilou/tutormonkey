@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from app.core.ai.chat_models import available_chat_models
+from app.core.ai.chat.models import available_chat_models
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.features.chat import service

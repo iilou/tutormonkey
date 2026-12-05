@@ -1,8 +1,9 @@
 from collections.abc import Iterator
+from functools import cache
 
 import openai
 
-from app.core.ai.chat import (
+from app.core.ai.chat.base import (
     BUSY_MESSAGE,
     FAILED_MESSAGE,
     TIMEOUT_MESSAGE,
@@ -19,8 +20,7 @@ from app.core.config import settings
 
 class OpenAIChat:
     def __init__(self) -> None:
-        api_key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else None
-        self.client = openai.OpenAI(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
+        self.client = get_client()
 
     def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
         messages = [{"role": message.role, "content": message.content} for message in request.messages]
@@ -66,6 +66,12 @@ class OpenAIChat:
             raise ChatProviderError(UNAVAILABLE_MESSAGE) from None
 
         raise ChatProviderError(FAILED_MESSAGE)
+
+
+@cache
+def get_client() -> openai.OpenAI:
+    api_key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else None
+    return openai.OpenAI(api_key=api_key, max_retries=0, timeout=TIMEOUT_SECONDS)
 
 
 def finished(response, hit_output_limit: bool) -> ChatFinished:

@@ -1,9 +1,9 @@
 from uuid import UUID
 
+from langfuse import get_client, observe
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import LibraryPassage
 
 TEXT_SEARCH_CONFIG = "english"
@@ -61,16 +61,19 @@ BM25_QUERY = text("""
 """)
 
 
-@traced("keyword")
+@observe(name="keyword-search", as_type="retriever", capture_input=False, capture_output=False)
 def keyword_search(
-    trace: QueryTrace,
     db: Session,
     user_id: UUID,
     query: str,
     limit: int,
 ) -> list[LibraryPassage]:
+    langfuse = get_client()
+    langfuse.update_current_span(input={"query": query, "limit": limit})
+
     lexemes = query_lexemes(db, query)
     if not lexemes:
+        langfuse.update_current_span(output={"count": 0})
         return []
 
     term_queries = [quote_lexeme(lexeme) for lexeme in lexemes]
@@ -95,6 +98,8 @@ def keyword_search(
             text=row.text,
         )
         passages.append(passage)
+
+    langfuse.update_current_span(output={"count": len(passages)})
     return passages
 
 

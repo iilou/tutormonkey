@@ -1,21 +1,23 @@
+import logging
 from uuid import UUID
 
+from langfuse import get_client, observe
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai.embeddings import EmbeddingError, embedding_cost, get_embedder
+from app.core.ai.embeddings.base import EmbeddingError, embed_query, embedding_cost, get_embedder
 from app.core.config import settings
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
-from app.features.chat.query_log import QueryTrace, traced
 from app.features.chat.schemas import LibraryPassage
 
 SEARCH_PAUSED_NOTICE = "Library search is paused for today. Answering from the reader context only."
 SEARCH_UNAVAILABLE_NOTICE = "Library search is unavailable right now. Answering from the reader context only."
 
+logger = logging.getLogger(__name__)
+
 
 def dense_search(
-    trace: QueryTrace,
     db: Session,
     user_id: UUID,
     query: str,
@@ -27,11 +29,9 @@ def dense_search(
         return [], SEARCH_PAUSED_NOTICE
 
     try:
-        with trace.stage("embed") as details:
-            details["embedding_model"] = embedder.model_name
-            embeddings = embedder.embed_query(query)
-            details["tokens"] = embeddings.tokens
-    except EmbeddingError:
+        embeddings = embed_query(embedder, query)
+    except EmbeddingError as error:
+        logger.warning("Query embedding failed: %s", error)
         return [], SEARCH_UNAVAILABLE_NOTICE
 
     record_usage(
@@ -46,19 +46,21 @@ def dense_search(
     db.commit()
 
     query_vector = embeddings.vectors[0]
-    passages = find_closest_chunks(trace, db, user_id, query_vector, embedder.model_name, limit)
+    passages = find_closest_chunks(db, user_id, query_vector, embedder.model_name, limit)
     return passages, None
 
 
-@traced("dense")
+@observe(name="vector-search", as_type="retriever", capture_input=False, capture_output=False)
 def find_closest_chunks(
-    trace: QueryTrace,
     db: Session,
     user_id: UUID,
     query_vector: list[float],
     embedding_model: str,
     limit: int,
 ) -> list[LibraryPassage]:
+    langfuse = get_client()
+    langfuse.update_current_span(input={"embedding_model": embedding_model, "limit": limit})
+
     distance = Chunk.embedding.cosine_distance(query_vector).label("distance")
     query = (
         select(Chunk, Document.title, distance)
@@ -79,4 +81,6 @@ def find_closest_chunks(
             text=chunk.text,
         )
         passages.append(passage)
+
+    langfuse.update_current_span(output={"count": len(passages)})
     return passages

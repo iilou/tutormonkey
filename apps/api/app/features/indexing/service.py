@@ -4,7 +4,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core import storage
-from app.core.ai.embeddings import Embedder, embedding_cost
+from app.core.ai.embeddings.base import Embedder, embedding_cost
 from app.core.config import settings
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
