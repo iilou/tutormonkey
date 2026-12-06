@@ -41,8 +41,9 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 
 ## Git workflow
 
-- Never commit to `main`. Start each change on a new branch from an up-to-date `main`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
-- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `main` with `gh pr create`, without asking first.
+- `dev` is the working branch. `main` gets only bigger changes, merged from `dev` by the owner.
+- Never commit to `dev` or `main`. Start each change on a new branch from an up-to-date `dev`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
+- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `dev` with `gh pr create --base dev`, without asking first.
 - The pull request says what changed, why, and what was and wasn't verified.
 - Never merge pull requests or force-push. The owner reviews and merges.
 
