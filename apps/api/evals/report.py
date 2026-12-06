@@ -93,7 +93,7 @@ def write_results(directory: Path, summary: dict, questions: list[dict], save_ba
     return paths
 
 
-def result_name(run_at: datetime, golden_file: str, split: str) -> str:
+def result_name(run_at: datetime, golden_file: str, split: str, kind: str = "retrieval") -> str:
     timestamp = run_at.strftime(FILE_TIMESTAMP_FORMAT)
     golden_name = Path(golden_file).stem
-    return f"retrieval_{timestamp}_{golden_name}_{split}"
+    return f"{kind}_{timestamp}_{golden_name}_{split}"

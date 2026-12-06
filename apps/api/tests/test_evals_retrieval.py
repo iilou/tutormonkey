@@ -5,11 +5,10 @@ from decimal import Decimal
 import pytest
 from langfuse import Langfuse
 from langfuse._client.resource_manager import LangfuseResourceManager
-from pydantic import SecretStr
 
 from app.core.models import Chunk
 from app.features.chat import rerank, search
-from evals import dataset, retrieval
+from evals import retrieval
 from evals.gate import BASELINE_FILE, LATEST_FILE, check_gate
 from tests.fakes import FakeEmbedder, FakeLangfuseDatasets, FakeReranker, vector_pointing_at
 
@@ -74,32 +73,6 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
 
     use()
     return {"run": run, "use": use, "results": tmp_path / "results", "user_id": user_id, "scores": scores}
-
-
-@pytest.fixture
-def hosted_dataset(monkeypatch, test_settings) -> FakeLangfuseDatasets:
-    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
-    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
-    langfuse = FakeLangfuseDatasets(exists=False)
-    real_sync = dataset.sync_dataset
-
-    def sync_to_fake(client, golden_file: str, rows: list[dict]):
-        return real_sync(langfuse, golden_file, rows)
-
-    monkeypatch.setattr(dataset, "sync_dataset", sync_to_fake)
-    return langfuse
-
-
-@pytest.fixture
-def spans(langfuse_client, span_exporter):
-    langfuse_client.flush()
-    span_exporter.clear()
-
-    def finished() -> list:
-        langfuse_client.flush()
-        return list(span_exporter.get_finished_spans())
-
-    return finished
 
 
 def golden_row(question_id: str, question: str, evidence: str | None, tags=None, source="human") -> dict:

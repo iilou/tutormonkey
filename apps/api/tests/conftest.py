@@ -28,6 +28,7 @@ from fastapi.testclient import TestClient
 from langfuse import Langfuse
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
@@ -36,7 +37,8 @@ from app.core import auth, db, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker
+from evals import dataset
+from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
 
 MIGRATIONS = Path(__file__).resolve().parents[3] / "supabase" / "migrations"
 
@@ -215,6 +217,32 @@ def fake_ai(monkeypatch):
         return provider
 
     return use
+
+
+@pytest.fixture
+def hosted_dataset(monkeypatch, test_settings) -> FakeLangfuseDatasets:
+    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
+    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
+    langfuse = FakeLangfuseDatasets(exists=False)
+    real_sync = dataset.sync_dataset
+
+    def sync_to_fake(client, golden_file: str, rows: list[dict]):
+        return real_sync(langfuse, golden_file, rows)
+
+    monkeypatch.setattr(dataset, "sync_dataset", sync_to_fake)
+    return langfuse
+
+
+@pytest.fixture
+def spans(langfuse_client, span_exporter):
+    langfuse_client.flush()
+    span_exporter.clear()
+
+    def finished() -> list:
+        langfuse_client.flush()
+        return list(span_exporter.get_finished_spans())
+
+    return finished
 
 
 @pytest.fixture

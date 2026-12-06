@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
 from app.features.chat.retrieval import Strategy, retrieve
+from app.features.chat.schemas import LibraryPassage
 from evals.metrics import K, score_question
 
 
@@ -41,30 +43,18 @@ def run_strategy(
     items: list[dict] | list[DatasetItem],
     grades: dict[str, dict],
 ) -> dict[str, dict]:
-    failures = []
+    def grade_item(question_id: str, question: str) -> dict:
+        return grade_question(db, user_id, question, strategy, grades[question_id])
 
-    def grade_item(*, item: dict | DatasetItem, **kwargs) -> dict:
-        question_id, question = read_item(item)
-        try:
-            return grade_question(
-                db,
-                user_id,
-                question,
-                strategy,
-                grades[question_id],
-            )
-        except Exception as error:
-            failures.append(f"{question_id} with {strategy} failed: {error}")
-            raise
-
-    experiment = langfuse.run_experiment(
+    return run_items(
+        langfuse,
         name="retrieval",
         run_name=f"{run.id}_{strategy}",
         description=f"Retrieval with {strategy} on the {run.split} split of {run.golden_file}",
-        data=items,
+        items=items,
         task=grade_item,
         evaluators=[send_scores],
-        max_concurrency=1,
+        label=strategy,
         metadata={
             "strategy": strategy,
             "split": run.split,
@@ -72,6 +62,40 @@ def run_strategy(
             "embedding_model": run.embedding_model,
             "reranker_model": run.reranker_model,
         },
+    )
+
+
+def run_items(
+    langfuse: Langfuse,
+    *,
+    name: str,
+    run_name: str,
+    description: str,
+    items: list[dict] | list[DatasetItem],
+    task: Callable[[str, str], dict],
+    evaluators: list[Callable],
+    label: str,
+    metadata: dict[str, str],
+) -> dict[str, dict]:
+    failures = []
+
+    def run_item(*, item: dict | DatasetItem, **kwargs) -> dict:
+        question_id, question = read_item(item)
+        try:
+            return task(question_id, question)
+        except Exception as error:
+            failures.append(f"{question_id} with {label} failed: {error}")
+            raise
+
+    experiment = langfuse.run_experiment(
+        name=name,
+        run_name=run_name,
+        description=description,
+        data=items,
+        task=run_item,
+        evaluators=evaluators,
+        max_concurrency=1,
+        metadata=metadata,
     )
     if failures:
         raise EvalError("\n".join(failures))
@@ -94,6 +118,16 @@ def read_item(item: dict | DatasetItem) -> tuple[str, str]:
 
 
 def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy, grades: dict) -> dict:
+    passages = retrieve_strictly(db, user_id, question, strategy)
+    ranked_ids = [passage.chunk_id for passage in passages]
+    top_passages = []
+    for passage in passages:
+        grade = grades.get(passage.chunk_id, 0)
+        top_passages.append({"document": passage.title, "page": passage.location.get("page"), "grade": grade})
+    return {"scores": score_question(ranked_ids, grades), "top_5": top_passages}
+
+
+def retrieve_strictly(db: Session, user_id: UUID, question: str, strategy: Strategy) -> list[LibraryPassage]:
     collector = WarningCollector()
     app_logger = logging.getLogger("app")
     app_logger.addHandler(collector)
@@ -107,10 +141,4 @@ def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy
         problems.append(notice)
     if problems:
         raise EvalError("; ".join(problems))
-
-    ranked_ids = [passage.chunk_id for passage in passages]
-    top_passages = []
-    for passage in passages:
-        grade = grades.get(passage.chunk_id, 0)
-        top_passages.append({"document": passage.title, "page": passage.location.get("page"), "grade": grade})
-    return {"scores": score_question(ranked_ids, grades), "top_5": top_passages}
+    return passages
