@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     voyage_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
 
     chat_daily_limit_usd: Decimal = Decimal(0)
     embedding_daily_limit_usd: Decimal = Decimal(0)

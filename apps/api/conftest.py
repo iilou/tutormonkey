@@ -118,6 +118,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "openai_api_key", None)
     monkeypatch.setattr(settings, "anthropic_api_key", None)
     monkeypatch.setattr(settings, "voyage_api_key", None)
+    monkeypatch.setattr(settings, "openrouter_api_key", None)
     monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "rerank_daily_limit_usd", 0)
