@@ -19,6 +19,7 @@
     ],
     "deny": [
       "Bash(git push origin main:*)",
+      "Bash(git push origin dev:*)",
       "Bash(git push --force:*)",
       "Bash(gh pr merge:*)"
     ]
