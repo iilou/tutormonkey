@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from tests.conftest import make_token
+from conftest import make_token
 
 
 def test_health_needs_no_sign_in(client):

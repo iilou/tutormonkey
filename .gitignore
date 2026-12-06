@@ -16,8 +16,8 @@ __pycache__/
 .mypy_cache/
 .uv-cache/
 logs/
-apps/api/evals/results/*
-!apps/api/evals/results/baseline_retrieval.json
+apps/api/evals/data/results/*
+!apps/api/evals/data/results/baseline_retrieval.json
 
 # Supabase CLI local state (not the committed schema in supabase/migrations/)
 supabase/.branches/
@@ -36,7 +36,7 @@ Thumbs.db
 
 # Agent tooling
 .agents/
-.claude
+.claude/settings.local.json
 
 # Scratch docs (not meant to be committed)
 docs/outline.md

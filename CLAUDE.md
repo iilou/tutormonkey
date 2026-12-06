@@ -8,6 +8,7 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 
 - `apps/api` — FastAPI backend, Python, uv. One folder per feature under `app/features/`.
 - `apps/web` — Next.js frontend, pnpm. Follows [bulletproof-react](https://github.com/alan2207/bulletproof-react) (`apps/nextjs-app`). See `apps/web/AGENTS.md`.
+- `apps/api/evals` — `golden/` builds the golden set, `retrieval/` and `generation/` are the two evals, `common/` is shared by both, `data/` holds the corpus, golden files and results, `tests/` holds their unit tests.
 - `supabase/migrations` — SQL schema.
 
 ## Code style (both apps)
@@ -34,9 +35,16 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 ## Working agreement
 
 - Inspect the code and tests before changing them. Keep changes small and focused.
-- Ask before changing architecture, adding major dependencies, or touching the hosted database.
+- Ask before changing architecture, adding dependencies, or touching the hosted database.
 - Add or update tests with every behaviour change. Never weaken a test to make it pass.
 - Report what you verified and what you did not.
+
+## Git workflow
+
+- Never commit to `main`. Start each change on a new branch from an up-to-date `main`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
+- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `main` with `gh pr create`, without asking first.
+- The pull request says what changed, why, and what was and wasn't verified.
+- Never merge pull requests or force-push. The owner reviews and merges.
 
 ## Commands
 
@@ -44,9 +52,13 @@ Backend (in `apps/api`):
 
 - `uv run uvicorn app.main:app --reload` — API on port 8000
 - `uv run python -m app.features.indexing.worker` — indexing worker (run exactly one)
-- `uv run pytest` — tests; needs a local Postgres with pgvector, see `apps/api/tests/conftest.py`
+- `uv run pytest` — tests; needs a local Postgres with pgvector, see `apps/api/conftest.py`
 - `uv run ruff check app tests evals` and `uv run ruff format app tests evals`
-- `uv run python -m evals.retrieval --user <id>` then `uv run pytest evals/test_gate.py` — retrieval eval and gate, see docs/suggestions/evals_and_obs.md
+- `uv run python -m evals.retrieval --user <id>` then `uv run pytest evals/retrieval/test_gate.py` — retrieval eval and gate, see docs/suggestions/evals_and_obs.md
+
+End-to-end testing: start the real dev stack with `preview_start` using the `api`, `worker` and `web` entries in `.claude/launch.json`, then drive the app at http://127.0.0.1:3000 in the browser pane. Use the docker test database only for `uv run pytest`.
+
+Supabase CLI (repo root, no install needed): `npx supabase <command>`, for example `npx supabase migration new <name>`.
 
 Frontend (in `apps/web`):
 
