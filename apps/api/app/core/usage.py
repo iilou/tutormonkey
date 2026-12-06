@@ -3,7 +3,6 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from langfuse import get_client, observe
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -12,11 +11,7 @@ from app.core.models import AiUsage
 UsageKind = Literal["chat", "embedding", "rerank"]
 
 
-@observe(name="budget-check", capture_input=False, capture_output=False)
 def spent_today(db: Session, kind: UsageKind, user_id: UUID | None = None) -> Decimal:
-    langfuse = get_client()
-    langfuse.update_current_span(input={"kind": kind})
-
     midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     query = select(func.coalesce(func.sum(AiUsage.cost), 0)).where(
         AiUsage.kind == kind,
@@ -24,10 +19,7 @@ def spent_today(db: Session, kind: UsageKind, user_id: UUID | None = None) -> De
     )
     if user_id is not None:
         query = query.where(AiUsage.user_id == user_id)
-    spent = db.scalar(query)
-
-    langfuse.update_current_span(output={"spent_usd": float(spent)})
-    return spent
+    return db.scalar(query)
 
 
 def record_usage(

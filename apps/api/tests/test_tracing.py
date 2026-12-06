@@ -12,12 +12,17 @@ from app.core.ai.chat.base import (
     stream_chat,
 )
 from app.core.ai.chat.models import find_available_chat_model
-from app.core.ai.embeddings.base import embed_query
+from app.core.ai.embeddings.base import EmbeddingError, embed_query
 from app.core.ai.rerankers.base import rerank_documents
 from app.core.models import AiUsage, Chunk
 from app.core.usage import spent_today
 from app.features.chat import rerank, rewrite, search, service
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
+
+
+class BrokenEmbedder(FakeEmbedder):
+    def embed_query(self, text):
+        raise EmbeddingError("down")
 
 
 @pytest.fixture
@@ -132,6 +137,22 @@ def test_chat_reply_trace_nests_every_step(client, conversation, session, traces
     assert attribute(spans["retrieve"], "output")["passages"][0]["text"].startswith("The mitochondria")
 
 
+def test_search_steps_record_ranked_results(client, conversation, session, traces, monkeypatch):
+    chunk = add_chunk(session, conversation)
+    use_traced_fakes(monkeypatch)
+
+    ask(client, conversation)
+
+    spans = traces()
+    for name in ("keyword-search", "vector-search"):
+        first = attribute(spans[name], "output")["results"][0]
+        assert first["rank"] == 1
+        assert first["chunk_id"] == str(chunk.id)
+        assert first["title"] == conversation["document"]["title"]
+        assert first["location"] == {"kind": "text", "start": 0, "end": 47}
+        assert isinstance(first["score"], float)
+
+
 def test_chat_still_works_when_tracing_breaks(client, conversation, session, span_exporter, traces, monkeypatch):
     monkeypatch.setattr(span_exporter, "export", fail_export)
     add_chunk(session, conversation)
@@ -145,12 +166,79 @@ def test_chat_still_works_when_tracing_breaks(client, conversation, session, spa
     assert session.query(AiUsage).filter(AiUsage.kind == "chat").count() == 2
 
 
-def test_budget_checks_are_traced(session, traces):
+def test_budget_checks_are_not_traced(session, traces):
     spent_today(session, "rerank")
 
-    budget_check = traces()["budget-check"]
-    assert attribute(budget_check, "input") == {"kind": "rerank"}
-    assert attribute(budget_check, "output") == {"spent_usd": 0.0}
+    assert "budget-check" not in traces()
+
+
+def test_record_fallback_is_a_warning_event(traces):
+    tracing.record_fallback("keyword-search", "The database is down.")
+
+    event = traces()["keyword-search-fallback"]
+    assert attribute(event, "type") == "event"
+    assert attribute(event, "level") == "WARNING"
+    assert attribute(event, "status_message") == "The database is down."
+
+
+def test_multiline_rewrite_records_a_fallback_under_the_reply(client, conversation, session, traces, monkeypatch):
+    add_chunk(session, conversation)
+    use_traced_fakes(monkeypatch)
+    rewriter = FakeChatProvider(["line one\nline two"])
+    monkeypatch.setattr(rewrite, "get_chat_provider", lambda model: rewriter)
+
+    ask(client, conversation)
+
+    spans = traces()
+    fallback = spans["rewrite-fallback"]
+    assert fallback.parent.span_id == spans["chat-reply"].context.span_id
+    assert attribute(fallback, "level") == "WARNING"
+    assert attribute(fallback, "status_message") == "The rewrite was more than one line."
+
+
+def test_failed_rerank_records_a_fallback_under_retrieve(client, conversation, session, traces, monkeypatch):
+    add_chunk(session, conversation)
+    use_traced_fakes(monkeypatch)
+    monkeypatch.setattr(rerank, "get_reranker", lambda: FakeReranker(fail=True))
+
+    ask(client, conversation)
+
+    spans = traces()
+    fallback = spans["rerank-fallback"]
+    assert fallback.parent.span_id == spans["retrieve"].context.span_id
+    assert attribute(fallback, "status_message") == "Reranker is down."
+
+
+def test_failed_query_embedding_records_a_fallback(client, conversation, session, traces, monkeypatch):
+    add_chunk(session, conversation)
+    use_traced_fakes(monkeypatch)
+    monkeypatch.setattr(search, "get_embedder", lambda: BrokenEmbedder())
+
+    ask(client, conversation)
+
+    fallback = traces()["dense-search-fallback"]
+    assert attribute(fallback, "level") == "WARNING"
+    assert attribute(fallback, "status_message") == "Query embedding failed: down"
+
+
+def test_chat_still_works_when_a_fallback_fires_and_tracing_breaks(
+    client,
+    conversation,
+    session,
+    span_exporter,
+    traces,
+    monkeypatch,
+):
+    monkeypatch.setattr(span_exporter, "export", fail_export)
+    add_chunk(session, conversation)
+    use_traced_fakes(monkeypatch)
+    monkeypatch.setattr(rerank, "get_reranker", lambda: FakeReranker(fail=True))
+
+    response = ask(client, conversation)
+    traces()
+
+    assert response.status_code == 200
+    assert '"status": "completed"' in response.text
 
 
 def test_tracing_is_off_without_keys(test_settings, monkeypatch):
@@ -160,7 +248,7 @@ def test_tracing_is_off_without_keys(test_settings, monkeypatch):
     assert not tracing.should_trace()
 
 
-def add_chunk(session, conversation) -> None:
+def add_chunk(session, conversation) -> Chunk:
     chunk = Chunk(
         document_id=conversation["document"]["id"],
         chunk_index=0,
@@ -171,6 +259,7 @@ def add_chunk(session, conversation) -> None:
     )
     session.add(chunk)
     session.commit()
+    return chunk
 
 
 def use_traced_fakes(monkeypatch) -> None:

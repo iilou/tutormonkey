@@ -5,6 +5,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.features.chat.schemas import LibraryPassage
+from app.features.chat.search import describe_results
 
 TEXT_SEARCH_CONFIG = "english"
 TERM_SATURATION = 1.2
@@ -73,7 +74,7 @@ def keyword_search(
 
     lexemes = query_lexemes(db, query)
     if not lexemes:
-        langfuse.update_current_span(output={"count": 0})
+        langfuse.update_current_span(output={"results": []})
         return []
 
     term_queries = [quote_lexeme(lexeme) for lexeme in lexemes]
@@ -99,7 +100,7 @@ def keyword_search(
         )
         passages.append(passage)
 
-    langfuse.update_current_span(output={"count": len(passages)})
+    langfuse.update_current_span(output={"results": describe_results(passages)})
     return passages
 
 

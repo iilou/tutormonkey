@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.rerankers.base import RerankError, get_reranker, rerank_cost, rerank_documents
 from app.core.config import settings
+from app.core.tracing import record_fallback
 from app.core.usage import record_usage, spent_today
 from app.features.chat.schemas import LibraryPassage
 
@@ -28,6 +29,7 @@ def rerank_passages(
     is_paid = reranker.usd_per_million_tokens > 0
     if is_paid and spent_today(db, "rerank") >= settings.rerank_daily_limit_usd:
         logger.warning(RERANK_PAUSED_ERROR)
+        record_fallback("rerank", RERANK_PAUSED_ERROR)
         return passages[:limit]
 
     try:
@@ -35,6 +37,7 @@ def rerank_passages(
         reranking = rerank_documents(reranker, query, documents)
     except RerankError as error:
         logger.warning("Reranking failed: %s", error)
+        record_fallback("rerank", str(error))
         return passages[:limit]
 
     record_usage(

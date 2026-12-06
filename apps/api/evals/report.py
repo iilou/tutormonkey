@@ -74,9 +74,8 @@ def format_row(cells: list[str]) -> str:
 
 def write_results(directory: Path, summary: dict, questions: list[dict], save_baseline: bool) -> list[Path]:
     directory.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.fromisoformat(summary["run_at"]).strftime(FILE_TIMESTAMP_FORMAT)
-    golden_name = Path(summary["golden_file"]).stem
-    base_name = f"retrieval_{timestamp}_{golden_name}_{summary['split']}"
+    run_at = datetime.fromisoformat(summary["run_at"])
+    base_name = result_name(run_at, summary["golden_file"], summary["split"])
 
     summary_path = directory / f"{base_name}.json"
     questions_path = directory / f"{base_name}_questions.jsonl"
@@ -92,3 +91,9 @@ def write_results(directory: Path, summary: dict, questions: list[dict], save_ba
         shutil.copyfile(summary_path, baseline_path)
         paths.append(baseline_path)
     return paths
+
+
+def result_name(run_at: datetime, golden_file: str, split: str) -> str:
+    timestamp = run_at.strftime(FILE_TIMESTAMP_FORMAT)
+    golden_name = Path(golden_file).stem
+    return f"retrieval_{timestamp}_{golden_name}_{split}"

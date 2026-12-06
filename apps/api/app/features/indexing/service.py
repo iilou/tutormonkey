@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from langfuse import get_client
+from langfuse import get_client, observe
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
@@ -9,7 +9,7 @@ from app.core.ai.embeddings.base import Embedder, embed_documents, embedding_cos
 from app.core.config import settings
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage, spent_today
-from app.features.indexing.chunking import IndexingError, chunk_file
+from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
 
 EMBEDDING_BATCH_SIZE = 128
 
@@ -32,12 +32,8 @@ def claim_next_document(db: Session) -> Document | None:
 
 
 def index_document(db: Session, document: Document, embedder: Embedder) -> None:
-    try:
-        data = storage.read_file(document.storage_key, max_bytes=document.file_size)
-    except storage.StorageError:
-        raise IndexingError("The stored file couldn't be read. Retry indexing.") from None
-
-    chunks = chunk_file(data, document.file_type)
+    data = read_document_file(document)
+    chunks = chunk_document(data, document.file_type)
 
     is_paid = embedder.usd_per_million_tokens > 0
     if is_paid and spent_today(db, "embedding") >= settings.embedding_daily_limit_usd:
@@ -77,6 +73,24 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     document.index_error = None
     db.commit()
     get_client().update_current_span(output={"chunks": len(chunks), "tokens": tokens})
+
+
+@observe(name="read-file", capture_input=False, capture_output=False)
+def read_document_file(document: Document) -> bytes:
+    try:
+        data = storage.read_file(document.storage_key, max_bytes=document.file_size)
+    except storage.StorageError:
+        raise IndexingError("The stored file couldn't be read. Retry indexing.") from None
+
+    get_client().update_current_span(output={"bytes": len(data)})
+    return data
+
+
+@observe(name="chunk-file", capture_input=False, capture_output=False)
+def chunk_document(data: bytes, file_type: str) -> list[TextChunk]:
+    chunks = chunk_file(data, file_type)
+    get_client().update_current_span(output={"chunks": len(chunks)})
+    return chunks
 
 
 def mark_failed(db: Session, document_id: UUID, message: str) -> None:

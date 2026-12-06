@@ -46,10 +46,10 @@ def process_document(db: Session, document: Document, embedder: Embedder) -> Non
     observation_context = get_client().start_as_current_observation(
         name="index-document",
         as_type="span",
-        input={"document_id": str(document_id), "file_type": document.file_type},
+        input={"document_id": str(document_id), "title": document.title, "file_type": document.file_type},
     )
     with observation_context as observation:
-        with propagate_attributes(user_id=str(document.user_id), trace_name=document.title):
+        with propagate_attributes(user_id=str(document.user_id), trace_name="index-document"):
             logger.info("Indexing document %s.", document_id)
             try:
                 index_document(db, document, embedder)

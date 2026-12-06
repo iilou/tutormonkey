@@ -1,7 +1,7 @@
 import logging
 from functools import cache
 
-from langfuse import Langfuse
+from langfuse import Langfuse, get_client
 
 from app.core.config import settings
 
@@ -33,3 +33,7 @@ def should_trace() -> bool:
 
 def disabled_client() -> Langfuse:
     return Langfuse(public_key=DISABLED_KEY, secret_key=DISABLED_KEY, tracing_enabled=False)
+
+
+def record_fallback(step: str, reason: str) -> None:
+    get_client().create_event(name=f"{step}-fallback", level="WARNING", status_message=reason)

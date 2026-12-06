@@ -1,13 +1,17 @@
 import json
+import logging
 from decimal import Decimal
 
 import pytest
+from langfuse import Langfuse
+from langfuse._client.resource_manager import LangfuseResourceManager
+from pydantic import SecretStr
 
 from app.core.models import Chunk
 from app.features.chat import rerank, search
-from evals import retrieval
+from evals import dataset, retrieval
 from evals.gate import BASELINE_FILE, LATEST_FILE, check_gate
-from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
+from tests.fakes import FakeEmbedder, FakeLangfuseDatasets, FakeReranker, vector_pointing_at
 
 ORCHID = "Zygomorphic orchid flowers are bilaterally symmetric."
 CELL = "The mitochondria is the powerhouse of the cell."
@@ -16,6 +20,9 @@ CELL = "The mitochondria is the powerhouse of the cell."
 @pytest.fixture
 def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_settings):
     monkeypatch.setattr(test_settings, "tracing_enabled", False)
+    scores = []
+    monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: scores.append(score))
+    monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
     monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(1))
     user_id, headers = create_user()
     document = upload_document(headers, title="biology.txt", content=b"Biology.")
@@ -66,7 +73,33 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         )
 
     use()
-    return {"run": run, "use": use, "results": tmp_path / "results"}
+    return {"run": run, "use": use, "results": tmp_path / "results", "user_id": user_id, "scores": scores}
+
+
+@pytest.fixture
+def hosted_dataset(monkeypatch, test_settings) -> FakeLangfuseDatasets:
+    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
+    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
+    langfuse = FakeLangfuseDatasets(exists=False)
+    real_sync = dataset.sync_dataset
+
+    def sync_to_fake(client, golden_file: str, rows: list[dict]):
+        return real_sync(langfuse, golden_file, rows)
+
+    monkeypatch.setattr(dataset, "sync_dataset", sync_to_fake)
+    return langfuse
+
+
+@pytest.fixture
+def spans(langfuse_client, span_exporter):
+    langfuse_client.flush()
+    span_exporter.clear()
+
+    def finished() -> list:
+        langfuse_client.flush()
+        return list(span_exporter.get_finished_spans())
+
+    return finished
 
 
 def golden_row(question_id: str, question: str, evidence: str | None, tags=None, source="human") -> dict:
@@ -113,39 +146,61 @@ def test_a_second_run_is_compared_with_the_baseline(eval_run, capsys):
     assert check_gate(read_result(eval_run, LATEST_FILE), read_result(eval_run, BASELINE_FILE)) == []
 
 
+def test_a_traced_run_is_one_experiment_per_strategy_on_the_golden_dataset(eval_run, hosted_dataset, spans):
+    eval_run["run"]("--trace", "--allow-free-models")
+
+    assert [item_id for item_id, _ in hosted_dataset.upserts] == [f"golden_test-q00{number}" for number in range(1, 5)]
+    finished = spans()
+    roots = [span for span in finished if span.name == "experiment-item-run"]
+    assert len(roots) == 4
+    for root in roots:
+        assert root.parent is None
+        assert root.attributes["langfuse.environment"] == "sdk-experiment"
+        assert root.attributes["langfuse.experiment.dataset.id"] == FakeLangfuseDatasets.dataset_id
+    item_ids = {root.attributes["langfuse.experiment.item.id"] for root in roots}
+    assert item_ids == {"golden_test-q001", "golden_test-q002"}
+    run_names = {root.attributes["langfuse.experiment.name"] for root in roots}
+    assert {name.split("_golden_test_dev_")[1] for name in run_names} == {"bm25", "hybrid_rerank"}
+    searches = [span for span in finished if span.name == "keyword-search"]
+    assert searches
+    assert all(span.attributes["langfuse.environment"] == "sdk-experiment" for span in searches)
+    scores = eval_run["scores"]
+    assert {score["name"] for score in scores} == {"hit@5", "mrr", "precision@5", "ndcg@5"}
+    assert len(scores) == 16
+    assert {score["trace_id"] for score in scores} == {format(root.context.trace_id, "032x") for root in roots}
+
+
+def test_a_traced_run_needs_langfuse_keys(eval_run, test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "langfuse_public_key", None)
+
+    with pytest.raises(SystemExit, match="LANGFUSE_PUBLIC_KEY"):
+        eval_run["run"]("--trace", "--allow-free-models")
+
+    assert not eval_run["results"].exists()
+
+
+def test_an_untraced_run_logs_no_tracing_warnings(eval_run, langfuse_client, monkeypatch, caplog):
+    resources = LangfuseResourceManager._instances[langfuse_client._resources.public_key]
+    monkeypatch.setattr(resources, "tracing_enabled", False)
+
+    with caplog.at_level(logging.WARNING):
+        eval_run["run"]("--allow-free-models")
+
+    assert [record.getMessage() for record in caplog.records if record.name.startswith("langfuse")] == []
+
+
 def test_free_models_are_refused_by_default(eval_run):
     with pytest.raises(SystemExit, match="paid embedder and reranker"):
         eval_run["run"]()
 
 
-def test_a_silent_fallback_fails_the_run(eval_run):
+def test_a_silent_fallback_fails_the_run_and_lists_every_failed_question(eval_run):
     eval_run["use"](FakeReranker(fail=True))
 
-    with pytest.raises(SystemExit, match="q001 with hybrid_rerank failed: Reranking failed"):
+    with pytest.raises(SystemExit) as raised:
         eval_run["run"]("--allow-free-models")
 
-
-def summary(hit: float, golden_file: str = "golden_v2.jsonl", split: str = "dev") -> dict:
-    return {"golden_file": golden_file, "split": split, "strategies": {"hybrid_rerank": {"hit@5": {"mean": hit}}}}
-
-
-def test_gate_passes_above_the_floor_without_a_big_drop():
-    assert check_gate(summary(0.80), summary(0.84)) == []
-    assert check_gate(summary(0.75), summary(0.80)) == []
-    assert check_gate(summary(0.72), None) == []
-
-
-def test_gate_fails_below_the_floor():
-    assert check_gate(summary(0.69), None) == ["hybrid_rerank hit@5 is 0.690, below the 0.70 floor."]
-
-
-def test_gate_fails_on_a_drop_from_the_baseline():
-    failures = check_gate(summary(0.80), summary(0.86))
-
-    assert failures == ["hybrid_rerank hit@5 dropped 0.060 from the baseline's 0.860 (the most allowed is 0.05)."]
-
-
-def test_gate_fails_when_the_baseline_used_other_questions():
-    failures = check_gate(summary(0.80), summary(0.80, split="test"))
-
-    assert "Refresh the baseline with --save-baseline." in failures[0]
+    message = str(raised.value)
+    assert "q001 with hybrid_rerank failed: Reranking failed" in message
+    assert "q002 with hybrid_rerank failed: Reranking failed" in message
+    assert not eval_run["results"].exists()

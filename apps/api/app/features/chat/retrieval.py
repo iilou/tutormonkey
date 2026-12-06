@@ -6,6 +6,7 @@ from langfuse import get_client, observe
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.tracing import record_fallback
 from app.features.chat.keyword_search import keyword_search
 from app.features.chat.rerank import rerank_passages
 from app.features.chat.schemas import LibraryPassage
@@ -106,6 +107,7 @@ def hybrid_candidates(
 def record_retriever_failure(db: Session, retriever: str, error: SQLAlchemyError) -> str:
     db.rollback()
     logger.warning("%s search failed: %s", retriever, error.orig or error)
+    record_fallback(f"{retriever}-search", str(error.orig or error))
     return SEARCH_UNAVAILABLE_NOTICE
 
 

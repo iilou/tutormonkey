@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.ai.embeddings.base import EmbeddingError, embed_query, embedding_cost, get_embedder
 from app.core.config import settings
 from app.core.models import Chunk, Document
+from app.core.tracing import record_fallback
 from app.core.usage import record_usage, spent_today
 from app.features.chat.schemas import LibraryPassage
 
@@ -26,12 +27,14 @@ def dense_search(
     embedder = get_embedder()
     is_paid = embedder.usd_per_million_tokens > 0
     if is_paid and spent_today(db, "embedding") >= settings.embedding_daily_limit_usd:
+        record_fallback("dense-search", "The embedding budget is used up.")
         return [], SEARCH_PAUSED_NOTICE
 
     try:
         embeddings = embed_query(embedder, query)
     except EmbeddingError as error:
         logger.warning("Query embedding failed: %s", error)
+        record_fallback("dense-search", f"Query embedding failed: {error}")
         return [], SEARCH_UNAVAILABLE_NOTICE
 
     record_usage(
@@ -82,5 +85,13 @@ def find_closest_chunks(
         )
         passages.append(passage)
 
-    langfuse.update_current_span(output={"count": len(passages)})
+    langfuse.update_current_span(output={"results": describe_results(passages)})
     return passages
+
+
+def describe_results(passages: list[LibraryPassage]) -> list[dict]:
+    fields = {"chunk_id", "title", "location", "score"}
+    return [
+        {"rank": rank, **passage.model_dump(mode="json", include=fields)}
+        for rank, passage in enumerate(passages, start=1)
+    ]

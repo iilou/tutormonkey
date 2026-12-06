@@ -88,11 +88,22 @@ def test_each_document_is_one_trace_with_a_span_per_batch(session, create_user, 
     root = named(all_spans, "index-document")[0]
     batches = named(all_spans, "embed-documents")
     assert root.parent is None
-    assert root.attributes["langfuse.trace.name"] == "cell notes.txt"
+    assert root.attributes["langfuse.trace.name"] == "index-document"
+    assert attribute(root, "input") == {
+        "document_id": str(document.id),
+        "title": "cell notes.txt",
+        "file_type": "text",
+    }
     assert root.attributes["user.id"] == str(user_id)
     assert len(batches) > 1
     assert all(batch.parent.span_id == root.context.span_id for batch in batches)
     assert attribute(root, "output") == {"chunks": len(batches), "tokens": 10 * len(batches)}
+    read_step = named(all_spans, "read-file")[0]
+    chunk_step = named(all_spans, "chunk-file")[0]
+    assert read_step.parent.span_id == root.context.span_id
+    assert chunk_step.parent.span_id == root.context.span_id
+    assert attribute(read_step, "output") == {"bytes": len(text)}
+    assert attribute(chunk_step, "output") == {"chunks": len(batches)}
     session.refresh(document)
     assert document.index_status == "ready"
 
