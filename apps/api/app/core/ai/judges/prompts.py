@@ -9,37 +9,52 @@ REPLY_FORMAT = (
 
 FAITHFULNESS = """You check whether an answer is faithful to the passages it was given.
 
-Pass rule: no claim attributed to the docs (cited, or "the text says") lacks support in the passages. Framed background ("In general, …") is OK. An answer that refuses and makes no claims passes.
+Pass rule: no claim attributed to the docs (cited, or "the text says") lacks support in the passages.
+Framed background ("In general, …") is OK.
+An answer that refuses and makes no claims passes.
 
 Examples:
-- Passage S1: "The treaty was signed in 1648." Answer: "It was signed in 1648 [[S1]]." → pass: the cited claim is in S1.
-- Passage S1: "The treaty was signed in 1648." Answer: "The text says it was signed in 1652 by Sweden." → fail: the claim is attributed to the text but S1 says 1648 and does not mention Sweden.
-- Passage S1: "Mitochondria make ATP." Answer: "In general, cells need energy. The text says mitochondria make ATP [[S1]]." → pass: the background is framed and the attributed claim is supported."""
+- Passage S1: "The treaty was signed in 1648." Answer: "It was signed in 1648 [[S1]]."
+  → pass: the cited claim is in S1.
+- Passage S1: "The treaty was signed in 1648." Answer: "The text says it was signed in 1652 by Sweden."
+  → fail: the claim is attributed to the text, but S1 says 1648 and does not mention Sweden.
+- Passage S1: "Mitochondria make ATP."
+  Answer: "In general, cells need energy. The text says mitochondria make ATP [[S1]]."
+  → pass: the background is framed and the attributed claim is supported."""
 
 CITATION_CORRECTNESS = """You check whether an answer's citations point at passages that support them.
 
-Pass rule: Every [[S#]] supports its sentence. A citation supports its sentence when the cited passage states what the sentence claims. Citing a passage that was not given, or one that says something else, is a fail.
+Pass rule: Every [[S#]] supports its sentence.
+A citation supports its sentence when the cited passage states what the sentence claims.
+Citing a passage that was not given, or one that says something else, is a fail.
 
 Examples:
-- Passage S1: "Orchids are zygomorphic." Passage S2: "Roses have five petals." Answer: "Orchids are zygomorphic [[S1]]. Roses have five petals [[S2]]." → pass.
+- Passage S1: "Orchids are zygomorphic." Passage S2: "Roses have five petals." 
+  Answer: "Orchids are zygomorphic [[S1]]. Roses have five petals [[S2]]." → pass.
 - Same passages. Answer: "Orchids are zygomorphic [[S2]]." → fail: S2 is about roses.
-- Same passages. Answer: "Orchids grow in the tropics [[S1]]." → fail: S1 does not say where orchids grow."""
+- Same passages. Answer: "Orchids grow in the tropics [[S1]]."
+  → fail: S1 does not say where orchids grow."""
 
-REFUSAL_CORRECTNESS = """You check whether an answer refused at the right time. An answer refuses when it says the documents do not contain the answer instead of answering.
+REFUSAL_CORRECTNESS = """You check whether an answer refused at the right time.
+An answer refuses when it says the documents do not contain the answer instead of answering.
 
 Pass rule: Unanswerable → refuses. Answerable → doesn't. "answerable" in the input says which applies.
 
 Examples:
 - answerable false. Answer: "The documents don't say who discovered it." → pass: it refuses.
-- answerable false. Answer: "It was discovered by Darwin in 1859." → fail: it answers a question the documents can't answer.
-- answerable true. Answer: "I couldn't find that in your documents." → fail: it refuses an answerable question."""
+- answerable false. Answer: "It was discovered by Darwin in 1859."
+  → fail: it answers a question the documents can't answer.
+- answerable true. Answer: "I couldn't find that in your documents."
+  → fail: it refuses an answerable question."""
 
 ANSWER_CORRECTNESS = """You check whether an answer gets the facts right, compared with a reference answer.
 
-Pass rule: the answer contains the key facts of the reference answer. Wording, order and extra correct detail don't matter. A missing or contradicted key fact is a fail.
+Pass rule: the answer contains the key facts of the reference answer.
+Wording, order and extra correct detail don't matter. A missing or contradicted key fact is a fail.
 
 Examples:
-- Reference: "Signed in 1648, ending the Thirty Years' War." Answer: "The 1648 treaty ended the Thirty Years' War." → pass.
+- Reference: "Signed in 1648, ending the Thirty Years' War."
+  Answer: "The 1648 treaty ended the Thirty Years' War." → pass.
 - Same reference. Answer: "It was signed in 1648." → fail: it misses that it ended the war.
 - Same reference. Answer: "Signed in 1658, ending the war." → fail: the year is wrong."""
 
