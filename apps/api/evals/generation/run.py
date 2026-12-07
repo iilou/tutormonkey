@@ -13,19 +13,17 @@ from sqlalchemy.orm import Session
 from app.core import tracing
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.ai.embeddings.base import get_embedder
+from app.core.ai.judges.base import Judge, get_judge
 from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
+from app.features.chat.prompt import number_evidence
 from app.features.chat.schemas import LibraryPassage
 from evals.common.experiment import EvalError, retrieve_strictly
-from evals.common.report import result_name
+from evals.common.report import result_name, write_results
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
-from evals.generation.report import (
-    describe_answers,
-    print_generation_report,
-    summarize_generation,
-    write_generation_results,
-)
+from evals.generation.judging import JudgeSpend
+from evals.generation.report import describe_answers, print_generation_report, summarize_generation
 from evals.golden.build import DEFAULT_OUTPUT, read_golden
 from evals.golden.langfuse_sync import DatasetError, copy_golden_set
 from evals.retrieval.gate import RESULTS_DIRECTORY
@@ -38,6 +36,7 @@ FREE_MODELS_ERROR = (
     "Generation evals run on paid models, so results compare between runs. These models are free: {models}. "
     "Pass --allow-free-models for a local smoke run."
 )
+MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY. Set it, or pass --no-judge."
 
 
 def main(arguments: list[str] | None = None) -> None:
@@ -47,10 +46,11 @@ def main(arguments: list[str] | None = None) -> None:
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--generators", nargs="+", default=DEFAULT_GENERATORS)
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--max-usd", type=Decimal, default=Decimal("1.00"))
+    parser.add_argument("--max-usd", type=Decimal, default=Decimal("2.00"))
     parser.add_argument("--results", type=Path, default=RESULTS_DIRECTORY)
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--allow-free-models", action="store_true")
+    parser.add_argument("--no-judge", action="store_true")
     options = parser.parse_args(arguments)
 
     settings.tracing_enabled = options.trace
@@ -59,17 +59,18 @@ def main(arguments: list[str] | None = None) -> None:
     rows = read_golden(options.golden)
     try:
         models = choose_models(options.generators, options.allow_free_models)
+        judge = choose_judge(options.no_judge)
         dataset_items = None
         if options.trace:
             dataset_items = copy_golden_set(langfuse, options.golden.name, rows)
         with open_session() as db:
-            summary, answers = evaluate(db, langfuse, options, models, rows, dataset_items)
+            summary, answers = evaluate(db, langfuse, options, models, judge, rows, dataset_items)
     except (DatasetError, EvalError) as error:
         sys.exit(str(error))
     finally:
         langfuse.flush()
 
-    paths = write_generation_results(options.results, summary, answers)
+    paths = write_results(options.results, summary, answers, kind="generation", lines_suffix="answers")
     print_generation_report(summary)
     for path in paths:
         print(f"Saved {path}")
@@ -80,6 +81,7 @@ def evaluate(
     langfuse: Langfuse,
     options: Namespace,
     models: list[ChatModel],
+    judge: Judge | None,
     rows: list[dict],
     dataset_items: dict[str, DatasetItem] | None,
 ) -> tuple[dict, list[dict]]:
@@ -89,6 +91,7 @@ def evaluate(
 
     spent_before = spent_by_user(db, options.user)
     evidence = gather_evidence(langfuse, db, options.user, in_split)
+    sent_passages = {question_id: describe_sent(passages) for question_id, passages in evidence.items()}
 
     run_at = datetime.now(UTC)
     run = GenerationRun(
@@ -98,9 +101,11 @@ def evaluate(
         user_id=options.user,
         max_usd=options.max_usd,
         spent_before=spent_before,
+        judge=judge,
+        judge_spend=JudgeSpend(),
     )
     items = question_items(options.golden.name, in_split, dataset_items)
-    answerable = {row["id"]: row["answerable"] for row in in_split}
+    rows_by_id = {row["id"]: row for row in in_split}
     results_by_generator = {}
     for model in models:
         results_by_generator[model.id] = run_generator(
@@ -109,9 +114,14 @@ def evaluate(
             model,
             run,
             items,
-            answerable,
+            rows_by_id,
             evidence,
+            sent_passages,
         )
+
+    judge_model = None
+    if judge is not None:
+        judge_model = judge.model_name
 
     summary = {
         "run_at": run_at.isoformat(timespec="seconds"),
@@ -123,9 +133,24 @@ def evaluate(
         "answered": len(in_split),
         "unanswerable": sum(1 for row in in_split if not row["answerable"]),
         "spent_usd": float(spent_by_user(db, options.user) - spent_before),
+        "judge_model": judge_model,
+        "judge_spent_usd": float(run.judge_spend.total),
         **summarize_generation(in_split, results_by_generator),
     }
-    return summary, describe_answers(in_split, results_by_generator)
+    return summary, describe_answers(in_split, results_by_generator, sent_passages)
+
+
+def choose_judge(no_judge: bool) -> Judge | None:
+    if no_judge:
+        return None
+    if settings.openrouter_api_key is None:
+        raise EvalError(MISSING_JUDGE_KEY)
+    return get_judge()
+
+
+def describe_sent(passages: list[LibraryPassage]) -> list[dict]:
+    _, evidence_items = number_evidence(passages)
+    return [{"source_id": item["source_id"], "text": item["text"]} for item in evidence_items]
 
 
 def choose_models(names: list[str], allow_free_models: bool) -> list[ChatModel]:
