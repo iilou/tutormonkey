@@ -11,6 +11,7 @@ from app.core.config import settings
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 TIMEOUT_SECONDS = 60
 ATTEMPTS = 2
+RATE_LIMIT_RETRIES = 3
 PINNED_ROUTE = {
     "provider": {"order": ["deepinfra/fp8"], "allow_fallbacks": False, "require_parameters": True},
     "reasoning": {"enabled": False},
@@ -103,6 +104,6 @@ def get_client() -> openai.OpenAI:
     return openai.OpenAI(
         api_key=api_key,
         base_url=OPENROUTER_URL,
-        max_retries=0,
+        max_retries=RATE_LIMIT_RETRIES,
         timeout=TIMEOUT_SECONDS,
     )

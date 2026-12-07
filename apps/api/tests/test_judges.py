@@ -140,3 +140,14 @@ def test_each_prompt_states_its_pass_rule(criterion, rule):
     instructions, _ = build_judge_prompt(judge_request(criterion))
 
     assert rule in instructions
+
+
+def test_rate_limits_are_retried_by_the_client(test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "openrouter_api_key", SecretStr("sk-or-test"))
+    openrouter.get_client.cache_clear()
+
+    client = openrouter.get_client()
+
+    assert client.max_retries == 3
+    assert str(client.base_url).startswith("https://openrouter.ai/api/v1")
+    openrouter.get_client.cache_clear()
