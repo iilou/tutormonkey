@@ -1,27 +1,25 @@
-import json
-import shutil
-from datetime import datetime
-from pathlib import Path
-
-from evals.common.report import format_interval, format_table, result_name
+from evals.common.report import format_interval, format_table
 from evals.common.stats import bootstrap_ci, paired_difference
+from evals.generation.judging import CRITERIA
 
 METRICS = (
     "cited",
     "cut_off",
     "cited_when_unanswerable",
+    *CRITERIA,
     "usd_per_1000_answers",
     "seconds",
     "ttft_seconds",
     "output_tokens",
 )
-LATEST_FILE = "generation_latest.json"
 
 
 def summarize_generation(rows: list[dict], results_by_generator: dict[str, dict[str, dict]]) -> dict:
     question_values = {}
+    judge_errors = {}
     for generator, results in results_by_generator.items():
         question_values[generator] = {row["id"]: measure(results[row["id"]]) for row in rows}
+        judge_errors[generator] = count_judge_errors(results[row["id"]] for row in rows)
 
     generators = {}
     for generator, values in question_values.items():
@@ -30,19 +28,31 @@ def summarize_generation(rows: list[dict], results_by_generator: dict[str, dict[
     return {
         "generators": generators,
         "paired": compare_generators(question_values),
+        "judge_errors": judge_errors,
         "question_values": question_values,
     }
 
 
 def measure(result: dict) -> dict[str, float]:
-    values = {
-        **result["checks"],
-        "usd_per_1000_answers": result["cost_usd"] * 1000,
-        "seconds": result["seconds"],
-        "ttft_seconds": result["ttft_seconds"],
-        "output_tokens": result["output_tokens"],
-    }
+    values = dict(result.get("checks", {}))
+    for criterion, verdict in result.get("verdicts", {}).items():
+        is_error = verdict["verdict"] == "error"
+        if not is_error:
+            values[criterion] = verdict["verdict"]
+    if "cost_usd" in result:
+        values["usd_per_1000_answers"] = result["cost_usd"] * 1000
+    for metric in ("seconds", "ttft_seconds", "output_tokens"):
+        values[metric] = result.get(metric)
     return {metric: value for metric, value in values.items() if value is not None}
+
+
+def count_judge_errors(results) -> dict[str, int]:
+    errors = {}
+    for result in results:
+        for criterion, verdict in result.get("verdicts", {}).items():
+            if verdict["verdict"] == "error":
+                errors[criterion] = errors.get(criterion, 0) + 1
+    return errors
 
 
 def summarize_metrics(values: dict[str, dict[str, float]]) -> dict[str, dict]:
@@ -79,6 +89,10 @@ def print_generation_report(summary: dict) -> None:
     if paired:
         print()
         print(format_paired_table(paired))
+    for generator, errors in summary.get("judge_errors", {}).items():
+        if errors:
+            counts = ", ".join(f"{criterion} {count}" for criterion, count in errors.items())
+            print(f"Judge errors (not counted as fails) for {generator}: {counts}")
 
 
 def format_generator_table(generators: dict[str, dict]) -> str:
@@ -104,7 +118,11 @@ def format_cell(interval: dict | None) -> str:
     return format_interval(interval)
 
 
-def describe_answers(rows: list[dict], results_by_generator: dict[str, dict[str, dict]]) -> list[dict]:
+def describe_answers(
+    rows: list[dict],
+    results_by_generator: dict[str, dict[str, dict]],
+    sent_passages: dict[str, list[dict]],
+) -> list[dict]:
     answers = []
     for row in rows:
         generators = {generator: results[row["id"]] for generator, results in results_by_generator.items()}
@@ -116,23 +134,8 @@ def describe_answers(rows: list[dict], results_by_generator: dict[str, dict[str,
                 "reference_answer": row["reference_answer"],
                 "tags": row["tags"],
                 "source": row["source"],
+                "passages": sent_passages[row["id"]],
                 "generators": generators,
             }
         )
     return answers
-
-
-def write_generation_results(directory: Path, summary: dict, answers: list[dict]) -> list[Path]:
-    directory.mkdir(parents=True, exist_ok=True)
-    run_at = datetime.fromisoformat(summary["run_at"])
-    base_name = result_name(run_at, summary["golden_file"], summary["split"], kind="generation")
-
-    summary_path = directory / f"{base_name}.json"
-    answers_path = directory / f"{base_name}_answers.jsonl"
-    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    lines = [json.dumps(answer, ensure_ascii=False) + "\n" for answer in answers]
-    answers_path.write_text("".join(lines), encoding="utf-8")
-
-    latest_path = directory / LATEST_FILE
-    shutil.copyfile(summary_path, latest_path)
-    return [summary_path, answers_path, latest_path]

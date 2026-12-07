@@ -10,12 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.chat.base import ChatFinished, TextDelta, get_chat_provider, stream_chat
 from app.core.ai.chat.models import ChatModel
+from app.core.ai.judges.base import Judge
 from app.core.models import AiUsage
 from app.core.schemas import Citation
 from app.core.usage import record_usage
 from app.features.chat.prompt import build_prompt, find_cited_sources
 from app.features.chat.schemas import LibraryPassage
 from evals.common.experiment import EvalError, run_items
+from evals.generation.judging import JudgeSpend, judge_result, send_verdict_scores
 
 SPEND_CAP_ERROR = "The run has spent ${spent:.5f}, which reached --max-usd ${limit}. Pass --limit or raise --max-usd."
 
@@ -28,6 +30,8 @@ class GenerationRun:
     user_id: UUID
     max_usd: Decimal
     spent_before: Decimal
+    judge: Judge | None
+    judge_spend: JudgeSpend
 
 
 def score_checks(*, output: dict, **kwargs) -> list[Evaluation]:
@@ -43,14 +47,28 @@ def run_generator(
     model: ChatModel,
     run: GenerationRun,
     items: list[dict] | list[DatasetItem],
-    answerable: dict[str, bool],
+    rows: dict[str, dict],
     evidence: dict[str, list[LibraryPassage]],
+    sent_passages: dict[str, list[dict]],
 ) -> dict[str, dict]:
     def answer_item(question_id: str, question: str) -> dict:
         check_spend(db, run)
+        row = rows[question_id]
         result = answer_question(db, run.user_id, model, question, evidence[question_id])
-        result["checks"] = check_answer(answerable[question_id], result)
+        result["checks"] = check_answer(row["answerable"], result)
         result["trace_id"] = langfuse.get_current_trace_id()
+        if run.judge is not None:
+            result["judge_model"] = run.judge.model_name
+            result["verdicts"] = judge_result(
+                run.judge,
+                row,
+                sent_passages[question_id],
+                result["answer"],
+                run.judge_spend,
+                lambda: check_spend(db, run),
+            )
+            if result["trace_id"] is not None:
+                send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
         return result
 
     return run_items(
@@ -134,7 +152,7 @@ def check_answer(answerable: bool, result: dict) -> dict[str, int]:
 
 
 def check_spend(db: Session, run: GenerationRun) -> None:
-    spent = spent_by_user(db, run.user_id) - run.spent_before
+    spent = spent_by_user(db, run.user_id) - run.spent_before + run.judge_spend.total
     if spent >= run.max_usd:
         raise EvalError(SPEND_CAP_ERROR.format(spent=spent, limit=run.max_usd))
 

@@ -1,6 +1,7 @@
 import json
 
-from evals.generation.report import print_generation_report, summarize_generation, write_generation_results
+from evals.common.report import write_results
+from evals.generation.report import measure, print_generation_report, summarize_generation
 
 ROWS = [
     {"id": "q001", "answerable": True},
@@ -60,6 +61,30 @@ def test_the_second_generator_is_compared_with_the_first_on_shared_questions():
     assert paired["difference"]["usd_per_1000_answers"]["mean"] == 0.2
 
 
+def verdict(value: int | str) -> dict:
+    return {"verdict": value, "justification": "Checked.", "prompt_version": "judge-x-v1", "cost_usd": 0.0001}
+
+
+def test_a_result_with_only_verdicts_is_measured_without_its_errors():
+    result = {"verdicts": {"faithfulness": verdict(1), "answer_correctness": verdict("error")}}
+
+    assert measure(result) == {"faithfulness": 1}
+
+
+def test_judge_errors_are_counted_per_generator_and_criterion(capsys):
+    results = results_by_generator()
+    results["luna"]["q001"]["verdicts"] = {"faithfulness": verdict("error")}
+    results["luna"]["q002"]["verdicts"] = {"faithfulness": verdict(0)}
+    results["haiku"]["q001"]["verdicts"] = {"faithfulness": verdict(1)}
+
+    summary = summarize_generation(ROWS, results)
+    print_generation_report(summary)
+
+    assert summary["judge_errors"] == {"luna": {"faithfulness": 1}, "haiku": {}}
+    assert summary["generators"]["luna"]["faithfulness"]["mean"] == 0.0
+    assert "luna: faithfulness 1" in capsys.readouterr().out
+
+
 def test_one_generator_has_no_comparison():
     summary = summarize_generation(ROWS, {"luna": results_by_generator()["luna"]})
 
@@ -86,7 +111,7 @@ def test_results_are_written_as_summary_answers_and_latest(tmp_path):
     }
     answers = [{"id": "q001", "generators": {}}]
 
-    paths = write_generation_results(tmp_path, summary, answers)
+    paths = write_results(tmp_path, summary, answers, kind="generation", lines_suffix="answers")
 
     names = sorted(path.name for path in paths)
     assert names == [
