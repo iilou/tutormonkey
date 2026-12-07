@@ -99,7 +99,8 @@ def test_the_report_has_a_row_per_generator_and_the_paired_difference(capsys):
     output = capsys.readouterr().out
     assert "| luna | 0.500 [0.000, 1.000]" in output
     assert "| usd_per_1000_answers | +0.200" in output
-    assert "haiku − luna" in output
+    assert "haiku - luna" in output
+    output.encode("cp1252")
 
 
 def test_results_are_written_as_summary_answers_and_latest(tmp_path):
