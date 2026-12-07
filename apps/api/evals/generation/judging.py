@@ -4,10 +4,13 @@ from decimal import Decimal
 
 from langfuse import Evaluation
 
-from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, judge_answer
+from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, get_judge, judge_answer
+from app.core.config import settings
+from evals.common.experiment import EvalError
 
 CRITERIA: list[Criterion] = ["refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"]
 UNANSWERABLE_CRITERIA = {"refusal_correctness", "faithfulness"}
+MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY. Set it, or pass --no-judge."
 
 
 @dataclass
@@ -92,3 +95,9 @@ def score_verdicts(*, output: dict, **kwargs) -> list[Evaluation]:
             )
         )
     return evaluations
+
+
+def choose_judge() -> Judge:
+    if settings.openrouter_api_key is None:
+        raise EvalError(MISSING_JUDGE_KEY)
+    return get_judge()

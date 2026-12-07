@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core import tracing
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.ai.embeddings.base import get_embedder
-from app.core.ai.judges.base import Judge, get_judge
+from app.core.ai.judges.base import Judge
 from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
@@ -22,7 +22,7 @@ from app.features.chat.schemas import LibraryPassage
 from evals.common.experiment import EvalError, retrieve_strictly
 from evals.common.report import result_name, write_results
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
-from evals.generation.judging import JudgeSpend
+from evals.generation.judging import JudgeSpend, choose_judge
 from evals.generation.report import describe_answers, print_generation_report, summarize_generation
 from evals.golden.build import DEFAULT_OUTPUT, read_golden
 from evals.golden.langfuse_sync import DatasetError, copy_golden_set
@@ -36,7 +36,6 @@ FREE_MODELS_ERROR = (
     "Generation evals run on paid models, so results compare between runs. These models are free: {models}. "
     "Pass --allow-free-models for a local smoke run."
 )
-MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY. Set it, or pass --no-judge."
 
 
 def main(arguments: list[str] | None = None) -> None:
@@ -59,7 +58,9 @@ def main(arguments: list[str] | None = None) -> None:
     rows = read_golden(options.golden)
     try:
         models = choose_models(options.generators, options.allow_free_models)
-        judge = choose_judge(options.no_judge)
+        judge = None
+        if not options.no_judge:
+            judge = choose_judge()
         dataset_items = None
         if options.trace:
             dataset_items = copy_golden_set(langfuse, options.golden.name, rows)
@@ -138,14 +139,6 @@ def evaluate(
         **summarize_generation(in_split, results_by_generator),
     }
     return summary, describe_answers(in_split, results_by_generator, sent_passages)
-
-
-def choose_judge(no_judge: bool) -> Judge | None:
-    if no_judge:
-        return None
-    if settings.openrouter_api_key is None:
-        raise EvalError(MISSING_JUDGE_KEY)
-    return get_judge()
 
 
 def describe_sent(passages: list[LibraryPassage]) -> list[dict]:
