@@ -78,6 +78,7 @@ def test_the_call_is_pinned_to_the_model_and_host(openrouter_replies):
     [call] = calls
     assert call["model"] == "deepseek/deepseek-v4-flash-0731"
     assert call["temperature"] == 0
+    assert call["max_tokens"] == 1024
     assert call["extra_body"]["provider"] == {
         "order": ["deepinfra/fp8"],
         "allow_fallbacks": False,

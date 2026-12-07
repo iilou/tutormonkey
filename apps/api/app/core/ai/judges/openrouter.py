@@ -12,6 +12,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 TIMEOUT_SECONDS = 60
 ATTEMPTS = 2
 RATE_LIMIT_RETRIES = 3
+MAX_REPLY_TOKENS = 1024
 PINNED_ROUTE = {
     "provider": {"order": ["deepinfra/fp8"], "allow_fallbacks": False, "require_parameters": True},
     "reasoning": {"enabled": False},
@@ -75,6 +76,7 @@ class OpenRouterJudge:
                 {"role": "user", "content": content},
             ],
             temperature=0,
+            max_tokens=MAX_REPLY_TOKENS,
             response_format=VERDICT_FORMAT,
             extra_body=PINNED_ROUTE,
         )
