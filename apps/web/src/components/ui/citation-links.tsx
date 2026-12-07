@@ -34,12 +34,17 @@ function CitationLink({
   currentDocumentId: string;
   conversationId?: string;
 }) {
-  const label = `[${citation.source_id}] ${citation.title}, ${locationLabel(citation.location)}`;
+  const location = locationLabel(citation.location);
 
-  if (!citation.available) {
-    return <span className="text-xs text-fg-muted">{label} · source deleted</span>;
+  if (!citation.available || citation.document_id === null) {
+    return (
+      <span className="text-xs text-fg-muted">
+        [{citation.source_id}] Deleted document, {location}
+      </span>
+    );
   }
 
+  const label = `[${citation.source_id}] ${citation.display_name}, ${location}`;
   const isSameDocument = citation.document_id === currentDocumentId;
   let keptConversationId: string | undefined;
   if (isSameDocument) {

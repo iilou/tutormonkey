@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.core.models import AiUsage, Chunk
+from app.core.models import AiUsage, Chunk, Citation
 from app.features.chat import service
 from app.features.chat.schemas import ChatInput
 from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
@@ -146,6 +146,33 @@ def test_library_evidence_becomes_citations(client, conversation, fake_ai, sessi
     citations = parse_events(response.text)[-1][1]["citations"]
     assert [citation["source_id"] for citation in citations] == ["S1"]
     assert citations[0]["document_id"] == document_id
+    saved = session.scalars(select(Citation).where(Citation.document_id == document_id)).all()
+    assert [(citation.source_id, citation.position) for citation in saved] == [("S1", 0)]
+
+
+def test_evidence_uses_the_display_name(client, conversation, fake_ai, session):
+    document_id = conversation["document"]["id"]
+    session.add(
+        Chunk(
+            document_id=document_id,
+            chunk_index=0,
+            text="The mitochondria is the powerhouse of the cell.",
+            embedding=vector_pointing_at(3),
+            embedding_model=FakeEmbedder.model_name,
+            location={"kind": "text", "start": 0, "end": 47},
+        )
+    )
+    session.commit()
+    rename = {"display_name": "Cell biology"}
+    client.patch(f"/documents/{document_id}", json=rename, headers=conversation["headers"])
+    provider = fake_ai(FakeChatProvider(["Energy [[S1]]."]), FakeEmbedder(query_position=3))
+
+    response = ask(client, conversation)
+
+    prompt = json.loads(provider.requests[0].messages[-1].content)
+    assert prompt["library_evidence"][0]["document"] == "Cell biology"
+    citations = parse_events(response.text)[-1][1]["citations"]
+    assert citations[0]["display_name"] == "Cell biology"
 
 
 def test_library_search_can_be_turned_off(client, conversation, fake_ai, test_settings, monkeypatch):

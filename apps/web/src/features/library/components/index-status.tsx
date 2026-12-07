@@ -39,9 +39,9 @@ function StackedIndexStatus({ document }: { document: DocumentMetadata }) {
 
   const isFailed = status === "failed";
   const canReindex = status === "ready" || isFailed;
-  let reindexLabel = `Re-index ${document.title}`;
+  let reindexLabel = `Re-index ${document.display_name}`;
   if (isFailed) {
-    reindexLabel = `Retry indexing ${document.title}`;
+    reindexLabel = `Retry indexing ${document.display_name}`;
   }
 
   return (

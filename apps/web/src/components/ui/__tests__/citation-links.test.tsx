@@ -8,7 +8,7 @@ function makeCitation(changes: Partial<Citation>): Citation {
   return {
     source_id: "S1",
     document_id: "doc-1",
-    title: "Notes",
+    display_name: "Notes",
     location: { kind: "pdf", page: 2 },
     available: true,
     ...changes,
@@ -30,9 +30,9 @@ test("links to other documents without the conversation", () => {
 });
 
 test("marks citations to deleted documents", () => {
-  const citation = makeCitation({ document_id: "doc-2", available: false });
+  const citation = makeCitation({ document_id: null, display_name: null, available: false });
   render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" />);
 
-  expect(screen.getByText(/source deleted/)).toBeInTheDocument();
+  expect(screen.getByText("[S1] Deleted document, Page 2")).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });

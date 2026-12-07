@@ -37,7 +37,9 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
   }, [open]);
 
   function handleClose() {
-    if (!shouldNotifyClose.current) {
+    const isReopened = dialogRef.current?.open === true;
+    const isStaleEvent = !shouldNotifyClose.current || isReopened;
+    if (isStaleEvent) {
       return;
     }
     shouldNotifyClose.current = false;

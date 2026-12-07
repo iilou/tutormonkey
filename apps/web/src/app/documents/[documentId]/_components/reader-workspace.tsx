@@ -46,7 +46,7 @@ export function ReaderWorkspace({ documentId, initialLocation, initialConversati
   if (!document || document.upload_status !== "available") {
     return (
       <>
-        <ReaderHeader title={document?.title ?? "Document"} fileType={document?.file_type} />
+        <ReaderHeader title={document?.display_name ?? "Document"} fileType={document?.file_type} />
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-xl px-4 py-6">
           <Alert variant="destructive">
             <AlertDescription>{unavailableMessage(document, documentQuery.error)}</AlertDescription>
@@ -143,7 +143,7 @@ function AvailableDocumentWorkspace({
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-clip">
       <ReaderHeader
-        title={document.title}
+        title={document.display_name}
         fileType={document.file_type}
         status={<IndexStatus document={document} layout="inline" />}
       >

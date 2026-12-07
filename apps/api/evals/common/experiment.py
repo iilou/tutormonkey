@@ -123,7 +123,7 @@ def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy
     top_passages = []
     for passage in passages:
         grade = grades.get(passage.chunk_id, 0)
-        top_passages.append({"document": passage.title, "page": passage.location.get("page"), "grade": grade})
+        top_passages.append({"document": passage.display_name, "page": passage.location.get("page"), "grade": grade})
     return {"scores": score_question(ranked_ids, grades), "top_5": top_passages}
 
 

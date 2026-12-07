@@ -148,7 +148,7 @@ def test_search_steps_record_ranked_results(client, conversation, session, trace
         first = attribute(spans[name], "output")["results"][0]
         assert first["rank"] == 1
         assert first["chunk_id"] == str(chunk.id)
-        assert first["title"] == conversation["document"]["title"]
+        assert first["display_name"] == conversation["document"]["display_name"]
         assert first["location"] == {"kind": "text", "start": 0, "end": 47}
         assert isinstance(first["score"], float)
 

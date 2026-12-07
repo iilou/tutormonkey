@@ -12,7 +12,7 @@ from app.core.ai.chat.base import ChatFinished, ChatProviderError, TextDelta, ge
 from app.core.ai.chat.models import ChatModel
 from app.core.ai.judges.base import Judge
 from app.core.models import AiUsage
-from app.core.schemas import Citation
+from app.core.schemas import CitationOut
 from app.core.usage import record_usage
 from app.features.chat.prompt import build_prompt, find_cited_sources
 from app.features.chat.schemas import LibraryPassage
@@ -157,7 +157,7 @@ def answer_question(
     }
 
 
-def describe_sources(sources: list[Citation], passages: list[LibraryPassage]) -> list[dict]:
+def describe_sources(sources: list[CitationOut], passages: list[LibraryPassage]) -> list[dict]:
     described = []
     for source, passage in zip(sources, passages, strict=False):
         described.append({**source.model_dump(mode="json"), "chunk_id": str(passage.chunk_id)})

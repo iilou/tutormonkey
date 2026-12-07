@@ -20,6 +20,7 @@ class Document(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID]
     title: Mapped[str]
+    display_name: Mapped[str]
     file_type: Mapped[str]
     file_size: Mapped[int]
     storage_key: Mapped[str]
@@ -67,7 +68,6 @@ class Message(Base):
     model: Mapped[str | None]
     prompt_version: Mapped[str | None]
     reader_context: Mapped[list | None] = mapped_column(JSONB)
-    citations: Mapped[list | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
@@ -79,8 +79,19 @@ class Annotation(Base):
     message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
     content: Mapped[str]
     sources: Mapped[list] = mapped_column(JSONB)
-    citations: Mapped[list | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Citation(Base):
+    __tablename__ = "citations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    annotation_id: Mapped[UUID | None] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"))
+    document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
+    position: Mapped[int]
+    source_id: Mapped[str]
+    location: Mapped[dict] = mapped_column(JSONB)
 
 
 class AiUsage(Base):

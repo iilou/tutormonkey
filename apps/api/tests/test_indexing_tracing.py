@@ -43,6 +43,7 @@ def add_document(session, user_id: UUID, storage_key: str, size: int) -> Documen
     document = Document(
         user_id=user_id,
         title="cell notes.txt",
+        display_name="cell notes.txt",
         file_type="text",
         file_size=size,
         storage_key=storage_key,

@@ -1,7 +1,7 @@
-from app.core.models import Message
+from app.core.models import Citation, Message
 
 
-def add_turn(session, conversation_id, status="completed", citations=None) -> Message:
+def add_turn(session, conversation_id, status="completed", cited_document_ids=()) -> Message:
     context = [
         {"kind": "text", "start": 0, "end": 5, "text": "Hello"},
         {"kind": "text", "start": 0, "end": 5, "text": "Hello"},
@@ -13,9 +13,18 @@ def add_turn(session, conversation_id, status="completed", citations=None) -> Me
         content="An answer.",
         status=status,
         reader_context=context,
-        citations=citations or [],
     )
     session.add(reply)
+    session.flush()
+    for position, document_id in enumerate(cited_document_ids):
+        citation = Citation(
+            message_id=reply.id,
+            document_id=document_id,
+            position=position,
+            source_id=f"S{position + 1}",
+            location={"kind": "text", "start": 0, "end": 3},
+        )
+        session.add(citation)
     session.commit()
     return reply
 
@@ -74,21 +83,34 @@ def test_citations_to_deleted_documents_are_marked(client, session, create_user,
     _, headers = create_user()
     document = upload_document(headers)
     other_document = upload_document(headers, title="other.txt")
-    citations = [
-        {
-            "source_id": "S1",
-            "document_id": other_document["id"],
-            "title": "other.txt",
-            "location": {"kind": "text", "start": 0, "end": 3},
-        },
-    ]
-    reply = add_turn(session, make_conversation(client, headers, document), citations=citations)
+    conversation_id = make_conversation(client, headers, document)
+    reply = add_turn(session, conversation_id, cited_document_ids=[other_document["id"]])
     client.post(f"/documents/{document['id']}/annotations", json={"message_id": str(reply.id)}, headers=headers)
 
     client.delete(f"/documents/{other_document['id']}", headers=headers)
 
     annotation = client.get(f"/documents/{document['id']}/annotations", headers=headers).json()[0]
-    assert annotation["citations"][0]["available"] is False
+    citation = annotation["citations"][0]
+    assert citation["available"] is False
+    assert citation["document_id"] is None
+    assert citation["display_name"] is None
+
+
+def test_annotation_citations_show_the_current_name(client, session, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers)
+    other_document = upload_document(headers, title="other.txt")
+    conversation_id = make_conversation(client, headers, document)
+    reply = add_turn(session, conversation_id, cited_document_ids=[other_document["id"], document["id"]])
+    base = f"/documents/{document['id']}/annotations"
+    client.post(base, json={"message_id": str(reply.id)}, headers=headers)
+
+    client.patch(f"/documents/{other_document['id']}", json={"display_name": "Cell biology"}, headers=headers)
+    client.delete(f"/conversations/{conversation_id}", headers=headers)
+
+    citations = client.get(base, headers=headers).json()[0]["citations"]
+    assert [citation["source_id"] for citation in citations] == ["S1", "S2"]
+    assert [citation["display_name"] for citation in citations] == ["Cell biology", "notes.txt"]
 
 
 def test_other_users_cannot_see_annotations(client, session, create_user, upload_document):

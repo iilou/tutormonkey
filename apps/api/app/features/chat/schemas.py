@@ -47,6 +47,6 @@ class LibraryPassage(BaseModel):
     chunk_id: UUID
     score: float
     document_id: UUID
-    title: str
+    display_name: str
     location: dict
     text: str

@@ -5,7 +5,14 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.features.documents import service
-from app.features.documents.schemas import ContentUrlOut, DocumentOut, ReadingPosition, UploadRequest, UploadResponse
+from app.features.documents.schemas import (
+    ContentUrlOut,
+    DocumentOut,
+    ReadingPosition,
+    RenameRequest,
+    UploadRequest,
+    UploadResponse,
+)
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -28,6 +35,11 @@ def complete_upload(document_id: UUID, user_id: CurrentUserId, db: Db) -> Docume
 @router.get("/{document_id}")
 def get_document(document_id: UUID, user_id: CurrentUserId, db: Db) -> DocumentOut:
     return service.get_owned_document(db, user_id, document_id)
+
+
+@router.patch("/{document_id}")
+def rename_document(document_id: UUID, rename: RenameRequest, user_id: CurrentUserId, db: Db) -> DocumentOut:
+    return service.rename_document(db, user_id, document_id, rename)
 
 
 @router.get("/{document_id}/content-url")
