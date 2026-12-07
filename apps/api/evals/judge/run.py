@@ -14,7 +14,7 @@ from app.core.ai.judges.base import Judge
 from app.core.config import settings
 from evals.common.experiment import EvalError
 from evals.common.report import write_results
-from evals.generation.judging import CRITERIA, JudgeSpend, choose_judge, judge_result
+from evals.generation.judging import CRITERIA, JudgeSpend, choose_judge, judge_result, send_verdict_scores
 from evals.generation.report import print_generation_report, summarize_generation
 from evals.retrieval.gate import RESULTS_DIRECTORY
 
@@ -115,23 +115,8 @@ def judge_one_answer(
 
     with langfuse.start_as_current_observation(name="judge-answer", trace_context={"trace_id": trace_id}):
         verdicts = judge_now()
-    send_scores(langfuse, trace_id, judge.model_name, verdicts)
+    send_verdict_scores(langfuse, trace_id, judge.model_name, verdicts)
     return verdicts
-
-
-def send_scores(langfuse: Langfuse, trace_id: str, judge_model: str, verdicts: dict[str, dict]) -> None:
-    for criterion, verdict in verdicts.items():
-        if verdict["verdict"] == "error":
-            continue
-        langfuse.create_score(
-            trace_id=trace_id,
-            score_id=f"{trace_id}-{criterion}",
-            name=criterion,
-            value=verdict["verdict"],
-            data_type="BOOLEAN",
-            comment=verdict["justification"],
-            metadata={"judge_model": judge_model, "prompt_version": verdict["prompt_version"]},
-        )
 
 
 def describe_verdicts(question_id: str, generator: str, verdicts: dict[str, dict]) -> list[dict]:

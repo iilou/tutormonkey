@@ -17,7 +17,7 @@ from app.core.usage import record_usage
 from app.features.chat.prompt import build_prompt, find_cited_sources
 from app.features.chat.schemas import LibraryPassage
 from evals.common.experiment import EvalError, run_items
-from evals.generation.judging import JudgeSpend, judge_result, score_verdicts
+from evals.generation.judging import JudgeSpend, judge_result, send_verdict_scores
 
 SPEND_CAP_ERROR = "The run has spent ${spent:.5f}, which reached --max-usd ${limit}. Pass --limit or raise --max-usd."
 
@@ -38,7 +38,7 @@ def score_checks(*, output: dict, **kwargs) -> list[Evaluation]:
     return [Evaluation(name=name, value=value, data_type="BOOLEAN") for name, value in output["checks"].items()]
 
 
-GENERATION_EVALUATORS = [score_checks, score_verdicts]
+GENERATION_EVALUATORS = [score_checks]
 
 
 def run_generator(
@@ -67,6 +67,8 @@ def run_generator(
                 run.judge_spend,
                 lambda: check_spend(db, run),
             )
+            if result["trace_id"] is not None:
+                send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
         return result
 
     return run_items(

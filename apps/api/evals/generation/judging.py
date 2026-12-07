@@ -2,7 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
-from langfuse import Evaluation
+from langfuse import Langfuse
 
 from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, get_judge, judge_answer
 from app.core.config import settings
@@ -80,21 +80,19 @@ def judge_one(judge: Judge, request: JudgeRequest, spend: JudgeSpend) -> dict:
     }
 
 
-def score_verdicts(*, output: dict, **kwargs) -> list[Evaluation]:
-    evaluations = []
-    for criterion, verdict in output.get("verdicts", {}).items():
+def send_verdict_scores(langfuse: Langfuse, trace_id: str, judge_model: str, verdicts: dict[str, dict]) -> None:
+    for criterion, verdict in verdicts.items():
         if verdict["verdict"] == "error":
             continue
-        evaluations.append(
-            Evaluation(
-                name=criterion,
-                value=verdict["verdict"],
-                data_type="BOOLEAN",
-                comment=verdict["justification"],
-                metadata={"judge_model": output["judge_model"], "prompt_version": verdict["prompt_version"]},
-            )
+        langfuse.create_score(
+            trace_id=trace_id,
+            score_id=f"{trace_id}-{criterion}",
+            name=criterion,
+            value=verdict["verdict"],
+            data_type="BOOLEAN",
+            comment=verdict["justification"],
+            metadata={"judge_model": judge_model, "prompt_version": verdict["prompt_version"]},
         )
-    return evaluations
 
 
 def choose_judge() -> Judge:

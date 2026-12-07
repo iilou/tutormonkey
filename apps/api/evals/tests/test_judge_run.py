@@ -138,3 +138,18 @@ def test_rejudging_replaces_scores_on_the_answer_trace(saved_answers, hosted_dat
     assert trace_ids <= {score["trace_id"] for score in scores}
     judged = [span for span in spans() if span.name == "judge-faithfulness"]
     assert {format(span.context.trace_id, "032x") for span in judged} >= trace_ids
+
+
+def test_the_first_rejudge_replaces_the_inline_verdict_scores(saved_answers, generation_run, hosted_dataset, spans):
+    generation_run["run"]("--allow-free-models", "--trace")
+    [answers_path] = saved_answers["results"].glob("generation_*_answers.jsonl")
+    criteria = {"refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"}
+    scores = saved_answers["scores"]
+    inline_ids = sorted(score.get("score_id") for score in scores if score["name"] in criteria)
+    scores.clear()
+
+    saved_answers["rejudge"](answers_path, "--trace")
+
+    rejudged_ids = sorted(score["score_id"] for score in scores)
+    assert len(inline_ids) == 20
+    assert inline_ids == rejudged_ids

@@ -50,9 +50,10 @@ class OpenRouterJudge:
                 cost = self.cost(input_tokens, output_tokens)
                 raise JudgeError(f"The judge call failed: {error}", cost=cost) from None
 
-            input_tokens += response.usage.prompt_tokens
-            output_tokens += response.usage.completion_tokens
-            verdict = read_verdict(response.choices[0].message.content)
+            if response.usage is not None:
+                input_tokens += response.usage.prompt_tokens
+                output_tokens += response.usage.completion_tokens
+            verdict = read_verdict(reply_content(response))
             if verdict is not None:
                 return JudgeReply(
                     verdict=verdict["verdict"],
@@ -82,6 +83,12 @@ class OpenRouterJudge:
         input_cost = input_tokens * self.input_usd_per_million
         output_cost = output_tokens * self.output_usd_per_million
         return (input_cost + output_cost) / 1_000_000
+
+
+def reply_content(response) -> str | None:
+    if not response.choices:
+        return None
+    return response.choices[0].message.content
 
 
 def read_verdict(content: str | None) -> dict | None:

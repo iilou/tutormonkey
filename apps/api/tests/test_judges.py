@@ -43,6 +43,8 @@ def openrouter_replies(test_settings, monkeypatch):
         next_reply = queued.pop(0)
         if isinstance(next_reply, Exception):
             raise next_reply
+        if isinstance(next_reply, SimpleNamespace):
+            return next_reply
         return reply(next_reply)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
@@ -151,3 +153,14 @@ def test_rate_limits_are_retried_by_the_client(test_settings, monkeypatch):
     assert client.max_retries == 3
     assert str(client.base_url).startswith("https://openrouter.ai/api/v1")
     openrouter.get_client.cache_clear()
+
+
+def test_a_reply_without_choices_or_usage_is_a_bad_reply(openrouter_replies):
+    empty = SimpleNamespace(choices=None, usage=None)
+    calls = openrouter_replies(empty, empty)
+
+    with pytest.raises(JudgeError) as raised:
+        get_judge().judge(judge_request())
+
+    assert len(calls) == 2
+    assert raised.value.cost == Decimal(0)
