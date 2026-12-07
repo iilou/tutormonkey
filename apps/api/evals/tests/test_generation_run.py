@@ -207,3 +207,70 @@ def test_judge_spend_counts_toward_the_cap(generation_run):
 
     assert len(generation_run["providers"][LUNA].requests) == 1
     assert generation_run["providers"][HAIKU].requests == []
+
+
+def test_a_provider_error_is_retried_before_the_question_fails(generation_run):
+    luna = FakeChatProvider(["Fine [[S1]]."], fail_with="Busy.", fail_first=2)
+    generation_run["use"](luna, FakeChatProvider(["Fine."]))
+
+    generation_run["run"]("--allow-free-models")
+
+    assert len(luna.requests) == 5
+    assert read_latest(generation_run)["answered"] == 3
+
+
+def test_a_question_fails_after_three_attempts(generation_run):
+    luna = FakeChatProvider([], fail_with="Busy.")
+    generation_run["use"](luna, FakeChatProvider(["Fine."]))
+
+    with pytest.raises(SystemExit, match="Busy."):
+        generation_run["run"]("--allow-free-models")
+
+    assert len(luna.requests) == 9
+
+
+def read_progress_lines(path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_failed_run_saves_its_progress_and_resume_finishes_it(generation_run):
+    generation_run["use"](FakeChatProvider(["Luna [[S1]]."]), FakeChatProvider([], fail_with="Down."))
+
+    with pytest.raises(SystemExit, match="--resume") as raised:
+        generation_run["run"]("--allow-free-models")
+
+    [progress] = generation_run["results"].glob("generation_*_progress.jsonl")
+    assert str(progress) in str(raised.value)
+    lines = read_progress_lines(progress)
+    assert [(line["generator"], line["id"]) for line in lines] == [(LUNA, "q001"), (LUNA, "q002"), (LUNA, "q003")]
+    assert "verdicts" in lines[0]["result"]
+    assert not (generation_run["results"] / "generation_latest.json").exists()
+
+    luna = FakeChatProvider(["Should not be asked."])
+    haiku = FakeChatProvider(["Haiku."])
+    generation_run["use"](luna, haiku)
+    judge = FakeJudge()
+    generation_run["use_judge"](judge)
+    generation_run["run"]("--allow-free-models", "--resume", str(progress))
+
+    assert luna.requests == []
+    assert len(haiku.requests) == 3
+    assert len(judge.requests) == 10
+    assert not progress.exists()
+    answers = read_answers(generation_run)
+    assert answers[0]["generators"][LUNA]["answer"] == "Luna [[S1]]."
+    assert answers[0]["generators"][HAIKU]["answer"] == "Haiku."
+    assert read_latest(generation_run)["answered"] == 3
+    timestamp = progress.name.split("_")[1]
+    assert timestamp in next(generation_run["results"].glob("generation_*_answers.jsonl")).name
+
+
+def test_resume_refuses_progress_from_another_split(generation_run, tmp_path):
+    progress = tmp_path / "generation_2026-12-07T0100_golden_test_test_progress.jsonl"
+    line = {"run_at": "2026-12-07T01:00:00+00:00", "golden_file": "golden_test.jsonl", "split": "test"}
+    progress.write_text(json.dumps({**line, "generator": LUNA, "id": "q004", "result": {}}) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="split"):
+        generation_run["run"]("--allow-free-models", "--resume", str(progress))
+
+    assert generation_run["providers"][LUNA].requests == []

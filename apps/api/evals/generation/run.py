@@ -17,12 +17,12 @@ from app.core.ai.judges.base import Judge
 from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
-from app.features.chat.prompt import number_evidence
-from app.features.chat.schemas import LibraryPassage
-from evals.common.experiment import EvalError, retrieve_strictly
+from evals.common.experiment import EvalError, read_item
 from evals.common.report import result_name, write_results
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
+from evals.generation.evidence import EVIDENCE_STRATEGY, describe_sent, gather_evidence
 from evals.generation.judging import JudgeSpend, choose_judge
+from evals.generation.progress import Progress, resume_hint, resume_progress, start_progress
 from evals.generation.report import describe_answers, print_generation_report, summarize_generation
 from evals.golden.build import DEFAULT_OUTPUT, read_golden
 from evals.golden.langfuse_sync import DatasetError, copy_golden_set
@@ -30,7 +30,6 @@ from evals.retrieval.gate import RESULTS_DIRECTORY
 from evals.retrieval.run import question_items
 
 DEFAULT_GENERATORS = ["gpt-6-luna", "claude-haiku-5-5"]
-EVIDENCE_STRATEGY = "hybrid_rerank"
 UNAVAILABLE_ERROR = "{model} isn't available. Set its API key and CHAT_DAILY_LIMIT_USD, or choose another generator."
 FREE_MODELS_ERROR = (
     "Generation evals run on paid models, so results compare between runs. These models are free: {models}. "
@@ -50,28 +49,41 @@ def main(arguments: list[str] | None = None) -> None:
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--allow-free-models", action="store_true")
     parser.add_argument("--no-judge", action="store_true")
+    parser.add_argument("--resume", type=Path)
     options = parser.parse_args(arguments)
 
     settings.tracing_enabled = options.trace
     langfuse = tracing.start_tracing()
 
     rows = read_golden(options.golden)
+    progress = None
     try:
         models = choose_models(options.generators, options.allow_free_models)
         judge = None
         if not options.no_judge:
             judge = choose_judge()
+        progress = open_progress(options)
         dataset_items = None
         if options.trace:
             dataset_items = copy_golden_set(langfuse, options.golden.name, rows)
         with open_session() as db:
-            summary, answers = evaluate(db, langfuse, options, models, judge, rows, dataset_items)
+            summary, answers = evaluate(db, langfuse, options, models, judge, progress, rows, dataset_items)
     except (DatasetError, EvalError) as error:
-        sys.exit(str(error))
+        message = str(error)
+        if progress is not None:
+            message += resume_hint(progress)
+        sys.exit(message)
     finally:
         langfuse.flush()
 
-    paths = write_results(options.results, summary, answers, kind="generation", lines_suffix="answers")
+    paths = write_results(
+        options.results,
+        summary,
+        answers,
+        kind="generation",
+        lines_suffix="answers",
+    )
+    progress.path.unlink(missing_ok=True)
     print_generation_report(summary)
     for path in paths:
         print(f"Saved {path}")
@@ -83,6 +95,7 @@ def evaluate(
     options: Namespace,
     models: list[ChatModel],
     judge: Judge | None,
+    progress: Progress,
     rows: list[dict],
     dataset_items: dict[str, DatasetItem] | None,
 ) -> tuple[dict, list[dict]]:
@@ -94,7 +107,7 @@ def evaluate(
     evidence = gather_evidence(langfuse, db, options.user, in_split)
     sent_passages = {question_id: describe_sent(passages) for question_id, passages in evidence.items()}
 
-    run_at = datetime.now(UTC)
+    run_at = progress.run_at
     run = GenerationRun(
         id=result_name(run_at, options.golden.name, options.split, kind="generation"),
         split=options.split,
@@ -104,21 +117,27 @@ def evaluate(
         spent_before=spent_before,
         judge=judge,
         judge_spend=JudgeSpend(),
+        progress=progress,
     )
     items = question_items(options.golden.name, in_split, dataset_items)
     rows_by_id = {row["id"]: row for row in in_split}
     results_by_generator = {}
     for model in models:
-        results_by_generator[model.id] = run_generator(
-            langfuse,
-            db,
-            model,
-            run,
-            items,
-            rows_by_id,
-            evidence,
-            sent_passages,
-        )
+        finished = dict(progress.done.get(model.id, {}))
+        remaining = [item for item in items if read_item(item)[0] not in finished]
+        answered_now = {}
+        if remaining:
+            answered_now = run_generator(
+                langfuse,
+                db,
+                model,
+                run,
+                remaining,
+                rows_by_id,
+                evidence,
+                sent_passages,
+            )
+        results_by_generator[model.id] = {**finished, **answered_now}
 
     judge_model = None
     if judge is not None:
@@ -136,14 +155,22 @@ def evaluate(
         "spent_usd": float(spent_by_user(db, options.user) - spent_before),
         "judge_model": judge_model,
         "judge_spent_usd": float(run.judge_spend.total),
+        "resumed_from": resumed_from(options),
         **summarize_generation(in_split, results_by_generator),
     }
     return summary, describe_answers(in_split, results_by_generator, sent_passages)
 
 
-def describe_sent(passages: list[LibraryPassage]) -> list[dict]:
-    _, evidence_items = number_evidence(passages)
-    return [{"source_id": item["source_id"], "text": item["text"]} for item in evidence_items]
+def open_progress(options: Namespace) -> Progress:
+    if options.resume is not None:
+        return resume_progress(options.resume, options.golden.name, options.split)
+    return start_progress(options.results, datetime.now(UTC), options.golden.name, options.split)
+
+
+def resumed_from(options: Namespace) -> str | None:
+    if options.resume is None:
+        return None
+    return options.resume.name
 
 
 def choose_models(names: list[str], allow_free_models: bool) -> list[ChatModel]:
@@ -161,25 +188,6 @@ def choose_models(names: list[str], allow_free_models: bool) -> list[ChatModel]:
     if free_models and not allow_free_models:
         raise EvalError(FREE_MODELS_ERROR.format(models=", ".join(free_models)))
     return models
-
-
-def gather_evidence(
-    langfuse: Langfuse,
-    db: Session,
-    user_id: UUID,
-    rows: list[dict],
-) -> dict[str, list[LibraryPassage]]:
-    evidence = {}
-    failures = []
-    with langfuse.start_as_current_observation(name="generation-evidence"):
-        for row in rows:
-            try:
-                evidence[row["id"]] = retrieve_strictly(db, user_id, row["question"], EVIDENCE_STRATEGY)
-            except EvalError as error:
-                failures.append(f"{row['id']} retrieval failed: {error}")
-    if failures:
-        raise EvalError("\n".join(failures))
-    return evidence
 
 
 if __name__ == "__main__":

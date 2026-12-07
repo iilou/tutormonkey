@@ -108,13 +108,13 @@ def format_paired_table(paired: dict) -> str:
     for metric, difference in paired["difference"].items():
         interval = f"{difference['mean']:+.3f} [{difference['low']:+.3f}, {difference['high']:+.3f}]"
         rows.append([metric, interval, str(difference["questions"])])
-    header = f"metric ({paired['second']} − {paired['first']})"
+    header = f"metric ({paired['second']} - {paired['first']})"
     return format_table([header, "difference [95% CI]", "n"], rows)
 
 
 def format_cell(interval: dict | None) -> str:
     if interval is None:
-        return "–"
+        return "-"
     return format_interval(interval)
 
 
