@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from app.core.ai.chat.base import ChatRequest, PromptMessage
 from app.core.ai.chat.models import ChatModel
 from app.core.schemas import CitationOut
-from app.features.chat.schemas import LibraryPassage, ReaderPassage
+from app.features.chat.schemas import LibraryPassage
 
 INSTRUCTIONS = (
     "You are TutorMonkey, a reading tutor. Answer the reader's question. "
@@ -28,8 +28,8 @@ REWRITE_INSTRUCTIONS = (
     'Example: if the conversation was about RAG and the question is "how does it pick passages?", '
     "reply: how does retrieval-augmented generation select passages"
 )
-CHAT_PROMPT_VERSION = "chat-v1"
-REWRITE_PROMPT_VERSION = "rewrite-v1"
+CHAT_PROMPT_VERSION = "chat-v2"
+REWRITE_PROMPT_VERSION = "rewrite-v2"
 MAX_HISTORY_TURNS = 6
 REWRITE_HISTORY_TURNS = 3
 MAX_EVIDENCE_CHARACTERS = 6_000
@@ -47,14 +47,14 @@ class HistoryTurn:
 def build_prompt(
     model: ChatModel,
     question: str,
-    context: list[ReaderPassage],
+    context: list[dict],
     history: list[HistoryTurn],
     evidence: list[LibraryPassage],
 ) -> tuple[ChatRequest, list[CitationOut]]:
     sources, evidence_items = number_evidence(evidence)
     current_question = {
         "question": question,
-        "reader_context": [passage.model_dump() for passage in context],
+        "reader_context": context,
         "library_evidence": evidence_items,
     }
     current_message = PromptMessage("user", json.dumps(current_question, ensure_ascii=False))
@@ -74,13 +74,13 @@ def build_prompt(
 def build_rewrite_prompt(
     model: ChatModel,
     question: str,
-    context: list[ReaderPassage],
+    context: list[dict],
     history: list[HistoryTurn],
 ) -> ChatRequest:
     recent_turns = history[-REWRITE_HISTORY_TURNS:]
     data = {
         "question": question,
-        "reader_context": [passage.model_dump() for passage in context],
+        "reader_context": context,
         "recent_conversation": [{"question": turn.question, "answer": turn.answer} for turn in recent_turns],
     }
     message = PromptMessage("user", json.dumps(data, ensure_ascii=False))

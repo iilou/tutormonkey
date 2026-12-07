@@ -8,6 +8,7 @@ import { cn } from "@/utils/cn";
 
 export type MenuItem = {
   label: string;
+  detail?: string;
   onSelect: () => void;
   icon?: ReactNode;
   checked?: boolean;
@@ -130,9 +131,9 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
         className="m-0 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating"
       >
         {isOpen &&
-          items.map((item) => (
+          items.map((item, index) => (
             <button
-              key={item.label}
+              key={`${index}-${item.label}`}
               type="button"
               role="menuitem"
               tabIndex={-1}
@@ -147,6 +148,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
             >
               {item.icon}
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.detail && <span className="shrink-0 text-fg-muted">{item.detail}</span>}
               {item.checked && <Check aria-label="Selected" className="text-fg" />}
             </button>
           ))}

@@ -215,7 +215,7 @@ def set_index_status(session, document_id: str, status: str) -> None:
 def test_delete_document_removes_file_and_row(client, create_user, upload_document, fake_storage):
     _, headers = create_user()
     document = upload_document(headers)
-    client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+    client.post("/conversations", json={"title": "Chat"}, headers=headers)
 
     response = client.delete(f"/documents/{document['id']}", headers=headers)
 

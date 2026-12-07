@@ -124,7 +124,7 @@ sequenceDiagram
 
 ## 5. Deletion
 
-Deleting a document removes the R2 file, then the row. Conversations, messages, annotations and chunks cascade. Replies and annotations in other documents that cited it are kept. Their `citations` rows get a null `document_id`, and the API returns them with `available: false` so the UI shows "Deleted document".
+Deleting a document removes the R2 file, then the row. Its annotations and chunks cascade. Conversations belong to the user, not a document, so they and their messages are kept. Replies and annotations in other documents that cited it are kept. Their `citations` rows get a null `document_id`, and the API returns them with `available: false` so the UI shows "Deleted document".
 
 ## 6. Frontend
 
@@ -147,10 +147,9 @@ ESLint stops features from importing each other, and stops shared code from impo
 ```mermaid
 erDiagram
     DOCUMENTS ||--o{ CHUNKS : "split into"
-    DOCUMENTS ||--o{ CONVERSATIONS : has
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
-    MESSAGES |o--o| ANNOTATIONS : "saved as"
+    MESSAGES |o--o{ ANNOTATIONS : "saved as"
     MESSAGES ||--o{ CITATIONS : cites
     ANNOTATIONS ||--o{ CITATIONS : cites
     DOCUMENTS |o--o{ CITATIONS : "cited by"
@@ -171,6 +170,11 @@ erDiagram
         vector embedding
         text embedding_model
         jsonb location
+    }
+    CONVERSATIONS {
+        uuid id PK
+        uuid user_id
+        text title
     }
     MESSAGES {
         uuid conversation_id FK
@@ -203,7 +207,7 @@ erDiagram
     }
 ```
 
-The schema lives in `supabase/migrations/`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
+The schema lives in `supabase/migrations/`. A conversation is the user's and can be used from any document. Each passage in `messages.reader_context` carries the `document_id` it was selected in, and a reply can be saved as an annotation once per document; only passages from that document become its `sources`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
 
 ## 8. Tracing
 

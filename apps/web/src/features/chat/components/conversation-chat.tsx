@@ -41,7 +41,7 @@ export function ConversationChat({
     if (!canSend) {
       return;
     }
-    void chat.send({ question: question.trim(), model: model.id, context });
+    void chat.send({ question: question.trim(), model: model.id, document_id: documentId, context });
     setQuestion("");
   }
 

@@ -1,37 +1,74 @@
+from datetime import datetime
+
 from sqlalchemy import text
 
 from app.core.models import Citation, Message
 
 
-def test_create_list_rename_and_delete(client, create_user, upload_document):
+def test_create_list_rename_and_delete(client, create_user):
     _, headers = create_user()
-    document = upload_document(headers)
-    base = f"/documents/{document['id']}/conversations"
 
-    created = client.post(base, json={"title": "First chat"}, headers=headers)
+    created = client.post("/conversations", json={"title": "First chat"}, headers=headers)
     assert created.status_code == 201
     conversation_id = created.json()["id"]
+    assert created.json()["last_activity_at"] == created.json()["created_at"]
 
-    assert [item["title"] for item in client.get(base, headers=headers).json()] == ["First chat"]
+    assert [item["title"] for item in client.get("/conversations", headers=headers).json()] == ["First chat"]
 
     renamed = client.patch(f"/conversations/{conversation_id}", json={"title": "Renamed"}, headers=headers)
     assert renamed.json()["title"] == "Renamed"
 
     assert client.delete(f"/conversations/{conversation_id}", headers=headers).status_code == 204
-    assert client.get(base, headers=headers).json() == []
+    assert client.get("/conversations", headers=headers).json() == []
 
 
-def test_other_users_cannot_use_a_conversation(client, create_user, upload_document):
+def test_list_shows_only_your_conversations(client, create_user):
     _, owner_headers = create_user()
     _, stranger_headers = create_user()
-    document = upload_document(owner_headers)
-    conversation = client.post(
-        f"/documents/{document['id']}/conversations", json={"title": "Mine"}, headers=owner_headers
-    ).json()
+    client.post("/conversations", json={"title": "Mine"}, headers=owner_headers)
 
-    assert client.get(f"/documents/{document['id']}/conversations", headers=stranger_headers).status_code == 404
-    assert client.get(f"/conversations/{conversation['id']}/messages", headers=stranger_headers).status_code == 404
-    assert client.delete(f"/conversations/{conversation['id']}", headers=stranger_headers).status_code == 404
+    listed = client.get("/conversations", headers=stranger_headers)
+
+    assert listed.status_code == 200
+    assert listed.json() == []
+
+
+def test_other_users_cannot_use_a_conversation(client, create_user):
+    _, owner_headers = create_user()
+    _, stranger_headers = create_user()
+    conversation = client.post("/conversations", json={"title": "Mine"}, headers=owner_headers).json()
+    conversation_url = f"/conversations/{conversation['id']}"
+
+    assert client.get(f"{conversation_url}/messages", headers=stranger_headers).status_code == 404
+    assert client.patch(conversation_url, json={"title": "Theirs"}, headers=stranger_headers).status_code == 404
+    assert client.delete(conversation_url, headers=stranger_headers).status_code == 404
+
+
+def test_list_puts_the_latest_activity_first(client, session, create_user):
+    _, headers = create_user()
+    older = make_conversation(client, headers, "Older")
+    newer = make_conversation(client, headers, "Newer")
+    add_cited_reply(session, older, [])
+
+    conversations = client.get("/conversations", headers=headers).json()
+
+    assert [item["id"] for item in conversations] == [older, newer]
+    older_activity = datetime.fromisoformat(conversations[0]["last_activity_at"])
+    older_created = datetime.fromisoformat(conversations[0]["created_at"])
+    assert older_activity > older_created
+
+
+def test_conversations_survive_deleting_a_document(client, session, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers)
+    conversation_id = make_conversation(client, headers)
+    add_cited_reply(session, conversation_id, [document["id"]])
+
+    client.delete(f"/documents/{document['id']}", headers=headers)
+
+    assert [item["id"] for item in client.get("/conversations", headers=headers).json()] == [conversation_id]
+    messages = client.get(f"/conversations/{conversation_id}/messages", headers=headers).json()
+    assert messages[1]["citations"][0]["available"] is False
 
 
 def add_cited_reply(session, conversation_id, cited_document_ids) -> Message:
@@ -52,16 +89,15 @@ def add_cited_reply(session, conversation_id, cited_document_ids) -> Message:
     return reply
 
 
-def make_conversation(client, headers, document) -> str:
-    base = f"/documents/{document['id']}/conversations"
-    return client.post(base, json={"title": "Chat"}, headers=headers).json()["id"]
+def make_conversation(client, headers, title="Chat") -> str:
+    return client.post("/conversations", json={"title": title}, headers=headers).json()["id"]
 
 
 def test_messages_mark_citations_to_deleted_documents(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
     gone_document = upload_document(headers, title="gone.txt")
-    conversation_id = make_conversation(client, headers, document)
+    conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [document["id"], gone_document["id"]])
 
     client.delete(f"/documents/{gone_document['id']}", headers=headers)
@@ -77,7 +113,7 @@ def test_messages_mark_citations_to_deleted_documents(client, session, create_us
 def test_message_citations_show_the_current_name(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    conversation_id = make_conversation(client, headers, document)
+    conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [document["id"]])
 
     client.patch(f"/documents/{document['id']}", json={"display_name": "Week 3 notes"}, headers=headers)
@@ -89,9 +125,8 @@ def test_message_citations_show_the_current_name(client, session, create_user, u
 def test_citations_never_reveal_another_users_document(client, session, create_user, upload_document):
     _, headers = create_user()
     _, stranger_headers = create_user()
-    document = upload_document(headers)
     stranger_document = upload_document(stranger_headers, title="secret.txt")
-    conversation_id = make_conversation(client, headers, document)
+    conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [stranger_document["id"]])
 
     messages = client.get(f"/conversations/{conversation_id}/messages", headers=headers).json()
@@ -105,7 +140,7 @@ def test_citations_never_reveal_another_users_document(client, session, create_u
 def test_deleting_a_conversation_deletes_its_citations(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    conversation_id = make_conversation(client, headers, document)
+    conversation_id = make_conversation(client, headers)
     reply_id = add_cited_reply(session, conversation_id, [document["id"]]).id
 
     client.delete(f"/conversations/{conversation_id}", headers=headers)

@@ -31,7 +31,7 @@ def test_rewrite_runs_on_the_chat_model(client, conversation, fake_ai, test_sett
     request = rewriter.requests[0]
     assert request.model.id == "gpt-6-luna"
     assert request.model.max_output_tokens == 60
-    assert request.prompt_version == "rewrite-v1"
+    assert request.prompt_version == "rewrite-v2"
 
 
 def test_rewrite_sees_history_and_reader_context(client, conversation, fake_ai):
@@ -44,7 +44,7 @@ def test_rewrite_sees_history_and_reader_context(client, conversation, fake_ai):
 
     rewrite_data = json.loads(rewriter.requests[1].messages[0].content)
     assert rewrite_data["question"] == "And that?"
-    assert rewrite_data["reader_context"] == context
+    assert rewrite_data["reader_context"] == [{"document": "notes.txt", **context[0]}]
     assert rewrite_data["recent_conversation"] == [{"question": "First?", "answer": "Answer"}]
 
 

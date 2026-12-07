@@ -81,6 +81,45 @@ def database_engine():
     engine.dispose()
 
 
+MIGRATION_DATABASE = "tutormonkey_migration_test"
+AUTH_SETUP = """
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+"""
+
+
+@pytest.fixture
+def schema_before(database_engine):
+    url = make_url(TEST_DATABASE_URL).set(drivername="postgresql+psycopg")
+    admin_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    engines = []
+
+    def build(first_new_migration: str):
+        with admin_engine.connect() as connection:
+            connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
+            connection.execute(text(f"create database {MIGRATION_DATABASE}"))
+
+        engine = create_engine(url.set(database=MIGRATION_DATABASE))
+        engines.append(engine)
+        migrations = sorted(MIGRATIONS.glob("*.sql"))
+        old_migrations = [migration for migration in migrations if migration.name < first_new_migration]
+        new_migrations = [migration for migration in migrations if migration.name >= first_new_migration]
+        with engine.begin() as connection:
+            connection.exec_driver_sql("set search_path = public, extensions")
+            connection.exec_driver_sql(AUTH_SETUP)
+            for migration in old_migrations:
+                connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
+        return engine, new_migrations
+
+    yield build
+
+    for engine in engines:
+        engine.dispose()
+    with admin_engine.connect() as connection:
+        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
+    admin_engine.dispose()
+
+
 @pytest.fixture
 def session(database_engine, monkeypatch) -> Iterator[Session]:
     connection = database_engine.connect()
@@ -250,5 +289,5 @@ def spans(langfuse_client, span_exporter):
 def conversation(client, create_user, upload_document):
     user_id, headers = create_user()
     document = upload_document(headers, content=b"The mitochondria is the powerhouse of the cell.")
-    created = client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+    created = client.post("/conversations", json={"title": "Chat"}, headers=headers)
     return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}

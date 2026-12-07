@@ -6,7 +6,6 @@ import type { MutationConfig } from "@/lib/react-query";
 import { getConversationsQueryOptions } from "./get-conversations";
 
 type DeleteConversationInput = {
-  documentId: string;
   conversationId: string;
 };
 
@@ -24,7 +23,7 @@ export function useDeleteConversation({ mutationConfig }: UseDeleteConversationO
 
   return useMutation({
     onSuccess: (result, input, ...args) => {
-      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions(input.documentId).queryKey });
+      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
       onSuccess?.(result, input, ...args);
     },
     ...restConfig,

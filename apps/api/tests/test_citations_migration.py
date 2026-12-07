@@ -1,46 +1,13 @@
 import json
 from uuid import uuid4
 
-import pytest
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
-
-from conftest import MIGRATIONS, TEST_DATABASE_URL
+from sqlalchemy import text
 
 FIRST_NEW_MIGRATION = "20261207000000"
-MIGRATION_DATABASE = "tutormonkey_migration_test"
-AUTH_SETUP = """
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-"""
 
 
-@pytest.fixture
-def old_schema(database_engine):
-    url = make_url(TEST_DATABASE_URL).set(drivername="postgresql+psycopg")
-    admin_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    with admin_engine.connect() as connection:
-        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-        connection.execute(text(f"create database {MIGRATION_DATABASE}"))
-
-    engine = create_engine(url.set(database=MIGRATION_DATABASE))
-    old_migrations, new_migrations = split_migrations()
-    with engine.begin() as connection:
-        connection.exec_driver_sql("set search_path = public, extensions")
-        connection.exec_driver_sql(AUTH_SETUP)
-        for migration in old_migrations:
-            connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-
-    yield engine, new_migrations
-
-    engine.dispose()
-    with admin_engine.connect() as connection:
-        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-    admin_engine.dispose()
-
-
-def test_migration_moves_json_citations_into_rows(old_schema):
-    engine, new_migrations = old_schema
+def test_migration_moves_json_citations_into_rows(schema_before):
+    engine, new_migrations = schema_before(FIRST_NEW_MIGRATION)
     user_id = uuid4()
     document_id = uuid4()
     deleted_document_id = uuid4()
@@ -64,13 +31,6 @@ def test_migration_moves_json_citations_into_rows(old_schema):
     assert annotation_rows == [("S1", 0, document_id, {"kind": "pdf", "page": 2})]
     assert total_rows == 3
     assert "citations" not in message_columns
-
-
-def split_migrations():
-    migrations = sorted(MIGRATIONS.glob("*.sql"))
-    old_migrations = [migration for migration in migrations if migration.name < FIRST_NEW_MIGRATION]
-    new_migrations = [migration for migration in migrations if migration.name >= FIRST_NEW_MIGRATION]
-    return old_migrations, new_migrations
 
 
 def seed_old_rows(connection, user_id, document_id, deleted_document_id):

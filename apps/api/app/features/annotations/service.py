@@ -20,15 +20,16 @@ def list_annotations(db: Session, user_id: UUID, document_id: UUID) -> list[Anno
 
 def save_annotation(db: Session, user_id: UUID, document_id: UUID, message_id: UUID) -> AnnotationOut:
     check_document_is_owned(db, user_id, document_id)
-    message = get_completed_reply(db, document_id, message_id)
+    message = get_completed_reply(db, user_id, message_id)
 
-    existing = db.scalar(select(Annotation).where(Annotation.message_id == message_id))
+    query = select(Annotation).where(Annotation.message_id == message_id, Annotation.document_id == document_id)
+    existing = db.scalar(query)
     if existing is None:
         existing = Annotation(
             document_id=document_id,
             message_id=message_id,
             content=message.content,
-            sources=unique_locations(message.reader_context or []),
+            sources=unique_locations(message.reader_context or [], document_id),
         )
         db.add(existing)
         db.flush()
@@ -53,7 +54,7 @@ def delete_annotation(db: Session, user_id: UUID, annotation_id: UUID) -> None:
     db.commit()
 
 
-def get_completed_reply(db: Session, document_id: UUID, message_id: UUID) -> Message:
+def get_completed_reply(db: Session, user_id: UUID, message_id: UUID) -> Message:
     query = (
         select(Message)
         .join(Conversation, Conversation.id == Message.conversation_id)
@@ -61,7 +62,7 @@ def get_completed_reply(db: Session, document_id: UUID, message_id: UUID) -> Mes
             Message.id == message_id,
             Message.role == "assistant",
             Message.status == "completed",
-            Conversation.document_id == document_id,
+            Conversation.user_id == user_id,
         )
     )
     message = db.scalar(query)
@@ -70,10 +71,13 @@ def get_completed_reply(db: Session, document_id: UUID, message_id: UUID) -> Mes
     return message
 
 
-def unique_locations(reader_context: list[dict]) -> list[dict]:
+def unique_locations(reader_context: list[dict], document_id: UUID) -> list[dict]:
     locations = []
     for passage in reader_context:
-        location = {key: value for key, value in passage.items() if key != "text"}
+        is_from_this_document = passage.get("document_id") == str(document_id)
+        if not is_from_this_document:
+            continue
+        location = {key: value for key, value in passage.items() if key not in ("text", "document_id")}
         if location not in locations:
             locations.append(location)
     return locations

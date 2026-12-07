@@ -41,7 +41,8 @@ class NewChat:
     conversation_id: UUID
     model: ChatModel
     question: str
-    context: list[ReaderPassage]
+    context: list[dict]
+    stored_context: list[dict]
     history: list[HistoryTurn]
 
 
@@ -50,7 +51,8 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
     if model is None:
         raise HTTPException(status_code=422, detail="Choose an available model.")
 
-    document = get_document_for_conversation(db, user_id, conversation_id)
+    get_owned_conversation(db, user_id, conversation_id)
+    document = get_owned_document(db, user_id, chat_input.document_id)
     for passage in chat_input.context:
         if passage.kind != document.file_type:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")
@@ -62,13 +64,15 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
                 status_code=429, detail="You've reached today's chat budget. It resets at midnight UTC."
             )
 
+    context = describe_context(chat_input.context, document)
+    stored_context = store_context(chat_input.context, document)
     history = load_history(db, conversation_id)
     question = Message(
         conversation_id=conversation_id,
         role="user",
         content=chat_input.question,
         status="completed",
-        reader_context=[passage.model_dump() for passage in chat_input.context],
+        reader_context=stored_context,
     )
     db.add(question)
     db.commit()
@@ -78,7 +82,8 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
         conversation_id=conversation_id,
         model=model,
         question=chat_input.question,
-        context=chat_input.context,
+        context=context,
+        stored_context=stored_context,
         history=history,
     )
 
@@ -173,7 +178,7 @@ def save_reply(
         status=status,
         model=chat.model.id,
         prompt_version=request.prompt_version,
-        reader_context=[passage.model_dump() for passage in chat.context],
+        reader_context=chat.stored_context,
     )
     db.add(reply)
     db.flush()
@@ -210,16 +215,27 @@ def count_tokens(request: ChatRequest, content: str, finished: ChatFinished | No
     return estimate_tokens(prompt_text), estimate_tokens(content)
 
 
-def get_document_for_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Document:
-    query = (
-        select(Document)
-        .join(Conversation, Conversation.document_id == Document.id)
-        .where(Conversation.id == conversation_id, Document.user_id == user_id)
-    )
-    document = db.scalar(query)
-    if document is None:
+def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:
+    query = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
+    conversation = db.scalar(query)
+    if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
+    return conversation
+
+
+def get_owned_document(db: Session, user_id: UUID, document_id: UUID) -> Document:
+    document = db.get(Document, document_id)
+    if document is None or document.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Document not found.")
     return document
+
+
+def describe_context(context: list[ReaderPassage], document: Document) -> list[dict]:
+    return [{"document": document.display_name, **passage.model_dump()} for passage in context]
+
+
+def store_context(context: list[ReaderPassage], document: Document) -> list[dict]:
+    return [{**passage.model_dump(), "document_id": str(document.id)} for passage in context]
 
 
 def load_history(db: Session, conversation_id: UUID) -> list[HistoryTurn]:

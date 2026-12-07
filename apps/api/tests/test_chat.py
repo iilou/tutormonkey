@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.core.models import AiUsage, Chunk, Citation
+from app.core.models import AiUsage, Chunk, Citation, Message
 from app.features.chat import service
 from app.features.chat.schemas import ChatInput
 from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
@@ -19,10 +19,18 @@ def parse_events(body: str) -> list[tuple[str, dict]]:
     return events
 
 
-def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL, context=None):
+def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL, context=None, document_id=None):
+    if document_id is None:
+        document_id = conversation["document"]["id"]
+    body = {
+        "question": question,
+        "model": model,
+        "document_id": document_id,
+        "context": context or [],
+    }
     return client.post(
         f"/conversations/{conversation['id']}/messages/stream",
-        json={"question": question, "model": model, "context": context or []},
+        json=body,
         headers=conversation["headers"],
     )
 
@@ -51,7 +59,55 @@ def test_reader_context_is_sent_to_the_model(client, conversation, fake_ai):
     ask(client, conversation, context=context)
 
     prompt = json.loads(provider.requests[0].messages[-1].content)
-    assert prompt["reader_context"] == context
+    assert prompt["reader_context"] == [{"document": "notes.txt", **context[0]}]
+
+
+def test_reader_context_is_stored_with_its_document(client, session, conversation, fake_ai):
+    fake_ai(FakeChatProvider(["OK"]))
+    context = [{"kind": "text", "start": 4, "end": 16, "text": "mitochondria"}]
+
+    ask(client, conversation, context=context)
+
+    query = (
+        select(Message.reader_context).where(Message.conversation_id == conversation["id"]).order_by(Message.created_at)
+    )
+    stored = session.scalars(query).all()
+    expected = [{**context[0], "document_id": conversation["document"]["id"]}]
+    assert stored == [expected, expected]
+
+
+def test_one_conversation_can_be_used_from_two_documents(client, conversation, upload_document, fake_ai):
+    provider = fake_ai(FakeChatProvider(["OK"]))
+    other_document = upload_document(conversation["headers"], title="other.txt")
+    context = [{"kind": "text", "start": 0, "end": 5, "text": "Hello"}]
+
+    ask(client, conversation, question="First?")
+    response = ask(client, conversation, question="Second?", context=context, document_id=other_document["id"])
+
+    assert response.status_code == 200
+    prompt = json.loads(provider.requests[-1].messages[-1].content)
+    assert prompt["reader_context"][0]["document"] == "other.txt"
+
+
+def test_chat_refuses_another_users_document(client, conversation, create_user, upload_document, fake_ai):
+    fake_ai(FakeChatProvider(["OK"]))
+    _, stranger_headers = create_user()
+    stranger_document = upload_document(stranger_headers)
+
+    response = ask(client, conversation, document_id=stranger_document["id"])
+
+    assert response.status_code == 404
+
+
+def test_chat_refuses_another_users_conversation(client, conversation, create_user, upload_document, fake_ai):
+    fake_ai(FakeChatProvider(["OK"]))
+    _, stranger_headers = create_user()
+    stranger_document = upload_document(stranger_headers)
+    stranger_view = {**conversation, "headers": stranger_headers}
+
+    response = ask(client, stranger_view, document_id=stranger_document["id"])
+
+    assert response.status_code == 404
 
 
 def test_context_must_match_the_document_type(client, conversation, fake_ai):
@@ -198,7 +254,11 @@ def test_models_list_shows_only_available_models(client, create_user, test_setti
 
 def test_stopping_early_saves_a_stopped_reply(client, conversation, fake_ai, session):
     fake_ai(FakeChatProvider(["First part. ", "Second part."]))
-    chat_input = ChatInput(question="Long answer please", model=LOCAL_MODEL)
+    chat_input = ChatInput(
+        question="Long answer please",
+        model=LOCAL_MODEL,
+        document_id=conversation["document"]["id"],
+    )
     chat = service.start_chat(session, conversation["user_id"], conversation["id"], chat_input)
 
     events = service.stream_reply(chat)

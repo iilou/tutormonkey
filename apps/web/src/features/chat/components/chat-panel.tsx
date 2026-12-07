@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Conversation, Message, ReaderPassage } from "@/types/api";
+import { formatRelativeTime } from "@/utils/format";
 
 import { useDeleteConversation } from "../api/delete-conversation";
 import { useConversations } from "../api/get-conversations";
@@ -33,7 +34,7 @@ export function ChatPanel({
   onRemoveSelection,
   renderMessageAction,
 }: ChatPanelProps) {
-  const conversationsQuery = useConversations({ documentId });
+  const conversationsQuery = useConversations();
   const modelsQuery = useModels();
   const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
@@ -77,7 +78,6 @@ export function ChatPanel({
           <div className="flex items-center justify-between gap-2">
             {activeConversation && (
               <ConversationMenu
-                documentId={documentId}
                 conversations={conversations}
                 activeConversation={activeConversation}
                 disabled={editing !== null}
@@ -96,7 +96,6 @@ export function ChatPanel({
           </div>
           {editing && (
             <ConversationTitleForm
-              documentId={documentId}
               mode={editing}
               conversation={activeConversation}
               onDone={(conversation) => {
@@ -132,7 +131,6 @@ export function ChatPanel({
 }
 
 function ConversationMenu({
-  documentId,
   conversations,
   activeConversation,
   disabled,
@@ -140,7 +138,6 @@ function ConversationMenu({
   onRename,
   onDeleted,
 }: {
-  documentId: string;
   conversations: Conversation[];
   activeConversation: Conversation;
   disabled: boolean;
@@ -160,6 +157,7 @@ function ConversationMenu({
 
   const conversationItems: MenuItem[] = conversations.map((conversation) => ({
     label: conversation.title,
+    detail: formatRelativeTime(conversation.last_activity_at),
     checked: conversation.id === activeConversation.id,
     onSelect: () => onSelect(conversation.id),
   }));
@@ -195,7 +193,7 @@ function ConversationMenu({
         confirmLabel="Delete"
         isPending={deleteConversation.isPending}
         onCancel={() => setIsConfirmOpen(false)}
-        onConfirm={() => deleteConversation.mutate({ documentId, conversationId: activeConversation.id })}
+        onConfirm={() => deleteConversation.mutate({ conversationId: activeConversation.id })}
       />
     </div>
   );
