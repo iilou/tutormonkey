@@ -8,7 +8,7 @@ import { ConfirmModal } from "@/components/ui/modal";
 
 import { useDeleteDocument } from "../api/delete-document";
 
-export function DeleteDocumentButton({ documentId, title }: { documentId: string; title: string }) {
+export function DeleteDocumentButton({ documentId, displayName }: { documentId: string; displayName: string }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const deleteDocument = useDeleteDocument();
 
@@ -20,7 +20,7 @@ export function DeleteDocumentButton({ documentId, title }: { documentId: string
   return (
     <div>
       <IconButton
-        label={`Delete ${title}`}
+        label={`Delete ${displayName}`}
         size="sm"
         className="hover:text-danger"
         disabled={deleteDocument.isPending}
@@ -36,7 +36,7 @@ export function DeleteDocumentButton({ documentId, title }: { documentId: string
       <ConfirmModal
         open={isConfirmOpen}
         title="Delete document?"
-        message={`“${title}”, its chats and its annotations are removed permanently.`}
+        message={`“${displayName}”, its chats and its annotations are removed permanently.`}
         confirmLabel="Delete"
         onCancel={() => setIsConfirmOpen(false)}
         onConfirm={deleteConfirmed}

@@ -17,6 +17,7 @@ export type IndexStatus = "queued" | "processing" | "ready" | "failed";
 export type DocumentMetadata = {
   id: string;
   title: string;
+  display_name: string;
   file_type: FileType;
   file_size: number;
   upload_status: UploadStatus;
@@ -28,8 +29,8 @@ export type DocumentMetadata = {
 
 export type Citation = {
   source_id: string;
-  document_id: string;
-  title: string;
+  document_id: string | null;
+  display_name: string | null;
   location: DocumentLocation;
   available: boolean;
 };

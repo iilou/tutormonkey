@@ -24,10 +24,10 @@ class TextLocation(BaseModel):
 Location = Annotated[PdfLocation | TextLocation, Field(discriminator="kind")]
 
 
-class Citation(BaseModel):
+class CitationOut(BaseModel):
     source_id: str
-    document_id: UUID
-    title: str
+    document_id: UUID | None
+    display_name: str | None
     location: Location
     available: bool = True
 

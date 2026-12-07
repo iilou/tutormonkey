@@ -55,6 +55,7 @@ def add_document(session, user_id: UUID, storage_key: str, size: int, index_stat
     document = Document(
         user_id=user_id,
         title="notes.txt",
+        display_name="notes.txt",
         file_type="text",
         file_size=size,
         storage_key=storage_key,

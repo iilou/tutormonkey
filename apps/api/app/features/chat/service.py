@@ -22,8 +22,8 @@ from app.core.ai.chat.base import (
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.config import settings
 from app.core.db import open_session
-from app.core.models import Conversation, Document, Message
-from app.core.schemas import Citation
+from app.core.models import Citation, Conversation, Document, Message
+from app.core.schemas import CitationOut
 from app.core.usage import record_usage, spent_today
 from app.features.chat.prompt import HistoryTurn, build_prompt, estimate_tokens, find_cited_sources
 from app.features.chat.retrieval import retrieve
@@ -124,7 +124,7 @@ def reply_events(chat: NewChat) -> Iterator[str]:
             error_message = FAILED_MESSAGE
         finally:
             content = "".join(reply_parts)
-            reply = save_reply(db, chat, request, content, status, finished, sources)
+            reply, cited = save_reply(db, chat, request, content, status, finished, sources)
             get_client().update_current_span(
                 output=content,
                 metadata={
@@ -140,7 +140,12 @@ def reply_events(chat: NewChat) -> Iterator[str]:
         if error_message:
             yield server_sent_event("error", {"detail": error_message})
 
-        yield server_sent_event("done", {"message_id": str(reply.id), "status": status, "citations": reply.citations})
+        done = {
+            "message_id": str(reply.id),
+            "status": status,
+            "citations": [citation.model_dump(mode="json") for citation in cited],
+        }
+        yield server_sent_event("done", done)
 
 
 def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
@@ -158,8 +163,8 @@ def save_reply(
     content: str,
     status: str,
     finished: ChatFinished | None,
-    sources: list[Citation],
-) -> Message:
+    sources: list[CitationOut],
+) -> tuple[Message, list[CitationOut]]:
     cited = find_cited_sources(content, sources)
     reply = Message(
         conversation_id=chat.conversation_id,
@@ -169,9 +174,18 @@ def save_reply(
         model=chat.model.id,
         prompt_version=request.prompt_version,
         reader_context=[passage.model_dump() for passage in chat.context],
-        citations=[citation.model_dump(mode="json") for citation in cited],
     )
     db.add(reply)
+    db.flush()
+    for position, source in enumerate(cited):
+        citation = Citation(
+            message_id=reply.id,
+            document_id=source.document_id,
+            position=position,
+            source_id=source.source_id,
+            location=source.location.model_dump(),
+        )
+        db.add(citation)
 
     input_tokens, output_tokens = count_tokens(request, content, finished)
     record_usage(
@@ -186,7 +200,7 @@ def save_reply(
     db.commit()
 
     get_client().update_current_span(output={"status": status})
-    return reply
+    return reply, cited
 
 
 def count_tokens(request: ChatRequest, content: str, finished: ChatFinished | None) -> tuple[int, int]:

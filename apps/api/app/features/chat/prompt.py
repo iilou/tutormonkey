@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from app.core.ai.chat.base import ChatRequest, PromptMessage
 from app.core.ai.chat.models import ChatModel
-from app.core.schemas import Citation
+from app.core.schemas import CitationOut
 from app.features.chat.schemas import LibraryPassage, ReaderPassage
 
 INSTRUCTIONS = (
@@ -50,7 +50,7 @@ def build_prompt(
     context: list[ReaderPassage],
     history: list[HistoryTurn],
     evidence: list[LibraryPassage],
-) -> tuple[ChatRequest, list[Citation]]:
+) -> tuple[ChatRequest, list[CitationOut]]:
     sources, evidence_items = number_evidence(evidence)
     current_question = {
         "question": question,
@@ -92,7 +92,7 @@ def build_rewrite_prompt(
     )
 
 
-def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[Citation], list[dict]]:
+def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[CitationOut], list[dict]]:
     sources = []
     evidence_items = []
     characters_used = 0
@@ -103,17 +103,17 @@ def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[Citation], lis
         characters_used += len(passage.text)
 
         source_id = f"S{len(sources) + 1}"
-        source = Citation(
+        source = CitationOut(
             source_id=source_id,
             document_id=passage.document_id,
-            title=passage.title,
+            display_name=passage.display_name,
             location=passage.location,
         )
         sources.append(source)
         evidence_items.append(
             {
                 "source_id": source_id,
-                "document": passage.title,
+                "document": passage.display_name,
                 "location": passage.location,
                 "text": passage.text,
             }
@@ -133,7 +133,7 @@ def recent_history(history: list[HistoryTurn], tokens_left: int) -> list[PromptM
     return messages
 
 
-def find_cited_sources(reply: str, sources: list[Citation]) -> list[Citation]:
+def find_cited_sources(reply: str, sources: list[CitationOut]) -> list[CitationOut]:
     cited_ids = set(CITATION_MARKER.findall(reply))
     return [source for source in sources if source.source_id in cited_ids]
 

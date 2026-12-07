@@ -44,8 +44,90 @@ test("clearing the search shows every document again", async () => {
   expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
 });
 
-test("filters documents by title", async () => {
-  const essay = makeDocument({ id: "doc-2", title: "History essay.txt", file_type: "text" });
+test("shows the display name instead of the file name", async () => {
+  const renamed = makeDocument({ display_name: "Week 3 reading" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([renamed])));
+  renderWithQueryClient(<DocumentList />);
+
+  expect(await screen.findByRole("link", { name: "Week 3 reading" })).toBeInTheDocument();
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+});
+
+test("renames a document from its cell", async () => {
+  let current = makeDocument();
+  let sentBody: unknown = null;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json([current])),
+    http.patch(`${API_URL}/documents/doc-1`, async ({ request }) => {
+      sentBody = await request.json();
+      current = makeDocument({ display_name: "Cell biology" });
+      return HttpResponse.json(current);
+    }),
+  );
+  renderWithQueryClient(<DocumentList />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
+  const nameInput = screen.getByRole("textbox", { name: "Name" });
+  expect(nameInput).toHaveValue("Biology notes.pdf");
+  await userEvent.clear(nameInput);
+  await userEvent.type(nameInput, "  Cell biology  ");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("link", { name: "Cell biology" })).toBeInTheDocument();
+  expect(sentBody).toEqual({ display_name: "Cell biology" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("does not save an empty name", async () => {
+  let wasSaved = false;
+  server.use(
+    http.patch(`${API_URL}/documents/doc-1`, () => {
+      wasSaved = true;
+      return HttpResponse.json(makeDocument());
+    }),
+  );
+  renderWithQueryClient(<DocumentList />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
+  await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
+  expect(wasSaved).toBe(false);
+});
+
+test("shows the server's message when renaming fails", async () => {
+  server.use(
+    http.patch(`${API_URL}/documents/doc-1`, () =>
+      HttpResponse.json({ detail: "Document not found." }, { status: 404 }),
+    ),
+  );
+  renderWithQueryClient(<DocumentList />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Document not found.");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
+test("searches and sorts by display name", async () => {
+  const essay = makeDocument({ id: "doc-2", title: "zz.txt", display_name: "Algebra essay", file_type: "text" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Algebra essay");
+
+  await userEvent.click(screen.getByRole("button", { name: "Sort documents: Newest uploaded" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Name A–Z" }));
+  const names = screen.getAllByRole("link").map((link) => link.textContent);
+  expect(names).toEqual(["Algebra essay", "Biology notes.pdf"]);
+
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "zz");
+  expect(screen.queryByText("Algebra essay")).not.toBeInTheDocument();
+});
+
+test("filters documents by name", async () => {
+  const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<DocumentList />);
   await screen.findByText("History essay.txt");
@@ -57,7 +139,7 @@ test("filters documents by title", async () => {
 });
 
 test("filters documents by file type", async () => {
-  const essay = makeDocument({ id: "doc-2", title: "History essay.txt", file_type: "text" });
+  const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<DocumentList />);
   await screen.findByText("History essay.txt");
@@ -70,7 +152,7 @@ test("filters documents by file type", async () => {
 });
 
 test("sorts documents by name", async () => {
-  const essay = makeDocument({ id: "doc-2", title: "Algebra.txt", file_type: "text" });
+  const essay = makeDocument({ id: "doc-2", display_name: "Algebra.txt", file_type: "text" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<DocumentList />);
   await screen.findByText("Algebra.txt");

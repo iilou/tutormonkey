@@ -54,7 +54,7 @@ def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[li
 
 
 def make_passage(name: str) -> LibraryPassage:
-    return LibraryPassage(chunk_id=uuid4(), score=0, document_id=uuid4(), title=name, location={}, text=name)
+    return LibraryPassage(chunk_id=uuid4(), score=0, document_id=uuid4(), display_name=name, location={}, text=name)
 
 
 def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):

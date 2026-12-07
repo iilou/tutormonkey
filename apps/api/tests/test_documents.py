@@ -75,6 +75,68 @@ def test_other_users_cannot_see_a_document(client, create_user, upload_document)
     assert client.get("/documents", headers=stranger_headers).json() == []
 
 
+def test_rename_changes_only_the_display_name(client, create_user, upload_document):
+    _, headers = create_user()
+    document = upload_document(headers, title="notes.txt")
+
+    response = client.patch(f"/documents/{document['id']}", json={"display_name": "  Week 3  "}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Week 3"
+    assert response.json()["title"] == "notes.txt"
+    listed = client.get("/documents", headers=headers).json()
+    assert [item["display_name"] for item in listed] == ["Week 3"]
+
+
+def test_new_documents_start_with_their_file_name(client, create_user, upload_document):
+    _, headers = create_user()
+
+    document = upload_document(headers, title="paper.txt")
+
+    assert document["display_name"] == "paper.txt"
+
+
+@pytest.mark.parametrize("display_name", ["", "   ", "a" * 256, "bad\nname", "tab\tname"])
+def test_invalid_display_names_are_rejected(client, create_user, upload_document, display_name):
+    _, headers = create_user()
+    document = upload_document(headers)
+
+    response = client.patch(f"/documents/{document['id']}", json={"display_name": display_name}, headers=headers)
+
+    assert response.status_code == 422
+    unchanged = client.get(f"/documents/{document['id']}", headers=headers).json()
+    assert unchanged["display_name"] == "notes.txt"
+
+
+def test_renaming_a_pending_upload_keeps_the_file_type_check(client, create_user, fake_storage):
+    _, headers = create_user()
+    content = make_pdf()
+    upload = {"title": "paper.pdf", "file_size": len(content)}
+    started = client.post("/documents/uploads", json=upload, headers=headers).json()
+    document_id = started["document_id"]
+    fake_storage[started["upload_url"].removeprefix("https://upload.test/")] = content
+
+    renamed = client.patch(f"/documents/{document_id}", json={"display_name": "notes.txt"}, headers=headers)
+    completed = client.post(f"/documents/{document_id}/complete", headers=headers)
+
+    assert renamed.status_code == 200
+    assert completed.json()["file_type"] == "pdf"
+    assert completed.json()["display_name"] == "notes.txt"
+
+
+def test_other_users_cannot_rename_a_document(client, create_user, upload_document):
+    _, owner_headers = create_user()
+    _, stranger_headers = create_user()
+    document = upload_document(owner_headers)
+
+    rename = {"display_name": "Mine now"}
+    response = client.patch(f"/documents/{document['id']}", json=rename, headers=stranger_headers)
+
+    assert response.status_code == 404
+    unchanged = client.get(f"/documents/{document['id']}", headers=owner_headers).json()
+    assert unchanged["display_name"] == "notes.txt"
+
+
 def test_content_url(client, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)

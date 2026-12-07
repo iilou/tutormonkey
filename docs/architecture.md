@@ -118,12 +118,13 @@ sequenceDiagram
 - Silent fallbacks (rewrite, rerank, a failed retriever) log a warning.
 - Every chat reply is traced to Langfuse (see section 8).
 - Each assistant message stores `prompt_version` (`CHAT_PROMPT_VERSION` in `features/chat/prompt.py`). Bump it when the prompt changes.
-- The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are stored on the message.
+- The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are saved as rows in `citations`, linked to the message.
+- Each document has a `title` and a `display_name`. `title` is the uploaded file name and never changes; the upload file check reads it and the eval golden labels match on it. `display_name` starts as the title and is what the reader renames on the library page. Everything shown to people uses `display_name`: the library, the reader header, the evidence sent to the model and citations. Citations store only the document ID, so old replies show the current name.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
 
 ## 5. Deletion
 
-Deleting a document removes the R2 file, then the row. Conversations, messages, annotations and chunks cascade. Replies and annotations in other documents that cited it are kept, and the API marks those citations `available: false` so the UI shows "source deleted".
+Deleting a document removes the R2 file, then the row. Conversations, messages, annotations and chunks cascade. Replies and annotations in other documents that cited it are kept. Their `citations` rows get a null `document_id`, and the API returns them with `available: false` so the UI shows "Deleted document".
 
 ## 6. Frontend
 
@@ -150,10 +151,15 @@ erDiagram
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
     MESSAGES |o--o| ANNOTATIONS : "saved as"
+    MESSAGES ||--o{ CITATIONS : cites
+    ANNOTATIONS ||--o{ CITATIONS : cites
+    DOCUMENTS |o--o{ CITATIONS : "cited by"
 
     DOCUMENTS {
         uuid id PK
         uuid user_id
+        text title
+        text display_name
         text upload_status
         text index_status
         text index_error
@@ -172,13 +178,19 @@ erDiagram
         text status
         text prompt_version
         jsonb reader_context
-        jsonb citations
     }
     ANNOTATIONS {
         uuid document_id FK
         uuid message_id FK
         jsonb sources
-        jsonb citations
+    }
+    CITATIONS {
+        uuid message_id FK
+        uuid annotation_id FK
+        uuid document_id FK
+        int position
+        text source_id
+        jsonb location
     }
     AI_USAGE {
         uuid user_id
@@ -191,7 +203,7 @@ erDiagram
     }
 ```
 
-The schema lives in `supabase/migrations/`. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
+The schema lives in `supabase/migrations/`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
 
 ## 8. Tracing
 

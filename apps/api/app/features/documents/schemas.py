@@ -20,6 +20,10 @@ class UploadRequest(BaseModel):
     file_size: int = Field(ge=1)
 
 
+class RenameRequest(BaseModel):
+    display_name: Title
+
+
 class UploadResponse(BaseModel):
     document_id: UUID
     upload_url: str
@@ -42,6 +46,7 @@ class DocumentOut(BaseModel):
 
     id: UUID
     title: str
+    display_name: str
     file_type: Literal["pdf", "text"]
     file_size: int
     upload_status: Literal["pending", "available", "failed"]
