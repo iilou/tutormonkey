@@ -20,7 +20,7 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 5. Plain names: `index_document`, `check_file`, `stream_reply`. No abbreviations.
 6. No abstraction until there are two real uses.
 7. No code comments or docstrings. Names and small functions carry the meaning.
-8. Keep files under about 200 lines.
+8. Keep files under 200 lines, not counting blank lines. Tests are exempt. ESLint enforces this in `apps/web`.
 
 ## Backend rules
 
