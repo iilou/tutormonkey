@@ -157,7 +157,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
   );
 }
 
-function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "end") {
+export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "end") {
   const rect = trigger.getBoundingClientRect();
   const menuHeight = menu.getBoundingClientRect().height;
   const spaceBelow = window.innerHeight - rect.bottom;

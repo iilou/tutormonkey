@@ -17,6 +17,15 @@ export function appendSelectedPassage(selections: ReaderPassage[], passage: Read
   return [...selections, passage];
 }
 
+export function contextLimitMessage(context: ReaderPassage[]) {
+  const length = context.reduce((total, item) => total + item.text.length, 0);
+  const isOverLimit = context.length > selectionCountLimit || length > selectionLengthLimit;
+  if (isOverLimit) {
+    return "The chat context is too long. Remove the page or a selection to send.";
+  }
+  return null;
+}
+
 function samePassage(a: ReaderPassage, b: ReaderPassage) {
   return a.text === b.text && (a.kind === "pdf" && b.kind === "pdf"
     ? a.page === b.page
