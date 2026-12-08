@@ -39,12 +39,14 @@ export function ChatPanel({
   const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
+  const [isPageExcluded, setIsPageExcluded] = useState(false);
 
   const conversations = conversationsQuery.data ?? [];
   const activeConversation = conversations.find((item) => item.id === selectedConversationId) ?? conversations[0];
   const models = modelsQuery.data ?? [];
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
-  const context = chooseContext(selections, currentPassage);
+  const isPageIncluded = currentPassage !== null && !isPageExcluded;
+  const context = chooseContext(selections, currentPassage, isPageIncluded);
 
   let emptyModelLabel = "No models available";
   if (modelsQuery.isPending) {
@@ -52,7 +54,13 @@ export function ChatPanel({
   }
 
   const contextPreview = (
-    <ChatContextPreview selections={selections} currentPassage={currentPassage} onRemove={onRemoveSelection} />
+    <ChatContextPreview
+      selections={selections}
+      currentPassage={currentPassage}
+      isPageIncluded={isPageIncluded}
+      onRemove={onRemoveSelection}
+      onTogglePage={() => setIsPageExcluded(!isPageExcluded)}
+    />
   );
   const modelControl = (
     <ModelSelect models={models} selectedModel={selectedModel} onSelect={setSelectedModelId} emptyLabel={emptyModelLabel} />
@@ -116,6 +124,7 @@ export function ChatPanel({
           model={selectedModel}
           context={context}
           contextPreview={contextPreview}
+          onSent={() => setIsPageExcluded(false)}
           modelControl={modelControl}
           renderMessageAction={renderMessageAction}
         />
@@ -199,12 +208,9 @@ function ConversationMenu({
   );
 }
 
-function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null) {
-  if (selections.length > 0) {
-    return selections;
+function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null, isPageIncluded: boolean) {
+  if (currentPassage && isPageIncluded) {
+    return [currentPassage, ...selections];
   }
-  if (currentPassage) {
-    return [currentPassage];
-  }
-  return [];
+  return selections;
 }

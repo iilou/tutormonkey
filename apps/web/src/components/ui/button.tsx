@@ -8,6 +8,7 @@ const variants = {
   secondary: "bg-button-secondary text-button-secondary-fg inset-ring inset-ring-line-faint hover:bg-hover",
   outline: "bg-transparent text-fg inset-ring inset-ring-line-strong hover:bg-hover",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
+  raised: "bg-active text-fg-secondary hover:bg-raised hover:text-fg",
   danger: "bg-danger-surface text-danger hover:bg-danger/15",
 };
 
@@ -16,6 +17,7 @@ const hintVariants = {
   secondary: "bg-surface-subtle text-fg-muted",
   outline: "bg-surface-subtle text-fg-muted",
   ghost: "bg-surface-subtle text-fg-muted",
+  raised: "bg-surface-subtle text-fg-muted",
   danger: "bg-danger/15 text-danger/70",
 };
 
@@ -31,11 +33,11 @@ const iconSizes = {
   lg: "size-10",
 };
 
-type Variant = keyof typeof variants;
+export type ButtonVariant = keyof typeof variants;
 type Size = keyof typeof sizes;
 
 type StyleOptions = {
-  variant?: Variant;
+  variant?: ButtonVariant;
   size?: Size;
   className?: string;
 };
@@ -52,7 +54,7 @@ export function buttonStyles({ variant = "secondary", size = "md", className }: 
 }
 
 type ButtonProps = ComponentProps<"button"> & {
-  variant?: Variant;
+  variant?: ButtonVariant;
   size?: Size;
   hint?: string;
 };
@@ -68,7 +70,7 @@ export function Button({ variant, size, hint, className, children, type = "butto
 }
 
 type ButtonLinkProps = ComponentProps<typeof Link> & {
-  variant?: Variant;
+  variant?: ButtonVariant;
   size?: Size;
   hint?: string;
 };
@@ -85,7 +87,7 @@ export function ButtonLink({ variant, size, hint, className, children, ...props 
 
 type IconButtonProps = ComponentProps<"button"> & {
   label: string;
-  variant?: Variant;
+  variant?: ButtonVariant;
   size?: Size;
 };
 
@@ -114,7 +116,7 @@ function ButtonContent({
   hint,
   children,
 }: {
-  variant?: Variant;
+  variant?: ButtonVariant;
   hint?: string;
   children: ReactNode;
 }) {

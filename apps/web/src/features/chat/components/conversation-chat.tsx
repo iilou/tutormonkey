@@ -8,6 +8,7 @@ import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
+import { contextLimitMessage } from "../utils/selected-passages";
 import { MessageList } from "./message-list";
 
 const MAX_QUESTION_LENGTH = 2_000;
@@ -18,6 +19,7 @@ type ConversationChatProps = {
   model: ChatModel | undefined;
   context: ReaderPassage[];
   contextPreview: ReactNode;
+  onSent: () => void;
   modelControl: ReactNode;
   renderMessageAction: (message: Message) => ReactNode;
 };
@@ -28,6 +30,7 @@ export function ConversationChat({
   model,
   context,
   contextPreview,
+  onSent,
   modelControl,
   renderMessageAction,
 }: ConversationChatProps) {
@@ -35,7 +38,9 @@ export function ConversationChat({
   const chat = useChatStream(conversationId);
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
-  const canSend = model !== undefined && hasQuestion && !chat.isStreaming && messagesQuery.isSuccess;
+  const contextError = contextLimitMessage(context);
+  const isContextValid = contextError === null;
+  const canSend = model !== undefined && hasQuestion && isContextValid && !chat.isStreaming && messagesQuery.isSuccess;
 
   function send() {
     if (!canSend) {
@@ -43,6 +48,7 @@ export function ConversationChat({
     }
     void chat.send({ question: question.trim(), model: model.id, document_id: documentId, context });
     setQuestion("");
+    onSent();
   }
 
   return (
@@ -75,6 +81,11 @@ export function ConversationChat({
         {chat.error && (
           <p role="alert" className="text-danger">
             {chat.error}
+          </p>
+        )}
+        {contextError && (
+          <p role="alert" className="text-xs text-danger">
+            {contextError}
           </p>
         )}
         {chat.notice && (

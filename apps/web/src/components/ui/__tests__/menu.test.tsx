@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { Menu } from "../menu";
+import { Menu, placeMenu } from "../menu";
 
 function renderMenu() {
   const onSelectFast = vi.fn();
@@ -106,4 +106,21 @@ test("escape closes the menu", async () => {
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
   expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(trigger).toHaveFocus();
+});
+
+test("keeps a start-aligned menu inside the window", () => {
+  const menu = document.createElement("div");
+  const trigger = document.createElement("button");
+  vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 100));
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(window.innerWidth - 50, 10, 40, 24));
+
+  placeMenu(menu, trigger, "start");
+
+  expect(menu.style.left).toBe(`${window.innerWidth - 320 - 8}px`);
+});
+
+test("the trigger uses the given button variant", () => {
+  render(<Menu trigger="Model" variant="raised" items={[]} />);
+
+  expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
 });
