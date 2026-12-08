@@ -43,9 +43,14 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 
 - `dev` is the working branch. `main` gets only bigger changes, merged from `dev` by the owner.
 - Never commit to `dev` or `main`. Start each change on a new branch from an up-to-date `dev`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
-- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `dev` with `gh pr create --base dev`, without asking first.
+- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `dev` with `gh pr create --base dev`, without asking first, exception for UI changes, *UI specific work agreements*
 - The pull request says what changed, why, and what was and wasn't verified.
 - Never merge pull requests or force-push. The owner reviews and merges.
+
+## UI specific work agreements
+- show mockup before touching components; five tweaks on a mockup cost far less than five commits
+- **don't push during design iteration**, commit and open PR only after the user approves the look
+- check in the browser once, at the end. Unit tests and typecheck are enough for small tweaks. Run the full stack and measure in the browser once the design is settled.
 
 ## Commands
 

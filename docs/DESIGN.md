@@ -128,15 +128,6 @@ The component rules below were measured from the reference sites (business.x.com
 - Line icons, one stroke width, 16px in controls, 20px in navigation, colored with text tokens.
 - No emoji as icons or decoration.
 
-## Rough Prototype
-I've made a rough prototype in Figma. It is incomplete and not final, but it should give you a good idea of the direction we want to go in. You may deviate or improve upon it, but for major changes, please ask me first. 
-
-components:
-![alt text](image.png)
-
-/document/[id] page:
-![alt text](image-1.png)
-
 ## Avoid
 
 - Gradients of any kind, including gradient text, borders and glows. Some reference pages use them; we do not.
@@ -149,6 +140,16 @@ components:
 - Soft pastel SaaS styling: heavy rounding, card stacks, a border on every element.
 - Font weights above 500.
 - Hardcoded color values and spacing values off the grid.
+
+## UI Spec Checklist
+**Qualifications before a grilling session is considered done**
+
+- label text
+- icon
+- height and size
+- states: rest, hover, active, disabled, removed
+- which existing components it reuses
+- **what must it not change**
 
 ## When unsure
 
