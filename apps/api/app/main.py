@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,9 +14,13 @@ from app.features.chat.router import router as chat_router
 from app.features.conversations.router import router as conversations_router
 from app.features.documents.router import router as documents_router
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    warn_about_empty_budgets()
     langfuse = tracing.start_tracing()
     yield
     langfuse.shutdown()
@@ -55,3 +60,14 @@ def storage_unavailable(request: Request, error: StorageError) -> JSONResponse:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+def warn_about_empty_budgets() -> None:
+    budgets = {
+        "CHAT_DAILY_LIMIT_USD": settings.chat_daily_limit_usd,
+        "EMBEDDING_DAILY_LIMIT_USD": settings.embedding_daily_limit_usd,
+        "RERANK_DAILY_LIMIT_USD": settings.rerank_daily_limit_usd,
+    }
+    empty_budgets = [name for name, limit in budgets.items() if limit <= 0]
+    if settings.is_production and empty_budgets:
+        logger.warning("These budgets are 0, so the paid features behind them are off: %s", ", ".join(empty_budgets))

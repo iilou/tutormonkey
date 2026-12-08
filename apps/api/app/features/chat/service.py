@@ -95,55 +95,57 @@ def stream_reply(chat: NewChat) -> Iterator[str]:
 def reply_events(chat: NewChat) -> Iterator[str]:
     with open_session() as db:
         evidence, notice = find_evidence(db, chat)
-        if notice:
-            yield server_sent_event("notice", {"detail": notice})
+    if notice:
+        yield server_sent_event("notice", {"detail": notice})
 
-        request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
+    request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
 
-        reply_parts: list[str] = []
-        finished: ChatFinished | None = None
-        status = "stopped"
-        error_message = None
+    reply_parts: list[str] = []
+    finished: ChatFinished | None = None
+    status = "stopped"
+    error_message = None
 
-        try:
-            for event in stream_chat(get_chat_provider(chat.model), request):
-                if isinstance(event, TextDelta):
-                    reply_parts.append(event.text)
-                    yield server_sent_event("delta", {"text": event.text})
-                else:
-                    finished = event
-            status = "completed"
-        except ChatProviderError as error:
-            status = "failed"
-            error_message = str(error)
-        except Exception:
-            logger.exception("Chat reply failed.")
-            status = "failed"
-            error_message = FAILED_MESSAGE
-        finally:
-            content = "".join(reply_parts)
+    try:
+        for event in stream_chat(get_chat_provider(chat.model), request):
+            if isinstance(event, TextDelta):
+                reply_parts.append(event.text)
+                yield server_sent_event("delta", {"text": event.text})
+            else:
+                finished = event
+        status = "completed"
+    except ChatProviderError as error:
+        status = "failed"
+        error_message = str(error)
+    except Exception:
+        logger.exception("Chat reply failed.")
+        status = "failed"
+        error_message = FAILED_MESSAGE
+    finally:
+        content = "".join(reply_parts)
+        with open_session() as db:
             reply, cited = save_reply(db, chat, request, content, status, finished, sources)
-            get_client().update_current_span(
-                output=content,
-                metadata={
-                    "model": chat.model.id,
-                    "status": status,
-                    "prompt_version": request.prompt_version,
-                    "message_id": str(reply.id),
-                },
-            )
+            message_id = str(reply.id)
+        get_client().update_current_span(
+            output=content,
+            metadata={
+                "model": chat.model.id,
+                "status": status,
+                "prompt_version": request.prompt_version,
+                "message_id": message_id,
+            },
+        )
 
-        if finished is not None and finished.hit_output_limit:
-            yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
-        if error_message:
-            yield server_sent_event("error", {"detail": error_message})
+    if finished is not None and finished.hit_output_limit:
+        yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
+    if error_message:
+        yield server_sent_event("error", {"detail": error_message})
 
-        done = {
-            "message_id": str(reply.id),
-            "status": status,
-            "citations": [citation.model_dump(mode="json") for citation in cited],
-        }
-        yield server_sent_event("done", done)
+    done = {
+        "message_id": message_id,
+        "status": status,
+        "citations": [citation.model_dump(mode="json") for citation in cited],
+    }
+    yield server_sent_event("done", done)
 
 
 def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:

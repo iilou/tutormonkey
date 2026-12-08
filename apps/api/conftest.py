@@ -33,7 +33,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core import auth, db, storage, tracing
+from app.core import auth, db, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
@@ -165,6 +165,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
+    rate_limit.forget_recent_requests()
     return settings
 
 

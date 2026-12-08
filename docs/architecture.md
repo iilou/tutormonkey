@@ -120,6 +120,8 @@ sequenceDiagram
 - Each assistant message stores `prompt_version` (`CHAT_PROMPT_VERSION` in `features/chat/prompt.py`). Bump it when the prompt changes.
 - The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are saved as rows in `citations`, linked to the message.
 - Each document has a `title` and a `display_name`. `title` is the uploaded file name and never changes; the upload file check reads it and the eval golden labels match on it. `display_name` starts as the title and is what the reader renames on the library page. Everything shown to people uses `display_name`: the library, the reader header, the evidence sent to the model and citations. Citations store only the document ID, so old replies show the current name.
+- Chat, starting an upload and retrying indexing are rate limited per user (`CHAT_REQUESTS_PER_MINUTE`, `UPLOADS_PER_HOUR`, `INDEX_RETRIES_PER_HOUR`) in `core/rate_limit.py`. The counts live in the API process's memory: they reset on restart and each API instance counts on its own.
+- A chat reply holds a database connection only while it searches and while it saves, not while the model streams.
 - The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
 
 ## 5. Deletion
