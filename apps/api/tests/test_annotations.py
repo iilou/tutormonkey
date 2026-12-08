@@ -1,11 +1,9 @@
 from app.core.models import Citation, Message
 
 
-def add_turn(session, conversation_id, status="completed", cited_document_ids=()) -> Message:
-    context = [
-        {"kind": "text", "start": 0, "end": 5, "text": "Hello"},
-        {"kind": "text", "start": 0, "end": 5, "text": "Hello"},
-    ]
+def add_turn(session, conversation_id, document, status="completed", cited_document_ids=()) -> Message:
+    passage = {"kind": "text", "start": 0, "end": 5, "text": "Hello", "document_id": document["id"]}
+    context = [passage, passage]
     session.add(Message(conversation_id=conversation_id, role="user", content="Q?", status="completed"))
     reply = Message(
         conversation_id=conversation_id,
@@ -29,15 +27,15 @@ def add_turn(session, conversation_id, status="completed", cited_document_ids=()
     return reply
 
 
-def make_conversation(client, headers, document):
-    response = client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+def make_conversation(client, headers):
+    response = client.post("/conversations", json={"title": "Chat"}, headers=headers)
     return response.json()["id"]
 
 
 def test_save_list_and_delete(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    reply = add_turn(session, make_conversation(client, headers, document))
+    reply = add_turn(session, make_conversation(client, headers), document)
     base = f"/documents/{document['id']}/annotations"
 
     saved = client.post(base, json={"message_id": str(reply.id)}, headers=headers)
@@ -56,7 +54,7 @@ def test_save_list_and_delete(client, session, create_user, upload_document):
 def test_failed_replies_cannot_be_saved(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    reply = add_turn(session, make_conversation(client, headers, document), status="failed")
+    reply = add_turn(session, make_conversation(client, headers), document, status="failed")
 
     response = client.post(
         f"/documents/{document['id']}/annotations", json={"message_id": str(reply.id)}, headers=headers
@@ -68,8 +66,8 @@ def test_failed_replies_cannot_be_saved(client, session, create_user, upload_doc
 def test_annotation_survives_conversation_deletion(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    conversation_id = make_conversation(client, headers, document)
-    reply = add_turn(session, conversation_id)
+    conversation_id = make_conversation(client, headers)
+    reply = add_turn(session, conversation_id, document)
     client.post(f"/documents/{document['id']}/annotations", json={"message_id": str(reply.id)}, headers=headers)
 
     client.delete(f"/conversations/{conversation_id}", headers=headers)
@@ -83,8 +81,8 @@ def test_citations_to_deleted_documents_are_marked(client, session, create_user,
     _, headers = create_user()
     document = upload_document(headers)
     other_document = upload_document(headers, title="other.txt")
-    conversation_id = make_conversation(client, headers, document)
-    reply = add_turn(session, conversation_id, cited_document_ids=[other_document["id"]])
+    conversation_id = make_conversation(client, headers)
+    reply = add_turn(session, conversation_id, document, cited_document_ids=[other_document["id"]])
     client.post(f"/documents/{document['id']}/annotations", json={"message_id": str(reply.id)}, headers=headers)
 
     client.delete(f"/documents/{other_document['id']}", headers=headers)
@@ -100,8 +98,8 @@ def test_annotation_citations_show_the_current_name(client, session, create_user
     _, headers = create_user()
     document = upload_document(headers)
     other_document = upload_document(headers, title="other.txt")
-    conversation_id = make_conversation(client, headers, document)
-    reply = add_turn(session, conversation_id, cited_document_ids=[other_document["id"], document["id"]])
+    conversation_id = make_conversation(client, headers)
+    reply = add_turn(session, conversation_id, document, cited_document_ids=[other_document["id"], document["id"]])
     base = f"/documents/{document['id']}/annotations"
     client.post(base, json={"message_id": str(reply.id)}, headers=headers)
 
@@ -119,5 +117,54 @@ def test_other_users_cannot_see_annotations(client, session, create_user, upload
     document = upload_document(owner_headers)
 
     response = client.get(f"/documents/{document['id']}/annotations", headers=stranger_headers)
+
+    assert response.status_code == 404
+
+
+def test_a_reply_can_be_saved_once_in_each_document(client, session, create_user, upload_document):
+    _, headers = create_user()
+    first_document = upload_document(headers)
+    second_document = upload_document(headers, title="second.txt")
+    reply = add_turn(session, make_conversation(client, headers), first_document)
+    body = {"message_id": str(reply.id)}
+
+    in_first = client.post(f"/documents/{first_document['id']}/annotations", json=body, headers=headers)
+    in_second = client.post(f"/documents/{second_document['id']}/annotations", json=body, headers=headers)
+
+    assert in_first.status_code == 201
+    assert in_second.status_code == 201
+    assert in_first.json()["id"] != in_second.json()["id"]
+    assert in_second.json()["document_id"] == second_document["id"]
+
+
+def test_sources_from_other_documents_are_left_out(client, session, create_user, upload_document):
+    _, headers = create_user()
+    first_document = upload_document(headers)
+    second_document = upload_document(headers, title="second.txt")
+    reply = add_turn(session, make_conversation(client, headers), first_document)
+
+    saved = client.post(
+        f"/documents/{second_document['id']}/annotations",
+        json={"message_id": str(reply.id)},
+        headers=headers,
+    )
+
+    assert saved.status_code == 201
+    assert saved.json()["sources"] == []
+    assert saved.json()["content"] == "An answer."
+
+
+def test_other_users_replies_cannot_be_saved(client, session, create_user, upload_document):
+    _, owner_headers = create_user()
+    _, stranger_headers = create_user()
+    owner_document = upload_document(owner_headers)
+    stranger_document = upload_document(stranger_headers)
+    reply = add_turn(session, make_conversation(client, owner_headers), owner_document)
+
+    response = client.post(
+        f"/documents/{stranger_document['id']}/annotations",
+        json={"message_id": str(reply.id)},
+        headers=stranger_headers,
+    )
 
     assert response.status_code == 404

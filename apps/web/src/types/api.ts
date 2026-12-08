@@ -37,9 +37,9 @@ export type Citation = {
 
 export type Conversation = {
   id: string;
-  document_id: string;
   title: string;
   created_at: string;
+  last_activity_at: string;
 };
 
 export type MessageStatus = "completed" | "stopped" | "failed";

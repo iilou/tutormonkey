@@ -14,12 +14,11 @@ export const conversationTitleSchema = z.object({
 export type ConversationTitleInput = z.infer<typeof conversationTitleSchema>;
 
 type CreateConversationInput = {
-  documentId: string;
   data: ConversationTitleInput;
 };
 
-export function createConversation({ documentId, data }: CreateConversationInput): Promise<Conversation> {
-  return api.post(`/documents/${documentId}/conversations`, data);
+export function createConversation({ data }: CreateConversationInput): Promise<Conversation> {
+  return api.post("/conversations", data);
 }
 
 type UseCreateConversationOptions = {
@@ -32,7 +31,7 @@ export function useCreateConversation({ mutationConfig }: UseCreateConversationO
 
   return useMutation({
     onSuccess: (conversation, ...args) => {
-      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions(conversation.document_id).queryKey });
+      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
       onSuccess?.(conversation, ...args);
     },
     ...restConfig,

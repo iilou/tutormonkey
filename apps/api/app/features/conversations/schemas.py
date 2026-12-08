@@ -25,9 +25,9 @@ class ConversationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    document_id: UUID
     title: str
     created_at: datetime
+    last_activity_at: datetime
 
 
 class MessageOut(BaseModel):
