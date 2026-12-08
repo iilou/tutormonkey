@@ -26,19 +26,25 @@ function renderPreview({ isPageIncluded = true } = {}) {
 test("shows the page first, then the selections", () => {
   renderPreview();
 
-  const pills = screen.getAllByRole("button", { expanded: false });
+  const items = screen.getAllByRole("listitem");
 
-  expect(pills.map((pill) => pill.textContent)).toEqual(["Current page · Page 1", "Page 4"]);
+  expect(items.map((item) => item.textContent)).toEqual(["Current page", "P4"]);
+});
+
+test("does not preview the current page", () => {
+  renderPreview();
+
+  expect(screen.queryByRole("button", { name: "Current page" })).not.toBeInTheDocument();
 });
 
 test("opens a pill to show its text and closes on Escape", async () => {
   renderPreview();
-  const pill = screen.getByRole("button", { name: "Page 4" });
+  const pill = screen.getByRole("button", { name: "P4" });
 
   await userEvent.click(pill);
 
   expect(pill).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("region", { name: "Page 4" })).toHaveTextContent("BLEU is computed as");
+  expect(screen.getByRole("region", { name: "P4" })).toHaveTextContent("BLEU is computed as");
 
   await userEvent.keyboard("{Escape}");
 
@@ -49,7 +55,7 @@ test("opens a pill to show its text and closes on Escape", async () => {
 
 test("closes when clicking outside", async () => {
   renderPreview();
-  await userEvent.click(screen.getByRole("button", { name: "Page 4" }));
+  await userEvent.click(screen.getByRole("button", { name: "P4" }));
 
   await userEvent.click(document.body);
 
@@ -72,12 +78,8 @@ test("removes the included page", async () => {
   expect(onTogglePage).toHaveBeenCalledOnce();
 });
 
-test("adds back a removed page, which can still be opened", async () => {
+test("adds back a removed page", async () => {
   const { onTogglePage } = renderPreview({ isPageIncluded: false });
-
-  await userEvent.click(screen.getByRole("button", { name: "Current page · Page 1" }));
-
-  expect(screen.getByText("Text of the whole page")).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("button", { name: "Add current page to context" }));
 

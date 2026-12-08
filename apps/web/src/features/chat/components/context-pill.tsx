@@ -1,15 +1,17 @@
 "use client";
 
-import { ChevronDown, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { placeMenu } from "@/components/ui/menu";
 import { cn } from "@/utils/cn";
 
+const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-chip pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
+
 type ContextPillProps = {
   label: string;
   icon: ReactNode;
-  text: string;
+  text: string | null;
   isIncluded: boolean;
   actionLabel: string;
   onAction: () => void;
@@ -55,6 +57,7 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
     triggerRef.current?.focus();
   }
 
+  const hasPreview = text !== null;
   let ActionIcon = X;
   if (!isIncluded) {
     ActionIcon = Plus;
@@ -68,19 +71,26 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
         !isIncluded && "text-fg-muted ring-1 ring-line ring-inset",
       )}
     >
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={panelId}
-        onClick={() => setIsOpen((wasOpen) => !wasOpen)}
-        onKeyDown={closeOnEscape}
-        className="inline-flex h-full items-center gap-1.5 rounded-chip pl-2 hover:text-fg [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted"
-      >
-        {icon}
-        <span className="whitespace-nowrap">{label}</span>
-        <ChevronDown />
-      </button>
+      {hasPreview && (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setIsOpen((wasOpen) => !wasOpen)}
+          onKeyDown={closeOnEscape}
+          className={cn(labelStyles, "hover:text-fg")}
+        >
+          {icon}
+          <span className="whitespace-nowrap">{label}</span>
+        </button>
+      )}
+      {!hasPreview && (
+        <span className={labelStyles}>
+          {icon}
+          <span className="whitespace-nowrap">{label}</span>
+        </span>
+      )}
       <button
         type="button"
         aria-label={actionLabel}
@@ -89,24 +99,26 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
       >
         <ActionIcon className="size-3" />
       </button>
-      <div
-        ref={panelRef}
-        id={panelId}
-        popover="manual"
-        role="region"
-        aria-label={label}
-        onKeyDown={closeOnEscape}
-        className="m-0 w-80 max-w-[calc(100vw-2rem)] rounded-floating border border-line-strong bg-surface-elevated p-1 shadow-floating"
-      >
-        {isOpen && (
-          <p
-            tabIndex={0}
-            className="max-h-48 overflow-auto px-2 py-1.5 text-xs wrap-anywhere whitespace-pre-wrap text-fg-muted focus-visible:outline-none"
-          >
-            {text}
-          </p>
-        )}
-      </div>
+      {hasPreview && (
+        <div
+          ref={panelRef}
+          id={panelId}
+          popover="manual"
+          role="region"
+          aria-label={label}
+          onKeyDown={closeOnEscape}
+          className="m-0 w-80 max-w-[calc(100vw-2rem)] rounded-floating border border-line-strong bg-surface-elevated p-1 shadow-floating"
+        >
+          {isOpen && (
+            <p
+              tabIndex={0}
+              className="max-h-48 overflow-auto px-2 py-1.5 text-xs wrap-anywhere whitespace-pre-wrap text-fg-muted focus-visible:outline-none"
+            >
+              {text}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

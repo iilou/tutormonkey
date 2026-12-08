@@ -34,7 +34,7 @@ export function ChatContextPreview({
           {selections.map((passage, index) => (
             <li key={`${locationLabel(passage)}:${passage.text}`} className="shrink-0">
               <ContextPill
-                label={locationLabel(passage)}
+                label={selectionLabel(passage)}
                 icon={<TextQuote />}
                 text={passage.text}
                 isIncluded
@@ -65,12 +65,19 @@ function PagePill({ passage, isIncluded, onToggle }: {
 
   return (
     <ContextPill
-      label={`${passageKind} · ${locationLabel(passage)}`}
+      label={passageKind}
       icon={<FileText />}
-      text={passage.text}
+      text={null}
       isIncluded={isIncluded}
       actionLabel={actionLabel}
       onAction={onToggle}
     />
   );
+}
+
+function selectionLabel(passage: ReaderPassage) {
+  if (passage.kind === "pdf") {
+    return `P${passage.page}`;
+  }
+  return locationLabel(passage);
 }
