@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { buttonStyles } from "@/components/ui/button";
+import { type ButtonVariant, buttonStyles } from "@/components/ui/button";
 import { cn } from "@/utils/cn";
 
 export type MenuItem = {
@@ -21,10 +21,19 @@ type MenuProps = {
   items: MenuItem[];
   align?: "start" | "end";
   disabled?: boolean;
+  variant?: ButtonVariant;
   className?: string;
 };
 
-export function Menu({ trigger, triggerLabel, items, align = "start", disabled = false, className }: MenuProps) {
+export function Menu({
+  trigger,
+  triggerLabel,
+  items,
+  align = "start",
+  disabled = false,
+  variant = "ghost",
+  className,
+}: MenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -118,7 +127,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
         disabled={disabled}
         onClick={() => setIsOpen((wasOpen) => !wasOpen)}
         onKeyDown={openWithArrows}
-        className={buttonStyles({ variant: "ghost", size: "sm", className })}
+        className={buttonStyles({ variant, size: "sm", className })}
       >
         {trigger}
       </button>

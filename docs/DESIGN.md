@@ -52,6 +52,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Secondary: `--button-secondary-bg` fill and a 1px inset `--border-faint` ring.
 - Outline: no fill, `--text-primary`, 1px inset `--border-strong` ring; on hover `--hover-surface`. Like the business.x.com "Sign in" button. Use for quiet account actions such as Sign out.
 - Ghost: no fill, `--text-muted`; on hover `--hover-surface` and `--text-primary`. Use for toolbar actions and nav.
+- Raised: `--active-surface` fill, `--text-secondary`; on hover `--raised-surface` and `--text-primary`. Use for compact controls inside the chat composer, such as the model picker, so they match the context pills.
 - Icon button: circular, same height as its size, icon 16px, ghost style by default.
 - A button may carry a trailing keyboard-hint chip: 16px square, radius 4px, `--surface-subtle` fill, 11px Geist, `--text-muted`. Leading icons are 16px, 8px gap to the label.
 - No shadows on buttons.

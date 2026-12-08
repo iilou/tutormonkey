@@ -25,7 +25,8 @@ export function ModelSelect({ models, selectedModel, onSelect, emptyLabel }: Mod
       items={items}
       disabled={models.length === 0}
       triggerLabel={`Model: ${triggerText}`}
-      className="-ml-1 max-w-full px-1 text-xs"
+      variant="raised"
+      className="h-6 max-w-full gap-1.5 pr-2 pl-2.5 text-xs [&_svg]:size-3"
       trigger={
         <>
           <span className="truncate">{triggerText}</span>

@@ -118,3 +118,9 @@ test("keeps a start-aligned menu inside the window", () => {
 
   expect(menu.style.left).toBe(`${window.innerWidth - 320 - 8}px`);
 });
+
+test("the trigger uses the given button variant", () => {
+  render(<Menu trigger="Model" variant="raised" items={[]} />);
+
+  expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
+});
