@@ -69,7 +69,7 @@ def find_closest_chunks(
         select(Chunk, Document.display_name, distance)
         .join(Document, Document.id == Chunk.document_id)
         .where(Document.user_id == user_id, Chunk.embedding_model == embedding_model)
-        .order_by(distance)
+        .order_by(distance, Chunk.id)
         .limit(limit)
     )
 

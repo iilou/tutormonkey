@@ -68,6 +68,15 @@ def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
     assert dense_texts == ["The mitochondria is the powerhouse of the cell."]
 
 
+def test_dense_breaks_distance_ties_by_chunk_id(session, library):
+    chunks = [library["add"](f"Equally close chunk {number}.", position=3) for number in range(4)]
+
+    passages, _ = retrieve(session, library["user_id"], "anything", "dense", limit=4)
+
+    expected_ids = sorted(chunk.id for chunk in chunks)
+    assert [passage.chunk_id for passage in passages] == expected_ids
+
+
 def test_bm25_matches_word_stems_and_any_word(session, library):
     library["add"]("She was running every morning.", position=5)
     library["add"]("Nothing relevant here.", position=6)
