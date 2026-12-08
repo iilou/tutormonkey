@@ -160,6 +160,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
 export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "end") {
   const rect = trigger.getBoundingClientRect();
   const menuHeight = menu.getBoundingClientRect().height;
+  const menuWidth = menu.getBoundingClientRect().width;
   const spaceBelow = window.innerHeight - rect.bottom;
   const opensAbove = spaceBelow < menuHeight + 8 && rect.top > spaceBelow;
   if (opensAbove) {
@@ -174,7 +175,9 @@ export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start
     menu.style.left = "auto";
     return;
   }
-  menu.style.left = `${rect.left}px`;
+  const rightmostLeft = window.innerWidth - menuWidth - 8;
+  const left = Math.max(8, Math.min(rect.left, rightmostLeft));
+  menu.style.left = `${left}px`;
   menu.style.right = "auto";
 }
 
