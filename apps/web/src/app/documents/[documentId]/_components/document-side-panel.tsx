@@ -49,7 +49,7 @@ export function DocumentSidePanel({
   ];
 
   return (
-    <div className="flex min-h-0 flex-col lg:h-full">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-end gap-3 px-4 pt-2 sm:px-6">
         <Tabs
           label="Document tools"
@@ -63,7 +63,7 @@ export function DocumentSidePanel({
           <X />
         </IconButton>
       </div>
-      <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTab} className="min-h-0 flex-1 lg:overflow-auto">
+      <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTab} className="min-h-0 flex-1 overflow-auto">
         <ChatPanel
           documentId={documentId}
           initialConversationId={initialConversationId}
@@ -86,7 +86,7 @@ export function DocumentSidePanel({
         tab="Annotations"
         activeTab={activeTab}
         tabIndex={0}
-        className="min-h-0 flex-1 px-4 py-4 sm:px-6 lg:overflow-auto"
+        className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-6"
       >
         <AnnotationsList documentId={documentId} onGoToLocation={onGoToLocation} />
       </TabPanel>

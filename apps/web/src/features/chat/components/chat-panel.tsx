@@ -67,7 +67,7 @@ export function ChatPanel({
   );
 
   return (
-    <div className="flex min-h-0 flex-col lg:h-full">
+    <div className="flex h-full min-h-0 flex-col">
       {conversationsQuery.isPending && (
         <p role="status" className="px-4 py-3 text-fg-muted sm:px-6">
           Loading conversations…
@@ -130,7 +130,7 @@ export function ChatPanel({
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-4 mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6 lg:mt-auto">
+        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
           {contextPreview}
           {modelControl}
         </div>

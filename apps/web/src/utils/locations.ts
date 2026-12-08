@@ -9,6 +9,13 @@ export function locationLabel(location: DocumentLocation) {
   return `Text offsets ${location.start}–${location.end}`;
 }
 
+export function shortLocationLabel(location: DocumentLocation) {
+  if (location.kind === "pdf") {
+    return `P${location.page}`;
+  }
+  return locationLabel(location);
+}
+
 export function readingPositionLabel(position: ReadingPosition | null) {
   if (!position) {
     return "no saved position";

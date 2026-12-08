@@ -3,13 +3,14 @@
 import { FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
+import { chipStyles } from "@/components/ui/chip";
 import { CitationLinks } from "@/components/ui/citation-links";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
 import { showCitationMarkers } from "@/utils/citations";
 import { formatDateTime } from "@/utils/format";
-import { locationLabel } from "@/utils/locations";
+import { locationLabel, shortLocationLabel } from "@/utils/locations";
 
 import { useAnnotations } from "../api/get-annotations";
 import { useDeleteAnnotation } from "../api/delete-annotation";
@@ -106,13 +107,17 @@ function AnnotationItem({
         <CitationLinks citations={annotation.citations} currentDocumentId={annotation.document_id} />
       )}
       {annotation.sources.length > 0 && (
-        <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-1.5">
+        <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">
           {annotation.sources.map((source) => (
             <li key={locationLabel(source)}>
-              <Button variant="secondary" size="sm" onClick={() => onGoToLocation(source)}>
-                <FileText />
-                {locationLabel(source)}
-              </Button>
+              <button
+                type="button"
+                className={chipStyles({ tone: "source", size: "md" })}
+                onClick={() => onGoToLocation(source)}
+              >
+                <FileText aria-hidden="true" />
+                {shortLocationLabel(source)}
+              </button>
             </li>
           ))}
         </ul>

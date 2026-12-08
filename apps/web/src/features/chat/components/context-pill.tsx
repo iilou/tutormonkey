@@ -3,8 +3,8 @@
 import { Plus, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+import { chipStyles } from "@/components/ui/chip";
 import { placeMenu } from "@/components/ui/menu";
-import { cn } from "@/utils/cn";
 
 const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-full pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
 
@@ -58,21 +58,17 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
   }
 
   const hasPreview = text !== null;
+  let tone: "context" | "dashed" = "context";
+  let stateStyles = "has-[[data-pill-action]:hover]:bg-active has-[[data-pill-action]:hover]:text-fg-secondary";
   let ActionIcon = X;
   if (!isIncluded) {
+    tone = "dashed";
+    stateStyles = "hover:bg-active hover:text-fg has-[[data-pill-action]:hover]:text-fg-muted";
     ActionIcon = Plus;
   }
 
   return (
-    <div
-      className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border pr-0.5 text-xs transition-colors duration-150 ease-out",
-        isIncluded && "border-transparent bg-active text-fg-secondary hover:bg-raised hover:text-fg",
-        isIncluded && "has-[[data-pill-action]:hover]:bg-active has-[[data-pill-action]:hover]:text-fg-secondary",
-        !isIncluded && "border-dashed border-line-strong text-fg-muted hover:bg-active hover:text-fg",
-        !isIncluded && "has-[[data-pill-action]:hover]:text-fg-muted",
-      )}
-    >
+    <div className={chipStyles({ tone, size: "sm", className: `pr-0.5 ${stateStyles}` })}>
       {hasPreview && (
         <button
           ref={triggerRef}

@@ -1,6 +1,12 @@
 import { paths } from "@/config/paths";
 
-import { locationLabel, parseConversationId, parseSourceLocation, readingPositionLabel } from "../locations";
+import {
+  locationLabel,
+  parseConversationId,
+  parseSourceLocation,
+  readingPositionLabel,
+  shortLocationLabel,
+} from "../locations";
 
 test("reads a PDF page from the URL", () => {
   expect(parseSourceLocation({ sourcePage: "4" })).toEqual({ kind: "pdf", page: 4 });
@@ -43,4 +49,9 @@ test("labels locations and reading positions", () => {
   expect(readingPositionLabel({ page: 46 })).toBe("page 46");
   expect(readingPositionLabel({ offset: 1200 })).toBe("offset 1,200");
   expect(readingPositionLabel(null)).toBe("no saved position");
+});
+
+test("shortens PDF pages and keeps text ranges whole", () => {
+  expect(shortLocationLabel({ kind: "pdf", page: 8 })).toBe("P8");
+  expect(shortLocationLabel({ kind: "text", start: 1, end: 5 })).toBe(locationLabel({ kind: "text", start: 1, end: 5 }));
 });

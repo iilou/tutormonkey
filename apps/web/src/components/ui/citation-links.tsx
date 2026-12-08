@@ -1,11 +1,11 @@
+import { FileText } from "lucide-react";
 import Link from "next/link";
 
 import { paths } from "@/config/paths";
 import type { Citation } from "@/types/api";
-import { locationLabel } from "@/utils/locations";
+import { shortLocationLabel } from "@/utils/locations";
 
-const linkStyle =
-  "inline-flex min-h-7 max-w-full items-center rounded-control bg-surface-subtle px-2 py-1 text-left text-xs text-fg-secondary transition-colors duration-150 ease-out hover:bg-hover hover:text-fg";
+import { chipStyles } from "./chip";
 
 type CitationLinksProps = {
   citations: Citation[];
@@ -17,8 +17,12 @@ export function CitationLinks({ citations, currentDocumentId, conversationId }: 
   return (
     <ul aria-label="Cited sources" className="flex min-w-0 flex-wrap gap-2">
       {citations.map((citation) => (
-        <li key={citation.source_id} className="min-w-0 max-w-full wrap-anywhere">
-          <CitationLink citation={citation} currentDocumentId={currentDocumentId} conversationId={conversationId} />
+        <li key={citation.source_id} className="min-w-0 max-w-full">
+          <CitationLink
+            citation={citation}
+            currentDocumentId={currentDocumentId}
+            conversationId={conversationId}
+          />
         </li>
       ))}
     </ul>
@@ -34,27 +38,47 @@ function CitationLink({
   currentDocumentId: string;
   conversationId?: string;
 }) {
-  const location = locationLabel(citation.location);
+  const location = shortLocationLabel(citation.location);
+  const documentId = citation.document_id;
 
-  if (!citation.available || citation.document_id === null) {
+  if (!citation.available || documentId === null) {
     return (
-      <span className="text-xs text-fg-muted">
-        [{citation.source_id}] Deleted document, {location}
+      <span className={chipStyles({ tone: "dashed", size: "md", className: "text-fg-disabled [&>svg]:text-fg-disabled" })}>
+        <FileText aria-hidden="true" />
+        <CitationLabel sourceId={citation.source_id} name="Deleted document" location={location} />
       </span>
     );
   }
 
-  const label = `[${citation.source_id}] ${citation.display_name}, ${location}`;
-  const isSameDocument = citation.document_id === currentDocumentId;
+  const name = citation.display_name ?? "Untitled document";
+  const isSameDocument = documentId === currentDocumentId;
   let keptConversationId: string | undefined;
   if (isSameDocument) {
     keptConversationId = conversationId;
   }
-  const href = paths.document.getHref(citation.document_id, citation.location, keptConversationId);
+  const href = paths.document.getHref(documentId, citation.location, keptConversationId);
+  const fullLabel = `[${citation.source_id}] ${name} · ${location}`;
 
   return (
-    <Link className={linkStyle} prefetch={false} href={href}>
-      {label}
+    <Link
+      className={chipStyles({ tone: "source", size: "md" })}
+      prefetch={false}
+      href={href}
+      title={fullLabel}
+      aria-label={fullLabel}
+    >
+      <FileText aria-hidden="true" />
+      <CitationLabel sourceId={citation.source_id} name={name} location={location} />
     </Link>
+  );
+}
+
+function CitationLabel({ sourceId, name, location }: { sourceId: string; name: string; location: string }) {
+  return (
+    <span className="flex min-w-0 whitespace-pre">
+      <span>[{sourceId}] </span>
+      <span className="truncate">{name}</span>
+      <span> · {location}</span>
+    </span>
   );
 }
