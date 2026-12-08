@@ -29,10 +29,7 @@ jobs:
       RERANK_PROVIDER: voyage
       EMBEDDING_DAILY_LIMIT_USD: "1"
       RERANK_DAILY_LIMIT_USD: "1"
-      TRACING_ENABLED: "true"
-      LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
-      LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
-      LANGFUSE_BASE_URL: ${{ secrets.LANGFUSE_BASE_URL || 'https://cloud.langfuse.com' }}
+      TRACING_ENABLED: "false"
       SUPABASE_URL: https://unused.supabase.co
       R2_ACCOUNT_ID: unused
       R2_ACCESS_KEY_ID: unused
@@ -51,7 +48,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Run retrieval eval
-        run: uv run python -m evals.retrieval --user "$EVAL_USER_ID" --trace
+        run: uv run python -m evals.retrieval --user "$EVAL_USER_ID"
 
       - name: Check the gate
         run: uv run pytest evals/retrieval/test_gate.py
