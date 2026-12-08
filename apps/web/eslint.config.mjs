@@ -38,6 +38,13 @@ export default defineConfig([
           ],
         },
       ],
+      "max-lines": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    files: ["src/**/__tests__/**", "src/**/*.test.{ts,tsx}", "src/testing/**"],
+    rules: {
+      "max-lines": "off",
     },
   },
 ]);
