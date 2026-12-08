@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 from app.core.ai.chat.base import ChatRequest, PromptMessage
 from app.core.ai.chat.models import ChatModel
-from app.core.schemas import Citation
-from app.features.chat.schemas import LibraryPassage, ReaderPassage
+from app.core.schemas import CitationOut
+from app.features.chat.schemas import LibraryPassage
 
 INSTRUCTIONS = (
     "You are TutorMonkey, a reading tutor. Answer the reader's question. "
@@ -28,8 +28,8 @@ REWRITE_INSTRUCTIONS = (
     'Example: if the conversation was about RAG and the question is "how does it pick passages?", '
     "reply: how does retrieval-augmented generation select passages"
 )
-CHAT_PROMPT_VERSION = "chat-v1"
-REWRITE_PROMPT_VERSION = "rewrite-v1"
+CHAT_PROMPT_VERSION = "chat-v2"
+REWRITE_PROMPT_VERSION = "rewrite-v2"
 MAX_HISTORY_TURNS = 6
 REWRITE_HISTORY_TURNS = 3
 MAX_EVIDENCE_CHARACTERS = 6_000
@@ -47,14 +47,14 @@ class HistoryTurn:
 def build_prompt(
     model: ChatModel,
     question: str,
-    context: list[ReaderPassage],
+    context: list[dict],
     history: list[HistoryTurn],
     evidence: list[LibraryPassage],
-) -> tuple[ChatRequest, list[Citation]]:
+) -> tuple[ChatRequest, list[CitationOut]]:
     sources, evidence_items = number_evidence(evidence)
     current_question = {
         "question": question,
-        "reader_context": [passage.model_dump() for passage in context],
+        "reader_context": context,
         "library_evidence": evidence_items,
     }
     current_message = PromptMessage("user", json.dumps(current_question, ensure_ascii=False))
@@ -74,13 +74,13 @@ def build_prompt(
 def build_rewrite_prompt(
     model: ChatModel,
     question: str,
-    context: list[ReaderPassage],
+    context: list[dict],
     history: list[HistoryTurn],
 ) -> ChatRequest:
     recent_turns = history[-REWRITE_HISTORY_TURNS:]
     data = {
         "question": question,
-        "reader_context": [passage.model_dump() for passage in context],
+        "reader_context": context,
         "recent_conversation": [{"question": turn.question, "answer": turn.answer} for turn in recent_turns],
     }
     message = PromptMessage("user", json.dumps(data, ensure_ascii=False))
@@ -92,7 +92,7 @@ def build_rewrite_prompt(
     )
 
 
-def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[Citation], list[dict]]:
+def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[CitationOut], list[dict]]:
     sources = []
     evidence_items = []
     characters_used = 0
@@ -103,17 +103,17 @@ def number_evidence(evidence: list[LibraryPassage]) -> tuple[list[Citation], lis
         characters_used += len(passage.text)
 
         source_id = f"S{len(sources) + 1}"
-        source = Citation(
+        source = CitationOut(
             source_id=source_id,
             document_id=passage.document_id,
-            title=passage.title,
+            display_name=passage.display_name,
             location=passage.location,
         )
         sources.append(source)
         evidence_items.append(
             {
                 "source_id": source_id,
-                "document": passage.title,
+                "document": passage.display_name,
                 "location": passage.location,
                 "text": passage.text,
             }
@@ -133,7 +133,7 @@ def recent_history(history: list[HistoryTurn], tokens_left: int) -> list[PromptM
     return messages
 
 
-def find_cited_sources(reply: str, sources: list[Citation]) -> list[Citation]:
+def find_cited_sources(reply: str, sources: list[CitationOut]) -> list[CitationOut]:
     cited_ids = set(CITATION_MARKER.findall(reply))
     return [source for source in sources if source.source_id in cited_ids]
 

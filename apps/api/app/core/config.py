@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     environment: Literal["development", "production"] = "production"
     app_url: str = "http://localhost:3000"
-    api_docs_enabled: bool = True
+    api_docs_enabled: bool = False
 
     supabase_url: str
     database_url: str
@@ -19,16 +19,21 @@ class Settings(BaseSettings):
     r2_access_key_id: str
     r2_secret_access_key: SecretStr
     r2_bucket_name: str
-    upload_max_bytes: int = 100 * 1024 * 1024
+    upload_max_bytes: int = 25 * 1024 * 1024
     upload_url_ttl_seconds: int = 300
 
     openai_api_key: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
     voyage_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
 
     chat_daily_limit_usd: Decimal = Decimal(0)
     embedding_daily_limit_usd: Decimal = Decimal(0)
     rerank_daily_limit_usd: Decimal = Decimal(0)
+
+    chat_requests_per_minute: int = 30
+    uploads_per_hour: int = 100
+    index_retries_per_hour: int = 30
 
     embedding_provider: Literal["voyage", "ollama"] = "voyage"
     rerank_provider: Literal["voyage", "ollama"] = "voyage"

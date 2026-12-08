@@ -1,8 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 
-import { ConfirmModal } from "../modal";
+import { ConfirmModal, Modal } from "../modal";
 
 function ConfirmHarness({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -70,6 +70,30 @@ test("the cancel event closes and calls onCancel", async () => {
   fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
 
   expect(onCancel).toHaveBeenCalledOnce();
+});
+
+test("stays open when mounted open in strict mode", async () => {
+  const closeLater = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function close(this: HTMLDialogElement) {
+    const wasOpen = this.hasAttribute("open");
+    this.removeAttribute("open");
+    if (wasOpen) {
+      setTimeout(() => this.dispatchEvent(new Event("close")));
+    }
+  });
+  onTestFinished(() => closeLater.mockRestore());
+  const onClose = vi.fn();
+
+  render(
+    <StrictMode>
+      <Modal open onClose={onClose} title="Rename document">
+        Body
+      </Modal>
+    </StrictMode>,
+  );
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByRole("dialog", { name: "Rename document" })).toBeInTheDocument();
 });
 
 test("focus returns to the trigger after closing", async () => {

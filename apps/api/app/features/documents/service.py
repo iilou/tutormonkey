@@ -8,7 +8,14 @@ from app.core import storage
 from app.core.config import settings
 from app.core.models import Document
 from app.features.documents.file_check import InvalidFile, check_file
-from app.features.documents.schemas import PdfPosition, ReadingPosition, TextPosition, UploadRequest, UploadResponse
+from app.features.documents.schemas import (
+    PdfPosition,
+    ReadingPosition,
+    RenameRequest,
+    TextPosition,
+    UploadRequest,
+    UploadResponse,
+)
 
 
 def list_documents(db: Session, user_id: UUID) -> list[Document]:
@@ -44,6 +51,7 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
         id=document_id,
         user_id=user_id,
         title=upload.title,
+        display_name=upload.title,
         file_type=file_type,
         file_size=upload.file_size,
         storage_key=storage_key,
@@ -96,6 +104,13 @@ def retry_indexing(db: Session, user_id: UUID, document_id: UUID) -> Document:
 
     document.index_status = "queued"
     document.index_error = None
+    db.commit()
+    return document
+
+
+def rename_document(db: Session, user_id: UUID, document_id: UUID, rename: RenameRequest) -> Document:
+    document = get_owned_document(db, user_id, document_id)
+    document.display_name = rename.display_name
     db.commit()
     return document
 

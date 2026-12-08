@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { getConversationsQueryOptions } from "../api/get-conversations";
 import { getMessagesQueryOptions } from "../api/get-messages";
 import { type ChatEvent, type ChatInput, streamReply } from "../api/stream-reply";
 
@@ -61,6 +62,7 @@ export function useChatStream(conversationId: string) {
   }
 
   function refreshMessages() {
+    queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
     return queryClient.invalidateQueries({ queryKey: getMessagesQueryOptions(conversationId).queryKey });
   }
 

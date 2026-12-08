@@ -3,11 +3,12 @@
 import { Check } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
-import { buttonStyles } from "@/components/ui/button";
+import { type ButtonVariant, buttonStyles } from "@/components/ui/button";
 import { cn } from "@/utils/cn";
 
 export type MenuItem = {
   label: string;
+  detail?: string;
   onSelect: () => void;
   icon?: ReactNode;
   checked?: boolean;
@@ -20,10 +21,19 @@ type MenuProps = {
   items: MenuItem[];
   align?: "start" | "end";
   disabled?: boolean;
+  variant?: ButtonVariant;
   className?: string;
 };
 
-export function Menu({ trigger, triggerLabel, items, align = "start", disabled = false, className }: MenuProps) {
+export function Menu({
+  trigger,
+  triggerLabel,
+  items,
+  align = "start",
+  disabled = false,
+  variant = "ghost",
+  className,
+}: MenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -117,7 +127,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
         disabled={disabled}
         onClick={() => setIsOpen((wasOpen) => !wasOpen)}
         onKeyDown={openWithArrows}
-        className={buttonStyles({ variant: "ghost", size: "sm", className })}
+        className={buttonStyles({ variant, size: "sm", className })}
       >
         {trigger}
       </button>
@@ -130,9 +140,9 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
         className="m-0 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating"
       >
         {isOpen &&
-          items.map((item) => (
+          items.map((item, index) => (
             <button
-              key={item.label}
+              key={`${index}-${item.label}`}
               type="button"
               role="menuitem"
               tabIndex={-1}
@@ -147,6 +157,7 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
             >
               {item.icon}
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.detail && <span className="shrink-0 text-fg-muted">{item.detail}</span>}
               {item.checked && <Check aria-label="Selected" className="text-fg" />}
             </button>
           ))}
@@ -155,9 +166,10 @@ export function Menu({ trigger, triggerLabel, items, align = "start", disabled =
   );
 }
 
-function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "end") {
+export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "end") {
   const rect = trigger.getBoundingClientRect();
   const menuHeight = menu.getBoundingClientRect().height;
+  const menuWidth = menu.getBoundingClientRect().width;
   const spaceBelow = window.innerHeight - rect.bottom;
   const opensAbove = spaceBelow < menuHeight + 8 && rect.top > spaceBelow;
   if (opensAbove) {
@@ -172,7 +184,9 @@ function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: "start" | "en
     menu.style.left = "auto";
     return;
   }
-  menu.style.left = `${rect.left}px`;
+  const rightmostLeft = window.innerWidth - menuWidth - 8;
+  const left = Math.max(8, Math.min(rect.left, rightmostLeft));
+  menu.style.left = `${left}px`;
   menu.style.right = "auto";
 }
 

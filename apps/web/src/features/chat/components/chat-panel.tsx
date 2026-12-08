@@ -1,18 +1,16 @@
 "use client";
 
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Menu, type MenuItem } from "@/components/ui/menu";
-import { ConfirmModal } from "@/components/ui/modal";
-import type { Conversation, Message, ReaderPassage } from "@/types/api";
+import type { Message, ReaderPassage } from "@/types/api";
 
-import { useDeleteConversation } from "../api/delete-conversation";
 import { useConversations } from "../api/get-conversations";
 import { useModels } from "../api/get-models";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
+import { ConversationMenu } from "./conversation-menu";
 import { ConversationTitleForm } from "./conversation-title-form";
 import { ModelSelect } from "./model-select";
 
@@ -33,17 +31,19 @@ export function ChatPanel({
   onRemoveSelection,
   renderMessageAction,
 }: ChatPanelProps) {
-  const conversationsQuery = useConversations({ documentId });
+  const conversationsQuery = useConversations();
   const modelsQuery = useModels();
   const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
+  const [isPageExcluded, setIsPageExcluded] = useState(false);
 
   const conversations = conversationsQuery.data ?? [];
   const activeConversation = conversations.find((item) => item.id === selectedConversationId) ?? conversations[0];
   const models = modelsQuery.data ?? [];
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
-  const context = chooseContext(selections, currentPassage);
+  const isPageIncluded = currentPassage !== null && !isPageExcluded;
+  const context = chooseContext(selections, currentPassage, isPageIncluded);
 
   let emptyModelLabel = "No models available";
   if (modelsQuery.isPending) {
@@ -51,14 +51,20 @@ export function ChatPanel({
   }
 
   const contextPreview = (
-    <ChatContextPreview selections={selections} currentPassage={currentPassage} onRemove={onRemoveSelection} />
+    <ChatContextPreview
+      selections={selections}
+      currentPassage={currentPassage}
+      isPageIncluded={isPageIncluded}
+      onRemove={onRemoveSelection}
+      onTogglePage={() => setIsPageExcluded(!isPageExcluded)}
+    />
   );
   const modelControl = (
     <ModelSelect models={models} selectedModel={selectedModel} onSelect={setSelectedModelId} emptyLabel={emptyModelLabel} />
   );
 
   return (
-    <div className="flex min-h-0 flex-col lg:h-full">
+    <div className="flex h-full min-h-0 flex-col">
       {conversationsQuery.isPending && (
         <p role="status" className="px-4 py-3 text-fg-muted sm:px-6">
           Loading conversations…
@@ -77,7 +83,6 @@ export function ChatPanel({
           <div className="flex items-center justify-between gap-2">
             {activeConversation && (
               <ConversationMenu
-                documentId={documentId}
                 conversations={conversations}
                 activeConversation={activeConversation}
                 disabled={editing !== null}
@@ -96,7 +101,6 @@ export function ChatPanel({
           </div>
           {editing && (
             <ConversationTitleForm
-              documentId={documentId}
               mode={editing}
               conversation={activeConversation}
               onDone={(conversation) => {
@@ -117,12 +121,13 @@ export function ChatPanel({
           model={selectedModel}
           context={context}
           contextPreview={contextPreview}
+          onSent={() => setIsPageExcluded(false)}
           modelControl={modelControl}
           renderMessageAction={renderMessageAction}
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-4 mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6 lg:mt-auto">
+        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
           {contextPreview}
           {modelControl}
         </div>
@@ -131,82 +136,9 @@ export function ChatPanel({
   );
 }
 
-function ConversationMenu({
-  documentId,
-  conversations,
-  activeConversation,
-  disabled,
-  onSelect,
-  onRename,
-  onDeleted,
-}: {
-  documentId: string;
-  conversations: Conversation[];
-  activeConversation: Conversation;
-  disabled: boolean;
-  onSelect: (conversationId: string) => void;
-  onRename: () => void;
-  onDeleted: () => void;
-}) {
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const deleteConversation = useDeleteConversation({
-    mutationConfig: {
-      onSuccess: () => {
-        setIsConfirmOpen(false);
-        onDeleted();
-      },
-    },
-  });
-
-  const conversationItems: MenuItem[] = conversations.map((conversation) => ({
-    label: conversation.title,
-    checked: conversation.id === activeConversation.id,
-    onSelect: () => onSelect(conversation.id),
-  }));
-  const items: MenuItem[] = [
-    ...conversationItems,
-    { label: "Rename conversation", onSelect: onRename },
-    { label: "Delete conversation", danger: true, onSelect: () => setIsConfirmOpen(true) },
-  ];
-
-  return (
-    <div className="flex min-w-0 flex-1 flex-col items-start">
-      <Menu
-        items={items}
-        disabled={disabled}
-        triggerLabel={`Conversation: ${activeConversation.title}`}
-        className="-ml-2 max-w-full text-fg"
-        trigger={
-          <>
-            <span className="truncate">{activeConversation.title}</span>
-            <ChevronDown className="text-fg-muted" />
-          </>
-        }
-      />
-      {deleteConversation.error && (
-        <p role="alert" className="mt-1 text-danger">
-          {deleteConversation.error.message}
-        </p>
-      )}
-      <ConfirmModal
-        open={isConfirmOpen}
-        title="Delete conversation?"
-        message={`“${activeConversation.title}” and its messages are removed. This cannot be undone.`}
-        confirmLabel="Delete"
-        isPending={deleteConversation.isPending}
-        onCancel={() => setIsConfirmOpen(false)}
-        onConfirm={() => deleteConversation.mutate({ documentId, conversationId: activeConversation.id })}
-      />
-    </div>
-  );
-}
-
-function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null) {
-  if (selections.length > 0) {
-    return selections;
+function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null, isPageIncluded: boolean) {
+  if (currentPassage && isPageIncluded) {
+    return [currentPassage, ...selections];
   }
-  if (currentPassage) {
-    return [currentPassage];
-  }
-  return [];
+  return selections;
 }

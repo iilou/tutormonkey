@@ -33,7 +33,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core import auth, db, storage, tracing
+from app.core import auth, db, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
@@ -64,6 +64,9 @@ def database_engine():
             connection.execute(text("create database tutormonkey_test"))
             connection.execute(text("drop role if exists anon, authenticated, service_role"))
     except Exception as error:
+        is_ci = os.environ.get("CI") == "true"
+        if is_ci:
+            pytest.fail(f"CI needs the test database: {error}")
         pytest.skip(f"No test database available: {error}")
     finally:
         admin_engine.dispose()
@@ -79,6 +82,45 @@ def database_engine():
     engine = create_engine(url)
     yield engine
     engine.dispose()
+
+
+MIGRATION_DATABASE = "tutormonkey_migration_test"
+AUTH_SETUP = """
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+"""
+
+
+@pytest.fixture
+def schema_before(database_engine):
+    url = make_url(TEST_DATABASE_URL).set(drivername="postgresql+psycopg")
+    admin_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    engines = []
+
+    def build(first_new_migration: str):
+        with admin_engine.connect() as connection:
+            connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
+            connection.execute(text(f"create database {MIGRATION_DATABASE}"))
+
+        engine = create_engine(url.set(database=MIGRATION_DATABASE))
+        engines.append(engine)
+        migrations = sorted(MIGRATIONS.glob("*.sql"))
+        old_migrations = [migration for migration in migrations if migration.name < first_new_migration]
+        new_migrations = [migration for migration in migrations if migration.name >= first_new_migration]
+        with engine.begin() as connection:
+            connection.exec_driver_sql("set search_path = public, extensions")
+            connection.exec_driver_sql(AUTH_SETUP)
+            for migration in old_migrations:
+                connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
+        return engine, new_migrations
+
+    yield build
+
+    for engine in engines:
+        engine.dispose()
+    with admin_engine.connect() as connection:
+        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
+    admin_engine.dispose()
 
 
 @pytest.fixture
@@ -118,6 +160,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "openai_api_key", None)
     monkeypatch.setattr(settings, "anthropic_api_key", None)
     monkeypatch.setattr(settings, "voyage_api_key", None)
+    monkeypatch.setattr(settings, "openrouter_api_key", None)
     monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
     monkeypatch.setattr(settings, "rerank_daily_limit_usd", 0)
@@ -125,6 +168,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
+    rate_limit.forget_recent_requests()
     return settings
 
 
@@ -249,5 +293,5 @@ def spans(langfuse_client, span_exporter):
 def conversation(client, create_user, upload_document):
     user_id, headers = create_user()
     document = upload_document(headers, content=b"The mitochondria is the powerhouse of the cell.")
-    created = client.post(f"/documents/{document['id']}/conversations", json={"title": "Chat"}, headers=headers)
+    created = client.post("/conversations", json={"title": "Chat"}, headers=headers)
     return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}

@@ -11,12 +11,10 @@ import { conversationTitleSchema, type ConversationTitleInput, useCreateConversa
 import { useRenameConversation } from "../api/rename-conversation";
 
 export function ConversationTitleForm({
-  documentId,
   mode,
   conversation,
   onDone,
 }: {
-  documentId: string;
   mode: "create" | "rename";
   conversation: Conversation | undefined;
   onDone: (conversation: Conversation | null) => void;
@@ -39,7 +37,7 @@ export function ConversationTitleForm({
 
   function save(data: ConversationTitleInput) {
     if (mode === "create") {
-      createConversation.mutate({ documentId, data });
+      createConversation.mutate({ data });
       return;
     }
     if (conversation) {

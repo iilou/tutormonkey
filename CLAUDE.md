@@ -20,7 +20,7 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 5. Plain names: `index_document`, `check_file`, `stream_reply`. No abbreviations.
 6. No abstraction until there are two real uses.
 7. No code comments or docstrings. Names and small functions carry the meaning.
-8. Keep files under about 200 lines.
+8. Keep files under 200 lines, not counting blank lines. Tests are exempt. ESLint enforces this in `apps/web`.
 
 ## Backend rules
 
@@ -41,10 +41,16 @@ Read [docs/DESIGN.md](docs/DESIGN.md) before changing any UI in `apps/web`.
 
 ## Git workflow
 
-- Never commit to `main`. Start each change on a new branch from an up-to-date `main`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
-- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `main` with `gh pr create`, without asking first.
+- `dev` is the working branch. `main` gets only bigger changes, merged from `dev` by the owner.
+- Never commit to `dev` or `main`. Start each change on a new branch from an up-to-date `dev`, named `<type>/<short-topic>` (for example `fix/upload-size-check`, `feat/judge-eval`).
+- When the change is done and lint and tests pass, commit, push the branch and open a pull request into `dev` with `gh pr create --base dev`, without asking first, exception for UI changes, *UI specific work agreements*
 - The pull request says what changed, why, and what was and wasn't verified.
 - Never merge pull requests or force-push. The owner reviews and merges.
+
+## UI specific work agreements
+- show mockup before touching components; five tweaks on a mockup cost far less than five commits
+- **don't push during design iteration**, commit and open PR only after the user approves the look
+- check in the browser once, at the end. Unit tests and typecheck are enough for small tweaks. Run the full stack and measure in the browser once the design is settled.
 
 ## Commands
 
@@ -56,7 +62,8 @@ Backend (in `apps/api`):
 - `uv run ruff check app tests evals` and `uv run ruff format app tests evals`
 - `uv run python -m evals.retrieval --user <id>` then `uv run pytest evals/retrieval/test_gate.py` — retrieval eval and gate, see docs/suggestions/evals_and_obs.md
 
-End-to-end testing: start the real dev stack with `preview_start` using the `api`, `worker` and `web` entries in `.claude/launch.json`, then drive the app at http://127.0.0.1:3000 in the browser pane. Use the docker test database only for `uv run pytest`.
+End-to-end testing: start the real dev stack with `preview_start` using the `api`, `worker` and `web` entries in `.claude/launch.json`, then drive the app at http://localhost:3000 in the browser pane (it must match `NEXT_PUBLIC_APP_URL`, or sign-in cookies land on the wrong host). Use the docker test database only for `uv run pytest`.
+If a configured dev port (3000 for web, 8000 for api) is already taken when you need to test end to end, you may stop the process holding it and start the stack from your own checkout on that port. Do not test on a fallback port: sign-in cookies and OAuth callbacks only work on the configured ports.
 
 Supabase CLI (repo root, no install needed): `npx supabase <command>`, for example `npx supabase migration new <name>`.
 

@@ -54,7 +54,7 @@ def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[li
 
 
 def make_passage(name: str) -> LibraryPassage:
-    return LibraryPassage(chunk_id=uuid4(), score=0, document_id=uuid4(), title=name, location={}, text=name)
+    return LibraryPassage(chunk_id=uuid4(), score=0, document_id=uuid4(), display_name=name, location={}, text=name)
 
 
 def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
@@ -66,6 +66,15 @@ def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
 
     assert keyword_texts == ["Orchids have zygomorphic flowers."]
     assert dense_texts == ["The mitochondria is the powerhouse of the cell."]
+
+
+def test_dense_breaks_distance_ties_by_chunk_id(session, library):
+    chunks = [library["add"](f"Equally close chunk {number}.", position=3) for number in range(4)]
+
+    passages, _ = retrieve(session, library["user_id"], "anything", "dense", limit=4)
+
+    expected_ids = sorted(chunk.id for chunk in chunks)
+    assert [passage.chunk_id for passage in passages] == expected_ids
 
 
 def test_bm25_matches_word_stems_and_any_word(session, library):

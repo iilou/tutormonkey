@@ -19,6 +19,7 @@ import { useDocuments } from "../api/get-documents";
 import { CheckUploadButton } from "./check-upload-button";
 import { DeleteDocumentButton } from "./delete-document-button";
 import { IndexStatus } from "./index-status";
+import { RenameDocumentButton } from "./rename-document-button";
 
 const uploadStatusLabels = {
   available: null,
@@ -28,12 +29,12 @@ const uploadStatusLabels = {
 
 const toolbarSelectStyles = "rounded-full bg-transparent px-4";
 
-const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+const nameOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 const sortOptions = [
   { value: "newest", label: "Newest uploaded" },
   { value: "oldest", label: "Oldest uploaded" },
-  { value: "title", label: "Name A–Z" },
+  { value: "name", label: "Name A–Z" },
 ] as const;
 
 const fileTypeOptions = [
@@ -156,10 +157,10 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
             prefetch={false}
             className="font-medium wrap-anywhere text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
           >
-            {document.title}
+            {document.display_name}
           </Link>
         )}
-        {!isAvailable && <p className="font-medium wrap-anywhere text-fg">{document.title}</p>}
+        {!isAvailable && <p className="font-medium wrap-anywhere text-fg">{document.display_name}</p>}
         <p className="text-xs text-fg-muted tabular-nums">
           <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
           {" · "}
@@ -172,8 +173,9 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
           <IndexStatus document={document} />
           {document.upload_status === "pending" && <CheckUploadButton documentId={document.id} />}
         </div>
-        <div className={cn("relative z-10 -mr-2", deletePlacement)}>
-          <DeleteDocumentButton documentId={document.id} title={document.title} />
+        <div className={cn("relative z-10 -mr-2 flex items-start gap-1", deletePlacement)}>
+          <RenameDocumentButton document={document} />
+          <DeleteDocumentButton documentId={document.id} displayName={document.display_name} />
         </div>
       </div>
     </Cell>
@@ -188,14 +190,14 @@ function filterAndSort(
 ) {
   const query = search.trim().toLocaleLowerCase("en");
   const matching = documents.filter((document) => {
-    const matchesSearch = document.title.toLocaleLowerCase("en").includes(query);
+    const matchesSearch = document.display_name.toLocaleLowerCase("en").includes(query);
     const matchesType = fileType === "all" || document.file_type === fileType;
     return matchesSearch && matchesType;
   });
 
   return matching.sort((a, b) => {
-    if (sortOrder === "title") {
-      return titleOrder.compare(a.title, b.title);
+    if (sortOrder === "name") {
+      return nameOrder.compare(a.display_name, b.display_name);
     }
     const newerFirst = Date.parse(b.created_at) - Date.parse(a.created_at);
     if (sortOrder === "newest") {

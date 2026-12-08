@@ -1,0 +1,62 @@
+name: Retrieval eval
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retrieval-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  retrieval:
+    name: retrieval
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      EVAL_USER_ID: 26ad1c61-d397-4aae-910d-402afb820f06
+      DATABASE_URL: ${{ secrets.EVAL_DATABASE_URL }}
+      VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+      EMBEDDING_PROVIDER: voyage
+      RERANK_PROVIDER: voyage
+      EMBEDDING_DAILY_LIMIT_USD: "1"
+      RERANK_DAILY_LIMIT_USD: "1"
+      TRACING_ENABLED: "false"
+      SUPABASE_URL: https://unused.supabase.co
+      R2_ACCOUNT_ID: unused
+      R2_ACCESS_KEY_ID: unused
+      R2_SECRET_ACCESS_KEY: unused
+      R2_BUCKET_NAME: unused
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.12.5"
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run retrieval eval
+        run: uv run python -m evals.retrieval --user "$EVAL_USER_ID"
+
+      - name: Check the gate
+        run: uv run pytest evals/retrieval/test_gate.py
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrieval-eval-results
+          path: apps/api/evals/data/results/
+          if-no-files-found: ignore

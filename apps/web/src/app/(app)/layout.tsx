@@ -13,21 +13,27 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[80rem] lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="flex flex-wrap items-center justify-between gap-3 bg-canvas px-6 py-3 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-start lg:gap-6 lg:p-6">
+      <aside className="sticky top-0 z-10 flex items-center gap-4 border-b border-line bg-canvas px-6 py-3 lg:h-dvh lg:flex-col lg:items-stretch lg:gap-6 lg:border-b-0 lg:p-6 max-[360px]:gap-3">
         <div className="flex items-center lg:h-8">
           <Link href={paths.home.getHref()} className="text-sm font-medium tracking-[-0.01em] text-fg">
             TutorMonkey
           </Link>
         </div>
-        <nav aria-label="Workspace" className="flex gap-4 sm:ml-auto lg:ml-0 lg:flex-col lg:gap-1">
+        <nav aria-label="Workspace" className="flex gap-4 lg:flex-col lg:gap-1 max-[360px]:[&_span]:hidden">
           <NavLink href={paths.library.getHref()} number="01">
             Library
           </NavLink>
         </nav>
-        <div className="flex w-full items-center justify-between gap-3 lg:mt-auto">
+        <div className="ml-auto flex items-center gap-2 lg:mt-auto lg:ml-0 lg:justify-between lg:gap-3">
           <ThemeToggle />
           <form action={signOut}>
-            <AuthSubmitButton label="Sign out" pendingLabel="Signing out…" variant="outline" />
+            <AuthSubmitButton
+              label="Sign out"
+              pendingLabel="Signing out…"
+              variant="outline"
+              size="sm"
+              className="lg:h-8 lg:px-4"
+            />
           </form>
         </div>
       </aside>

@@ -8,10 +8,14 @@ export function AuthSubmitButton({
   label,
   pendingLabel,
   variant = "primary",
+  size,
+  className,
 }: {
   label: string;
   pendingLabel: string;
   variant?: "primary" | "outline" | "ghost";
+  size?: "sm" | "md" | "lg";
+  className?: string;
 }) {
   const { pending } = useFormStatus();
   let text = label;
@@ -20,7 +24,13 @@ export function AuthSubmitButton({
   }
 
   return (
-    <Button type="submit" variant={variant} disabled={pending}>
+    <Button
+      type="submit"
+      variant={variant}
+      size={size}
+      className={className}
+      disabled={pending}
+    >
       {text}
     </Button>
   );

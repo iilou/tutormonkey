@@ -4,6 +4,7 @@ import type { Citation, MessageStatus, ReaderPassage } from "@/types/api";
 export type ChatInput = {
   question: string;
   model: string;
+  document_id: string;
   context: ReaderPassage[];
 };
 

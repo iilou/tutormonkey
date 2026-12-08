@@ -16,6 +16,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Never hardcode hex, rgb, hsl or oklch values in components, inline styles or SVG.
 - Dark mode is the designed theme. Light mode inverts the token values; do not hand-design a second palette.
 - No accent color. White on near-black is the whole palette. Status colors (error, success) need approval before they are added as tokens.
+- Fills step up from the surface: `--hover-surface`, `--active-surface`, then `--raised-surface`. Use `--raised-surface` only for a small control that already rests on an active fill and needs to lift on hover, such as a chat context pill.
 
 ## Typography
 
@@ -51,6 +52,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Secondary: `--button-secondary-bg` fill and a 1px inset `--border-faint` ring.
 - Outline: no fill, `--text-primary`, 1px inset `--border-strong` ring; on hover `--hover-surface`. Like the business.x.com "Sign in" button. Use for quiet account actions such as Sign out.
 - Ghost: no fill, `--text-muted`; on hover `--hover-surface` and `--text-primary`. Use for toolbar actions and nav.
+- Raised: `--active-surface` fill, `--text-secondary`; on hover `--raised-surface` and `--text-primary`. Use for compact controls inside the chat composer, such as the model picker, so they match the context pills.
 - Icon button: circular, same height as its size, icon 16px, ghost style by default.
 - A button may carry a trailing keyboard-hint chip: 16px square, radius 4px, `--surface-subtle` fill, 11px Geist, `--text-muted`. Leading icons are 16px, 8px gap to the label.
 - No shadows on buttons.
@@ -126,15 +128,6 @@ The component rules below were measured from the reference sites (business.x.com
 - Line icons, one stroke width, 16px in controls, 20px in navigation, colored with text tokens.
 - No emoji as icons or decoration.
 
-## Rough Prototype
-I've made a rough prototype in Figma. It is incomplete and not final, but it should give you a good idea of the direction we want to go in. You may deviate or improve upon it, but for major changes, please ask me first. 
-
-components:
-![alt text](image.png)
-
-/document/[id] page:
-![alt text](image-1.png)
-
 ## Avoid
 
 - Gradients of any kind, including gradient text, borders and glows. Some reference pages use them; we do not.
@@ -147,6 +140,16 @@ components:
 - Soft pastel SaaS styling: heavy rounding, card stacks, a border on every element.
 - Font weights above 500.
 - Hardcoded color values and spacing values off the grid.
+
+## UI Spec Checklist
+**Qualifications before a grilling session is considered done**
+
+- label text
+- icon
+- height and size
+- states: rest, hover, active, disabled, removed
+- which existing components it reuses
+- **what must it not change**
 
 ## When unsure
 

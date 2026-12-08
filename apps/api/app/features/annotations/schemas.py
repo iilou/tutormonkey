@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.core.schemas import Citation, Location
+from app.core.schemas import CitationOut, Location
 
 
 class SaveAnnotationInput(BaseModel):
@@ -16,5 +16,5 @@ class AnnotationOut(BaseModel):
     message_id: UUID | None
     content: str
     sources: list[Location]
-    citations: list[Citation]
+    citations: list[CitationOut]
     created_at: datetime

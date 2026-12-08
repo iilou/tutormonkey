@@ -26,7 +26,7 @@ export function useRenameConversation({ mutationConfig }: UseRenameConversationO
 
   return useMutation({
     onSuccess: (conversation, ...args) => {
-      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions(conversation.document_id).queryKey });
+      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
       onSuccess?.(conversation, ...args);
     },
     ...restConfig,

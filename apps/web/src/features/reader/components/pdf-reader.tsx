@@ -8,12 +8,10 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import { Button } from "@/components/ui/button";
 import { highlightPdfPage, readPdfPageText } from "../utils/pdf-matches";
+import { PdfControls } from "./pdf-controls";
 import { PdfPages, scrollToPage } from "./pdf-pages";
-import { PdfSearch } from "./pdf-search";
-import { PdfToolbar } from "./pdf-toolbar";
 import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
 import type { ApplyReaderJump } from "../utils/reader-jump";
-import { SelectionControl } from "./selection-control";
 import type { ReaderPassage } from "@/types/api";
 
 const assets = `/pdfjs/${pdfjs.version}/`;
@@ -27,8 +25,6 @@ const options = {
   isEvalSupported: false,
   maxImageSize: 32_000_000,
 };
-
-const floatingPanel = "pointer-events-auto max-w-full rounded-floating border border-line-strong bg-surface-elevated shadow-floating";
 
 export function PdfReader({
   bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange, jump, applyJump,
@@ -46,9 +42,6 @@ export function PdfReader({
   const startingPage = useRef(initialPage);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const controls = useRef<HTMLDivElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
-  const searchToggle = useRef<HTMLButtonElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const pageRef = useRef(1);
@@ -56,7 +49,6 @@ export function PdfReader({
   const [controlsHeight, setControlsHeight] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -69,18 +61,6 @@ export function PdfReader({
     observer.observe(viewport.current);
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => {
-    const overlay = controls.current;
-    if (!overlay) return;
-    const observer = new ResizeObserver(() => setControlsHeight(Math.ceil(overlay.getBoundingClientRect().height)));
-    observer.observe(overlay);
-    return () => observer.disconnect();
-  }, [pdf, failed]);
-
-  useEffect(() => {
-    if (searchOpen) searchInput.current?.focus();
-  }, [searchOpen]);
 
   const syncHighlights = useCallback(() => {
     CSS.highlights?.delete("pdf-match");
@@ -194,34 +174,17 @@ export function PdfReader({
           <div aria-hidden="true" style={{ height: controlsHeight }} />
         </div>
         {pdf && (
-          <div ref={controls} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1.5 px-1 pt-1.5 pb-3 sm:px-2 sm:pb-4">
-            <SelectionControl content={content} isPdf onCapture={onCapture} />
-            <div
-              id="reader-pdf-search"
-              hidden={!searchOpen}
-              className={`${floatingPanel} p-2`}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  setSearchOpen(false);
-                  searchToggle.current?.focus();
-                }
-              }}
-            >
-              <PdfSearch document={pdf} page={page} goToPage={goToPage} highlight={setQuery} inputRef={searchInput} />
-            </div>
-            <PdfToolbar
-              className={floatingPanel}
-              page={page}
-              numPages={pdf.numPages}
-              goToPage={goToPage}
-              zoom={zoom}
-              setZoom={setZoom}
-              searchOpen={searchOpen}
-              toggleSearch={() => setSearchOpen(!searchOpen)}
-              searchToggle={searchToggle}
-            />
-          </div>
+          <PdfControls
+            pdf={pdf}
+            page={page}
+            goToPage={goToPage}
+            zoom={zoom}
+            setZoom={setZoom}
+            content={content}
+            onCapture={onCapture}
+            onSearchChange={setQuery}
+            onHeightChange={setControlsHeight}
+          />
         )}
       </div>
     </ErrorBoundary>

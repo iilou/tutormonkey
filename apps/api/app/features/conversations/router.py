@@ -10,14 +10,14 @@ from app.features.conversations.schemas import ConversationOut, ConversationTitl
 router = APIRouter(tags=["conversations"])
 
 
-@router.get("/documents/{document_id}/conversations")
-def list_conversations(document_id: UUID, user_id: CurrentUserId, db: Db) -> list[ConversationOut]:
-    return service.list_conversations(db, user_id, document_id)
+@router.get("/conversations")
+def list_conversations(user_id: CurrentUserId, db: Db) -> list[ConversationOut]:
+    return service.list_conversations(db, user_id)
 
 
-@router.post("/documents/{document_id}/conversations", status_code=201)
-def create_conversation(document_id: UUID, body: ConversationTitle, user_id: CurrentUserId, db: Db) -> ConversationOut:
-    return service.create_conversation(db, user_id, document_id, body.title)
+@router.post("/conversations", status_code=201)
+def create_conversation(body: ConversationTitle, user_id: CurrentUserId, db: Db) -> ConversationOut:
+    return service.create_conversation(db, user_id, body.title)
 
 
 @router.patch("/conversations/{conversation_id}")

@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.core.schemas import Citation
+from app.core.schemas import CitationOut
 
 Title = Annotated[
     str,
@@ -25,9 +25,9 @@ class ConversationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    document_id: UUID
     title: str
     created_at: datetime
+    last_activity_at: datetime
 
 
 class MessageOut(BaseModel):
@@ -38,5 +38,5 @@ class MessageOut(BaseModel):
     content: str
     status: Literal["completed", "stopped", "failed"]
     model: str | None
-    citations: list[Citation]
+    citations: list[CitationOut]
     created_at: datetime

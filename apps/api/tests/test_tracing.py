@@ -133,7 +133,7 @@ def test_chat_reply_trace_nests_every_step(client, conversation, session, traces
     assert root.attributes["user.id"] == str(conversation["user_id"])
     assert root.attributes["session.id"] == conversation["id"]
     assert attribute(root, "output") == "It makes energy [[S1]]."
-    assert attribute(root, "metadata.prompt_version") == "chat-v1"
+    assert attribute(root, "metadata.prompt_version") == "chat-v2"
     assert attribute(spans["retrieve"], "output")["passages"][0]["text"].startswith("The mitochondria")
 
 
@@ -148,7 +148,7 @@ def test_search_steps_record_ranked_results(client, conversation, session, trace
         first = attribute(spans[name], "output")["results"][0]
         assert first["rank"] == 1
         assert first["chunk_id"] == str(chunk.id)
-        assert first["title"] == conversation["document"]["title"]
+        assert first["display_name"] == conversation["document"]["display_name"]
         assert first["location"] == {"kind": "text", "start": 0, "end": 47}
         assert isinstance(first["score"], float)
 
@@ -274,6 +274,11 @@ def use_traced_fakes(monkeypatch) -> None:
 def ask(client, conversation):
     return client.post(
         f"/conversations/{conversation['id']}/messages/stream",
-        json={"question": "What does it do?", "model": "qwen3:4b", "context": []},
+        json={
+            "question": "What does it do?",
+            "model": "qwen3:4b",
+            "document_id": conversation["document"]["id"],
+            "context": [],
+        },
         headers=conversation["headers"],
     )

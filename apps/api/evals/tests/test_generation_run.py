@@ -2,104 +2,9 @@ import json
 from decimal import Decimal
 
 import pytest
-from langfuse import Langfuse
-from pydantic import SecretStr
 
-from app.core.models import Chunk
-from app.features.chat import rerank, search
-from evals.generation import answer
-from evals.generation import run as generation
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
-
-ORCHID = "Zygomorphic orchid flowers are bilaterally symmetric."
-CELL = "The mitochondria is the powerhouse of the cell."
-LUNA = "gpt-6-luna"
-HAIKU = "claude-haiku-5-5"
-
-
-@pytest.fixture
-def generation_run(session, create_user, upload_document, tmp_path, monkeypatch, test_settings):
-    monkeypatch.setattr(test_settings, "tracing_enabled", False)
-    monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("sk-test"))
-    monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("sk-ant-test"))
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal(1))
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(1))
-    scores = []
-    monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: scores.append(score))
-    monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
-    user_id, headers = create_user()
-    document = upload_document(headers, title="biology.txt", content=b"Biology.")
-    for index, (text, position) in enumerate([(ORCHID, 5), (CELL, 3)]):
-        session.add(
-            Chunk(
-                document_id=document["id"],
-                chunk_index=index,
-                text=text,
-                embedding=vector_pointing_at(position),
-                embedding_model=FakeEmbedder.model_name,
-                location={"kind": "text", "start": 0, "end": len(text)},
-            )
-        )
-    session.commit()
-
-    golden = tmp_path / "golden_test.jsonl"
-    rows = [
-        golden_row("q001", "zygomorphic"),
-        golden_row("q002", "powerhouse cell"),
-        golden_row("q003", "who found orchids?", answerable=False),
-        golden_row("q004", "mitochondria", split="test"),
-    ]
-    golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-
-    providers = {}
-
-    def use(luna: FakeChatProvider, haiku: FakeChatProvider, reranker: FakeReranker | None = None) -> None:
-        providers[LUNA] = luna
-        providers[HAIKU] = haiku
-        chosen_reranker = reranker or FakeReranker()
-        monkeypatch.setattr(answer, "get_chat_provider", lambda model: providers[model.id])
-        monkeypatch.setattr(search, "get_embedder", lambda: FakeEmbedder(query_position=3))
-        monkeypatch.setattr(rerank, "get_reranker", lambda: chosen_reranker)
-        monkeypatch.setattr(generation, "get_embedder", lambda: FakeEmbedder())
-        monkeypatch.setattr(generation, "get_reranker", lambda: chosen_reranker)
-
-    def run(*extra: str) -> None:
-        generation.main(
-            [
-                "--user",
-                str(user_id),
-                "--golden",
-                str(golden),
-                "--results",
-                str(tmp_path / "results"),
-                *extra,
-            ]
-        )
-
-    use(FakeChatProvider(["Orchids are zygomorphic [[S1]]."]), FakeChatProvider(["Orchids are symmetric."]))
-    return {"run": run, "use": use, "results": tmp_path / "results", "providers": providers, "scores": scores}
-
-
-def golden_row(question_id: str, question: str, answerable: bool = True, split: str = "dev") -> dict:
-    return {
-        "id": question_id,
-        "question": question,
-        "answerable": answerable,
-        "reference_answer": "",
-        "tags": ["explanation"],
-        "split": split,
-        "source": "claude",
-        "spans": [],
-    }
-
-
-def read_latest(generation_run) -> dict:
-    return json.loads((generation_run["results"] / "generation_latest.json").read_text(encoding="utf-8"))
-
-
-def read_answers(generation_run) -> list[dict]:
-    [path] = generation_run["results"].glob("generation_*_golden_test_dev_answers.jsonl")
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+from evals.tests.conftest import HAIKU, LUNA, read_answers, read_latest
+from tests.fakes import FakeChatProvider, FakeJudge, FakeReranker
 
 
 def sent_evidence(provider: FakeChatProvider) -> list[list[dict]]:
@@ -226,11 +131,146 @@ def test_a_traced_run_is_one_experiment_per_generator_with_check_scores(generati
     evidence = [span for span in finished if span.name == "generation-evidence"]
     assert len(evidence) == 1
 
+    judged = [span for span in finished if span.name == "judge-faithfulness"]
+    judged_roots = [tasks[span.parent.span_id].parent.span_id for span in judged]
+    assert sorted(judged_roots) == sorted(root.context.span_id for root in roots)
+
     scores = generation_run["scores"]
-    assert {score["name"] for score in scores} == {"cited", "cut_off", "cited_when_unanswerable"}
-    assert len(scores) == 12
+    checks = {"cited", "cut_off", "cited_when_unanswerable"}
+    criteria = {"refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"}
+    assert {score["name"] for score in scores} == checks | criteria
+    assert len(scores) == 32
     assert {score["data_type"] for score in scores} == {"BOOLEAN"}
+    faithfulness = next(score for score in scores if score["name"] == "faithfulness")
+    assert faithfulness["comment"] == "Checked faithfulness."
+    assert faithfulness["metadata"]["judge_model"] == "fake-judge"
 
     trace_ids = {format(root.context.trace_id, "032x") for root in roots}
     answers = read_answers(generation_run)
     assert {line["generators"][LUNA]["trace_id"] for line in answers} <= trace_ids
+
+
+def test_each_answer_is_judged_and_the_summary_compares_the_criteria(generation_run):
+    generation_run["run"]("--allow-free-models")
+
+    latest = read_latest(generation_run)
+    assert latest["generators"][LUNA]["faithfulness"]["mean"] == 1.0
+    assert "answer_correctness" in latest["paired"]["difference"]
+    assert latest["judge_model"] == "fake-judge"
+    assert latest["judge_spent_usd"] > 0
+
+    answers = read_answers(generation_run)
+    passages = answers[0]["passages"]
+    assert passages[0]["source_id"] == "S1"
+    assert passages[0]["text"]
+    assert answers[0]["generators"][LUNA]["verdicts"]["faithfulness"]["verdict"] == 1
+
+    judge = generation_run["judges"]["current"]
+    first = judge.requests[0]
+    assert first.passages == passages
+    assert first.reference_answer == "Reference for q001."
+
+
+def test_judge_errors_are_counted_apart_from_fails(generation_run):
+    generation_run["use_judge"](FakeJudge(fail={"faithfulness"}))
+
+    generation_run["run"]("--allow-free-models")
+
+    latest = read_latest(generation_run)
+    assert "faithfulness" not in latest["question_values"][LUNA]["q001"]
+    assert latest["judge_errors"][LUNA]["faithfulness"] == 3
+
+
+def test_no_judge_skips_judging(generation_run):
+    generation_run["run"]("--allow-free-models", "--no-judge")
+
+    assert generation_run["judges"]["current"].requests == []
+    latest = read_latest(generation_run)
+    assert latest["judge_model"] is None
+    assert "verdicts" not in read_answers(generation_run)[0]["generators"][LUNA]
+
+
+def test_a_missing_judge_key_stops_the_run_before_any_model_call(generation_run, test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "openrouter_api_key", None)
+
+    with pytest.raises(SystemExit, match="OPENROUTER_API_KEY"):
+        generation_run["run"]("--allow-free-models")
+
+    assert generation_run["providers"][LUNA].requests == []
+
+
+def test_judge_spend_counts_toward_the_cap(generation_run):
+    generation_run["use_judge"](FakeJudge(cost=Decimal("1")))
+
+    with pytest.raises(SystemExit, match="--max-usd"):
+        generation_run["run"]("--allow-free-models", "--max-usd", "1.5")
+
+    assert len(generation_run["providers"][LUNA].requests) == 1
+    assert generation_run["providers"][HAIKU].requests == []
+
+
+def test_a_provider_error_is_retried_before_the_question_fails(generation_run):
+    luna = FakeChatProvider(["Fine [[S1]]."], fail_with="Busy.", fail_first=2)
+    generation_run["use"](luna, FakeChatProvider(["Fine."]))
+
+    generation_run["run"]("--allow-free-models")
+
+    assert len(luna.requests) == 5
+    assert read_latest(generation_run)["answered"] == 3
+
+
+def test_a_question_fails_after_three_attempts(generation_run):
+    luna = FakeChatProvider([], fail_with="Busy.")
+    generation_run["use"](luna, FakeChatProvider(["Fine."]))
+
+    with pytest.raises(SystemExit, match="Busy."):
+        generation_run["run"]("--allow-free-models")
+
+    assert len(luna.requests) == 9
+
+
+def read_progress_lines(path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_a_failed_run_saves_its_progress_and_resume_finishes_it(generation_run):
+    generation_run["use"](FakeChatProvider(["Luna [[S1]]."]), FakeChatProvider([], fail_with="Down."))
+
+    with pytest.raises(SystemExit, match="--resume") as raised:
+        generation_run["run"]("--allow-free-models")
+
+    [progress] = generation_run["results"].glob("generation_*_progress.jsonl")
+    assert str(progress) in str(raised.value)
+    lines = read_progress_lines(progress)
+    assert [(line["generator"], line["id"]) for line in lines] == [(LUNA, "q001"), (LUNA, "q002"), (LUNA, "q003")]
+    assert "verdicts" in lines[0]["result"]
+    assert not (generation_run["results"] / "generation_latest.json").exists()
+
+    luna = FakeChatProvider(["Should not be asked."])
+    haiku = FakeChatProvider(["Haiku."])
+    generation_run["use"](luna, haiku)
+    judge = FakeJudge()
+    generation_run["use_judge"](judge)
+    generation_run["run"]("--allow-free-models", "--resume", str(progress))
+
+    assert luna.requests == []
+    assert len(haiku.requests) == 3
+    assert len(judge.requests) == 10
+    assert not progress.exists()
+    answers = read_answers(generation_run)
+    assert answers[0]["generators"][LUNA]["answer"] == "Luna [[S1]]."
+    assert answers[0]["generators"][HAIKU]["answer"] == "Haiku."
+    assert read_latest(generation_run)["answered"] == 3
+    timestamp = progress.name.split("_")[1]
+    assert timestamp in next(generation_run["results"].glob("generation_*_answers.jsonl")).name
+
+
+def test_resume_refuses_progress_from_another_split(generation_run, tmp_path):
+    progress = tmp_path / "generation_2026-12-07T0100_golden_test_test_progress.jsonl"
+    line = {"run_at": "2026-12-07T01:00:00+00:00", "golden_file": "golden_test.jsonl", "split": "test"}
+    progress.write_text(json.dumps({**line, "generator": LUNA, "id": "q004", "result": {}}) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="split"):
+        generation_run["run"]("--allow-free-models", "--resume", str(progress))
+
+    assert generation_run["providers"][LUNA].requests == []

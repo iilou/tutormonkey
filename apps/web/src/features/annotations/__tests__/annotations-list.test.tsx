@@ -18,7 +18,7 @@ test("jumps to the supplied context", async () => {
   const onGoToLocation = vi.fn();
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={onGoToLocation} />);
 
-  await userEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+  await userEvent.click(await screen.findByRole("button", { name: "P2" }));
 
   expect(onGoToLocation).toHaveBeenCalledWith({ kind: "pdf", page: 2 });
 });

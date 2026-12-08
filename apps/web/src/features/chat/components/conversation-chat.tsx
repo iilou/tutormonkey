@@ -8,6 +8,7 @@ import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
+import { contextLimitMessage } from "../utils/selected-passages";
 import { MessageList } from "./message-list";
 
 const MAX_QUESTION_LENGTH = 2_000;
@@ -18,6 +19,7 @@ type ConversationChatProps = {
   model: ChatModel | undefined;
   context: ReaderPassage[];
   contextPreview: ReactNode;
+  onSent: () => void;
   modelControl: ReactNode;
   renderMessageAction: (message: Message) => ReactNode;
 };
@@ -28,6 +30,7 @@ export function ConversationChat({
   model,
   context,
   contextPreview,
+  onSent,
   modelControl,
   renderMessageAction,
 }: ConversationChatProps) {
@@ -35,19 +38,22 @@ export function ConversationChat({
   const chat = useChatStream(conversationId);
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
-  const canSend = model !== undefined && hasQuestion && !chat.isStreaming && messagesQuery.isSuccess;
+  const contextError = contextLimitMessage(context);
+  const isContextValid = contextError === null;
+  const canSend = model !== undefined && hasQuestion && isContextValid && !chat.isStreaming && messagesQuery.isSuccess;
 
   function send() {
     if (!canSend) {
       return;
     }
-    void chat.send({ question: question.trim(), model: model.id, context });
+    void chat.send({ question: question.trim(), model: model.id, document_id: documentId, context });
     setQuestion("");
+    onSent();
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:min-h-72">
-      <div className="max-h-[50dvh] min-h-24 flex-1 overflow-auto mx-4 py-5 pr-3 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)] sm:mx-6 lg:max-h-none">
+      <div className="min-h-24 flex-1 overflow-auto mx-4 py-5 pr-3 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)] sm:mx-6">
         {messagesQuery.isPending && (
           <p role="status" className="text-fg-muted">
             Loading messages…
@@ -75,6 +81,11 @@ export function ConversationChat({
         {chat.error && (
           <p role="alert" className="text-danger">
             {chat.error}
+          </p>
+        )}
+        {contextError && (
+          <p role="alert" className="text-xs text-danger">
+            {contextError}
           </p>
         )}
         {chat.notice && (

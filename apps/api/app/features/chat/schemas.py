@@ -24,6 +24,7 @@ ReaderPassage = Annotated[PdfPassage | TextPassage, Field(discriminator="kind")]
 class ChatInput(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_CHARACTERS)]
     model: str
+    document_id: UUID
     context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)
 
     @field_validator("context")
@@ -47,6 +48,6 @@ class LibraryPassage(BaseModel):
     chunk_id: UUID
     score: float
     document_id: UUID
-    title: str
+    display_name: str
     location: dict
     text: str

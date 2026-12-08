@@ -1,48 +1,42 @@
 import json
 import logging
 from collections.abc import Iterator
-from dataclasses import dataclass
-from itertools import pairwise
 from uuid import UUID
 
 from fastapi import HTTPException
 from langfuse import get_client, observe, propagate_attributes
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.ai.chat.base import (
     FAILED_MESSAGE,
     ChatFinished,
     ChatProviderError,
-    ChatRequest,
     TextDelta,
     get_chat_provider,
     stream_chat,
 )
-from app.core.ai.chat.models import ChatModel, find_available_chat_model
+from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
 from app.core.db import open_session
-from app.core.models import Conversation, Document, Message
-from app.core.schemas import Citation
-from app.core.usage import record_usage, spent_today
-from app.features.chat.prompt import HistoryTurn, build_prompt, estimate_tokens, find_cited_sources
+from app.core.models import Message
+from app.core.usage import spent_today
+from app.features.chat.conversation import (
+    NewChat,
+    describe_context,
+    get_owned_conversation,
+    get_owned_document,
+    load_history,
+    store_context,
+)
+from app.features.chat.prompt import build_prompt
+from app.features.chat.reply import save_reply
 from app.features.chat.retrieval import retrieve
 from app.features.chat.rewrite import rewrite_query
-from app.features.chat.schemas import ChatInput, LibraryPassage, ReaderPassage
+from app.features.chat.schemas import ChatInput, LibraryPassage
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class NewChat:
-    user_id: UUID
-    conversation_id: UUID
-    model: ChatModel
-    question: str
-    context: list[ReaderPassage]
-    history: list[HistoryTurn]
 
 
 def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: ChatInput) -> NewChat:
@@ -50,7 +44,8 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
     if model is None:
         raise HTTPException(status_code=422, detail="Choose an available model.")
 
-    document = get_document_for_conversation(db, user_id, conversation_id)
+    get_owned_conversation(db, user_id, conversation_id)
+    document = get_owned_document(db, user_id, chat_input.document_id)
     for passage in chat_input.context:
         if passage.kind != document.file_type:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")
@@ -62,13 +57,15 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
                 status_code=429, detail="You've reached today's chat budget. It resets at midnight UTC."
             )
 
+    context = describe_context(chat_input.context, document)
+    stored_context = store_context(chat_input.context, document)
     history = load_history(db, conversation_id)
     question = Message(
         conversation_id=conversation_id,
         role="user",
         content=chat_input.question,
         status="completed",
-        reader_context=[passage.model_dump() for passage in chat_input.context],
+        reader_context=stored_context,
     )
     db.add(question)
     db.commit()
@@ -78,7 +75,8 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
         conversation_id=conversation_id,
         model=model,
         question=chat_input.question,
-        context=chat_input.context,
+        context=context,
+        stored_context=stored_context,
         history=history,
     )
 
@@ -97,50 +95,57 @@ def stream_reply(chat: NewChat) -> Iterator[str]:
 def reply_events(chat: NewChat) -> Iterator[str]:
     with open_session() as db:
         evidence, notice = find_evidence(db, chat)
-        if notice:
-            yield server_sent_event("notice", {"detail": notice})
+    if notice:
+        yield server_sent_event("notice", {"detail": notice})
 
-        request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
+    request, sources = build_prompt(chat.model, chat.question, chat.context, chat.history, evidence)
 
-        reply_parts: list[str] = []
-        finished: ChatFinished | None = None
-        status = "stopped"
-        error_message = None
+    reply_parts: list[str] = []
+    finished: ChatFinished | None = None
+    status = "stopped"
+    error_message = None
 
-        try:
-            for event in stream_chat(get_chat_provider(chat.model), request):
-                if isinstance(event, TextDelta):
-                    reply_parts.append(event.text)
-                    yield server_sent_event("delta", {"text": event.text})
-                else:
-                    finished = event
-            status = "completed"
-        except ChatProviderError as error:
-            status = "failed"
-            error_message = str(error)
-        except Exception:
-            logger.exception("Chat reply failed.")
-            status = "failed"
-            error_message = FAILED_MESSAGE
-        finally:
-            content = "".join(reply_parts)
-            reply = save_reply(db, chat, request, content, status, finished, sources)
-            get_client().update_current_span(
-                output=content,
-                metadata={
-                    "model": chat.model.id,
-                    "status": status,
-                    "prompt_version": request.prompt_version,
-                    "message_id": str(reply.id),
-                },
-            )
+    try:
+        for event in stream_chat(get_chat_provider(chat.model), request):
+            if isinstance(event, TextDelta):
+                reply_parts.append(event.text)
+                yield server_sent_event("delta", {"text": event.text})
+            else:
+                finished = event
+        status = "completed"
+    except ChatProviderError as error:
+        status = "failed"
+        error_message = str(error)
+    except Exception:
+        logger.exception("Chat reply failed.")
+        status = "failed"
+        error_message = FAILED_MESSAGE
+    finally:
+        content = "".join(reply_parts)
+        with open_session() as db:
+            reply, cited = save_reply(db, chat, request, content, status, finished, sources)
+            message_id = str(reply.id)
+        get_client().update_current_span(
+            output=content,
+            metadata={
+                "model": chat.model.id,
+                "status": status,
+                "prompt_version": request.prompt_version,
+                "message_id": message_id,
+            },
+        )
 
-        if finished is not None and finished.hit_output_limit:
-            yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
-        if error_message:
-            yield server_sent_event("error", {"detail": error_message})
+    if finished is not None and finished.hit_output_limit:
+        yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
+    if error_message:
+        yield server_sent_event("error", {"detail": error_message})
 
-        yield server_sent_event("done", {"message_id": str(reply.id), "status": status, "citations": reply.citations})
+    done = {
+        "message_id": message_id,
+        "status": status,
+        "citations": [citation.model_dump(mode="json") for citation in cited],
+    }
+    yield server_sent_event("done", done)
 
 
 def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
@@ -148,79 +153,6 @@ def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str
         return [], None
     query = rewrite_query(db, chat.user_id, chat.model, chat.question, chat.context, chat.history)
     return retrieve(db, chat.user_id, query, strategy="hybrid_rerank")
-
-
-@observe(name="save-reply", capture_input=False, capture_output=False)
-def save_reply(
-    db: Session,
-    chat: NewChat,
-    request: ChatRequest,
-    content: str,
-    status: str,
-    finished: ChatFinished | None,
-    sources: list[Citation],
-) -> Message:
-    cited = find_cited_sources(content, sources)
-    reply = Message(
-        conversation_id=chat.conversation_id,
-        role="assistant",
-        content=content,
-        status=status,
-        model=chat.model.id,
-        prompt_version=request.prompt_version,
-        reader_context=[passage.model_dump() for passage in chat.context],
-        citations=[citation.model_dump(mode="json") for citation in cited],
-    )
-    db.add(reply)
-
-    input_tokens, output_tokens = count_tokens(request, content, finished)
-    record_usage(
-        db,
-        user_id=chat.user_id,
-        kind="chat",
-        model=chat.model.id,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cost=chat.model.cost(input_tokens, output_tokens),
-    )
-    db.commit()
-
-    get_client().update_current_span(output={"status": status})
-    return reply
-
-
-def count_tokens(request: ChatRequest, content: str, finished: ChatFinished | None) -> tuple[int, int]:
-    if finished is not None:
-        return finished.input_tokens, finished.output_tokens
-    prompt_text = request.instructions + "".join(message.content for message in request.messages)
-    return estimate_tokens(prompt_text), estimate_tokens(content)
-
-
-def get_document_for_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Document:
-    query = (
-        select(Document)
-        .join(Conversation, Conversation.document_id == Document.id)
-        .where(Conversation.id == conversation_id, Document.user_id == user_id)
-    )
-    document = db.scalar(query)
-    if document is None:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    return document
-
-
-def load_history(db: Session, conversation_id: UUID) -> list[HistoryTurn]:
-    query = (
-        select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at.desc()).limit(40)
-    )
-    messages = list(reversed(db.scalars(query).all()))
-
-    turns = []
-    for question, answer in pairwise(messages):
-        is_question = question.role == "user"
-        is_good_answer = answer.role == "assistant" and answer.status == "completed"
-        if is_question and is_good_answer:
-            turns.append(HistoryTurn(question=question.content, answer=answer.content))
-    return turns
 
 
 def server_sent_event(event: str, data: dict) -> str:

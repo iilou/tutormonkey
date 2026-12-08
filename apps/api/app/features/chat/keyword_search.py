@@ -53,7 +53,7 @@ BM25_QUERY = text("""
         cross join corpus
         group by matches.id
     )
-    select chunks.id, chunks.document_id, chunks.location, chunks.text, documents.title, scores.score
+    select chunks.id, chunks.document_id, chunks.location, chunks.text, documents.display_name, scores.score
     from scores
     join chunks on chunks.id = scores.id
     join documents on documents.id = chunks.document_id
@@ -94,7 +94,7 @@ def keyword_search(
             chunk_id=row.id,
             score=row.score,
             document_id=row.document_id,
-            title=row.title,
+            display_name=row.display_name,
             location=row.location,
             text=row.text,
         )

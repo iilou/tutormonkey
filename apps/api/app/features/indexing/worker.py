@@ -1,4 +1,5 @@
 import logging
+import signal
 import time
 
 from langfuse import get_client, propagate_attributes
@@ -24,6 +25,7 @@ logger = logging.getLogger("indexing")
 
 
 def run_worker() -> None:
+    listen_for_shutdown()
     langfuse = tracing.start_tracing()
     embedder = get_embedder()
     with open_session() as db:
@@ -39,6 +41,15 @@ def run_worker() -> None:
 
             process_document(db, document, embedder)
         langfuse.flush()
+
+
+def listen_for_shutdown() -> None:
+    signal.signal(signal.SIGTERM, stop_worker)
+
+
+def stop_worker(signal_number: int, frame: object) -> None:
+    logger.info("Indexing worker stopping.")
+    raise SystemExit(0)
 
 
 def process_document(db: Session, document: Document, embedder: Embedder) -> None:

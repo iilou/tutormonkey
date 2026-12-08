@@ -6,6 +6,7 @@ from langfuse.api import DatasetItem, DatasetStatus, NotFoundError
 
 from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
 from app.core.ai.embeddings.base import Embeddings
+from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
 
@@ -34,17 +35,27 @@ class FakeEmbedder:
 
 
 class FakeChatProvider:
-    def __init__(self, reply_parts: list[str], fail_with: str | None = None, hit_output_limit: bool = False) -> None:
+    def __init__(
+        self,
+        reply_parts: list[str],
+        fail_with: str | None = None,
+        hit_output_limit: bool = False,
+        fail_first: int | None = None,
+    ) -> None:
         self.reply_parts = reply_parts
         self.fail_with = fail_with
         self.hit_output_limit = hit_output_limit
+        self.fail_first = fail_first
         self.requests: list[ChatRequest] = []
 
     def stream(self, request: ChatRequest):
         self.requests.append(request)
         for part in self.reply_parts:
             yield TextDelta(part)
-        if self.fail_with:
+        should_fail = self.fail_with is not None
+        if self.fail_first is not None:
+            should_fail = should_fail and len(self.requests) <= self.fail_first
+        if should_fail:
             raise ChatProviderError(self.fail_with)
         yield ChatFinished(input_tokens=100, output_tokens=20, hit_output_limit=self.hit_output_limit)
 
@@ -66,6 +77,34 @@ class FakeReranker:
         if self.reverse:
             scores.reverse()
         return Reranking(scores=scores, tokens=7 * len(documents))
+
+
+class FakeJudge:
+    model_name = "fake-judge"
+
+    def __init__(
+        self,
+        verdicts: dict[str, bool] | None = None,
+        fail: set[str] | None = None,
+        cost: Decimal = Decimal("0.0001"),
+    ) -> None:
+        self.verdicts = verdicts or {}
+        self.fail = fail or set()
+        self.cost = cost
+        self.requests: list[JudgeRequest] = []
+
+    def judge(self, request: JudgeRequest) -> JudgeReply:
+        self.requests.append(request)
+        if request.criterion in self.fail:
+            raise JudgeError("Judge is down.", cost=self.cost)
+        return JudgeReply(
+            verdict=self.verdicts.get(request.criterion, True),
+            justification=f"Checked {request.criterion}.",
+            input_tokens=100,
+            output_tokens=20,
+            cost=self.cost,
+            prompt_version=f"judge-{request.criterion}-v1",
+        )
 
 
 class FakeLangfuseDatasets:

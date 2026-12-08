@@ -8,6 +8,7 @@ export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentM
   return {
     id: "doc-1",
     title: "Biology notes.pdf",
+    display_name: "Biology notes.pdf",
     file_type: "pdf",
     file_size: 2048,
     upload_status: "available",

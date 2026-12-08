@@ -66,20 +66,20 @@ def find_closest_chunks(
 
     distance = Chunk.embedding.cosine_distance(query_vector).label("distance")
     query = (
-        select(Chunk, Document.title, distance)
+        select(Chunk, Document.display_name, distance)
         .join(Document, Document.id == Chunk.document_id)
         .where(Document.user_id == user_id, Chunk.embedding_model == embedding_model)
-        .order_by(distance)
+        .order_by(distance, Chunk.id)
         .limit(limit)
     )
 
     passages = []
-    for chunk, title, chunk_distance in db.execute(query):
+    for chunk, display_name, chunk_distance in db.execute(query):
         passage = LibraryPassage(
             chunk_id=chunk.id,
             score=1 - chunk_distance,
             document_id=chunk.document_id,
-            title=title,
+            display_name=display_name,
             location=chunk.location,
             text=chunk.text,
         )
@@ -90,7 +90,7 @@ def find_closest_chunks(
 
 
 def describe_results(passages: list[LibraryPassage]) -> list[dict]:
-    fields = {"chunk_id", "title", "location", "score"}
+    fields = {"chunk_id", "display_name", "location", "score"}
     return [
         {"rank": rank, **passage.model_dump(mode="json", include=fields)}
         for rank, passage in enumerate(passages, start=1)

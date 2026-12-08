@@ -74,4 +74,4 @@ def test_reply_saves_the_prompt_version(client, conversation, fake_ai, session):
     ask(client, conversation)
 
     reply = session.scalar(select(Message).where(Message.role == "assistant"))
-    assert reply.prompt_version == "chat-v1"
+    assert reply.prompt_version == "chat-v2"

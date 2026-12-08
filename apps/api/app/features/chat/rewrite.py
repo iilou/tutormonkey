@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage, spent_today
 from app.features.chat.prompt import HistoryTurn, build_rewrite_prompt
-from app.features.chat.schemas import MAX_QUESTION_CHARACTERS, ReaderPassage
+from app.features.chat.schemas import MAX_QUESTION_CHARACTERS
 
 REWRITE_OUTPUT_TOKENS = 60
 
@@ -22,7 +22,7 @@ def rewrite_query(
     user_id: UUID,
     chat_model: ChatModel,
     question: str,
-    context: list[ReaderPassage],
+    context: list[dict],
     history: list[HistoryTurn],
 ) -> str:
     model = choose_rewrite_model(db, user_id, chat_model)
