@@ -11,8 +11,9 @@ Three processes: the Next.js web app, the FastAPI API and exactly one indexing w
 
 ## API and worker (`apps/api`)
 
-- API: `uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="*"` (no `--reload`).
-- Worker: `python -m app.features.indexing.worker`. Run exactly one, and stop the old one before the new one starts on a redeploy: a starting worker re-queues every document marked `processing`, so two overlapping workers index the same document twice.
+- Image: `docker build --tag tutormonkey-api apps/api`. It runs as a non-root user, holds no secrets, and takes every setting from the environment at runtime.
+- API: the image's default command, uvicorn with one process on `$PORT` (8000 if unset) and proxy headers on. Point the host's health check at `/health`.
+- Worker: the same image with the command `python -m app.features.indexing.worker`. It has no health endpoint. It exits on SIGTERM; a document it was indexing is re-queued when the next worker starts. Run exactly one, and stop the old one before the new one starts on a redeploy: a starting worker re-queues every document marked `processing`, so two overlapping workers index the same document twice.
 - `ENVIRONMENT=production` (the default). `API_DOCS_ENABLED` defaults to false.
 - `APP_URL` must equal the web app's origin exactly (https, no trailing slash). It is the only CORS origin the API allows.
 - `DATABASE_URL` is Supabase's transaction pooler (port 6543). Prepared statements are already off for it in `core/db.py`.
@@ -38,3 +39,7 @@ The browser uploads and downloads files directly, so the bucket CORS policy must
 - Allowed headers: `Content-Type`, `If-None-Match`, `Range`.
 
 The API talks to R2 from the server, so its own URL doesn't need to be listed.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pull requests into `dev` and `main` and on pushes to them. Job `api`: ruff check, ruff format check, pytest against a pgvector Postgres service, docker build. Job `web`: lint, typecheck, test, build with placeholder `NEXT_PUBLIC_*` values. It uses no secrets. To make it block merging, require the `api` and `web` checks under Settings → Branches for `dev` and `main`.

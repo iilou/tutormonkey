@@ -64,6 +64,9 @@ def database_engine():
             connection.execute(text("create database tutormonkey_test"))
             connection.execute(text("drop role if exists anon, authenticated, service_role"))
     except Exception as error:
+        is_ci = os.environ.get("CI") == "true"
+        if is_ci:
+            pytest.fail(f"CI needs the test database: {error}")
         pytest.skip(f"No test database available: {error}")
     finally:
         admin_engine.dispose()
