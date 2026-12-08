@@ -6,6 +6,7 @@ from fastapi.responses import StreamingResponse
 from app.core.ai.chat.models import available_chat_models
 from app.core.auth import CurrentUserId
 from app.core.db import Db
+from app.core.rate_limit import rate_limit
 from app.features.chat import service
 from app.features.chat.schemas import ChatInput, ModelOut
 
@@ -28,7 +29,10 @@ def list_models(user_id: CurrentUserId) -> list[ModelOut]:
     return models
 
 
-@router.post("/conversations/{conversation_id}/messages/stream")
+@router.post(
+    "/conversations/{conversation_id}/messages/stream",
+    dependencies=[rate_limit("chat", "chat_requests_per_minute", window_seconds=60)],
+)
 def stream_chat(conversation_id: UUID, chat_input: ChatInput, user_id: CurrentUserId, db: Db) -> StreamingResponse:
     chat = service.start_chat(db, user_id, conversation_id, chat_input)
     return StreamingResponse(

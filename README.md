@@ -45,3 +45,4 @@ In `apps/api`, with the corpus indexed under an eval user:
 - `uv run python -m evals.retrieval --user <id>` scores every retrieval strategy; `uv run pytest evals/retrieval/test_gate.py` checks the result against the baseline.
 - `uv run python -m evals.generation --user <id> --trace` answers and judges the dev split (about $0.25; needs OpenAI, Anthropic and OpenRouter keys). `--resume <progress file>` finishes a stopped run.
 - `uv run python -m evals.judge --answers <generation answers file> --trace` re-judges saved answers without generating again.
+- Deploying: [docs/deploy.md](docs/deploy.md)
