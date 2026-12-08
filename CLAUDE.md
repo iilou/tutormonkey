@@ -57,7 +57,7 @@ Backend (in `apps/api`):
 - `uv run ruff check app tests evals` and `uv run ruff format app tests evals`
 - `uv run python -m evals.retrieval --user <id>` then `uv run pytest evals/retrieval/test_gate.py` — retrieval eval and gate, see docs/suggestions/evals_and_obs.md
 
-End-to-end testing: start the real dev stack with `preview_start` using the `api`, `worker` and `web` entries in `.claude/launch.json`, then drive the app at http://127.0.0.1:3000 in the browser pane. Use the docker test database only for `uv run pytest`.
+End-to-end testing: start the real dev stack with `preview_start` using the `api`, `worker` and `web` entries in `.claude/launch.json`, then drive the app at http://localhost:3000 in the browser pane (it must match `NEXT_PUBLIC_APP_URL`, or sign-in cookies land on the wrong host). Use the docker test database only for `uv run pytest`.
 If a configured dev port (3000 for web, 8000 for api) is already taken when you need to test end to end, you may stop the process holding it and start the stack from your own checkout on that port. Do not test on a fallback port: sign-in cookies and OAuth callbacks only work on the configured ports.
 
 Supabase CLI (repo root, no install needed): `npx supabase <command>`, for example `npx supabase migration new <name>`.
