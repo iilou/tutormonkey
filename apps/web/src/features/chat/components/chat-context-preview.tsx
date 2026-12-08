@@ -1,7 +1,7 @@
 import { FileText, TextQuote } from "lucide-react";
 
 import type { ReaderPassage } from "@/types/api";
-import { locationLabel } from "@/utils/locations";
+import { locationLabel, shortLocationLabel } from "@/utils/locations";
 
 import { ContextPill } from "./context-pill";
 
@@ -34,7 +34,7 @@ export function ChatContextPreview({
           {selections.map((passage, index) => (
             <li key={`${locationLabel(passage)}:${passage.text}`} className="shrink-0">
               <ContextPill
-                label={selectionLabel(passage)}
+                label={shortLocationLabel(passage)}
                 icon={<TextQuote />}
                 text={passage.text}
                 isIncluded
@@ -73,11 +73,4 @@ function PagePill({ passage, isIncluded, onToggle }: {
       onAction={onToggle}
     />
   );
-}
-
-function selectionLabel(passage: ReaderPassage) {
-  if (passage.kind === "pdf") {
-    return `P${passage.page}`;
-  }
-  return locationLabel(passage);
 }

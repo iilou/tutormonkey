@@ -96,6 +96,44 @@ test("opens the chat on the conversation named in the URL", async () => {
   expect(screen.queryByText("Question in conv-new")).not.toBeInTheDocument();
 });
 
+test("on a small screen, opens a conversation link with the chat showing", async () => {
+  useChatHandlers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+
+  expect(await screen.findByText("Question in conv-old")).toBeVisible();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+});
+
+test("on a small screen, opens a cited passage with the chat closed", async () => {
+  useChatHandlers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+
+  renderWithQueryClient(
+    <ReaderWorkspace documentId="doc-1" initialLocation={{ kind: "pdf", page: 3 }} initialConversationId="conv-old" />,
+  );
+
+  const toggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(toggle);
+  expect(await screen.findByText("Question in conv-old")).toBeVisible();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+});
+
+test("on a small screen, Escape closes the chat", async () => {
+  useChatHandlers();
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  await screen.findByText("Question in conv-old");
+
+  await userEvent.click(screen.getByRole("complementary", { name: "Document chat" }));
+  await userEvent.keyboard("{Escape}");
+
+  expect(screen.getByRole("button", { name: "Open chat — AI Chat" })).toHaveFocus();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+});
+
 test("opens the most recently active conversation by default", async () => {
   useChatHandlers();
 

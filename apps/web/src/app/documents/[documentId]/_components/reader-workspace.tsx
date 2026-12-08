@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelRight } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ const DEFAULT_PANEL_WIDTH = 440;
 const MIN_PANEL_WIDTH = 320;
 const MAX_PANEL_WIDTH = 640;
 const MIN_READER_WIDTH = 480;
+const SMALL_SCREEN_QUERY = "(width < 64rem)";
 
 type ReaderWorkspaceProps = {
   documentId: string;
@@ -75,7 +76,7 @@ function AvailableDocumentWorkspace({
   initialConversationId: string | null;
 }) {
   const opensWithChat = initialConversationId !== null;
-  const [isPanelOpen, setIsPanelOpen] = useState(opensWithChat);
+  const [isPanelOpen, setIsPanelOpen] = useState(() => opensWithChat && !opensAtCitedPassage(initialLocation));
   const [hasOpenedPanel, setHasOpenedPanel] = useState(opensWithChat);
   const [preferredWidth, setPreferredWidth] = useState(DEFAULT_PANEL_WIDTH);
   const [containerWidth, setContainerWidth] = useState(0);
@@ -103,10 +104,8 @@ function AvailableDocumentWorkspace({
   }, []);
 
   useEffect(() => {
-    const isSmallScreen = window.matchMedia("(width < 64rem)").matches;
-    if (isPanelOpen && isSmallScreen) {
+    if (isPanelOpen && isSmallScreen()) {
       panel.current?.focus({ preventScroll: true });
-      panel.current?.scrollIntoView({ block: "start" });
     }
   }, [isPanelOpen]);
 
@@ -127,6 +126,14 @@ function AvailableDocumentWorkspace({
     panelToggle.current?.focus();
   }
 
+  function closeOverlayOnEscape(event: KeyboardEvent) {
+    const isEscape = event.key === "Escape";
+    if (!isEscape || event.defaultPrevented || !isSmallScreen()) {
+      return;
+    }
+    closePanel();
+  }
+
   function captureSelection(passage: ReaderPassage) {
     const result = appendSelectedPassage(selections, passage);
     if (typeof result === "string") {
@@ -141,7 +148,7 @@ function AvailableDocumentWorkspace({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-clip">
+    <div className="flex h-dvh flex-col overflow-clip">
       <ReaderHeader
         title={document.display_name}
         fileType={document.file_type}
@@ -165,9 +172,9 @@ function AvailableDocumentWorkspace({
         id="main-content"
         tabIndex={-1}
         style={{ "--reader-panel-width": `${panelWidth}px` } as CSSProperties}
-        className="lg:flex lg:min-h-0 lg:flex-1"
+        className="relative flex min-h-0 flex-1"
       >
-        <div className="flex h-[calc(100dvh-3.5rem)] min-h-60 min-w-0 flex-1 flex-col bg-canvas lg:h-auto lg:min-h-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
           <DocumentReader
             ref={reader}
             document={document}
@@ -182,7 +189,8 @@ function AvailableDocumentWorkspace({
           aria-label="Document chat"
           hidden={!isPanelOpen}
           tabIndex={-1}
-          className="min-w-0 scroll-mt-14 border-t border-line bg-canvas lg:relative lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s lg:border-t-0"
+          onKeyDown={closeOverlayOnEscape}
+          className="absolute inset-0 z-10 min-w-0 bg-canvas lg:relative lg:inset-auto lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s"
         >
           <PanelResizeHandle
             controls={PANEL_ID}
@@ -206,6 +214,14 @@ function AvailableDocumentWorkspace({
       </main>
     </div>
   );
+}
+
+function isSmallScreen() {
+  return window.matchMedia(SMALL_SCREEN_QUERY).matches;
+}
+
+function opensAtCitedPassage(initialLocation: DocumentLocation | null) {
+  return initialLocation !== null && isSmallScreen();
 }
 
 function unavailableMessage(document: DocumentMetadata | undefined, error: Error | null) {
