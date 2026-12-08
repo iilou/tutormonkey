@@ -17,6 +17,7 @@
 
   --hover-surface: #1c1c1c;
   --active-surface: #242424;
+  --raised-surface: #2e2e2e;
 
   --surface-elevated: #161616;
   --surface-subtle: #1a1a1a;
@@ -57,6 +58,7 @@
 
   --hover-surface: #e3e1de;
   --active-surface: #dcd9d5;
+  --raised-surface: #d3cfca;
 
   --surface-elevated: #e9e8e7;
   --surface-subtle: #e4e3e2;
@@ -79,6 +81,7 @@
   --color-surface-subtle: var(--surface-subtle);
   --color-hover: var(--hover-surface);
   --color-active: var(--active-surface);
+  --color-raised: var(--raised-surface);
 
   --color-fg: var(--text-primary);
   --color-fg-secondary: var(--text-secondary);

@@ -16,6 +16,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Never hardcode hex, rgb, hsl or oklch values in components, inline styles or SVG.
 - Dark mode is the designed theme. Light mode inverts the token values; do not hand-design a second palette.
 - No accent color. White on near-black is the whole palette. Status colors (error, success) need approval before they are added as tokens.
+- Fills step up from the surface: `--hover-surface`, `--active-surface`, then `--raised-surface`. Use `--raised-surface` only for a small control that already rests on an active fill and needs to lift on hover, such as a chat context pill.
 
 ## Typography
 

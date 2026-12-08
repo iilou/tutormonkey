@@ -6,7 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { placeMenu } from "@/components/ui/menu";
 import { cn } from "@/utils/cn";
 
-const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-chip pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
+const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-full pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
 
 type ContextPillProps = {
   label: string;
@@ -66,9 +66,11 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
   return (
     <div
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 rounded-chip pr-1 text-xs transition-colors duration-150 ease-out",
-        isIncluded && "bg-surface-subtle text-fg-secondary",
-        !isIncluded && "text-fg-muted ring-1 ring-line ring-inset",
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border pr-0.5 text-xs transition-colors duration-150 ease-out",
+        isIncluded && "border-transparent bg-active text-fg-secondary hover:bg-raised hover:text-fg",
+        isIncluded && "has-[[data-pill-action]:hover]:bg-active has-[[data-pill-action]:hover]:text-fg-secondary",
+        !isIncluded && "border-dashed border-line-strong text-fg-muted hover:bg-active hover:text-fg",
+        !isIncluded && "has-[[data-pill-action]:hover]:text-fg-muted",
       )}
     >
       {hasPreview && (
@@ -79,7 +81,7 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
           aria-controls={panelId}
           onClick={() => setIsOpen((wasOpen) => !wasOpen)}
           onKeyDown={closeOnEscape}
-          className={cn(labelStyles, "hover:text-fg")}
+          className={labelStyles}
         >
           {icon}
           <span className="whitespace-nowrap">{label}</span>
@@ -93,9 +95,10 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
       )}
       <button
         type="button"
+        data-pill-action
         aria-label={actionLabel}
         onClick={onAction}
-        className="inline-flex size-4 shrink-0 items-center justify-center rounded-chip text-fg-muted hover:text-fg"
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-fg-muted transition-colors duration-150 ease-out hover:bg-raised hover:text-fg"
       >
         <ActionIcon className="size-3" />
       </button>
