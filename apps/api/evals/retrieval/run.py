@@ -24,11 +24,6 @@ from evals.retrieval.metrics import K
 from evals.retrieval.report import print_report, write_results
 from evals.retrieval.summary import describe_questions, summarize
 
-FREE_MODELS_ERROR = (
-    "Retrieval evals run on the paid embedder and reranker, so results compare with the baseline. "
-    "Set EMBEDDING_PROVIDER and RERANK_PROVIDER to voyage, or pass --allow-free-models for a local smoke run."
-)
-
 
 def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Score retrieval strategies against the golden set.")
@@ -39,7 +34,6 @@ def main(arguments: list[str] | None = None) -> None:
     parser.add_argument("--results", type=Path, default=RESULTS_DIRECTORY)
     parser.add_argument("--save-baseline", action="store_true")
     parser.add_argument("--trace", action="store_true")
-    parser.add_argument("--allow-free-models", action="store_true")
     options = parser.parse_args(arguments)
 
     settings.tracing_enabled = options.trace
@@ -60,7 +54,6 @@ def main(arguments: list[str] | None = None) -> None:
                 options.strategies,
                 options.golden.name,
                 dataset_items,
-                options.allow_free_models,
             )
     except (DatasetError, EvalError) as error:
         sys.exit(str(error))
@@ -83,14 +76,9 @@ def evaluate(
     strategies: list[Strategy],
     golden_file: str,
     dataset_items: dict[str, DatasetItem] | None = None,
-    allow_free_models: bool = False,
 ) -> tuple[dict, list[dict]]:
     embedder = get_embedder()
     reranker = get_reranker()
-    uses_free_model = embedder.usd_per_million_tokens <= 0 or reranker.usd_per_million_tokens <= 0
-    if uses_free_model and not allow_free_models:
-        raise EvalError(FREE_MODELS_ERROR)
-
     in_split = [row for row in rows if row["split"] == split]
     answerable = [row for row in in_split if row["answerable"]]
     if not answerable:

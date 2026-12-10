@@ -16,23 +16,18 @@ def main(arguments: list[str] | None = None) -> None:
     parser.add_argument("--sheet", type=Path, required=True)
     parser.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument(
-        "--allow-agent-rows",
-        action="store_true",
-        help="Accept agent-written test, unanswerable and multi-hop rows (golden v2 is written entirely by agents).",
-    )
     options = parser.parse_args(arguments)
 
     try:
-        rows = import_golden(options.sheet, options.corpus, options.out, options.allow_agent_rows)
+        rows = import_golden(options.sheet, options.corpus, options.out)
     except GoldenError as error:
         sys.exit(str(error))
     print(f"Wrote {len(rows)} questions to {options.out}")
 
 
-def import_golden(sheet: Path, corpus: Path, output: Path, allow_agent_rows: bool = False) -> list[dict]:
+def import_golden(sheet: Path, corpus: Path, output: Path) -> list[dict]:
     pages_by_document = load_corpus(corpus)
-    rows = read_sheet(sheet, set(pages_by_document), allow_agent_rows)
+    rows = read_sheet(sheet, set(pages_by_document))
 
     misses = match_spans(rows, pages_by_document)
     if misses:

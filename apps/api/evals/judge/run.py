@@ -2,9 +2,7 @@ import argparse
 import json
 import sys
 from argparse import Namespace
-from collections.abc import Callable
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
 from langfuse import Langfuse
@@ -14,7 +12,7 @@ from app.core.ai.judges.base import Judge
 from app.core.config import settings
 from evals.common.experiment import EvalError
 from evals.common.report import write_results
-from evals.generation.judging import CRITERIA, JudgeSpend, choose_judge, judge_result, send_verdict_scores
+from evals.generation.judging import JudgeSpend, choose_judge, judge_result, send_verdict_scores
 from evals.generation.report import print_generation_report, summarize_generation
 from evals.retrieval.gate import RESULTS_DIRECTORY
 
@@ -22,16 +20,11 @@ ANSWERS_SUFFIX = "_answers.jsonl"
 NOT_AN_ANSWERS_FILE = "{name} isn't a generation answers file. Pass a generation_…_answers.jsonl file."
 MISSING_SUMMARY = "{name} is missing. evals.judge reads the split and golden file from it."
 NO_PASSAGES = "This answers file has no passages. Re-run evals.generation to make one evals.judge can read."
-SPEND_CAP_ERROR = (
-    "Judging has spent ${spent:.5f}, which reached --max-usd ${limit}. Pass --criteria or raise --max-usd."
-)
 
 
 def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Judge the answers of a saved generation run again.")
     parser.add_argument("--answers", type=Path, required=True)
-    parser.add_argument("--criteria", nargs="+", choices=CRITERIA, default=CRITERIA)
-    parser.add_argument("--max-usd", type=Decimal, default=Decimal("2.00"))
     parser.add_argument("--results", type=Path, default=RESULTS_DIRECTORY)
     parser.add_argument("--trace", action="store_true")
     options = parser.parse_args(arguments)
@@ -62,16 +55,11 @@ def judge_answers(
     generation_summary: dict,
 ) -> tuple[dict, list[dict]]:
     spend = JudgeSpend()
-
-    def check_spend() -> None:
-        if spend.total >= options.max_usd:
-            raise EvalError(SPEND_CAP_ERROR.format(spent=spend.total, limit=options.max_usd))
-
     results_by_generator: dict[str, dict[str, dict]] = {}
     verdict_lines = []
     for line in answers:
         for generator, result in line["generators"].items():
-            verdicts = judge_one_answer(langfuse, judge, line, result, spend, check_spend, options)
+            verdicts = judge_one_answer(langfuse, judge, line, result, spend, options.trace)
             results_by_generator.setdefault(generator, {})[line["id"]] = {"verdicts": verdicts}
             verdict_lines.extend(describe_verdicts(line["id"], generator, verdicts))
 
@@ -94,22 +82,13 @@ def judge_one_answer(
     line: dict,
     result: dict,
     spend: JudgeSpend,
-    check_spend: Callable[[], None],
-    options: Namespace,
+    trace: bool,
 ) -> dict[str, dict]:
     def judge_now() -> dict[str, dict]:
-        return judge_result(
-            judge,
-            line,
-            line["passages"],
-            result["answer"],
-            spend,
-            check_spend,
-            options.criteria,
-        )
+        return judge_result(judge, line, line["passages"], result["answer"], spend)
 
     trace_id = result.get("trace_id")
-    should_trace = options.trace and trace_id is not None
+    should_trace = trace and trace_id is not None
     if not should_trace:
         return judge_now()
 

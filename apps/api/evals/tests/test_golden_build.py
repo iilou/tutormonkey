@@ -102,7 +102,6 @@ def test_pdf_quotes_are_matched_on_their_page():
         ({"tags": "explanation;vibes"}, "unknown tag 'vibes'"),
         ({"split": "train"}, "split must be dev or test"),
         ({"answerable": "maybe"}, "answerable must be TRUE or FALSE"),
-        ({"split": "test"}, "must be written by a human"),
         ({"tags": "multi-hop"}, "needs at least two spans graded 2"),
         ({"answerable": False}, "has the single tag 'unanswerable'"),
     ],
@@ -131,13 +130,11 @@ def test_bad_span_rows_are_reported(tmp_path, corpus, spans, message):
         run_import(tmp_path, corpus, spans=spans)
 
 
-def test_agent_rows_can_be_allowed_in_every_split_and_tag(tmp_path, corpus):
+def test_agent_rows_are_accepted_in_every_split_and_tag(tmp_path, corpus):
     questions = [[*row[:6], "claude"] for row in QUESTIONS]
     sheet = build_sheet(tmp_path / "golden.xlsx", questions)
 
-    with pytest.raises(GoldenError, match="must be written by a human"):
-        import_golden(sheet, corpus, tmp_path / "out.jsonl")
-    rows = import_golden(sheet, corpus, tmp_path / "out.jsonl", allow_agent_rows=True)
+    rows = import_golden(sheet, corpus, tmp_path / "out.jsonl")
 
     assert [row["source"] for row in rows] == ["claude", "claude", "claude"]
 

@@ -11,10 +11,6 @@ from evals.retrieval.metrics import METRICS
 
 def print_report(summary: dict, baseline: dict | None) -> None:
     print(format_strategy_table(summary["strategies"]))
-    print()
-    print(format_group_table("tag", summary["by_tag"]))
-    print()
-    print(format_group_table("source", summary["by_source"]))
     comparison = compare_with_baseline(summary, baseline)
     if comparison:
         print()
@@ -26,15 +22,6 @@ def format_strategy_table(strategies: dict[str, dict]) -> str:
     for strategy, intervals in strategies.items():
         rows.append([strategy, *[format_interval(intervals[metric]) for metric in METRICS]])
     return format_table(["strategy", *METRICS], rows)
-
-
-def format_group_table(label: str, groups: dict[str, dict]) -> str:
-    strategies = list(next(iter(groups.values()))[GATE_METRIC])
-    rows = []
-    for name, group in groups.items():
-        intervals = [format_interval(group[GATE_METRIC][strategy]) for strategy in strategies]
-        rows.append([name, str(group["count"]), *intervals])
-    return format_table([f"{label} ({GATE_METRIC})", "n", *strategies], rows)
 
 
 def compare_with_baseline(summary: dict, baseline: dict | None) -> str | None:

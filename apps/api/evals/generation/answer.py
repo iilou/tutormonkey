@@ -18,9 +18,7 @@ from app.features.chat.prompt import build_prompt, find_cited_sources
 from app.features.chat.schemas import LibraryPassage
 from evals.common.experiment import EvalError, run_items
 from evals.generation.judging import JudgeSpend, judge_result, send_verdict_scores
-from evals.generation.progress import Progress, save_answer
 
-SPEND_CAP_ERROR = "The run has spent ${spent:.5f}, which reached --max-usd ${limit}. Pass --limit or raise --max-usd."
 ANSWER_ATTEMPTS = 3
 RETRY_PAUSE_SECONDS = 10
 
@@ -31,11 +29,8 @@ class GenerationRun:
     split: str
     golden_file: str
     user_id: UUID
-    max_usd: Decimal
-    spent_before: Decimal
-    judge: Judge | None
+    judge: Judge
     judge_spend: JudgeSpend
-    progress: Progress
 
 
 def score_checks(*, output: dict, **kwargs) -> list[Evaluation]:
@@ -57,22 +52,19 @@ def run_generator(
 ) -> dict[str, dict]:
     def answer_item(question_id: str, question: str) -> dict:
         row = rows[question_id]
-        result = answer_with_retries(db, run, model, question, evidence[question_id])
+        result = answer_with_retries(db, run.user_id, model, question, evidence[question_id])
         result["checks"] = check_answer(row["answerable"], result)
         result["trace_id"] = langfuse.get_current_trace_id()
-        if run.judge is not None:
-            result["judge_model"] = run.judge.model_name
-            result["verdicts"] = judge_result(
-                run.judge,
-                row,
-                sent_passages[question_id],
-                result["answer"],
-                run.judge_spend,
-                lambda: check_spend(db, run),
-            )
-            if result["trace_id"] is not None:
-                send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
-        save_answer(run.progress, model.id, question_id, result)
+        result["judge_model"] = run.judge.model_name
+        result["verdicts"] = judge_result(
+            run.judge,
+            row,
+            sent_passages[question_id],
+            result["answer"],
+            run.judge_spend,
+        )
+        if result["trace_id"] is not None:
+            send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
         return result
 
     return run_items(
@@ -90,15 +82,14 @@ def run_generator(
 
 def answer_with_retries(
     db: Session,
-    run: GenerationRun,
+    user_id: UUID,
     model: ChatModel,
     question: str,
     passages: list[LibraryPassage],
 ) -> dict:
     for attempt in range(1, ANSWER_ATTEMPTS + 1):
-        check_spend(db, run)
         try:
-            return answer_question(db, run.user_id, model, question, passages)
+            return answer_question(db, user_id, model, question, passages)
         except ChatProviderError:
             is_last_attempt = attempt == ANSWER_ATTEMPTS
             if is_last_attempt:
@@ -172,12 +163,6 @@ def check_answer(answerable: bool, result: dict) -> dict[str, int]:
     else:
         checks["cited_when_unanswerable"] = cites_anything
     return checks
-
-
-def check_spend(db: Session, run: GenerationRun) -> None:
-    spent = spent_by_user(db, run.user_id) - run.spent_before + run.judge_spend.total
-    if spent >= run.max_usd:
-        raise EvalError(SPEND_CAP_ERROR.format(spent=spent, limit=run.max_usd))
 
 
 def spent_by_user(db: Session, user_id: UUID) -> Decimal:

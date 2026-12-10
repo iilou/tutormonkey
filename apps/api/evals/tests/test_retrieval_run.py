@@ -96,14 +96,14 @@ def read_result(eval_run, name: str) -> dict:
 
 
 def test_a_run_scores_the_dev_split_and_writes_results(eval_run, capsys):
-    eval_run["run"]("--save-baseline", "--allow-free-models")
+    eval_run["run"]("--save-baseline")
 
     latest = read_result(eval_run, LATEST_FILE)
     assert latest["split"] == "dev"
     assert latest["scored"] == 2
     assert latest["skipped_unanswerable"] == 1
     assert latest["strategies"]["hybrid_rerank"]["hit@5"]["mean"] == 1.0
-    assert set(latest["by_source"]) == {"human", "claude"}
+    assert "by_tag" not in latest
     assert set(latest["question_scores"]["bm25"]) == {"q001", "q002"}
     assert read_result(eval_run, BASELINE_FILE) == latest
     assert list(eval_run["results"].glob("retrieval_*_golden_test_dev_questions.jsonl"))
@@ -111,8 +111,8 @@ def test_a_run_scores_the_dev_split_and_writes_results(eval_run, capsys):
 
 
 def test_a_second_run_is_compared_with_the_baseline(eval_run, capsys):
-    eval_run["run"]("--save-baseline", "--allow-free-models")
-    eval_run["run"]("--allow-free-models")
+    eval_run["run"]("--save-baseline")
+    eval_run["run"]()
 
     output = capsys.readouterr().out
     assert "hybrid_rerank hit@5 vs baseline: +0.000" in output
@@ -120,7 +120,7 @@ def test_a_second_run_is_compared_with_the_baseline(eval_run, capsys):
 
 
 def test_a_traced_run_is_one_experiment_per_strategy_on_the_golden_dataset(eval_run, hosted_dataset, spans):
-    eval_run["run"]("--trace", "--allow-free-models")
+    eval_run["run"]("--trace")
 
     assert [item_id for item_id, _ in hosted_dataset.upserts] == [f"golden_test-q00{number}" for number in range(1, 5)]
     finished = spans()
@@ -147,7 +147,7 @@ def test_a_traced_run_needs_langfuse_keys(eval_run, test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "langfuse_public_key", None)
 
     with pytest.raises(SystemExit, match="LANGFUSE_PUBLIC_KEY"):
-        eval_run["run"]("--trace", "--allow-free-models")
+        eval_run["run"]("--trace")
 
     assert not eval_run["results"].exists()
 
@@ -157,21 +157,16 @@ def test_an_untraced_run_logs_no_tracing_warnings(eval_run, langfuse_client, mon
     monkeypatch.setattr(resources, "tracing_enabled", False)
 
     with caplog.at_level(logging.WARNING):
-        eval_run["run"]("--allow-free-models")
+        eval_run["run"]()
 
     assert [record.getMessage() for record in caplog.records if record.name.startswith("langfuse")] == []
-
-
-def test_free_models_are_refused_by_default(eval_run):
-    with pytest.raises(SystemExit, match="paid embedder and reranker"):
-        eval_run["run"]()
 
 
 def test_a_silent_fallback_fails_the_run_and_lists_every_failed_question(eval_run):
     eval_run["use"](FakeReranker(fail=True))
 
     with pytest.raises(SystemExit) as raised:
-        eval_run["run"]("--allow-free-models")
+        eval_run["run"]()
 
     message = str(raised.value)
     assert "q001 with hybrid_rerank failed: Reranking failed" in message

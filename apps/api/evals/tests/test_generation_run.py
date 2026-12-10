@@ -1,5 +1,4 @@
 import json
-from decimal import Decimal
 
 import pytest
 
@@ -12,7 +11,7 @@ def sent_evidence(provider: FakeChatProvider) -> list[list[dict]]:
 
 
 def test_a_run_answers_the_dev_split_with_each_generator_from_the_same_passages(generation_run, capsys):
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     luna = generation_run["providers"][LUNA]
     haiku = generation_run["providers"][HAIKU]
@@ -44,7 +43,7 @@ def test_a_run_answers_the_dev_split_with_each_generator_from_the_same_passages(
 def test_cited_counts_only_sources_that_were_sent_and_skips_unanswerable_rows(generation_run):
     generation_run["use"](FakeChatProvider(["See [[S9]]."]), FakeChatProvider(["See [[S1]]."]))
 
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     values = read_latest(generation_run)["question_values"]
     assert values[LUNA]["q001"]["cited"] == 0
@@ -56,27 +55,18 @@ def test_cited_counts_only_sources_that_were_sent_and_skips_unanswerable_rows(ge
 def test_cut_off_follows_the_output_limit(generation_run):
     generation_run["use"](FakeChatProvider(["Long"], hit_output_limit=True), FakeChatProvider(["Short"]))
 
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     generators = read_latest(generation_run)["generators"]
     assert generators[LUNA]["cut_off"]["mean"] == 1.0
     assert generators[HAIKU]["cut_off"]["mean"] == 0.0
 
 
-def test_the_spend_cap_stops_the_run_before_the_next_model_call(generation_run):
-    with pytest.raises(SystemExit, match="--max-usd"):
-        generation_run["run"]("--allow-free-models", "--max-usd", "0.00001")
-
-    assert len(generation_run["providers"][LUNA].requests) == 1
-    assert generation_run["providers"][HAIKU].requests == []
-    assert not generation_run["results"].exists()
-
-
 def test_a_provider_failure_lists_every_failed_question(generation_run):
     generation_run["use"](FakeChatProvider([], fail_with="Provider is down."), FakeChatProvider(["Fine."]))
 
     with pytest.raises(SystemExit) as raised:
-        generation_run["run"]("--allow-free-models")
+        generation_run["run"]()
 
     message = str(raised.value)
     for question_id in ("q001", "q002", "q003"):
@@ -89,35 +79,23 @@ def test_a_retrieval_fallback_stops_the_run_before_any_answer(generation_run):
     generation_run["use"](luna, FakeChatProvider(["Fine."]), reranker=FakeReranker(fail=True))
 
     with pytest.raises(SystemExit) as raised:
-        generation_run["run"]("--allow-free-models")
+        generation_run["run"]()
 
     assert "q001 retrieval failed: Reranking failed" in str(raised.value)
     assert luna.requests == []
-
-
-def test_limit_answers_only_the_first_rows(generation_run):
-    generation_run["run"]("--allow-free-models", "--limit", "2")
-
-    assert read_latest(generation_run)["answered"] == 2
-    assert len(generation_run["providers"][LUNA].requests) == 2
 
 
 def test_an_unavailable_generator_stops_the_run(generation_run, test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "anthropic_api_key", None)
 
     with pytest.raises(SystemExit, match=HAIKU):
-        generation_run["run"]("--allow-free-models")
+        generation_run["run"]()
 
     assert generation_run["providers"][LUNA].requests == []
 
 
-def test_free_models_are_refused_by_default(generation_run):
-    with pytest.raises(SystemExit, match="paid"):
-        generation_run["run"]()
-
-
 def test_a_traced_run_is_one_experiment_per_generator_with_check_scores(generation_run, hosted_dataset, spans):
-    generation_run["run"]("--trace", "--allow-free-models")
+    generation_run["run"]("--trace")
 
     finished = spans()
     roots = [span for span in finished if span.name == "experiment-item-run"]
@@ -151,7 +129,7 @@ def test_a_traced_run_is_one_experiment_per_generator_with_check_scores(generati
 
 
 def test_each_answer_is_judged_and_the_summary_compares_the_criteria(generation_run):
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     latest = read_latest(generation_run)
     assert latest["generators"][LUNA]["faithfulness"]["mean"] == 1.0
@@ -174,46 +152,27 @@ def test_each_answer_is_judged_and_the_summary_compares_the_criteria(generation_
 def test_judge_errors_are_counted_apart_from_fails(generation_run):
     generation_run["use_judge"](FakeJudge(fail={"faithfulness"}))
 
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     latest = read_latest(generation_run)
     assert "faithfulness" not in latest["question_values"][LUNA]["q001"]
     assert latest["judge_errors"][LUNA]["faithfulness"] == 3
 
 
-def test_no_judge_skips_judging(generation_run):
-    generation_run["run"]("--allow-free-models", "--no-judge")
-
-    assert generation_run["judges"]["current"].requests == []
-    latest = read_latest(generation_run)
-    assert latest["judge_model"] is None
-    assert "verdicts" not in read_answers(generation_run)[0]["generators"][LUNA]
-
-
 def test_a_missing_judge_key_stops_the_run_before_any_model_call(generation_run, test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "openrouter_api_key", None)
 
     with pytest.raises(SystemExit, match="OPENROUTER_API_KEY"):
-        generation_run["run"]("--allow-free-models")
+        generation_run["run"]()
 
     assert generation_run["providers"][LUNA].requests == []
-
-
-def test_judge_spend_counts_toward_the_cap(generation_run):
-    generation_run["use_judge"](FakeJudge(cost=Decimal("1")))
-
-    with pytest.raises(SystemExit, match="--max-usd"):
-        generation_run["run"]("--allow-free-models", "--max-usd", "1.5")
-
-    assert len(generation_run["providers"][LUNA].requests) == 1
-    assert generation_run["providers"][HAIKU].requests == []
 
 
 def test_a_provider_error_is_retried_before_the_question_fails(generation_run):
     luna = FakeChatProvider(["Fine [[S1]]."], fail_with="Busy.", fail_first=2)
     generation_run["use"](luna, FakeChatProvider(["Fine."]))
 
-    generation_run["run"]("--allow-free-models")
+    generation_run["run"]()
 
     assert len(luna.requests) == 5
     assert read_latest(generation_run)["answered"] == 3
@@ -224,53 +183,6 @@ def test_a_question_fails_after_three_attempts(generation_run):
     generation_run["use"](luna, FakeChatProvider(["Fine."]))
 
     with pytest.raises(SystemExit, match="Busy."):
-        generation_run["run"]("--allow-free-models")
+        generation_run["run"]()
 
     assert len(luna.requests) == 9
-
-
-def read_progress_lines(path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-
-
-def test_a_failed_run_saves_its_progress_and_resume_finishes_it(generation_run):
-    generation_run["use"](FakeChatProvider(["Luna [[S1]]."]), FakeChatProvider([], fail_with="Down."))
-
-    with pytest.raises(SystemExit, match="--resume") as raised:
-        generation_run["run"]("--allow-free-models")
-
-    [progress] = generation_run["results"].glob("generation_*_progress.jsonl")
-    assert str(progress) in str(raised.value)
-    lines = read_progress_lines(progress)
-    assert [(line["generator"], line["id"]) for line in lines] == [(LUNA, "q001"), (LUNA, "q002"), (LUNA, "q003")]
-    assert "verdicts" in lines[0]["result"]
-    assert not (generation_run["results"] / "generation_latest.json").exists()
-
-    luna = FakeChatProvider(["Should not be asked."])
-    haiku = FakeChatProvider(["Haiku."])
-    generation_run["use"](luna, haiku)
-    judge = FakeJudge()
-    generation_run["use_judge"](judge)
-    generation_run["run"]("--allow-free-models", "--resume", str(progress))
-
-    assert luna.requests == []
-    assert len(haiku.requests) == 3
-    assert len(judge.requests) == 10
-    assert not progress.exists()
-    answers = read_answers(generation_run)
-    assert answers[0]["generators"][LUNA]["answer"] == "Luna [[S1]]."
-    assert answers[0]["generators"][HAIKU]["answer"] == "Haiku."
-    assert read_latest(generation_run)["answered"] == 3
-    timestamp = progress.name.split("_")[1]
-    assert timestamp in next(generation_run["results"].glob("generation_*_answers.jsonl")).name
-
-
-def test_resume_refuses_progress_from_another_split(generation_run, tmp_path):
-    progress = tmp_path / "generation_2026-12-07T0100_golden_test_test_progress.jsonl"
-    line = {"run_at": "2026-12-07T01:00:00+00:00", "golden_file": "golden_test.jsonl", "split": "test"}
-    progress.write_text(json.dumps({**line, "generator": LUNA, "id": "q004", "result": {}}) + "\n", encoding="utf-8")
-
-    with pytest.raises(SystemExit, match="split"):
-        generation_run["run"]("--allow-free-models", "--resume", str(progress))
-
-    assert generation_run["providers"][LUNA].requests == []
