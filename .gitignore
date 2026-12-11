@@ -40,7 +40,8 @@ Thumbs.db
 
 # Agent tooling
 .agents/
-.claude/settings.local.json
+.claude/
+CLAUDE.md
 
 # Scratch docs (not meant to be committed)
 docs/outline.md
