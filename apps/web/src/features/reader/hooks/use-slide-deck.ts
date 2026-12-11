@@ -20,18 +20,21 @@ type SlideDeckOptions = {
   viewport: RefObject<HTMLDivElement | null>;
   showNotes: boolean;
   onSlideChange: (slide: number) => void;
+  currentSlide: () => number;
 };
 
-export function useSlideDeck({ bytes, stage, viewport, showNotes, onSlideChange }: SlideDeckOptions) {
+export function useSlideDeck({ bytes, stage, viewport, showNotes, onSlideChange, currentSlide }: SlideDeckOptions) {
   const [deck, setDeck] = useState<SlideDeck | null>(null);
   const [failed, setFailed] = useState(false);
   const notes = useRef<string[]>([]);
   const isShown = useRef(showNotes);
   const followSlide = useRef(onSlideChange);
+  const readCurrentSlide = useRef(currentSlide);
 
   useEffect(() => {
     followSlide.current = onSlideChange;
-  }, [onSlideChange]);
+    readCurrentSlide.current = currentSlide;
+  }, [onSlideChange, currentSlide]);
 
   useEffect(() => {
     isShown.current = showNotes;
@@ -46,15 +49,21 @@ export function useSlideDeck({ bytes, stage, viewport, showNotes, onSlideChange 
       return;
     }
     const controller = new AbortController();
-    const viewer = new PptxViewer(container, {
+    let isOpen = false;
+    const viewer: PptxViewer = new PptxViewer(container, {
       zipLimits: RECOMMENDED_ZIP_LIMITS,
       fontFaces: SLIDE_FONT_FACES,
       pdfjs: SLIDE_PDFJS,
       scrollContainer: viewport.current ?? undefined,
       fitMode: "contain",
-      onSlideChange: (index) => followSlide.current(index + 1),
+      onSlideChange: (index) => {
+        if (!viewer.isRendering) followSlide.current(index + 1);
+      },
       onSlideRendered: (index, element) => attachToItem(element, notes.current[index], isShown.current),
-      onRenderComplete: () => attachEverywhere(container, notes.current, isShown.current),
+      onRenderComplete: () => {
+        attachEverywhere(container, notes.current, isShown.current);
+        if (isOpen) void viewer.goToSlide(readCurrentSlide.current() - 1, { behavior: "instant", block: "start" });
+      },
     });
 
     openDeck(viewer, bytes, controller.signal).then(
@@ -62,6 +71,7 @@ export function useSlideDeck({ bytes, stage, viewport, showNotes, onSlideChange 
         if (controller.signal.aborted) {
           return;
         }
+        isOpen = true;
         notes.current = opened.notes;
         attachEverywhere(container, opened.notes, isShown.current);
         setDeck(opened);

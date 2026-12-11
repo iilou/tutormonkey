@@ -1,5 +1,6 @@
 import pytest
 from pptx import Presentation
+from pptx.oxml.ns import qn
 from pptx.util import Inches
 
 from app.features.indexing import slide_text
@@ -75,3 +76,18 @@ def test_slide_with_too_much_text_cannot_be_indexed(monkeypatch):
 
     with pytest.raises(IndexingError, match="Slide 1 has too much text to index."):
         read_slides(make_deck([("Far too long", None)]))
+
+
+def test_shape_without_geometry_is_skipped_not_fatal():
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[TITLE_ONLY_LAYOUT])
+    slide.shapes.title.text = "Kept"
+    odd_shape = slide.shapes.add_shape(1, Inches(1), Inches(1), Inches(1), Inches(1))
+    odd_shape.text_frame.text = "Odd"
+    geometry = odd_shape._element.spPr.find(qn("a:prstGeom"))
+    odd_shape._element.spPr.remove(geometry)
+
+    text = read_slides(save_deck(presentation))[0]
+
+    assert "Kept" in text
+    assert "Odd" in text

@@ -43,7 +43,15 @@ export function SlideReader({
     onSlideChange(number);
   }, [onSlideChange]);
 
-  const { deck, failed } = useSlideDeck({ bytes, stage, viewport, showNotes, onSlideChange: followScroll });
+  const readSlide = useCallback(() => slideRef.current, []);
+  const { deck, failed } = useSlideDeck({
+    bytes,
+    stage,
+    viewport,
+    showNotes,
+    onSlideChange: followScroll,
+    currentSlide: readSlide,
+  });
 
   const goToSlide = useCallback((number: number, save = true) => {
     slideRef.current = number;

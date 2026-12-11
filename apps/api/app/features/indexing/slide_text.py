@@ -1,7 +1,7 @@
 from io import BytesIO
 
 from pptx import Presentation
-from pptx.enum.shapes import MSO_SHAPE_TYPE
+from pptx.shapes.group import GroupShape
 
 from app.features.indexing.errors import IndexingError
 
@@ -35,7 +35,7 @@ def read_slide(slide) -> str:
 def read_shapes(shapes) -> list[str]:
     texts = []
     for shape in shapes:
-        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+        if isinstance(shape, GroupShape):
             texts.extend(read_shapes(shape.shapes))
         elif shape.has_text_frame:
             texts.append(shape.text_frame.text)

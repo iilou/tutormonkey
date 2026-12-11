@@ -114,3 +114,45 @@ def test_other_users_cannot_see_a_deck(client, create_user, upload_document):
 
     assert client.get(f"/documents/{document['id']}", headers=stranger_headers).status_code == 404
     assert client.post(f"/documents/{document['id']}/complete", headers=stranger_headers).status_code == 404
+
+
+def test_one_huge_part_is_rejected(client, create_user, fake_storage, monkeypatch):
+    _, headers = create_user()
+    monkeypatch.setattr(file_check, "MAX_ENTRY_BYTES", 1000)
+
+    response = start_and_complete(client, headers, "big.pptx", make_deck([("Hello", None)]), fake_storage)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "This presentation is too large to open."
+
+
+def test_too_much_xml_is_rejected(client, create_user, fake_storage, monkeypatch):
+    _, headers = create_user()
+    monkeypatch.setattr(file_check, "MAX_XML_BYTES", 1000)
+
+    response = start_and_complete(client, headers, "big.pptx", make_deck([("Hello", None)]), fake_storage)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "This presentation is too large to open."
+
+
+def test_media_does_not_count_towards_the_xml_limit(client, create_user, fake_storage, monkeypatch):
+    _, headers = create_user()
+    deck = make_deck([("Hello", None)])
+    with zipfile.ZipFile(BytesIO(deck)) as archive:
+        xml_bytes = sum(entry.file_size for entry in archive.infolist())
+    with_media = add_zip_entry(deck, "ppt/media/image1.png", bytes(xml_bytes * 2))
+    monkeypatch.setattr(file_check, "MAX_XML_BYTES", xml_bytes + 10)
+
+    response = start_and_complete(client, headers, "photos.pptx", with_media, fake_storage)
+
+    assert response.status_code == 200, response.text
+
+
+def add_zip_entry(data: bytes, name: str, content: bytes) -> bytes:
+    output = BytesIO()
+    with zipfile.ZipFile(BytesIO(data)) as source, zipfile.ZipFile(output, "w") as target:
+        for entry in source.infolist():
+            target.writestr(entry, source.read(entry))
+        target.writestr(name, content)
+    return output.getvalue()

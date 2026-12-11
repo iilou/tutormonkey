@@ -10,6 +10,9 @@ BAD_TEXT_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]")
 MAX_SLIDES = 1000
 MAX_ZIP_ENTRIES = 4000
 MAX_UNPACKED_BYTES = 250 * 1024 * 1024
+MAX_ENTRY_BYTES = 32 * 1024 * 1024
+MAX_XML_BYTES = 50 * 1024 * 1024
+MEDIA_FOLDER = "ppt/media/"
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
 ZIP_SIGNATURE = b"PK\x03\x04"
 PRESENTATION_CONTENT_TYPE = b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
@@ -71,9 +74,7 @@ def check_slides_archive(data: bytes) -> None:
     try:
         with zipfile.ZipFile(BytesIO(data)) as archive:
             entries = archive.infolist()
-            unpacked_bytes = sum(entry.file_size for entry in entries)
-            is_too_large = len(entries) > MAX_ZIP_ENTRIES or unpacked_bytes > MAX_UNPACKED_BYTES
-            if is_too_large:
+            if is_archive_too_large(entries):
                 raise InvalidFile("This presentation is too large to open.")
             content_types = archive.read("[Content_Types].xml")
     except InvalidFile:
@@ -83,6 +84,19 @@ def check_slides_archive(data: bytes) -> None:
 
     if PRESENTATION_CONTENT_TYPE not in content_types:
         raise InvalidFile(UNREADABLE_SLIDES_MESSAGE)
+
+
+def is_archive_too_large(entries: list[zipfile.ZipInfo]) -> bool:
+    unpacked_bytes = sum(entry.file_size for entry in entries)
+    xml_bytes = sum(entry.file_size for entry in entries if not entry.filename.startswith(MEDIA_FOLDER))
+    largest_entry = max((entry.file_size for entry in entries), default=0)
+    has_too_many_entries = len(entries) > MAX_ZIP_ENTRIES
+    return (
+        has_too_many_entries
+        or unpacked_bytes > MAX_UNPACKED_BYTES
+        or xml_bytes > MAX_XML_BYTES
+        or largest_entry > MAX_ENTRY_BYTES
+    )
 
 
 def check_text(data: bytes) -> None:
