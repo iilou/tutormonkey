@@ -41,6 +41,7 @@ const fileTypeOptions = [
   { value: "all", label: "All files" },
   { value: "pdf", label: "PDF" },
   { value: "text", label: "Text" },
+  { value: "slides", label: "Slides" },
 ] as const;
 
 type SortOrder = (typeof sortOptions)[number]["value"];
@@ -143,24 +144,29 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
   const isAvailable = document.upload_status === "available";
   const uploadStatus = uploadStatusLabels[document.upload_status];
   const hasFooterButton = document.upload_status === "pending";
-  let deletePlacement = "-my-1 self-start";
+  let deletePlacement = "self-start";
   if (hasFooterButton) {
     deletePlacement = "self-end";
   }
 
   return (
-    <Cell role="listitem" interactive={isAvailable} className="relative gap-3">
+    <Cell role="listitem" interactive={isAvailable} className="relative gap-6">
       <div className="flex min-w-0 flex-col gap-1">
         {isAvailable && (
           <Link
             href={paths.document.getHref(document.id)}
             prefetch={false}
-            className="font-medium wrap-anywhere text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
+            title={document.display_name}
+            className="truncate font-medium text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
           >
             {document.display_name}
           </Link>
         )}
-        {!isAvailable && <p className="font-medium wrap-anywhere text-fg">{document.display_name}</p>}
+        {!isAvailable && (
+          <p title={document.display_name} className="truncate font-medium text-fg">
+            {document.display_name}
+          </p>
+        )}
         <p className="text-xs text-fg-muted tabular-nums">
           <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
           {" · "}

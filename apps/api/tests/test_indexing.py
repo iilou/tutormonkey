@@ -11,6 +11,7 @@ from app.features.indexing.service import (
     mark_failed,
     requeue_interrupted_documents,
 )
+from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 
 
@@ -143,3 +144,47 @@ def test_interrupted_documents_are_queued_again(session, create_user):
 
     session.refresh(document)
     assert document.index_status == "queued"
+
+
+def test_slide_chunks_point_at_their_slide():
+    deck = make_deck([("One", None), ("Two", "Explain two")])
+
+    chunks = chunk_file(deck, "slides")
+
+    assert [chunk.location for chunk in chunks] == [{"kind": "slide", "slide": 1}, {"kind": "slide", "slide": 2}]
+    assert chunks[1].text == "Two\n\nNotes:\nExplain two"
+
+
+def test_slides_without_text_are_skipped():
+    deck = make_deck([("A", None), ("", None), ("C", None)])
+
+    chunks = chunk_file(deck, "slides")
+
+    assert [chunk.location["slide"] for chunk in chunks] == [1, 3]
+
+
+def test_hidden_slides_are_indexed():
+    deck = make_deck([("Shown", None), ("Hidden", None)], hidden=frozenset({2}))
+
+    chunks = chunk_file(deck, "slides")
+
+    assert [chunk.text for chunk in chunks] == ["Shown", "Hidden"]
+
+
+def test_deck_without_text_indexes_to_ready(session, create_user, fake_storage):
+    class FailingEmbedder(FakeEmbedder):
+        def embed_documents(self, texts):
+            raise AssertionError("nothing should be embedded")
+
+    user_id, _ = create_user()
+    deck = make_deck([("", None)])
+    fake_storage["key"] = deck
+    document = add_document(session, user_id, "key", size=len(deck))
+    document.file_type = "slides"
+    session.commit()
+
+    index_document(session, document, FailingEmbedder())
+
+    assert document.index_status == "ready"
+    chunk_count = session.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == document.id))
+    assert chunk_count == 0

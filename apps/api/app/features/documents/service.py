@@ -12,10 +12,13 @@ from app.features.documents.schemas import (
     PdfPosition,
     ReadingPosition,
     RenameRequest,
+    SlidePosition,
     TextPosition,
     UploadRequest,
     UploadResponse,
 )
+
+FILE_TYPE_FOR_POSITION = {PdfPosition: "pdf", TextPosition: "text", SlidePosition: "slides"}
 
 
 def list_documents(db: Session, user_id: UUID) -> list[Document]:
@@ -42,11 +45,11 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
         limit_mb = settings.upload_max_bytes // (1024 * 1024)
         raise HTTPException(status_code=413, detail=f"Files can be at most {limit_mb} MB.")
 
+    file_type = file_type_from_title(upload.title)
     document_id = uuid4()
     storage_key = f"documents/{user_id}/{document_id}"
     upload_url = storage.sign_upload_url(storage_key, upload.file_size)
 
-    file_type = "pdf" if upload.title.lower().endswith(".pdf") else "text"
     document = Document(
         id=document_id,
         user_id=user_id,
@@ -61,6 +64,17 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
     db.commit()
 
     return UploadResponse(document_id=document_id, upload_url=upload_url, headers=storage.UPLOAD_HEADERS)
+
+
+def file_type_from_title(title: str) -> str:
+    lower_title = title.lower()
+    if lower_title.endswith(".ppt"):
+        raise HTTPException(status_code=422, detail="Save it as .pptx and upload again.")
+    if lower_title.endswith(".pdf"):
+        return "pdf"
+    if lower_title.endswith(".pptx"):
+        return "slides"
+    return "text"
 
 
 def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
@@ -118,8 +132,8 @@ def rename_document(db: Session, user_id: UUID, document_id: UUID, rename: Renam
 def save_reading_position(db: Session, user_id: UUID, document_id: UUID, position: ReadingPosition) -> None:
     document = get_available_document(db, user_id, document_id)
 
-    is_pdf_position = isinstance(position, PdfPosition)
-    if is_pdf_position != (document.file_type == "pdf"):
+    is_matching_position = FILE_TYPE_FOR_POSITION[type(position)] == document.file_type
+    if not is_matching_position:
         raise HTTPException(status_code=422, detail="The reading position doesn't match the document type.")
     if isinstance(position, TextPosition) and position.offset > document.file_size:
         raise HTTPException(status_code=422, detail="The reading position is past the end of the file.")

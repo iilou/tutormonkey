@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 
-from app.core.schemas import PdfLocation, TextLocation
+from app.core.schemas import PdfLocation, SlideLocation, TextLocation
 
 MAX_QUESTION_CHARACTERS = 2_000
 MAX_CONTEXT_PASSAGES = 24
@@ -27,7 +27,11 @@ class TextPassage(TextLocation):
     text: Annotated[str, SavableText, Field(min_length=1)]
 
 
-ReaderPassage = Annotated[PdfPassage | TextPassage, Field(discriminator="kind")]
+class SlidePassage(SlideLocation):
+    text: Annotated[str, SavableText, Field(min_length=1)]
+
+
+ReaderPassage = Annotated[PdfPassage | TextPassage | SlidePassage, Field(discriminator="kind")]
 
 
 class ChatInput(BaseModel):

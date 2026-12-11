@@ -17,7 +17,9 @@ INSTRUCTIONS = (
     "Use evidence only when it directly supports the answer. "
     "Keep general background separate from what the passages say. "
     "If the passages are not enough to answer, say so and ask the reader for the relevant part. "
-    "Do not claim to have read parts of the library you were not given."
+    "Do not claim to have read parts of the library you were not given. "
+    "Format answers in Markdown. Write inline math as \\(...\\) and display math as \\[...\\]. "
+    "Never use $ signs for math."
 )
 REWRITE_INSTRUCTIONS = (
     "Rewrite the reader's latest question as one standalone search query for their document library. "
@@ -28,7 +30,7 @@ REWRITE_INSTRUCTIONS = (
     'Example: if the conversation was about RAG and the question is "how does it pick passages?", '
     "reply: how does retrieval-augmented generation select passages"
 )
-CHAT_PROMPT_VERSION = "chat-v2"
+CHAT_PROMPT_VERSION = "chat-v3"
 REWRITE_PROMPT_VERSION = "rewrite-v2"
 MAX_HISTORY_TURNS = 6
 REWRITE_HISTORY_TURNS = 3

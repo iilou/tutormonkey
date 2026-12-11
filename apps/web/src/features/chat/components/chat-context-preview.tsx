@@ -58,6 +58,9 @@ function PagePill({ passage, isIncluded, onToggle }: {
   if (passage.kind === "pdf") {
     passageKind = "Current page";
   }
+  if (passage.kind === "slide") {
+    passageKind = "Current slide";
+  }
   let actionLabel = `Remove ${passageKind.toLowerCase()} from context`;
   if (!isIncluded) {
     actionLabel = `Add ${passageKind.toLowerCase()} to context`;

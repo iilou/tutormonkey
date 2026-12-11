@@ -177,8 +177,10 @@ test("retries failed indexing", async () => {
   );
   renderWithQueryClient(<DocumentList />);
   expect(await screen.findByText("No text could be found in this file.")).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Indexing failed" })).toBeInTheDocument();
+  expect(screen.queryByText("Re-index")).not.toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Retry indexing Biology notes.pdf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Re-index Biology notes.pdf" }));
 
   expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
 });
@@ -196,6 +198,7 @@ test("re-indexes a ready document", async () => {
   );
   renderWithQueryClient(<DocumentList />);
   expect(await screen.findByText("Index ready")).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Index ready" })).toHaveAttribute("title", "Index ready");
 
   await userEvent.click(screen.getByRole("button", { name: "Re-index Biology notes.pdf" }));
 
@@ -244,4 +247,17 @@ test("shows an error when the library can't load", async () => {
   renderWithQueryClient(<DocumentList />);
 
   expect(await screen.findByText("Couldn’t load your library.")).toBeInTheDocument();
+});
+
+test("filters documents to slides", async () => {
+  const deck = makeDocument({ id: "doc-2", display_name: "Lecture 9", file_type: "slides" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), deck])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Lecture 9");
+
+  await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Slides" }));
+
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.getByText("Lecture 9")).toBeInTheDocument();
 });

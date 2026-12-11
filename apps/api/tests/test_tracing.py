@@ -133,7 +133,7 @@ def test_chat_reply_trace_nests_every_step(client, conversation, session, traces
     assert root.attributes["user.id"] == str(conversation["user_id"])
     assert root.attributes["session.id"] == conversation["id"]
     assert attribute(root, "output") == "It makes energy [[S1]]."
-    assert attribute(root, "metadata.prompt_version") == "chat-v2"
+    assert attribute(root, "metadata.prompt_version") == "chat-v3"
     assert attribute(spans["retrieve"], "output")["passages"][0]["text"].startswith("The mitochondria")
 
 

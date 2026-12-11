@@ -26,8 +26,10 @@
   --border-strong: #303234;
   --border-faint: #1a1b1d;
 
-  --danger: #e06c6c;
-  --danger-surface: #1f1213;
+  --danger: #ef4444;
+  --danger-surface: #2b1111;
+  --success: #22c55e;
+  --success-surface: #0f2416;
 
   --document-bg: #fafaf9;
   --document-fg: #1a1a1a;
@@ -40,7 +42,10 @@
 
 .light {
   color-scheme: light;
+  --danger: #dc2626;
   --danger-surface: #fbecec;
+  --success: #16a34a;
+  --success-surface: #e3f6e9;
 
   --bg: #f7f6f5;
   --surface: #efeeed;
@@ -100,6 +105,8 @@
 
   --color-danger: var(--danger);
   --color-danger-surface: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
 
   --color-document: var(--document-bg);
   --color-document-fg: var(--document-fg);
@@ -153,7 +160,8 @@
   }
 }
 
-::highlight(pdf-match) {
+::highlight(pdf-match),
+::highlight(slide-match) {
   background-color: var(--document-highlight);
   color: var(--document-fg);
 }

@@ -38,7 +38,11 @@ class TextPosition(BaseModel):
     offset: int = Field(ge=0)
 
 
-ReadingPosition = PdfPosition | TextPosition
+class SlidePosition(BaseModel):
+    slide: int = Field(ge=1)
+
+
+ReadingPosition = PdfPosition | TextPosition | SlidePosition
 
 
 class DocumentOut(BaseModel):
@@ -47,7 +51,7 @@ class DocumentOut(BaseModel):
     id: UUID
     title: str
     display_name: str
-    file_type: Literal["pdf", "text"]
+    file_type: Literal["pdf", "text", "slides"]
     file_size: int
     upload_status: Literal["pending", "available", "failed"]
     index_status: Literal["queued", "processing", "ready", "failed"] | None

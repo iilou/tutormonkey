@@ -2,17 +2,26 @@
 
 import { RotateCw } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
 import { useRetryIndexing } from "../api/retry-indexing";
 
-const labels = {
+type IndexState = NonNullable<DocumentMetadata["index_status"]>;
+
+const labels: Record<IndexState, string> = {
   queued: "Indexing queued",
   processing: "Indexing in progress",
   ready: "Index ready",
   failed: "Indexing failed",
+};
+
+const dotColors: Record<IndexState, string> = {
+  queued: "bg-fg-muted",
+  processing: "bg-fg-muted",
+  ready: "bg-success",
+  failed: "bg-danger",
 };
 
 type IndexStatusProps = {
@@ -39,44 +48,32 @@ function StackedIndexStatus({ document }: { document: DocumentMetadata }) {
 
   const isFailed = status === "failed";
   const canReindex = status === "ready" || isFailed;
-  let reindexLabel = `Re-index ${document.display_name}`;
-  if (isFailed) {
-    reindexLabel = `Retry indexing ${document.display_name}`;
-  }
 
   return (
     <div className="min-w-0 text-xs text-fg-muted">
-      <div className="flex items-center gap-2">
-        <span
-          role="status"
-          className={cn(
-            "font-medium",
-            isFailed && "text-danger",
-            !isFailed && "inline-flex h-5 items-center rounded-full bg-surface-subtle px-2",
-          )}
-        >
-          {labels[status]}
+      <div className="flex h-7 items-center gap-1">
+        <span role="status" title={labels[status]} className="flex size-4 shrink-0 items-center justify-center">
+          <StatusDot status={status} />
+          <span className="sr-only">{labels[status]}</span>
         </span>
         {canReindex && (
-          <button
-            type="button"
-            aria-label={reindexLabel}
-            title={reindexLabel}
-            className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-fg-muted transition-colors duration-150 hover:text-fg disabled:opacity-50"
+          <IconButton
+            label={`Re-index ${document.display_name}`}
+            size="sm"
             onClick={() => retryIndexing.mutate(document.id)}
             disabled={retryIndexing.isPending}
           >
-            <RotateCw aria-hidden="true" className="size-3" />
-          </button>
+            <RotateCw />
+          </IconButton>
         )}
       </div>
       {isFailed && document.index_error && (
-        <p className="mt-1" title={document.index_error}>
+        <p className="truncate text-danger" title={document.index_error}>
           {document.index_error}
         </p>
       )}
       {retryIndexing.error && (
-        <p role="alert" className="mt-1 text-danger" title={retryIndexing.error.message}>
+        <p role="alert" className="truncate text-danger" title={retryIndexing.error.message}>
           {retryIndexing.error.message}
         </p>
       )}
@@ -100,7 +97,7 @@ function InlineIndexStatus({ document }: { document: DocumentMetadata }) {
   return (
     <div className="flex min-w-0 shrink-0 items-center gap-2 ps-2 text-xs text-fg-muted">
       <div role="status" className="flex items-center gap-2">
-        <span aria-hidden="true" className={cn("size-2 rounded-full bg-fg-muted", isFailed && "bg-danger")} />
+        <StatusDot status={status} />
         <span className={cn("sr-only font-medium sm:not-sr-only", isFailed && "text-danger")}>{labels[status]}</span>
         {isFailed && document.index_error && (
           <p className="mt-0 sr-only lg:not-sr-only" title={document.index_error}>
@@ -126,4 +123,8 @@ function InlineIndexStatus({ document }: { document: DocumentMetadata }) {
       )}
     </div>
   );
+}
+
+function StatusDot({ status }: { status: IndexState }) {
+  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dotColors[status])} />;
 }

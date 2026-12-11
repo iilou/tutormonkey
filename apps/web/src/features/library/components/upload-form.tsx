@@ -7,49 +7,77 @@ import { Button } from "@/components/ui/button";
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
 
+const MAX_FILES = 10;
+const MAX_FILE_MEGABYTES = 25;
+const MAX_FILE_BYTES = MAX_FILE_MEGABYTES * 1024 * 1024;
+
 const stageLabels: Record<UploadStage, string> = {
   preparing: "Preparing upload…",
   uploading: "Uploading",
   checking: "Checking file…",
 };
 
+type BatchPosition = {
+  current: number;
+  total: number;
+};
+
 export function UploadForm() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isBusy, setIsBusy] = useState(false);
   const [stage, setStage] = useState<UploadStage | null>(null);
   const [progress, setProgress] = useState(0);
-  const uploadDocument = useUploadDocument({
-    mutationConfig: {
-      onSettled: () => setStage(null),
-    },
-  });
+  const [position, setPosition] = useState<BatchPosition>({ current: 0, total: 0 });
+  const [errors, setErrors] = useState<string[]>([]);
+  const uploadDocument = useUploadDocument();
 
-  function uploadChosenFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  async function uploadChosenFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) {
+    if (files.length === 0) {
       return;
     }
-    setProgress(0);
-    uploadDocument.mutate({ file, onStageChange: setStage, onProgress: setProgress });
+
+    const isOverFileLimit = files.length > MAX_FILES;
+    if (isOverFileLimit) {
+      setErrors([`Choose at most ${MAX_FILES} files at a time.`]);
+      return;
+    }
+
+    const oversizedFiles = files.filter((file) => file.size > MAX_FILE_BYTES);
+    const acceptedFiles = files.filter((file) => file.size <= MAX_FILE_BYTES);
+    setErrors(oversizedFiles.map((file) => `${file.name}: Files can be at most ${MAX_FILE_MEGABYTES} MB.`));
+
+    setIsBusy(true);
+    for (const [index, file] of acceptedFiles.entries()) {
+      setPosition({ current: index + 1, total: acceptedFiles.length });
+      setProgress(0);
+      await uploadOneFile(file);
+    }
+    setStage(null);
+    setIsBusy(false);
   }
 
-  const isBusy = uploadDocument.isPending;
-  let buttonLabel = "Upload document";
-  if (stage) {
-    buttonLabel = stageLabels[stage];
+  async function uploadOneFile(file: File) {
+    try {
+      await uploadDocument.mutateAsync({ file, onStageChange: setStage, onProgress: setProgress });
+    } catch (error) {
+      const message = describeError(error);
+      setErrors((previous) => [...previous, `${file.name}: ${message}`]);
+    }
   }
-  if (stage === "uploading") {
-    buttonLabel = `Uploading ${progress}%`;
-  }
+
+  const buttonLabel = describeButton(stage, progress, position);
 
   return (
     <div className="flex flex-col items-end gap-2">
       <input
         ref={inputRef}
         type="file"
-        aria-label="Choose a PDF or text file"
+        multiple
+        aria-label="Choose up to 10 PDF, text or PowerPoint files"
         className="hidden"
-        onChange={uploadChosenFile}
+        onChange={uploadChosenFiles}
       />
       <Button variant="primary" disabled={isBusy} onClick={() => inputRef.current?.click()}>
         <Upload />
@@ -57,11 +85,37 @@ export function UploadForm() {
           {buttonLabel}
         </span>
       </Button>
-      {uploadDocument.error && (
-        <p role="alert" className="text-danger">
-          {uploadDocument.error.message}
-        </p>
+      {errors.length > 0 && (
+        <ul role="alert" className="flex flex-col items-end gap-1 text-danger">
+          {errors.map((error, index) => (
+            <li key={`${index}-${error}`}>{error}</li>
+          ))}
+        </ul>
       )}
     </div>
   );
+}
+
+function describeButton(stage: UploadStage | null, progress: number, position: BatchPosition) {
+  if (!stage) {
+    return "Upload documents";
+  }
+
+  let label = stageLabels[stage];
+  if (stage === "uploading") {
+    label = `Uploading ${progress}%`;
+  }
+
+  const isBatch = position.total > 1;
+  if (isBatch) {
+    label = `${position.current} of ${position.total} · ${label}`;
+  }
+  return label;
+}
+
+function describeError(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "The upload failed. Try again.";
 }
