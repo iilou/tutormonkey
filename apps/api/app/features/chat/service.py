@@ -19,6 +19,7 @@ from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.models import Message
+from app.core.schemas import LOCATION_KIND_FOR_FILE_TYPE
 from app.core.usage import spent_today
 from app.features.chat.conversation import (
     NewChat,
@@ -46,8 +47,9 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
 
     get_owned_conversation(db, user_id, conversation_id)
     document = get_owned_document(db, user_id, chat_input.document_id)
+    expected_kind = LOCATION_KIND_FOR_FILE_TYPE[document.file_type]
     for passage in chat_input.context:
-        if passage.kind != document.file_type:
+        if passage.kind != expected_kind:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")
 
     if not model.is_local:

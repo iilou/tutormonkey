@@ -38,7 +38,11 @@ class TextPosition(BaseModel):
     offset: int = Field(ge=0)
 
 
-ReadingPosition = PdfPosition | TextPosition
+class SlidePosition(BaseModel):
+    slide: int = Field(ge=1)
+
+
+ReadingPosition = PdfPosition | TextPosition | SlidePosition
 
 
 class DocumentOut(BaseModel):

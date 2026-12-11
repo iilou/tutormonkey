@@ -12,10 +12,13 @@ from app.features.documents.schemas import (
     PdfPosition,
     ReadingPosition,
     RenameRequest,
+    SlidePosition,
     TextPosition,
     UploadRequest,
     UploadResponse,
 )
+
+FILE_TYPE_FOR_POSITION = {PdfPosition: "pdf", TextPosition: "text", SlidePosition: "slides"}
 
 
 def list_documents(db: Session, user_id: UUID) -> list[Document]:
@@ -129,8 +132,8 @@ def rename_document(db: Session, user_id: UUID, document_id: UUID, rename: Renam
 def save_reading_position(db: Session, user_id: UUID, document_id: UUID, position: ReadingPosition) -> None:
     document = get_available_document(db, user_id, document_id)
 
-    is_pdf_position = isinstance(position, PdfPosition)
-    if is_pdf_position != (document.file_type == "pdf"):
+    is_matching_position = FILE_TYPE_FOR_POSITION[type(position)] == document.file_type
+    if not is_matching_position:
         raise HTTPException(status_code=422, detail="The reading position doesn't match the document type.")
     if isinstance(position, TextPosition) and position.offset > document.file_size:
         raise HTTPException(status_code=422, detail="The reading position is past the end of the file.")
