@@ -4,6 +4,8 @@ from dataclasses import dataclass
 import pypdfium2 as pdfium
 
 from app.core.schemas import js_length
+from app.features.indexing.errors import IndexingError
+from app.features.indexing.slide_text import read_slides
 
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 160
@@ -15,10 +17,6 @@ CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 UNREADABLE_PDF_MESSAGE = "The text in this PDF couldn't be read."
 
 
-class IndexingError(Exception):
-    pass
-
-
 @dataclass(frozen=True)
 class TextChunk:
     text: str
@@ -26,12 +24,15 @@ class TextChunk:
 
 
 def chunk_file(data: bytes, file_type: str) -> list[TextChunk]:
-    if file_type == "pdf":
+    if file_type == "slides":
+        chunks = chunk_slides(data)
+    elif file_type == "pdf":
         chunks = chunk_pdf(data)
     else:
         chunks = chunk_text_file(data.decode("utf-8-sig"))
 
-    if not chunks:
+    can_be_empty = file_type == "slides"
+    if not chunks and not can_be_empty:
         raise IndexingError("No text could be found in this file. Scanned PDFs are not supported yet.")
     if len(chunks) > MAX_CHUNKS:
         raise IndexingError("This file has too much text to index.")
@@ -45,6 +46,17 @@ def chunk_pdf(data: bytes) -> list[TextChunk]:
             text = page_text[start:end].strip()
             if text:
                 location = {"kind": "pdf", "page": page_number}
+                chunks.append(TextChunk(text, location))
+    return chunks
+
+
+def chunk_slides(data: bytes) -> list[TextChunk]:
+    chunks = []
+    for slide_number, slide_text in enumerate(read_slides(data), start=1):
+        for start, end in split_into_ranges(slide_text):
+            text = slide_text[start:end].strip()
+            if text:
+                location = {"kind": "slide", "slide": slide_number}
                 chunks.append(TextChunk(text, location))
     return chunks
 
