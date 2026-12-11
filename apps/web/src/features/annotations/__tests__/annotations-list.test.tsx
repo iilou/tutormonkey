@@ -14,11 +14,37 @@ test("shows saved annotations with readable citation markers", async () => {
   expect(await screen.findByText("Mitochondria make energy [S1].")).toBeInTheDocument();
 });
 
+test("starts collapsed with the answer preview and no source chips", async () => {
+  renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
+
+  const expandButton = await screen.findByRole("button", { name: "Expand annotation" });
+  expect(expandButton).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByText("Mitochondria make energy [S1].")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "P2" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Cited sources" })).not.toBeInTheDocument();
+});
+
+test("expands and collapses an annotation", async () => {
+  renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Expand annotation" }));
+
+  const collapseButton = screen.getByRole("button", { name: "Collapse annotation" });
+  expect(collapseButton).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: "P2" })).toBeInTheDocument();
+
+  await userEvent.click(collapseButton);
+
+  expect(screen.getByRole("button", { name: "Expand annotation" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "P2" })).not.toBeInTheDocument();
+});
+
 test("jumps to the supplied context", async () => {
   const onGoToLocation = vi.fn();
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={onGoToLocation} />);
 
-  await userEvent.click(await screen.findByRole("button", { name: "P2" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Expand annotation" }));
+  await userEvent.click(screen.getByRole("button", { name: "P2" }));
 
   expect(onGoToLocation).toHaveBeenCalledWith({ kind: "pdf", page: 2 });
 });

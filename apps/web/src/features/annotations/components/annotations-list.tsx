@@ -1,7 +1,7 @@
 "use client";
 
-import { FileText, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronUp, FileText, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { chipStyles } from "@/components/ui/chip";
@@ -77,7 +77,18 @@ function AnnotationItem({
   onGoToLocation: (location: DocumentLocation) => void;
 }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
   const deleteAnnotation = useDeleteAnnotation();
+  const bodyId = useId();
+
+  let toggleLabel = "Expand annotation";
+  let ToggleIcon = ChevronDown;
+  let bodyClassName = "[&>div>*:first-child]:line-clamp-2 [&>div>*:not(:first-child)]:hidden";
+  if (isExpanded) {
+    toggleLabel = "Collapse annotation";
+    ToggleIcon = ChevronUp;
+    bodyClassName = "flex flex-col gap-3";
+  }
 
   function deleteConfirmed() {
     setIsConfirmOpen(false);
@@ -90,17 +101,57 @@ function AnnotationItem({
         <time dateTime={annotation.created_at} className="text-xs text-fg-muted">
           {formatDateTime(annotation.created_at)}
         </time>
-        <IconButton
-          label="Delete annotation"
-          size="sm"
-          className="-mr-1 hover:text-danger"
-          disabled={deleteAnnotation.isPending}
-          onClick={() => setIsConfirmOpen(true)}
-        >
-          <Trash2 />
-        </IconButton>
+        <div className="-mr-1 flex items-center gap-1">
+          <IconButton
+            label={toggleLabel}
+            size="sm"
+            aria-expanded={isExpanded}
+            aria-controls={bodyId}
+            onClick={() => setIsExpanded(!isExpanded)}
+          >
+            <ToggleIcon />
+          </IconButton>
+          <IconButton
+            label="Delete annotation"
+            size="sm"
+            className="hover:text-danger"
+            disabled={deleteAnnotation.isPending}
+            onClick={() => setIsConfirmOpen(true)}
+          >
+            <Trash2 />
+          </IconButton>
+        </div>
       </div>
-      <MarkdownContent content={annotation.content} />
+      <div id={bodyId} className={bodyClassName}>
+        <MarkdownContent content={annotation.content} />
+        {isExpanded && <AnnotationSources annotation={annotation} onGoToLocation={onGoToLocation} />}
+      </div>
+      {deleteAnnotation.error && (
+        <p role="alert" className="text-danger">
+          {deleteAnnotation.error.message}
+        </p>
+      )}
+      <ConfirmModal
+        open={isConfirmOpen}
+        title="Delete annotation?"
+        message="This saved response is removed from the document. This cannot be undone."
+        confirmLabel="Delete"
+        onCancel={() => setIsConfirmOpen(false)}
+        onConfirm={deleteConfirmed}
+      />
+    </li>
+  );
+}
+
+function AnnotationSources({
+  annotation,
+  onGoToLocation,
+}: {
+  annotation: Annotation;
+  onGoToLocation: (location: DocumentLocation) => void;
+}) {
+  return (
+    <>
       {annotation.citations.length > 0 && (
         <CitationLinks citations={annotation.citations} currentDocumentId={annotation.document_id} />
       )}
@@ -120,19 +171,6 @@ function AnnotationItem({
           ))}
         </ul>
       )}
-      {deleteAnnotation.error && (
-        <p role="alert" className="text-danger">
-          {deleteAnnotation.error.message}
-        </p>
-      )}
-      <ConfirmModal
-        open={isConfirmOpen}
-        title="Delete annotation?"
-        message="This saved response is removed from the document. This cannot be undone."
-        confirmLabel="Delete"
-        onCancel={() => setIsConfirmOpen(false)}
-        onConfirm={deleteConfirmed}
-      />
-    </li>
+    </>
   );
 }
