@@ -160,7 +160,8 @@
   }
 }
 
-::highlight(pdf-match) {
+::highlight(pdf-match),
+::highlight(slide-match) {
   background-color: var(--document-highlight);
   color: var(--document-fg);
 }

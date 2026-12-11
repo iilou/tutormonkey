@@ -1,15 +1,21 @@
 "use client";
 
-import { type FormEvent, type RefObject, useState } from "react";
+import { type FormEvent, type ReactNode, type RefObject, useState } from "react";
 
 import { ChevronLeft, ChevronRight, Minus, Plus, Search } from "lucide-react";
 
 import { Button, IconButton } from "@/components/ui/button";
 
-export function PdfToolbar({
-  className, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle,
+const wording = {
+  page: { unit: "page", Unit: "Page", group: "PDF controls", find: "Find in PDF", search: "reader-pdf-search" },
+  slide: { unit: "slide", Unit: "Slide", group: "Slide controls", find: "Find in slides", search: "reader-slide-search" },
+};
+
+export function ReaderToolbar({
+  className, unit, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle, children,
 }: {
   className: string;
+  unit: "page" | "slide";
   page: number;
   numPages: number;
   goToPage: (page: number) => void;
@@ -18,7 +24,10 @@ export function PdfToolbar({
   searchOpen: boolean;
   toggleSearch: () => void;
   searchToggle: RefObject<HTMLButtonElement | null>;
+  children?: ReactNode;
 }) {
+  const words = wording[unit];
+  const inputId = `reader-${unit}-number`;
   const [pageInput, setPageInput] = useState(String(page));
   const [shownPage, setShownPage] = useState(page);
 
@@ -37,21 +46,21 @@ export function PdfToolbar({
   }
 
   return (
-    <div className={`${className} flex flex-wrap items-center justify-center gap-0.5 p-1`} aria-label="PDF controls" role="group">
-      <IconButton label="Previous page" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
+    <div className={`${className} flex flex-wrap items-center justify-center gap-0.5 p-1`} aria-label={words.group} role="group">
+      <IconButton label={`Previous ${words.unit}`} size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
         <ChevronLeft />
       </IconButton>
       <form onSubmit={submitPage} className="flex items-center gap-1 text-xs whitespace-nowrap text-fg-muted tabular-nums">
-        <label htmlFor="pdf-page-number" className="sr-only">Page</label>
+        <label htmlFor={inputId} className="sr-only">{words.Unit}</label>
         <input
-          type="number" id="pdf-page-number" min={1} max={numPages}
+          type="number" id={inputId} min={1} max={numPages}
           required value={pageInput} onChange={(event) => setPageInput(event.target.value)}
           className="h-7 w-9 rounded-control bg-transparent text-center text-fg [appearance:textfield] hover:bg-hover focus-visible:bg-hover focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span>/ {numPages}</span>
         <Button type="submit" variant="ghost" size="sm" className="px-1.5 font-sans">Go</Button>
       </form>
-      <IconButton label="Next page" size="sm" disabled={page >= numPages} onClick={() => goToPage(page + 1)}>
+      <IconButton label={`Next ${words.unit}`} size="sm" disabled={page >= numPages} onClick={() => goToPage(page + 1)}>
         <ChevronRight />
       </IconButton>
       <div className="flex items-center gap-0.5 border-s border-line ps-1">
@@ -65,12 +74,13 @@ export function PdfToolbar({
           <Plus />
         </IconButton>
         <IconButton
-          ref={searchToggle} label="Find in PDF" size="sm"
-          aria-controls="reader-pdf-search" aria-expanded={searchOpen}
+          ref={searchToggle} label={words.find} size="sm"
+          aria-controls={words.search} aria-expanded={searchOpen}
           onClick={toggleSearch}
         >
           <Search />
         </IconButton>
+        {children}
       </div>
     </div>
   );

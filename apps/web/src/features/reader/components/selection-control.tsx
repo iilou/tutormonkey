@@ -7,14 +7,15 @@ import { Button } from "@/components/ui/button";
 import type { ReaderPassage } from "@/types/api";
 
 import { pageOfNode } from "../utils/pdf-pages";
+import { slideOfNode } from "../utils/slide-pages";
 
 export function SelectionControl({
   content,
-  isPdf = false,
+  mode = "text",
   onCapture,
 }: {
   content: RefObject<HTMLElement | null>;
-  isPdf?: boolean;
+  mode?: "text" | "pdf" | "slides";
   onCapture: (passage: ReaderPassage) => string | undefined;
 }) {
   const [message, setMessage] = useState("");
@@ -33,7 +34,16 @@ export function SelectionControl({
       setMessage("Select text in the document first.");
       return;
     }
-    if (isPdf) {
+    if (mode === "slides") {
+      const slide = slideOfNode(range.startContainer);
+      if (slide === null) {
+        setMessage("Select text in the document first.");
+        return;
+      }
+      setMessage(onCapture({ kind: "slide", slide, text }) ?? `Captured selection on slide ${slide}.`);
+      return;
+    }
+    if (mode === "pdf") {
       const page = pageOfNode(range.startContainer);
       if (page === null) {
         setMessage("Select text in the document first.");

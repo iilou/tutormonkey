@@ -1,39 +1,41 @@
 "use client";
 
-import type { PDFDocumentProxy } from "pdfjs-dist";
-import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import type { ReaderPassage } from "@/types/api";
 
-import { PdfSearch } from "./pdf-search";
-import { PdfToolbar } from "./pdf-toolbar";
+import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
 
 const floatingPanel = "pointer-events-auto max-w-full rounded-floating border border-line-strong bg-surface-elevated shadow-floating";
 
-type PdfControlsProps = {
-  pdf: PDFDocumentProxy;
+type ReaderControlsProps = {
+  unit: "page" | "slide";
   page: number;
+  numPages: number;
   goToPage: (page: number) => void;
   zoom: number;
   setZoom: (zoom: number) => void;
   content: RefObject<HTMLElement | null>;
   onCapture: (passage: ReaderPassage) => string | undefined;
-  onSearchChange: (query: string) => void;
   onHeightChange: (height: number) => void;
+  renderSearch: (inputRef: RefObject<HTMLInputElement | null>) => ReactNode;
+  toolbarExtra?: ReactNode;
 };
 
-export function PdfControls({
-  pdf,
+export function ReaderControls({
+  unit,
   page,
+  numPages,
   goToPage,
   zoom,
   setZoom,
   content,
   onCapture,
-  onSearchChange,
   onHeightChange,
-}: PdfControlsProps) {
+  renderSearch,
+  toolbarExtra,
+}: ReaderControlsProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -64,31 +66,41 @@ export function PdfControls({
     searchToggle.current?.focus();
   }
 
+  let captureMode: "pdf" | "slides" = "pdf";
+  let searchPanelId = "reader-pdf-search";
+  if (unit === "slide") {
+    captureMode = "slides";
+    searchPanelId = "reader-slide-search";
+  }
+
   return (
     <div
       ref={controls}
       className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1.5 px-1 pt-1.5 pb-3 sm:px-2 sm:pb-4"
     >
-      <SelectionControl content={content} isPdf onCapture={onCapture} />
+      <SelectionControl content={content} mode={captureMode} onCapture={onCapture} />
       <div
-        id="reader-pdf-search"
+        id={searchPanelId}
         hidden={!isSearchOpen}
         className={`${floatingPanel} p-2`}
         onKeyDown={closeSearchOnEscape}
       >
-        <PdfSearch document={pdf} page={page} goToPage={goToPage} highlight={onSearchChange} inputRef={searchInput} />
+        {renderSearch(searchInput)}
       </div>
-      <PdfToolbar
+      <ReaderToolbar
         className={floatingPanel}
+        unit={unit}
         page={page}
-        numPages={pdf.numPages}
+        numPages={numPages}
         goToPage={goToPage}
         zoom={zoom}
         setZoom={setZoom}
         searchOpen={isSearchOpen}
         toggleSearch={() => setIsSearchOpen(!isSearchOpen)}
         searchToggle={searchToggle}
-      />
+      >
+        {toolbarExtra}
+      </ReaderToolbar>
     </div>
   );
 }

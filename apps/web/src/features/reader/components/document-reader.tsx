@@ -1,36 +1,25 @@
 "use client";
 
 import { Undo2 } from "lucide-react";
-import dynamic from "next/dynamic";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage, ReadingPosition } from "@/types/api";
-
 import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
 import { useReadingPosition } from "../hooks/use-reading-position";
-import type { ApplyReaderJump, ReaderTarget } from "../utils/reader-jump";
-import { TextReader } from "./text-reader";
+import {
+  type ApplyReaderJump,
+  type ReaderJump,
+  type ReaderTarget,
+  startingJump,
+  toReaderTarget,
+} from "../utils/reader-jump";
+import { type LoadedDocument, ReaderView } from "./reader-view";
 
-const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
-  ssr: false,
-  loading: () => (
-    <p role="status" className="m-6 text-fg-muted">
-      Loading PDF reader…
-    </p>
-  ),
-});
-
-type ReaderState =
-  | { kind: "loading" }
-  | { kind: "pdf"; bytes: Uint8Array<ArrayBuffer> }
-  | { kind: "text"; text: string }
-  | { kind: "error" };
-
-type Jump = { target: ReaderTarget; returning?: true };
+type ReaderState = { kind: "loading" } | LoadedDocument | { kind: "error" };
 
 export type DocumentReaderHandle = {
   goToLocation: (location: DocumentLocation) => void;
@@ -49,7 +38,7 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [returnTo, setReturnTo] = useState<ReadingPosition | null>(null);
-  const [jump, setJump] = useState<Jump | null>(() => startingJump(initialLocation, file_type));
+  const [jump, setJump] = useState<ReaderJump | null>(() => startingJump(initialLocation, file_type));
   const [jumpFailed, setJumpFailed] = useState(
     initialLocation !== null && initialLocation.kind !== locationKindFor(file_type),
   );
@@ -97,6 +86,8 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
         }
         if (file_type === "pdf") {
           setState({ kind: "pdf", bytes });
+        } else if (file_type === "slides") {
+          setState({ kind: "slides", bytes });
         } else {
           setState({ kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
         }
@@ -169,45 +160,16 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
           <AlertDescription>Couldn’t save your reading position.</AlertDescription>
         </Alert>
       )}
-      {state.kind === "pdf" ? (
-        <PdfReader
-          bytes={state.bytes}
-          initialPage={reading_position && "page" in reading_position ? reading_position.page : 1}
-          onPageChange={(page) => rememberPosition({ page })}
-          onRetry={retry}
-          onCapture={onCapture}
-          onContextChange={onContextChange}
-          jump={jump && "page" in jump.target ? jump.target : null}
-          applyJump={applyJump}
-        />
-      ) : (
-        <TextReader
-          text={state.text}
-          initialOffset={reading_position && "offset" in reading_position ? reading_position.offset : 0}
-          onOffsetChange={(offset) => rememberPosition({ offset })}
-          onCapture={onCapture}
-          onContextChange={onContextChange}
-          jump={jump && "offset" in jump.target ? jump.target : null}
-          applyJump={applyJump}
-        />
-      )}
+      <ReaderView
+        loaded={state}
+        readingPosition={reading_position}
+        rememberPosition={rememberPosition}
+        onRetry={retry}
+        onCapture={onCapture}
+        onContextChange={onContextChange}
+        target={jump?.target ?? null}
+        applyJump={applyJump}
+      />
     </>
   );
-}
-
-function toReaderTarget(location: DocumentLocation): ReaderTarget {
-  if (location.kind === "pdf") {
-    return { page: location.page };
-  }
-  if (location.kind === "slide") {
-    return { slide: location.slide };
-  }
-  return { offset: location.start, end: location.end };
-}
-
-function startingJump(location: DocumentLocation | null, fileType: DocumentMetadata["file_type"]): Jump | null {
-  if (location && location.kind === locationKindFor(fileType)) {
-    return { target: toReaderTarget(location) };
-  }
-  return null;
 }

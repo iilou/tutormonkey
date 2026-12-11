@@ -8,7 +8,8 @@ import "react-pdf/dist/Page/TextLayer.css";
 
 import { Button } from "@/components/ui/button";
 import { highlightPdfPage, readPdfPageText } from "../utils/pdf-matches";
-import { PdfControls } from "./pdf-controls";
+import { PdfSearch } from "./pdf-search";
+import { ReaderControls } from "./reader-controls";
 import { PdfPages, scrollToPage } from "./pdf-pages";
 import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
 import type { ApplyReaderJump } from "../utils/reader-jump";
@@ -174,16 +175,19 @@ export function PdfReader({
           <div aria-hidden="true" style={{ height: controlsHeight }} />
         </div>
         {pdf && (
-          <PdfControls
-            pdf={pdf}
+          <ReaderControls
+            unit="page"
             page={page}
+            numPages={pdf.numPages}
             goToPage={goToPage}
             zoom={zoom}
             setZoom={setZoom}
             content={content}
             onCapture={onCapture}
-            onSearchChange={setQuery}
             onHeightChange={setControlsHeight}
+            renderSearch={(inputRef) => (
+              <PdfSearch document={pdf} page={page} goToPage={goToPage} highlight={setQuery} inputRef={inputRef} />
+            )}
           />
         )}
       </div>
