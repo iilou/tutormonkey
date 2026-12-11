@@ -41,6 +41,7 @@ const fileTypeOptions = [
   { value: "all", label: "All files" },
   { value: "pdf", label: "PDF" },
   { value: "text", label: "Text" },
+  { value: "slides", label: "Slides" },
 ] as const;
 
 type SortOrder = (typeof sortOptions)[number]["value"];

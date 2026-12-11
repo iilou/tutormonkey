@@ -2,13 +2,15 @@ export type PdfLocation = { kind: "pdf"; page: number };
 
 export type TextLocation = { kind: "text"; start: number; end: number };
 
-export type DocumentLocation = PdfLocation | TextLocation;
+export type SlideLocation = { kind: "slide"; slide: number };
+
+export type DocumentLocation = PdfLocation | TextLocation | SlideLocation;
 
 export type ReaderPassage = DocumentLocation & { text: string };
 
-export type ReadingPosition = { page: number } | { offset: number };
+export type ReadingPosition = { page: number } | { offset: number } | { slide: number };
 
-export type FileType = "pdf" | "text";
+export type FileType = "pdf" | "text" | "slides";
 
 export type UploadStatus = "pending" | "available" | "failed";
 

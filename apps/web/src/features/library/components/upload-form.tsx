@@ -75,7 +75,7 @@ export function UploadForm() {
         ref={inputRef}
         type="file"
         multiple
-        aria-label="Choose up to 10 PDF or text files"
+        aria-label="Choose up to 10 PDF, text or PowerPoint files"
         className="hidden"
         onChange={uploadChosenFiles}
       />

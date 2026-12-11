@@ -248,3 +248,16 @@ test("shows an error when the library can't load", async () => {
 
   expect(await screen.findByText("Couldn’t load your library.")).toBeInTheDocument();
 });
+
+test("filters documents to slides", async () => {
+  const deck = makeDocument({ id: "doc-2", display_name: "Lecture 9", file_type: "slides" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), deck])));
+  renderWithQueryClient(<DocumentList />);
+  await screen.findByText("Lecture 9");
+
+  await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Slides" }));
+
+  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.getByText("Lecture 9")).toBeInTheDocument();
+});

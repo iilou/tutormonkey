@@ -27,7 +27,17 @@ export function contextLimitMessage(context: ReaderPassage[]) {
 }
 
 function samePassage(a: ReaderPassage, b: ReaderPassage) {
-  return a.text === b.text && (a.kind === "pdf" && b.kind === "pdf"
-    ? a.page === b.page
-    : a.kind === "text" && b.kind === "text" && a.start === b.start && a.end === b.end);
+  if (a.text !== b.text) {
+    return false;
+  }
+  if (a.kind === "pdf" && b.kind === "pdf") {
+    return a.page === b.page;
+  }
+  if (a.kind === "slide" && b.kind === "slide") {
+    return a.slide === b.slide;
+  }
+  if (a.kind === "text" && b.kind === "text") {
+    return a.start === b.start && a.end === b.end;
+  }
+  return false;
 }

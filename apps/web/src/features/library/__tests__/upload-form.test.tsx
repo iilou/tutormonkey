@@ -9,7 +9,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import { UploadForm } from "../components/upload-form";
 
 const STORAGE_URL = "http://storage.test/upload";
-const INPUT_LABEL = "Choose up to 10 PDF or text files";
+const INPUT_LABEL = "Choose up to 10 PDF, text or PowerPoint files";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "PUT",

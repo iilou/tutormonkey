@@ -29,3 +29,18 @@ test("refuses context over the passage limit", () => {
 
   expect(contextLimitMessage(context)).not.toBeNull();
 });
+
+test("treats the same text on the same slide as a duplicate", () => {
+  const slidePassage: ReaderPassage = { kind: "slide", slide: 3, text: "Use cases" };
+
+  expect(appendSelectedPassage([slidePassage], { ...slidePassage })).toBe(
+    "This selection is already in the chat context.",
+  );
+});
+
+test("keeps the same text from another slide", () => {
+  const slidePassage: ReaderPassage = { kind: "slide", slide: 3, text: "Use cases" };
+  const otherSlide: ReaderPassage = { kind: "slide", slide: 4, text: "Use cases" };
+
+  expect(appendSelectedPassage([slidePassage], otherSlide)).toEqual([slidePassage, otherSlide]);
+});

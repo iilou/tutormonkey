@@ -29,6 +29,9 @@ export const paths = {
       if (source?.kind === "pdf") {
         params.set("sourcePage", String(source.page));
       }
+      if (source?.kind === "slide") {
+        params.set("sourceSlide", String(source.slide));
+      }
       if (source?.kind === "text") {
         params.set("sourceStart", String(source.start));
         params.set("sourceEnd", String(source.end));

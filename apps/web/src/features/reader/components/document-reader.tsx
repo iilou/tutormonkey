@@ -8,6 +8,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage, ReadingPosition } from "@/types/api";
 
+import { locationKindFor } from "@/utils/locations";
+
 import { downloadDocument } from "../api/download-document";
 import { useReadingPosition } from "../hooks/use-reading-position";
 import type { ApplyReaderJump, ReaderTarget } from "../utils/reader-jump";
@@ -48,7 +50,9 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
   const [attempt, setAttempt] = useState(0);
   const [returnTo, setReturnTo] = useState<ReadingPosition | null>(null);
   const [jump, setJump] = useState<Jump | null>(() => startingJump(initialLocation, file_type));
-  const [jumpFailed, setJumpFailed] = useState(initialLocation !== null && initialLocation.kind !== file_type);
+  const [jumpFailed, setJumpFailed] = useState(
+    initialLocation !== null && initialLocation.kind !== locationKindFor(file_type),
+  );
   const lastAppliedTarget = useRef<ReaderTarget | null>(null);
   const { savePosition, saveFailed } = useReadingPosition(id);
 
@@ -56,7 +60,7 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
     ref,
     () => ({
       goToLocation(location) {
-        if (location.kind !== file_type) {
+        if (location.kind !== locationKindFor(file_type)) {
           setJumpFailed(true);
           return;
         }
@@ -195,11 +199,14 @@ function toReaderTarget(location: DocumentLocation): ReaderTarget {
   if (location.kind === "pdf") {
     return { page: location.page };
   }
+  if (location.kind === "slide") {
+    return { slide: location.slide };
+  }
   return { offset: location.start, end: location.end };
 }
 
 function startingJump(location: DocumentLocation | null, fileType: DocumentMetadata["file_type"]): Jump | null {
-  if (location && location.kind === fileType) {
+  if (location && location.kind === locationKindFor(fileType)) {
     return { target: toReaderTarget(location) };
   }
   return null;

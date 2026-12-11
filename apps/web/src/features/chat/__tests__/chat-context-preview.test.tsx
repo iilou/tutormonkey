@@ -85,3 +85,17 @@ test("adds back a removed page", async () => {
 
   expect(onTogglePage).toHaveBeenCalledOnce();
 });
+
+test("names the current slide", () => {
+  render(
+    <ChatContextPreview
+      selections={[]}
+      currentPassage={{ kind: "slide", slide: 2, text: "Slide text" }}
+      isPageIncluded
+      onRemove={vi.fn()}
+      onTogglePage={vi.fn()}
+    />,
+  );
+
+  expect(screen.getByRole("listitem")).toHaveTextContent("Current slide");
+});

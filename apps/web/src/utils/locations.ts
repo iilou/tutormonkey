@@ -1,10 +1,19 @@
-import type { DocumentLocation, ReadingPosition } from "@/types/api";
+import type { DocumentLocation, FileType, ReadingPosition } from "@/types/api";
 
 const numberFormat = new Intl.NumberFormat("en");
+
+const locationKinds: Record<FileType, DocumentLocation["kind"]> = { pdf: "pdf", text: "text", slides: "slide" };
+
+export function locationKindFor(fileType: FileType) {
+  return locationKinds[fileType];
+}
 
 export function locationLabel(location: DocumentLocation) {
   if (location.kind === "pdf") {
     return `Page ${location.page}`;
+  }
+  if (location.kind === "slide") {
+    return `Slide ${location.slide}`;
   }
   return `Text offsets ${location.start}–${location.end}`;
 }
@@ -12,6 +21,9 @@ export function locationLabel(location: DocumentLocation) {
 export function shortLocationLabel(location: DocumentLocation) {
   if (location.kind === "pdf") {
     return `P${location.page}`;
+  }
+  if (location.kind === "slide") {
+    return `S${location.slide}`;
   }
   return locationLabel(location);
 }
@@ -23,6 +35,9 @@ export function readingPositionLabel(position: ReadingPosition | null) {
   if ("page" in position) {
     return `page ${numberFormat.format(position.page)}`;
   }
+  if ("slide" in position) {
+    return `slide ${numberFormat.format(position.slide)}`;
+  }
   return `offset ${numberFormat.format(position.offset)}`;
 }
 
@@ -32,6 +47,11 @@ export function parseSourceLocation(params: SearchParams): DocumentLocation | nu
   const page = readPositiveInteger(params.sourcePage);
   if (page !== null && page >= 1) {
     return { kind: "pdf", page };
+  }
+
+  const slide = readPositiveInteger(params.sourceSlide);
+  if (slide !== null && slide >= 1) {
+    return { kind: "slide", slide };
   }
 
   const start = readPositiveInteger(params.sourceStart);

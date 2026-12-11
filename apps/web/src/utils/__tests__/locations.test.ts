@@ -1,6 +1,7 @@
 import { paths } from "@/config/paths";
 
 import {
+  locationKindFor,
   locationLabel,
   parseConversationId,
   parseSourceLocation,
@@ -54,4 +55,24 @@ test("labels locations and reading positions", () => {
 test("shortens PDF pages and keeps text ranges whole", () => {
   expect(shortLocationLabel({ kind: "pdf", page: 8 })).toBe("P8");
   expect(shortLocationLabel({ kind: "text", start: 1, end: 5 })).toBe(locationLabel({ kind: "text", start: 1, end: 5 }));
+});
+
+test("labels slides", () => {
+  expect(locationLabel({ kind: "slide", slide: 4 })).toBe("Slide 4");
+  expect(shortLocationLabel({ kind: "slide", slide: 4 })).toBe("S4");
+  expect(readingPositionLabel({ slide: 1200 })).toBe("slide 1,200");
+});
+
+test("builds and reads slide links", () => {
+  const href = paths.document.getHref("doc-1", { kind: "slide", slide: 2 });
+
+  expect(href).toBe("/documents/doc-1?sourceSlide=2");
+  expect(parseSourceLocation({ sourceSlide: "2" })).toEqual({ kind: "slide", slide: 2 });
+  expect(parseSourceLocation({ sourceSlide: "0" })).toBeNull();
+});
+
+test("maps each file type to its location kind", () => {
+  expect(locationKindFor("pdf")).toBe("pdf");
+  expect(locationKindFor("text")).toBe("text");
+  expect(locationKindFor("slides")).toBe("slide");
 });
