@@ -17,6 +17,7 @@ from app.core.ai.judges.base import Judge
 from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
+from evals.common.corpus import check_library, choose_corpus
 from evals.common.experiment import EvalError, read_item
 from evals.common.report import result_name, write_results
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
@@ -41,6 +42,7 @@ def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Answer the golden set with each generator and compare them.")
     parser.add_argument("--user", type=UUID, required=True)
     parser.add_argument("--golden", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--corpus", type=Path)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--generators", nargs="+", default=DEFAULT_GENERATORS)
     parser.add_argument("--limit", type=int)
@@ -67,6 +69,7 @@ def main(arguments: list[str] | None = None) -> None:
         if options.trace:
             dataset_items = copy_golden_set(langfuse, options.golden.name, rows)
         with open_session() as db:
+            check_library(db, options.user, choose_corpus(options.golden, options.corpus))
             summary, answers = evaluate(db, langfuse, options, models, judge, progress, rows, dataset_items)
     except (DatasetError, EvalError) as error:
         message = str(error)

@@ -35,7 +35,7 @@ flowchart TB
 - Supabase's built-in mailer only reaches project team addresses and is rate-limited. Set up custom SMTP before inviting users, or confirmation and reset emails won't arrive. An unconfirmed sign-up keeps its username until the user is deleted.
 - PostgreSQL is the only queue: the worker picks up documents whose `index_status` is `queued` (`FOR UPDATE SKIP LOCKED`). There is no Redis.
 
-## 2. Backend: vertical slices
+## 2. Backend
 
 ```
 apps/api/app/
@@ -144,6 +144,45 @@ apps/web/src/
 
 ESLint stops features from importing each other, and stops shared code from importing features.
 
+### Rendering: server, client, static
+
+`pnpm build` marks each route `ƒ` (rendered on each request) or `○` (prerendered at build). Every page reads the Supabase session cookie, so every real page is `ƒ`. Server components render HTML and never ship JavaScript; client components (`"use client"`) hydrate and fetch API data with React Query. A component imported by a client component is client too.
+
+```
+proxy.ts                               refreshes the session cookie before every page route below
+app/layout.tsx                         server  html, font, skip link
+└── AppProvider                        client  error boundary, React Query, theme
+    ├── (site)/layout                  server  SiteHeader
+    │   ├── NavLink, ThemeToggle       client
+    │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
+    │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
+    │   │   ├── SignInForm             client
+    │   │   └── AuthSubmitButton       client  Google sign-in server action
+    │   ├── ƒ /sign-up                 server  redirects if signed in
+    │   │   ├── SignUpForm             client
+    │   │   └── AuthSubmitButton       client  Google sign-in server action
+    │   ├── ƒ /forgot-password         server  reads ?error
+    │   │   └── ForgotPasswordForm     client
+    │   └── ƒ /reset-password          server  requireSignedIn
+    │       └── ResetPasswordForm      client
+    ├── (app)/layout                   server  requireSignedIn, sidebar
+    │   ├── NavLink, ThemeToggle       client
+    │   ├── AuthSubmitButton           client  sign-out server action
+    │   └── ƒ /library                 server  heading only
+    │       ├── UploadForm             client
+    │       └── DocumentList           client
+    ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location and conversation from the URL
+    │   └── ReaderWorkspace            client  everything below runs in the browser
+    │       ├── ReaderHeader
+    │       └── DocumentWorkspace
+    │           ├── IndexStatus
+    │           ├── DocumentReader     PdfReader or TextReader
+    │           └── DocumentSidePanel  ChatPanel, SaveAnnotationButton, AnnotationsList
+    ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
+    └── ○ /_not-found                  static  SiteLayout
+ƒ /auth/callback                       route handler: exchanges the OAuth or email link code, then redirects
+```
+
 ## 7. Data model
 
 ```mermaid
@@ -215,12 +254,85 @@ The schema lives in `supabase/migrations/`. A conversation is the user's and can
 
 `core/tracing.py` builds the one Langfuse client per process (`start_tracing()`, called from the app lifespan and the eval commands). It sends traces to Langfuse Cloud when `TRACING_ENABLED` is true and `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set; otherwise it registers a disabled client so `@observe` stays silent.
 
-- One trace per chat reply: `chat-reply` (user ID, conversation as session) → `rewrite` generation → `retrieve` (→ `keyword-search`, `embed-query`, `vector-search`, `rerank`) → `chat` generation → `save-reply`. Generations carry model, tokens, cost, time to first token, output tokens per second and the prompt version. The two searches output their ranked chunk IDs, titles, locations and scores.
-- One trace per indexed document: `index-document` (user ID; input holds document ID, title and file type) → `read-file`, `chunk-file`, `embed-documents` per batch.
-- Code is traced with Langfuse's `@observe` and `get_client().update_current_*`. Model calls go through `stream_chat`, `rerank_documents`, `embed_query` and `embed_documents` in `core/ai/*/base.py`, so features don't trace model calls themselves. The embedding calls use `start_as_current_observation(as_type="embedding")` because `update_current_generation` would retype the span. Budget checks (`spent_today`) aren't traced.
-- Silent fallbacks (rewrite, dense search, keyword search, rerank) call `tracing.record_fallback`, which adds a WARNING event such as `rerank-fallback` with the reason, next to the existing log line.
-- The retrieval eval with `--trace` first copies the golden JSONL to a Langfuse dataset named after the file (`evals/golden/langfuse_sync.py`; git stays the source of truth). It then records each strategy as an experiment run on that dataset through the SDK's `run_experiment`. Each question is an `experiment-item-run` trace in the `sdk-experiment` environment, linked to its dataset item, with hit@5, MRR, precision@5 and nDCG@5 as scores. Without `--trace` the same runner works on local items with a disabled client, so the eval and gate never need Langfuse.
-- The generation eval (`evals/generation/run.py`) shares that runner (`run_items` in `evals/common/experiment.py`). It retrieves every question once under a `generation-evidence` span, then records one experiment run per generator. Each item trace holds the `chat` generation and BOOLEAN check scores (`cited`, `cut_off`, `cited_when_unanswerable`). The local answers file keeps each trace ID, so a later judge can score the same traces.
+Each tree below is one trace: the name, its observation type, and what it records. Model calls are traced inside `stream_chat`, `rerank_documents`, `embed_query`, `embed_documents` and `judge_answer` in `core/ai/*/base.py`, so features never trace model calls themselves. A chat generation records model, prompt version, input and output tokens, cost, time to first token and output tokens per second.
+
+### Chat message
+
+`stream_reply` in `features/chat/service.py`, one trace per reply.
+
+```
+chat-reply                  span        user = user ID, session = conversation ID
+│                                       input: question; output: reply, model, status, prompt_version, message_id
+├── rewrite                 generation  prompt rewrite-v2, the chat's own model
+├── retrieve                retriever   input: query, strategy hybrid_rerank, limit 5; output: final passages
+│   ├── keyword-search      retriever   BM25 over tsvector, 25 ranked chunk IDs, titles, locations, scores
+│   ├── embed-query         embedding   model, tokens, cost
+│   ├── vector-search       retriever   pgvector, 25 ranked chunks, same fields
+│   └── rerank              generation  Voyage rerank-3-lite or local qwen3:0.6b, tokens and scores
+├── chat                    generation  prompt chat-v2; WARNING if stopped or cut off, ERROR if the provider failed
+└── save-reply              span        output: status
+```
+
+### Indexing document
+
+`process_document` in `features/indexing/worker.py`, one trace per document the worker claims.
+
+```
+index-document              span        user = document owner
+│                                       input: document ID, title, file type; output: chunks, tokens
+│                                       ERROR with the readable message if indexing failed
+├── read-file               span        output: bytes
+├── chunk-file              span        output: chunks
+└── embed-documents         embedding   one per batch of 128 chunks: model, tokens, cost
+```
+
+### Eval retrieval
+
+`python -m evals.retrieval --trace`. Without `--trace` the same runner uses local items and a disabled client, so the eval and gate never need Langfuse.
+
+```
+dataset <golden file name>              the golden JSONL copied to Langfuse first (git stays the source of truth)
+└── experiment run <run id>_<strategy>  one per strategy; metadata: split, golden file, embedding and reranker model
+    └── experiment-item-run             one trace per question, environment sdk-experiment, linked to its dataset item
+        ├── experiment-item-task        span, input: question
+        │   └── retrieve                the chat subtree for that strategy, searching the question as written (no rewrite)
+        └── scores                      hit@5, mrr, precision@5, ndcg@5
+```
+
+Eval traces have no trace name: `run_experiment` names the root span but never sets `langfuse.trace.name`, and only `propagate_attributes(trace_name=...)` does, as chat and indexing do. Filter them by environment `sdk-experiment` or by experiment run.
+
+### Eval generation
+
+`python -m evals.generation --trace`, sharing `run_items` in `evals/common/experiment.py` with the retrieval eval. Evidence is retrieved once, so every generator answers from the same passages.
+
+```
+generation-evidence                      span, its own trace, no trace name
+└── retrieve                             one per question, hybrid_rerank, same subtree as chat
+
+dataset <golden file name>
+└── experiment run <run id>_<generator>  one per generator
+    └── experiment-item-run              one trace per question, no trace name, linked to its dataset item
+        ├── experiment-item-task         span, input: question
+        │   ├── chat                     generation, no history or reader context; one per attempt, up to 3
+        │   └── judge-<criterion>        generation, one per criterion judged; skipped with --no-judge
+        └── scores                       BOOLEAN checks: cited or cited_when_unanswerable, cut_off
+                                         BOOLEAN verdicts: refusal_correctness, faithfulness, citation_correctness,
+                                         answer_correctness, with the judge's justification as comment
+```
+
+The answers file keeps each trace ID. `python -m evals.judge --answers <file> --trace` judges those answers again and adds to the same trace:
+
+```
+experiment-item-run                      existing trace
+└── judge-answer                         span
+    └── judge-<criterion>                generation
+    scores                               same names and IDs, so new verdicts replace old ones
+```
+
+### Rules
+
+- Silent fallbacks call `tracing.record_fallback`, which adds a WARNING event (`rewrite-fallback`, `keyword-search-fallback`, `dense-search-fallback`, `rerank-fallback`) with the reason, next to the log line. Budget checks (`spent_today`) aren't traced.
+- Embedding calls use `start_as_current_observation(as_type="embedding")`, because `update_current_generation` would retype the span.
 - `stream_reply` is an `@observe`d generator. Starlette steps through it in a thread pool, and Langfuse's generator wrapper runs every step in the context it captured, so children nest correctly.
 - Tracing fails open: export runs in a background thread, and a failed export is logged by the SDK. If Langfuse is down, chat works as before.
 - **Data:** traces hold full prompts, retrieved passages and answers, so users' document text goes to Langfuse, a third-party processor. A privacy policy that says so is required before the beta (open).

@@ -41,6 +41,16 @@ def test_a_run_answers_the_dev_split_with_each_generator_from_the_same_passages(
     assert "| gpt-6-luna |" in capsys.readouterr().out
 
 
+def test_a_stray_document_stops_the_run_before_any_model_call(generation_run, upload_document):
+    upload_document(generation_run["headers"], title="stray.txt", content=b"Stray.")
+
+    with pytest.raises(SystemExit, match="Not in the corpus: stray.txt"):
+        generation_run["run"]("--allow-free-models", "--no-judge")
+
+    assert generation_run["providers"][LUNA].requests == []
+    assert generation_run["providers"][HAIKU].requests == []
+
+
 def test_cited_counts_only_sources_that_were_sent_and_skips_unanswerable_rows(generation_run):
     generation_run["use"](FakeChatProvider(["See [[S9]]."]), FakeChatProvider(["See [[S1]]."]))
 
