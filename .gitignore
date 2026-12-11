@@ -19,6 +19,9 @@ logs/
 apps/api/evals/data/results/*
 !apps/api/evals/data/results/baseline_retrieval.json
 
+# Reference decks for manual slide reader checks (course material, not ours to share)
+samples/
+
 # Supabase CLI local state (not the committed schema in supabase/migrations/)
 supabase/.branches/
 supabase/.temp/

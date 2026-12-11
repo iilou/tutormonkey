@@ -42,11 +42,11 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
         limit_mb = settings.upload_max_bytes // (1024 * 1024)
         raise HTTPException(status_code=413, detail=f"Files can be at most {limit_mb} MB.")
 
+    file_type = file_type_from_title(upload.title)
     document_id = uuid4()
     storage_key = f"documents/{user_id}/{document_id}"
     upload_url = storage.sign_upload_url(storage_key, upload.file_size)
 
-    file_type = "pdf" if upload.title.lower().endswith(".pdf") else "text"
     document = Document(
         id=document_id,
         user_id=user_id,
@@ -61,6 +61,17 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
     db.commit()
 
     return UploadResponse(document_id=document_id, upload_url=upload_url, headers=storage.UPLOAD_HEADERS)
+
+
+def file_type_from_title(title: str) -> str:
+    lower_title = title.lower()
+    if lower_title.endswith(".ppt"):
+        raise HTTPException(status_code=422, detail="Save it as .pptx and upload again.")
+    if lower_title.endswith(".pdf"):
+        return "pdf"
+    if lower_title.endswith(".pptx"):
+        return "slides"
+    return "text"
 
 
 def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
