@@ -71,7 +71,7 @@ export function MessageList({
 
 function QuestionBubble({ content }: { content: string }) {
   return (
-    <li className="max-w-[85%] self-end rounded-control bg-surface-elevated px-3 py-2">
+    <li className="max-w-[85%] self-end rounded-control bg-surface-subtle px-3 py-2">
       <span className="sr-only">You</span>
       <p className="leading-relaxed wrap-anywhere whitespace-pre-wrap text-fg-secondary">{content}</p>
     </li>

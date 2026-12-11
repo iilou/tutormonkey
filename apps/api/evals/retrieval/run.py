@@ -14,6 +14,7 @@ from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
 from app.features.chat.retrieval import STRATEGIES, Strategy
+from evals.common.corpus import check_library, choose_corpus
 from evals.common.experiment import EvalError, EvalRun, run_strategy
 from evals.common.report import result_name
 from evals.golden.build import DEFAULT_OUTPUT, read_golden
@@ -34,6 +35,7 @@ def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Score retrieval strategies against the golden set.")
     parser.add_argument("--user", type=UUID, required=True)
     parser.add_argument("--golden", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--corpus", type=Path)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--strategies", nargs="+", choices=STRATEGIES, default=list(STRATEGIES))
     parser.add_argument("--results", type=Path, default=RESULTS_DIRECTORY)
@@ -51,6 +53,7 @@ def main(arguments: list[str] | None = None) -> None:
         if options.trace:
             dataset_items = copy_golden_set(langfuse, options.golden.name, rows)
         with open_session() as db:
+            check_library(db, options.user, choose_corpus(options.golden, options.corpus))
             summary, questions = evaluate(
                 db,
                 langfuse,

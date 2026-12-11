@@ -46,19 +46,24 @@ function RenameDocumentModal({ document, onClose }: { document: DocumentMetadata
       title="Rename document"
       footer={
         <>
-          <Button variant="secondary" disabled={renameDocument.isPending} onClick={onClose}>
+          <Button variant="ghost" size="sm" disabled={renameDocument.isPending} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} variant="primary" disabled={renameDocument.isPending}>
+          <Button type="submit" form={formId} variant="primary" size="sm" disabled={renameDocument.isPending}>
             Save
           </Button>
         </>
       }
     >
-      <form id={formId} onSubmit={form.handleSubmit(save)} className="mt-2 flex flex-col gap-2">
-        <Label htmlFor={inputId}>Name</Label>
+      <form id={formId} onSubmit={form.handleSubmit(save)} className="flex flex-col gap-2">
+        <Label htmlFor={inputId} className="sr-only">
+          Name
+        </Label>
         <Input
           id={inputId}
+          variant="underline"
+          glyph="#"
+          placeholder="Document name"
           disabled={renameDocument.isPending}
           onFocus={(event) => event.currentTarget.select()}
           {...form.register("display_name")}

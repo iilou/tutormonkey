@@ -63,7 +63,7 @@ export function SelectionControl({
         Capture selection
       </Button>
       {message && (
-        <p role="status" className="rounded-control bg-surface-elevated px-2 py-1 text-xs text-fg-muted">
+        <p role="status" className="rounded-control bg-surface-subtle px-2 py-1 text-xs text-fg-muted">
           {message}
         </p>
       )}

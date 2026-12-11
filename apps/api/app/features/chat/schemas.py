@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 
 from app.core.schemas import PdfLocation, TextLocation
 
@@ -10,19 +10,30 @@ MAX_CONTEXT_PASSAGES = 24
 MAX_CONTEXT_CHARACTERS = 8_000
 
 
+def remove_null_characters(value: object) -> object:
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    return value
+
+
+SavableText = BeforeValidator(remove_null_characters)
+
+
 class PdfPassage(PdfLocation):
-    text: str = Field(min_length=1)
+    text: Annotated[str, SavableText, Field(min_length=1)]
 
 
 class TextPassage(TextLocation):
-    text: str = Field(min_length=1)
+    text: Annotated[str, SavableText, Field(min_length=1)]
 
 
 ReaderPassage = Annotated[PdfPassage | TextPassage, Field(discriminator="kind")]
 
 
 class ChatInput(BaseModel):
-    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_CHARACTERS)]
+    question: Annotated[
+        str, SavableText, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_CHARACTERS)
+    ]
     model: str
     document_id: UUID
     context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)

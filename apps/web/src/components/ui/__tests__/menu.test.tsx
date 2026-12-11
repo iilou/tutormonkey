@@ -124,3 +124,22 @@ test("the trigger uses the given button variant", () => {
 
   expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
 });
+
+test("highlight style marks the checked item as current instead of showing a checkmark", async () => {
+  render(
+    <Menu
+      trigger="Conversation"
+      checkedStyle="highlight"
+      items={[
+        { label: "First", onSelect: vi.fn(), checked: true },
+        { label: "Second", onSelect: vi.fn() },
+      ]}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Conversation" }));
+
+  expect(screen.getByRole("menuitem", { name: "First" })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("menuitem", { name: "Second" })).not.toHaveAttribute("aria-current");
+  expect(screen.queryByLabelText("Selected")).not.toBeInTheDocument();
+});

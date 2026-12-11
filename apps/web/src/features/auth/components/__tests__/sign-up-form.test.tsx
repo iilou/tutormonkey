@@ -1,5 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+
+import { renderWithQueryClient as render } from "@/testing/test-utils";
 
 import { signUpWithPassword } from "../../password-actions";
 import { SignUpForm } from "../sign-up-form";

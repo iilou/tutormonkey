@@ -52,6 +52,7 @@ export function ConversationMenu({
       <Menu
         items={items}
         disabled={disabled}
+        checkedStyle="highlight"
         triggerLabel={`Conversation: ${activeConversation.title}`}
         className="-ml-2 max-w-full text-fg"
         trigger={

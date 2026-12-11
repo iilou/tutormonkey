@@ -54,6 +54,7 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
         golden_row("q004", "mitochondria", split="test"),
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    corpus = make_corpus(tmp_path, ["biology.txt"])
 
     providers = {}
 
@@ -74,6 +75,8 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
                 str(user_id),
                 "--golden",
                 str(golden),
+                "--corpus",
+                str(corpus),
                 "--results",
                 str(tmp_path / "results"),
                 *extra,
@@ -92,7 +95,16 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
         "results": tmp_path / "results",
         "providers": providers,
         "scores": scores,
+        "headers": headers,
     }
+
+
+def make_corpus(tmp_path, names: list[str]):
+    corpus = tmp_path / "corpus"
+    corpus.mkdir(exist_ok=True)
+    for name in names:
+        (corpus / name).write_bytes(b"")
+    return corpus
 
 
 def golden_row(question_id: str, question: str, answerable: bool = True, split: str = "dev") -> dict:

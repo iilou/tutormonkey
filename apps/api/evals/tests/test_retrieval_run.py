@@ -10,6 +10,7 @@ from app.core.models import Chunk
 from app.features.chat import rerank, search
 from evals.retrieval import run as retrieval
 from evals.retrieval.gate import BASELINE_FILE, LATEST_FILE, check_gate
+from evals.tests.conftest import make_corpus
 from tests.fakes import FakeEmbedder, FakeLangfuseDatasets, FakeReranker, vector_pointing_at
 
 ORCHID = "Zygomorphic orchid flowers are bilaterally symmetric."
@@ -46,6 +47,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         {**golden_row("q004", "mitochondria", CELL), "split": "test"},
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    corpus = make_corpus(tmp_path, ["biology.txt"])
 
     def use(reranker: FakeReranker | None = None) -> None:
         chosen_reranker = reranker or FakeReranker(usd_per_million_tokens=1)
@@ -62,6 +64,8 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
                 str(user_id),
                 "--golden",
                 str(golden),
+                "--corpus",
+                str(corpus),
                 "--results",
                 str(tmp_path / "results"),
                 "--strategies",
@@ -72,7 +76,14 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         )
 
     use()
-    return {"run": run, "use": use, "results": tmp_path / "results", "user_id": user_id, "scores": scores}
+    return {
+        "run": run,
+        "use": use,
+        "results": tmp_path / "results",
+        "user_id": user_id,
+        "scores": scores,
+        "headers": headers,
+    }
 
 
 def golden_row(question_id: str, question: str, evidence: str | None, tags=None, source="human") -> dict:
@@ -160,6 +171,15 @@ def test_an_untraced_run_logs_no_tracing_warnings(eval_run, langfuse_client, mon
         eval_run["run"]("--allow-free-models")
 
     assert [record.getMessage() for record in caplog.records if record.name.startswith("langfuse")] == []
+
+
+def test_a_stray_document_stops_the_run_before_scoring(eval_run, upload_document):
+    upload_document(eval_run["headers"], title="stray.txt", content=b"Stray.")
+
+    with pytest.raises(SystemExit, match="Not in the corpus: stray.txt"):
+        eval_run["run"]("--allow-free-models")
+
+    assert not eval_run["results"].exists()
 
 
 def test_free_models_are_refused_by_default(eval_run):

@@ -76,6 +76,19 @@ def test_reader_context_is_stored_with_its_document(client, session, conversatio
     assert stored == [expected, expected]
 
 
+def test_null_characters_are_removed_before_saving(client, session, conversation, fake_ai):
+    fake_ai(FakeChatProvider(["OK"]))
+    context = [{"kind": "text", "start": 4, "end": 16, "text": "mito\x00chondria"}]
+
+    response = ask(client, conversation, question="What\x00 is this?", context=context)
+
+    assert response.status_code == 200
+    query = select(Message).where(Message.conversation_id == conversation["id"], Message.role == "user")
+    question = session.scalars(query).one()
+    assert question.content == "What is this?"
+    assert question.reader_context[0]["text"] == "mitochondria"
+
+
 def test_one_conversation_can_be_used_from_two_documents(client, conversation, upload_document, fake_ai):
     provider = fake_ai(FakeChatProvider(["OK"]))
     other_document = upload_document(conversation["headers"], title="other.txt")

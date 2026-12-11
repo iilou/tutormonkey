@@ -1,5 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderPlain, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 
 import { signInWithPassword } from "../../password-actions";
 import { SignInForm } from "../sign-in-form";
@@ -7,9 +9,29 @@ import { SignInForm } from "../sign-in-form";
 vi.mock("../../password-actions", () => ({ signInWithPassword: vi.fn() }));
 
 const signIn = vi.mocked(signInWithPassword);
+let queryClient: QueryClient;
 
 beforeEach(() => {
   signIn.mockReset();
+  queryClient = new QueryClient();
+});
+
+function render(ui: ReactElement) {
+  return renderPlain(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+}
+
+test("forgets the previous account's cached data before signing in", async () => {
+  queryClient.setQueryData(["documents"], [{ id: "previous-account-document" }]);
+  signIn.mockImplementation(async () => {
+    expect(queryClient.getQueryData(["documents"])).toBeUndefined();
+    return {};
+  });
+  render(<SignInForm />);
+
+  await submit("ada_l", "correct horse");
+
+  expect(signIn).toHaveBeenCalled();
+  expect(queryClient.getQueryData(["documents"])).toBeUndefined();
 });
 
 async function submit(identifier: string, password: string) {

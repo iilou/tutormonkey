@@ -93,10 +93,13 @@ The component rules below were measured from the reference sites (business.x.com
 
 ### Floating layers (menus, popovers, chat composer, dialogs)
 
-- The only elements that sit above the grid. Radius 8px.
+- The only elements that sit above the grid. Radius 2px, nearly square.
 - Fill `--surface-elevated`, 1px `--border-strong`.
 - One shadow is allowed here and only here: `0 4px 12px rgb(0 0 0 / 0.15)`, written once as a token.
-- Menu items: 32px tall, 8px horizontal padding, ghost-button hover.
+- Menu items: 32px tall, 8px horizontal padding, radius 2px, ghost-button hover. Trailing detail text (such as a relative time) is 12px `--text-muted` at 70% opacity.
+- A menu that switches between items (such as the conversation menu) may mark the current one with `--text-primary` at weight 500 instead of a checkmark.
+- `--surface-elevated` sits just above `--bg`, darker than `--surface`; the border and shadow do the lifting.
+- Dialogs follow the chat composer: 12px padding, a 14px `--text-muted` title, fields use the underline input with a leading `#` glyph (like the conversation title field), and small (28px) buttons right-aligned on the last row.
 
 ### Document reader
 
@@ -107,7 +110,7 @@ The component rules below were measured from the reference sites (business.x.com
 - 0: grid cells, panels, page structure.
 - 4px: keyboard-hint chips, inline code.
 - 6px: inputs and small controls.
-- 8px: floating layers.
+- 2px: floating layers and the items inside menus.
 - Fully round: buttons, icon buttons, toolbar fields, status pills, avatars and status dots.
 
 ## Borders

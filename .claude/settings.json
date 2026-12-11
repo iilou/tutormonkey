@@ -8,16 +8,12 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git switch:*)",
-      "Bash(git checkout -b:*)",
       "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git push -u origin:*)",
-      "Bash(gh pr create:*)",
-      "Bash(gh pr view:*)",
-      "Bash(gh pr checks:*)"
+      "Bash(git commit:*)"
     ],
     "deny": [
+      "Bash(git switch:*)",
+      "Bash(git checkout -b:*)",
       "Bash(git push origin main:*)",
       "Bash(git push origin dev:*)",
       "Bash(git push --force:*)",

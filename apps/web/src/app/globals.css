@@ -19,7 +19,7 @@
   --active-surface: #242424;
   --raised-surface: #2e2e2e;
 
-  --surface-elevated: #161616;
+  --surface-elevated: #0a0a0a;
   --surface-subtle: #1a1a1a;
 
   --border-default: #242628;
@@ -60,7 +60,7 @@
   --active-surface: #dcd9d5;
   --raised-surface: #d3cfca;
 
-  --surface-elevated: #e9e8e7;
+  --surface-elevated: #f3f2f1;
   --surface-subtle: #e4e3e2;
 
   --border-default: #dbd9d7;
@@ -107,7 +107,7 @@
 
   --radius-chip: 4px;
   --radius-control: 6px;
-  --radius-floating: 8px;
+  --radius-floating: 2px;
 
   --shadow-floating: var(--shadow-floating);
 }

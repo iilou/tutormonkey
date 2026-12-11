@@ -22,6 +22,7 @@ type MenuProps = {
   align?: "start" | "end";
   disabled?: boolean;
   variant?: ButtonVariant;
+  checkedStyle?: "icon" | "highlight";
   className?: string;
 };
 
@@ -32,8 +33,10 @@ export function Menu({
   align = "start",
   disabled = false,
   variant = "ghost",
+  checkedStyle = "icon",
   className,
 }: MenuProps) {
+  const isHighlightStyle = checkedStyle === "highlight";
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -147,18 +150,20 @@ export function Menu({
               role="menuitem"
               tabIndex={-1}
               data-checked={item.checked}
+              aria-current={isHighlightStyle && item.checked ? "true" : undefined}
               onClick={() => selectItem(item)}
               className={cn(
-                "flex h-8 w-full items-center gap-2 rounded-control px-2 text-left text-sm",
+                "flex h-8 w-full items-center gap-2 rounded-floating px-2 text-left text-sm",
                 "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
                 "focus-visible:bg-hover focus-visible:text-fg focus-visible:outline-none [&_svg]:size-4",
+                isHighlightStyle && item.checked && "font-medium text-fg",
                 item.danger && "text-danger hover:text-danger focus-visible:text-danger",
               )}
             >
               {item.icon}
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.detail && <span className="shrink-0 text-fg-muted">{item.detail}</span>}
-              {item.checked && <Check aria-label="Selected" className="text-fg" />}
+              {item.detail && <span className="shrink-0 text-xs text-fg-muted/70">{item.detail}</span>}
+              {!isHighlightStyle && item.checked && <Check aria-label="Selected" className="text-fg" />}
             </button>
           ))}
       </div>
