@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
 import { CitationLinks } from "@/components/ui/citation-links";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import type { Message } from "@/types/api";
 
 import type { LiveReply } from "../hooks/use-chat-stream";
-import { MessageContent } from "./message-content";
 
 const statusLabels = {
   stopped: "Stopped",
@@ -44,7 +44,7 @@ export function MessageList({
         return (
           <li key={message.id} className="flex flex-col gap-2">
             <AssistantMeta model={message.model} status={status} />
-            <MessageContent content={message.content} />
+            <MarkdownContent content={message.content} />
             {message.citations.length > 0 && (
               <CitationLinks
                 citations={message.citations}
@@ -61,7 +61,7 @@ export function MessageList({
           <QuestionBubble content={liveReply.question} />
           <li className="flex flex-col gap-2">
             <AssistantMeta model={null} status="In progress" />
-            <MessageContent content={liveReply.content} />
+            <MarkdownContent content={liveReply.content} />
           </li>
         </>
       )}

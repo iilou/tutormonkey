@@ -21,6 +21,8 @@ The component rules below were measured from the reference sites (business.x.com
 ## Typography
 
 - Geist only, for everything. No monospace font; use `tabular-nums` for numbers that line up.
+- Math uses KaTeX's own fonts; nothing else may. Code in chat answers stays Geist on a `--surface-subtle` fill.
+- Bold in Markdown answers is 500 in `--text-primary`, against `--text-secondary` body text.
 - Sizes: 11, 12, 14, 16, 20, 24. Nothing else.
 - 14px for controls, labels, lists, metadata and chat answers. 16px for document text and panel tabs. 20 and 24 for page titles only.
 - Weights: 400 for body, 500 for headings, buttons and active labels. Never 600 or 700. Bold headlines are not what makes the references feel bold; tight tracking and high contrast are.

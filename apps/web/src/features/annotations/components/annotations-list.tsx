@@ -6,9 +6,9 @@ import { useState } from "react";
 import { IconButton } from "@/components/ui/button";
 import { chipStyles } from "@/components/ui/chip";
 import { CitationLinks } from "@/components/ui/citation-links";
+import { MarkdownContent } from "@/components/ui/markdown-content";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
-import { showCitationMarkers } from "@/utils/citations";
 import { formatDateTime } from "@/utils/format";
 import { locationLabel, shortLocationLabel } from "@/utils/locations";
 
@@ -100,9 +100,7 @@ function AnnotationItem({
           <Trash2 />
         </IconButton>
       </div>
-      <p className="max-w-[65ch] text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-fg">
-        {showCitationMarkers(annotation.content)}
-      </p>
+      <MarkdownContent content={annotation.content} />
       {annotation.citations.length > 0 && (
         <CitationLinks citations={annotation.citations} currentDocumentId={annotation.document_id} />
       )}
