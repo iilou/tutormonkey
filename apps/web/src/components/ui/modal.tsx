@@ -82,8 +82,8 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         className,
       )}
     >
-      <div className="flex flex-col gap-3 p-3">
-        <h2 id={titleId} className="text-sm font-medium tracking-[-0.01em] text-fg-muted">
+      <div className="flex flex-col gap-4 px-6 py-5">
+        <h2 id={titleId} className="text-base font-medium tracking-[-0.01em] text-fg">
           {title}
         </h2>
         <div className="text-sm leading-relaxed">{children}</div>
@@ -119,7 +119,7 @@ export function ConfirmModal({
       title={title}
       footer={
         <>
-          <Button variant="ghost" size="sm" onClick={onCancel}>
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
           <Button variant="danger" size="sm" disabled={isPending} onClick={onConfirm}>

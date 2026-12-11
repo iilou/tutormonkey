@@ -15,7 +15,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Use only the tokens in the Tailwind theme.
 - Never hardcode hex, rgb, hsl or oklch values in components, inline styles or SVG.
 - Dark mode is the designed theme. Light mode inverts the token values; do not hand-design a second palette.
-- No accent color. White on near-black is the whole palette. Status colors (error, success) need approval before they are added as tokens.
+- No accent color. White on near-black is the whole palette. The only status colors are `--danger` / `--danger-surface` (saturated red) and `--success` / `--success-surface` (green). Any other status color needs approval before it is added as a token.
 - Fills step up from the surface: `--hover-surface`, `--active-surface`, then `--raised-surface`. Use `--raised-surface` only for a small control that already rests on an active fill and needs to lift on hover, such as a chat context pill.
 
 ## Typography
@@ -70,17 +70,19 @@ The component rules below were measured from the reference sites (business.x.com
 - Text only, never a fill or border, in any state.
 - Inactive `--text-muted`, hover `--text-hover`, current page `--text-primary`.
 
-### Status pills
+### Status dots
 
-- Short statuses such as "Index ready" sit in a muted pill: 20px tall, 8px horizontal padding, fully round, `--surface-subtle` fill, 12px `--text-muted`.
-- Errors are not pills. They stay as `--danger` text with their action.
+- Index state is an 8px round dot: `--success` ready, `--danger` failed, `--text-muted` queued or processing. No animation.
+- The dot carries its status as a hover tooltip and screen-reader text. In the library cell it stands alone; in the reader header a muted label sits beside it.
+- An action next to a dot, such as re-index, is a small (28px) icon button with no text label.
+- Errors stay as `--danger` text with their action.
 
 ### Grid cells (panels, library, lists)
 
 - Structure is a flat grid of cells sharing 1px `--border-default` lines. No gap between cells; the line does the separating.
 - Cells have 0 radius and no fill. Hover fills the whole cell with `--hover-surface`; selected uses `--active-surface`.
 - The outer edge of a grid may have a 1px `--border-default` frame with 0 radius.
-- Inside a cell: title in `--text-primary` 14px 500, one line of metadata below in `--text-muted` 14px.
+- Inside a cell: title in `--text-primary` 14px 500, cut to one line with the full text on hover, one line of metadata below in `--text-muted` 14px. A cell's action row sits 24px below that, under a `--border-faint` hairline.
 - Rows in a list follow the same rule: full-width hairline between rows, no individual row boxes.
 
 ### Inputs
@@ -99,7 +101,7 @@ The component rules below were measured from the reference sites (business.x.com
 - Menu items: 32px tall, 8px horizontal padding, radius 2px, ghost-button hover. Trailing detail text (such as a relative time) is 12px `--text-muted` at 70% opacity.
 - A menu that switches between items (such as the conversation menu) may mark the current one with `--text-primary` at weight 500 instead of a checkmark.
 - `--surface-elevated` sits just above `--bg`, darker than `--surface`; the border and shadow do the lifting.
-- Dialogs follow the chat composer: 12px padding, a 14px `--text-muted` title, fields use the underline input with a leading `#` glyph (like the conversation title field), and small (28px) buttons right-aligned on the last row.
+- Dialogs: 20px vertical and 24px horizontal padding, 16px between rows, a 16px 500 `--text-primary` title, fields use the underline input with a leading `#` glyph (like the conversation title field), and small (28px) buttons right-aligned on the last row. Cancel is a secondary button.
 
 ### Document reader
 

@@ -46,7 +46,7 @@ function RenameDocumentModal({ document, onClose }: { document: DocumentMetadata
       title="Rename document"
       footer={
         <>
-          <Button variant="ghost" size="sm" disabled={renameDocument.isPending} onClick={onClose}>
+          <Button variant="secondary" size="sm" disabled={renameDocument.isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form={formId} variant="primary" size="sm" disabled={renameDocument.isPending}>

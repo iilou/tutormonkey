@@ -177,8 +177,10 @@ test("retries failed indexing", async () => {
   );
   renderWithQueryClient(<DocumentList />);
   expect(await screen.findByText("No text could be found in this file.")).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Indexing failed" })).toBeInTheDocument();
+  expect(screen.queryByText("Re-index")).not.toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Retry indexing Biology notes.pdf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Re-index Biology notes.pdf" }));
 
   expect(await screen.findByText("Indexing queued")).toBeInTheDocument();
 });
@@ -196,6 +198,7 @@ test("re-indexes a ready document", async () => {
   );
   renderWithQueryClient(<DocumentList />);
   expect(await screen.findByText("Index ready")).toBeInTheDocument();
+  expect(screen.getByRole("status", { name: "Index ready" })).toHaveAttribute("title", "Index ready");
 
   await userEvent.click(screen.getByRole("button", { name: "Re-index Biology notes.pdf" }));
 

@@ -27,7 +27,7 @@ export function SaveAnnotationButton({ documentId, messageId, isSaved }: SaveAnn
       <Button
         variant="ghost"
         size="sm"
-        className="-ml-2 self-start disabled:opacity-100"
+        className="self-end disabled:opacity-100"
         onClick={() => saveAnnotation.mutate({ documentId, messageId })}
         disabled={isSaved || saveAnnotation.isPending}
       >
