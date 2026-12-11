@@ -1,6 +1,6 @@
 # TutorMonkey architecture
 
-TutorMonkey is a private document reader. Users upload PDFs and text files, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
+TutorMonkey is a private document reader. Users upload PDFs, PowerPoint decks and text files, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
 
 ## 1. System overview
 
@@ -76,7 +76,7 @@ sequenceDiagram
     B->>R: PUT file
     B->>A: POST /documents/{id}/complete
     A->>R: Read file
-    A->>A: Check it is a readable PDF or UTF-8 text
+    A->>A: Check it is a readable PDF, PowerPoint deck or UTF-8 text
     A->>D: upload_status = available, index_status = queued
     W->>D: Claim oldest queued document
     W->>R: Read file
@@ -87,6 +87,7 @@ sequenceDiagram
 - A failure sets `index_status = failed` with a readable `index_error`, and the user can retry.
 - On start-up the worker re-queues anything left in `processing`, so run exactly one worker.
 - Text locations are counted in JavaScript string positions, so the browser can jump straight to them.
+- A PowerPoint deck (`.pptx` only) is stored as uploaded and rendered in the browser by `@aiden0z/pptx-renderer`. Each slide is one passage: its text, then its speaker notes. Locations are `{kind: "slide", slide: n}`, counted from 1 in presentation order, hidden slides included. A deck with no text indexes to zero chunks and is still `ready`.
 
 ## 4. Chat
 
@@ -176,7 +177,7 @@ app/layout.tsx                         server  html, font, skip link
     │       ├── ReaderHeader
     │       └── DocumentWorkspace
     │           ├── IndexStatus
-    │           ├── DocumentReader     PdfReader or TextReader
+    │           ├── DocumentReader     PdfReader, SlideReader or TextReader
     │           └── DocumentSidePanel  ChatPanel, SaveAnnotationButton, AnnotationsList
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
