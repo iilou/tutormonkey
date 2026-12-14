@@ -29,6 +29,19 @@ export type DocumentMetadata = {
   created_at: string;
 };
 
+export type CourseDocument = {
+  id: string;
+  display_name: string;
+  file_type: FileType;
+};
+
+export type Course = {
+  id: string;
+  name: string;
+  created_at: string;
+  documents: CourseDocument[];
+};
+
 export type Citation = {
   source_id: string;
   document_id: string | null;

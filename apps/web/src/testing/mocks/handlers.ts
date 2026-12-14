@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 
-import type { Annotation, DocumentMetadata } from "@/types/api";
+import type { Annotation, Course, DocumentMetadata } from "@/types/api";
 
 export const API_URL = "http://api.test";
 
@@ -33,7 +33,18 @@ export function makeAnnotation(changes: Partial<Annotation> = {}): Annotation {
   };
 }
 
+export function makeCourse(changes: Partial<Course> = {}): Course {
+  return {
+    id: "course-1",
+    name: "Linear Algebra",
+    created_at: "2026-12-01T10:00:00Z",
+    documents: [],
+    ...changes,
+  };
+}
+
 export const handlers = [
   http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument()])),
+  http.get(`${API_URL}/courses`, () => HttpResponse.json([])),
   http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
 ];

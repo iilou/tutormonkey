@@ -56,6 +56,7 @@ apps/api/app/
     conversations/     list, create, rename, delete, list messages
     chat/              model list, library search, prompt, streaming reply
     annotations/       save a reply, list, delete
+    courses/           create, rename, delete, set a course's documents
 ```
 
 Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`; `EMBEDDING_PROVIDER` and `RERANK_PROVIDER` choose `voyage` (default) or `ollama`.
@@ -129,6 +130,8 @@ sequenceDiagram
 
 Deleting a document removes the R2 file, then the row. Its annotations and chunks cascade. Conversations belong to the user, not a document, so they and their messages are kept. Replies and annotations in other documents that cited it are kept. Their `citations` rows get a null `document_id`, and the API returns them with `available: false` so the UI shows "Deleted document".
 
+A document can be in any number of courses. Deleting a document removes it from every course. Deleting a course removes only the course; its documents stay in the library.
+
 ## 6. Frontend
 
 ```
@@ -136,7 +139,7 @@ apps/web/src/
   app/                 routes; documents/[documentId]/_components composes reader + chat + annotations
   components/          shared UI, layouts, error fallback
   config/              env.ts, paths.ts
-  features/            annotations, auth, chat, library, reader
+  features/            annotations, auth, chat, courses, library, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
   lib/                 api-client.ts, react-query.ts, supabase, auth
   types/api.ts         API shapes

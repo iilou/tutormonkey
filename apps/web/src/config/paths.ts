@@ -22,6 +22,12 @@ export const paths = {
   library: {
     getHref: () => "/library",
   },
+  courses: {
+    getHref: () => "/courses",
+  },
+  course: {
+    getHref: (courseId: string) => `/courses/${encodeURIComponent(courseId)}`,
+  },
   document: {
     getHref: (documentId: string, source?: DocumentLocation, conversationId?: string) => {
       const base = `/documents/${encodeURIComponent(documentId)}`;
