@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import type { DocumentMetadata } from "@/types/api";
-import { API_URL, makeDocument } from "@/testing/mocks/handlers";
+import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 
@@ -21,7 +21,7 @@ beforeAll(() => {
       disconnect() {}
     },
   );
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  stubScreen(false);
 });
 
 afterAll(() => vi.unstubAllGlobals());
@@ -98,17 +98,17 @@ test("opens the chat on the conversation named in the URL", async () => {
 
 test("on a small screen, opens a conversation link with the chat showing", async () => {
   useChatHandlers();
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  stubScreen(true);
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
 
   expect(await screen.findByText("Question in conv-old")).toBeVisible();
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  stubScreen(false);
 });
 
 test("on a small screen, opens a cited passage with the chat closed", async () => {
   useChatHandlers();
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  stubScreen(true);
 
   renderWithQueryClient(
     <ReaderWorkspace documentId="doc-1" initialLocation={{ kind: "pdf", page: 3 }} initialConversationId="conv-old" />,
@@ -118,12 +118,12 @@ test("on a small screen, opens a cited passage with the chat closed", async () =
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await userEvent.click(toggle);
   expect(await screen.findByText("Question in conv-old")).toBeVisible();
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  stubScreen(false);
 });
 
 test("on a small screen, Escape closes the chat", async () => {
   useChatHandlers();
-  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  stubScreen(true);
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
 
@@ -131,7 +131,7 @@ test("on a small screen, Escape closes the chat", async () => {
   await userEvent.keyboard("{Escape}");
 
   expect(screen.getByRole("button", { name: "Open chat — AI Chat" })).toHaveFocus();
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  stubScreen(false);
 });
 
 test("opens the most recently active conversation by default", async () => {
@@ -161,3 +161,125 @@ test("sends the open document with each question", async () => {
 
   await waitFor(() => expect(sentBody).toMatchObject({ question: "What is this?", document_id: "doc-1" }));
 });
+
+const shelfCourse = makeCourse({
+  id: "course-1",
+  name: "MAT2141",
+  documents: [
+    { id: "doc-1", display_name: "Biology notes.pdf", file_type: "pdf" },
+    { id: "doc-2", display_name: "Notes 8", file_type: "pdf" },
+  ],
+});
+
+function useShelfHandlers() {
+  useChatHandlers();
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([shelfCourse])));
+}
+
+afterEach(() => window.sessionStorage.clear());
+
+test("puts the Shelf button directly before AI Chat", async () => {
+  useShelfHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  const chatToggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+
+  expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf — Shelf");
+});
+
+test("opens the shelf with the document's courses", async () => {
+  useShelfHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  const toggle = await screen.findByRole("button", { name: "Open shelf — Shelf" });
+  await userEvent.click(toggle);
+
+  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
+  expect(await shelf.findByText("MAT2141")).toBeInTheDocument();
+  expect(shelf.getByRole("link", { name: "Notes 8" })).toHaveAttribute("href", "/documents/doc-2");
+  expect(screen.getByRole("button", { name: "Close shelf — Shelf" })).toHaveAttribute("aria-expanded", "true");
+});
+
+test("on a large screen, keeps the shelf open on the next document", async () => {
+  useShelfHandlers();
+  const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  first.unmount();
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect(await screen.findByRole("button", { name: "Close shelf — Shelf" })).toBeInTheDocument();
+});
+
+test("on a small screen, the shelf and the chat replace each other", async () => {
+  useShelfHandlers();
+  stubScreen(true);
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  await screen.findByText("Question in conv-old");
+
+  await userEvent.click(screen.getByRole("button", { name: "Open shelf — Shelf" }));
+  expect(screen.getByRole("button", { name: "Open chat — AI Chat" })).toHaveAttribute("aria-expanded", "false");
+
+  await userEvent.click(screen.getByRole("button", { name: "Open chat — AI Chat" }));
+  expect(screen.getByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  stubScreen(false);
+});
+
+test("on a small screen, closes the shelf when opening another document", async () => {
+  useShelfHandlers();
+  window.sessionStorage.setItem("tutormonkey:shelf-open", "true");
+  stubScreen(true);
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect(await screen.findByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  stubScreen(false);
+});
+
+test("offers the document's courses as chat scopes without sending a scope", async () => {
+  useShelfHandlers();
+  let sentBody: Record<string, unknown> = {};
+  server.use(
+    http.post(`${API_URL}/conversations/:conversationId/messages/stream`, async ({ request }) => {
+      sentBody = (await request.json()) as Record<string, unknown>;
+      return new HttpResponse("", { headers: { "Content-Type": "text/event-stream" } });
+    }),
+  );
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-new" />);
+  await screen.findByText("Question in conv-new");
+
+  await userEvent.click(screen.getByRole("button", { name: "Scope: Global" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /MAT2141/ }));
+  await userEvent.type(screen.getByPlaceholderText("Ask about this document…"), "Hi");
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi" }));
+  expect(Object.keys(sentBody)).not.toContain("scope");
+});
+
+test("when the shelf covers the chat, the chat button shows it closed and brings it back", async () => {
+  useShelfHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  await screen.findByText("Question in conv-old");
+  await userEvent.click(screen.getByRole("button", { name: "Open shelf — Shelf" }));
+
+  stubScreen(true);
+
+  const chatToggle = screen.getByRole("button", { name: "Open chat — AI Chat" });
+  expect(chatToggle).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(chatToggle);
+  expect(screen.getByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByText("Question in conv-old")).toBeVisible();
+  stubScreen(false);
+});
+
+const screenListeners = new Set<() => void>();
+
+function stubScreen(matches: boolean) {
+  vi.stubGlobal("matchMedia", () => ({
+    matches,
+    addEventListener: (_type: string, listener: () => void) => screenListeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => screenListeners.delete(listener),
+  }));
+  act(() => screenListeners.forEach((listener) => listener()));
+}

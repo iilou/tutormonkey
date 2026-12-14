@@ -23,6 +23,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <NavLink href={paths.library.getHref()} number="01">
             Library
           </NavLink>
+          <NavLink href={paths.courses.getHref()} number="02">
+            Courses
+          </NavLink>
         </nav>
         <div className="ml-auto flex items-center gap-2 lg:mt-auto lg:ml-0 lg:justify-between lg:gap-3">
           <ThemeToggle />

@@ -2,18 +2,20 @@
 
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
+import { isSmallScreen } from "./is-small-screen";
+
 const DEFAULT_WIDTH = 440;
-const MIN_WIDTH = 320;
+const MIN_WIDTH = 380;
 const MAX_WIDTH = 640;
 const MIN_READER_WIDTH = 480;
-const SMALL_SCREEN_QUERY = "(width < 64rem)";
 
 type SidePanelOptions = {
   startsOpen: boolean;
   startsClosedOnSmallScreen: boolean;
+  reservedWidth: number;
 };
 
-export function useSidePanel({ startsOpen, startsClosedOnSmallScreen }: SidePanelOptions) {
+export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWidth }: SidePanelOptions) {
   const [isOpen, setIsOpen] = useState(() => startsOpen && !(startsClosedOnSmallScreen && isSmallScreen()));
   const [hasOpened, setHasOpened] = useState(startsOpen);
   const [preferredWidth, setPreferredWidth] = useState(DEFAULT_WIDTH);
@@ -24,7 +26,8 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen }: SidePane
 
   let maxWidth = MAX_WIDTH;
   if (containerWidth) {
-    maxWidth = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, containerWidth - MIN_READER_WIDTH));
+    const roomBesideReader = containerWidth - MIN_READER_WIDTH - reservedWidth;
+    maxWidth = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, roomBesideReader));
   }
   const width = Math.min(preferredWidth, maxWidth);
 
@@ -47,6 +50,10 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen }: SidePane
   function toggle() {
     setHasOpened(true);
     setIsOpen(!isOpen);
+  }
+
+  function hide() {
+    setIsOpen(false);
   }
 
   function close() {
@@ -77,12 +84,9 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen }: SidePane
     panelRef,
     toggleRef,
     toggle,
+    hide,
     close,
     closeOnEscape,
     resize,
   };
-}
-
-function isSmallScreen() {
-  return window.matchMedia(SMALL_SCREEN_QUERY).matches;
 }

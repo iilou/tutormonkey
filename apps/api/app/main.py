@@ -12,6 +12,7 @@ from app.core.storage import StorageError
 from app.features.annotations.router import router as annotations_router
 from app.features.chat.router import router as chat_router
 from app.features.conversations.router import router as conversations_router
+from app.features.courses.router import router as courses_router
 from app.features.documents.router import router as documents_router
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ app.include_router(documents_router)
 app.include_router(conversations_router)
 app.include_router(chat_router)
 app.include_router(annotations_router)
+app.include_router(courses_router)
 
 
 @app.middleware("http")
