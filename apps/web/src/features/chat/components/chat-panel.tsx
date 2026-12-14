@@ -13,10 +13,12 @@ import { ConversationChat } from "./conversation-chat";
 import { ConversationMenu } from "./conversation-menu";
 import { ConversationTitleForm } from "./conversation-title-form";
 import { ModelSelect } from "./model-select";
+import { DEFAULT_SCOPE_ID, type ScopeCourse, ScopeSelect } from "./scope-select";
 
 type ChatPanelProps = {
   documentId: string;
   initialConversationId?: string | null;
+  scopeCourses: ScopeCourse[];
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
   onRemoveSelection: (passage: ReaderPassage) => void;
@@ -26,6 +28,7 @@ type ChatPanelProps = {
 export function ChatPanel({
   documentId,
   initialConversationId = null,
+  scopeCourses,
   selections,
   currentPassage,
   onRemoveSelection,
@@ -35,6 +38,7 @@ export function ChatPanel({
   const modelsQuery = useModels();
   const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
+  const [selectedScopeId, setSelectedScopeId] = useState(DEFAULT_SCOPE_ID);
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [isPageExcluded, setIsPageExcluded] = useState(false);
 
@@ -60,7 +64,10 @@ export function ChatPanel({
     />
   );
   const modelControl = (
-    <ModelSelect models={models} selectedModel={selectedModel} onSelect={setSelectedModelId} emptyLabel={emptyModelLabel} />
+    <div className="flex min-w-0 items-center gap-1">
+      <ModelSelect models={models} selectedModel={selectedModel} onSelect={setSelectedModelId} emptyLabel={emptyModelLabel} />
+      <ScopeSelect courses={scopeCourses} selectedScopeId={selectedScopeId} onSelect={setSelectedScopeId} />
+    </div>
   );
 
   return (

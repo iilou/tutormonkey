@@ -9,6 +9,8 @@ import { useAnnotations } from "@/features/annotations/api/get-annotations";
 import { AnnotationsList } from "@/features/annotations/components/annotations-list";
 import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
+import { useCourses } from "@/features/courses/api/get-courses";
+import { coursesWithDocument } from "@/features/courses/utils/courses-with-document";
 import type { DocumentLocation, ReaderPassage } from "@/types/api";
 
 type Tab = "Chat" | "Annotations";
@@ -38,6 +40,8 @@ export function DocumentSidePanel({
   const annotationsQuery = useAnnotations({ documentId });
   const annotations = annotationsQuery.data ?? [];
   const savedMessageIds = new Set(annotations.map((annotation) => annotation.message_id));
+  const coursesQuery = useCourses();
+  const scopeCourses = coursesWithDocument(coursesQuery.data ?? [], documentId);
 
   let annotationsBadge: number | undefined;
   if (annotations.length > 0) {
@@ -67,6 +71,7 @@ export function DocumentSidePanel({
         <ChatPanel
           documentId={documentId}
           initialConversationId={initialConversationId}
+          scopeCourses={scopeCourses}
           selections={selections}
           currentPassage={currentPassage}
           onRemoveSelection={onRemoveSelection}

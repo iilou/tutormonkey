@@ -1,0 +1,26 @@
+"use client";
+
+import { X } from "lucide-react";
+
+import { IconButton } from "@/components/ui/button";
+import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
+import { CourseShelf } from "@/features/courses/components/course-shelf";
+
+const TAB_PREFIX = "shelf";
+const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "Shelf" }];
+
+export function ShelfPanel({ documentId, onClose }: { documentId: string; onClose: () => void }) {
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 items-end gap-3 px-4 pt-2 sm:px-6">
+        <Tabs label="Shelf" idPrefix={TAB_PREFIX} tabs={TABS} activeTab="Shelf" onChange={() => {}} />
+        <IconButton label="Close shelf panel" size="sm" className="mb-1.5" onClick={onClose}>
+          <X />
+        </IconButton>
+      </div>
+      <TabPanel idPrefix={TAB_PREFIX} tab="Shelf" activeTab="Shelf" className="min-h-0 flex-1 overflow-auto pb-6">
+        <CourseShelf documentId={documentId} />
+      </TabPanel>
+    </div>
+  );
+}

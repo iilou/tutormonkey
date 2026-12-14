@@ -2,18 +2,27 @@
 
 import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 
-export function PanelResizeHandle({ width, min, max, onResize, controls }: {
+import { cn } from "@/utils/cn";
+
+export function PanelResizeHandle({ width, min, max, onResize, controls, label, edge = "left" }: {
   width: number;
   min: number;
   max: number;
   onResize: (width: number) => void;
   controls: string;
+  label: string;
+  edge?: "left" | "right";
 }) {
   const drag = useRef<{ x: number; width: number } | null>(null);
+  let growDirection = -1;
+  if (edge === "right") {
+    growDirection = 1;
+  }
 
   function resizeWithKeyboard(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.shiftKey ? 80 : 20;
-    const sizes = { ArrowLeft: width + step, ArrowRight: width - step, Home: min, End: max };
+    const growStep = growDirection * step;
+    const sizes = { ArrowLeft: width - growStep, ArrowRight: width + growStep, Home: min, End: max };
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
     onResize(sizes[event.key]);
@@ -31,7 +40,7 @@ export function PanelResizeHandle({ width, min, max, onResize, controls }: {
     <div
       role="separator"
       tabIndex={0}
-      aria-label="Resize document tools"
+      aria-label={label}
       aria-orientation="vertical"
       aria-controls={controls}
       aria-valuemin={min}
@@ -42,11 +51,15 @@ export function PanelResizeHandle({ width, min, max, onResize, controls }: {
       onPointerDown={startDrag}
       onPointerMove={(event) => {
         if (drag.current && event.currentTarget.hasPointerCapture(event.pointerId)) {
-          onResize(drag.current.width + drag.current.x - event.clientX);
+          onResize(drag.current.width + growDirection * (event.clientX - drag.current.x));
         }
       }}
       onLostPointerCapture={() => { drag.current = null; }}
-      className="group absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none justify-center select-none focus-visible:outline-none lg:flex"
+      className={cn(
+        "group absolute inset-y-0 z-10 hidden w-3 cursor-col-resize touch-none justify-center select-none focus-visible:outline-none lg:flex",
+        edge === "left" && "-left-1.5",
+        edge === "right" && "-right-1.5",
+      )}
     >
       <span
         aria-hidden="true"
