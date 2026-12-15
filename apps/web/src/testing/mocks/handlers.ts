@@ -47,5 +47,6 @@ export function makeCourse(changes: Partial<Course> = {}): Course {
 export const handlers = [
   http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument()])),
   http.get(`${API_URL}/courses`, () => HttpResponse.json([])),
+  http.get(`${API_URL}/profile`, () => HttpResponse.json({ username: "ada", avatar_url: null })),
   http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
 ];

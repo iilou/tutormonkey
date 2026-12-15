@@ -31,9 +31,10 @@ export function PanelToggle({ ref, label, panelName, icon, isOpen, controls, onC
       aria-expanded={isOpen}
       aria-controls={controls}
       onClick={onClick}
+      className="max-sm:w-7 max-sm:px-0"
     >
       {icon}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
     </Button>
   );
 }

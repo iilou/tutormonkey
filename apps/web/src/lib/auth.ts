@@ -15,6 +15,16 @@ export async function getSignedInUserId() {
   return data.claims.sub;
 }
 
+export async function getSignedInEmail() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const email = data?.claims.email;
+  if (typeof email !== "string") {
+    return null;
+  }
+  return email;
+}
+
 export async function requireSignedIn() {
   const userId = await getSignedInUserId();
   if (!userId) {

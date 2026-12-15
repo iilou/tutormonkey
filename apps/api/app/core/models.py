@@ -123,3 +123,12 @@ class AiUsage(Base):
     output_tokens: Mapped[int]
     cost: Mapped[Decimal] = mapped_column(Numeric)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    username: Mapped[str | None]
+    avatar_key: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

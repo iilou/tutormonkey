@@ -25,6 +25,9 @@ export const paths = {
   courses: {
     getHref: () => "/courses",
   },
+  profile: {
+    getHref: () => "/profile",
+  },
   course: {
     getHref: (courseId: string) => `/courses/${encodeURIComponent(courseId)}`,
   },

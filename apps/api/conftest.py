@@ -223,7 +223,7 @@ def fake_storage(monkeypatch) -> dict[str, bytes]:
         return files[key][: max_bytes + 1]
 
     monkeypatch.setattr(storage, "sign_upload_url", lambda key, size: f"https://upload.test/{key}")
-    monkeypatch.setattr(storage, "sign_download_url", lambda key: f"https://download.test/{key}")
+    monkeypatch.setattr(storage, "sign_download_url", lambda key, expires_in=60: f"https://download.test/{key}")
     monkeypatch.setattr(storage, "read_file", read_file)
     monkeypatch.setattr(storage, "delete_file", lambda key: files.pop(key, None))
     return files

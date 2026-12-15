@@ -57,6 +57,7 @@ apps/api/app/
     chat/              model list, library search, prompt, streaming reply
     annotations/       save a reply, list, delete
     courses/           create, rename, delete, set a course's documents
+    profile/           username, profile picture (R2 under avatars/<user_id>/)
 ```
 
 Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`; `EMBEDDING_PROVIDER` and `RERANK_PROVIDER` choose `voyage` (default) or `ollama`.
@@ -139,7 +140,7 @@ apps/web/src/
   app/                 routes; documents/[documentId]/_components composes reader + chat + annotations
   components/          shared UI, layouts, error fallback
   config/              env.ts, paths.ts
-  features/            annotations, auth, chat, courses, library, reader
+  features/            annotations, auth, chat, courses, library, profile, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
   lib/                 api-client.ts, react-query.ts, supabase, auth
   types/api.ts         API shapes
@@ -156,7 +157,7 @@ ESLint stops features from importing each other, and stops shared code from impo
 proxy.ts                               refreshes the session cookie before every page route below
 app/layout.tsx                         server  html, font, skip link
 └── AppProvider                        client  error boundary, React Query, theme
-    ├── (site)/layout                  server  SiteHeader
+    ├── (site)/layout                  server  SiteHeader, ProfileLink when signed in
     │   ├── NavLink, ThemeToggle       client
     │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
@@ -172,9 +173,13 @@ app/layout.tsx                         server  html, font, skip link
     ├── (app)/layout                   server  requireSignedIn, sidebar
     │   ├── NavLink, ThemeToggle       client
     │   ├── AuthSubmitButton           client  sign-out server action
-    │   └── ƒ /library                 server  heading only
-    │       ├── UploadForm             client
-    │       └── DocumentList           client
+    │   ├── ProfileLink                client
+    │   ├── ƒ /library                 server  heading only
+    │   │   ├── UploadForm             client
+    │   │   └── DocumentList           client
+    │   └── ƒ /profile                 server  reads the signed-in email
+    │       ├── AvatarEditor           client  saves on its own
+    │       └── ProfileForm            client  one Save: username via API, email and password via Supabase server actions
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location and conversation from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
@@ -249,10 +254,11 @@ erDiagram
     PROFILES {
         uuid user_id PK
         text username
+        text avatar_key
     }
 ```
 
-The schema lives in `supabase/migrations/`. A conversation is the user's and can be used from any document. Each passage in `messages.reader_context` carries the `document_id` it was selected in, and a reply can be saved as an annotation once per document; only passages from that document become its `sources`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users. Only the service role can read it.
+The schema lives in `supabase/migrations/`. A conversation is the user's and can be used from any document. Each passage in `messages.reader_context` carries the `document_id` it was selected in, and a reply can be saved as an annotation once per document; only passages from that document become its `sources`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users until they set one on `/profile`. `avatar_key` points at the profile picture in R2; the API returns a signed URL valid for an hour. Only the service role and the API's database user can read it. Email and password changes go through Supabase Auth from Next.js server actions, not FastAPI.
 
 ## 8. Tracing
 

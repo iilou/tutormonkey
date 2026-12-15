@@ -70,6 +70,11 @@ export type Message = {
   created_at: string;
 };
 
+export type Profile = {
+  username: string | null;
+  avatar_url: string | null;
+};
+
 export type CostLevel = "free" | "cheap" | "pricey";
 
 export type ChatModel = {
