@@ -9,6 +9,7 @@ import { requireSignedIn } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { describePasswordError } from "./password-errors";
 import {
   type AuthResult,
   forgotPasswordSchema,
@@ -106,14 +107,8 @@ export async function updatePassword(input: unknown): Promise<AuthResult> {
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error?.code === "same_password") {
-    return { error: "Choose a password you haven’t used before." };
-  }
-  if (error?.code === "weak_password") {
-    return { error: "Choose a stronger password." };
-  }
   if (error) {
-    return { error: "Couldn’t update your password. Try again." };
+    return { error: describePasswordError(error) };
   }
   redirect(paths.library.getHref());
 }

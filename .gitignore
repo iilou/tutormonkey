@@ -42,12 +42,15 @@ Thumbs.db
 .agents/
 .claude/
 CLAUDE.md
+AGENTS.md
 
 # Scratch docs (not meant to be committed)
+docs/DESIGN.md
 docs/outline.md
 docs/refactor_notes.md
 docs/ui_plan.md
 docs/*.png
+docs/*.txt
 
 temp
 

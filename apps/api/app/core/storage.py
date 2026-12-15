@@ -50,10 +50,10 @@ def sign_upload_url(key: str, size: int) -> str:
         raise StorageError() from None
 
 
-def sign_download_url(key: str) -> str:
+def sign_download_url(key: str, expires_in: int = DOWNLOAD_URL_SECONDS) -> str:
     params = {"Bucket": settings.r2_bucket_name, "Key": key}
     try:
-        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=DOWNLOAD_URL_SECONDS)
+        return client.generate_presigned_url("get_object", Params=params, ExpiresIn=expires_in)
     except (BotoCoreError, ClientError):
         raise StorageError() from None
 

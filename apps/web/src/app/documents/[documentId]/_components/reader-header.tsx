@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
+import { ProfileLink } from "@/features/profile/components/profile-link";
 import type { FileType } from "@/types/api";
 
 export function ReaderHeader({ title, fileType, status, children }: {
@@ -48,6 +49,7 @@ export function ReaderHeader({ title, fileType, status, children }: {
       </div>
       <ThemeToggle />
       {children}
+      <ProfileLink />
     </header>
   );
 }

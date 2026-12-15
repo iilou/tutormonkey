@@ -1,10 +1,11 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { NavLink } from "@/components/layouts/nav-link";
 import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { paths } from "@/config/paths";
 
-export function SiteHeader() {
+export function SiteHeader({ actions }: { actions?: ReactNode }) {
   return (
     <header className="border-b border-line bg-canvas">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
@@ -16,7 +17,10 @@ export function SiteHeader() {
             <NavLink href={paths.library.getHref()}>Library</NavLink>
           </nav>
         </div>
-        <ThemeToggle />
+        <div className="flex min-w-0 items-center gap-2">
+          <ThemeToggle />
+          {actions}
+        </div>
       </div>
     </header>
   );

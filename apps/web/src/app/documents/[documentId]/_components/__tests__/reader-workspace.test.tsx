@@ -191,6 +191,16 @@ test("puts the Shelf button directly before AI Chat", async () => {
   expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf — Shelf");
 });
 
+test("puts the profile link directly after AI Chat", async () => {
+  useShelfHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  const chatToggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+
+  await vi.waitFor(() => expect(chatToggle.nextElementSibling).toHaveAccessibleName("Profile, ada"));
+  expect(chatToggle.nextElementSibling).toHaveAttribute("href", "/profile");
+});
+
 test("opens the shelf with the document's courses", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
