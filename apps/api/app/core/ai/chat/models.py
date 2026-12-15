@@ -5,6 +5,7 @@ from typing import Literal
 from app.core.config import settings
 
 Provider = Literal["openai", "anthropic", "ollama"]
+CostLevel = Literal["free", "cheap", "pricey"]
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,7 @@ class ChatModel:
     label: str
     provider: Provider
     tier: str
+    cost_level: CostLevel
     input_usd_per_million: Decimal
     output_usd_per_million: Decimal
     max_input_tokens: int = 24_576
@@ -35,6 +37,7 @@ CHAT_MODELS = [
         label="GPT-6 Luna",
         provider="openai",
         tier="Economy",
+        cost_level="cheap",
         input_usd_per_million=Decimal("0.10"),
         output_usd_per_million=Decimal("0.50"),
     ),
@@ -43,6 +46,7 @@ CHAT_MODELS = [
         label="Claude Haiku 5.5",
         provider="anthropic",
         tier="Economy",
+        cost_level="cheap",
         input_usd_per_million=Decimal("0.10"),
         output_usd_per_million=Decimal("0.50"),
     ),
@@ -51,6 +55,7 @@ CHAT_MODELS = [
         label="GPT-6.2 Sol",
         provider="openai",
         tier="General purpose",
+        cost_level="pricey",
         input_usd_per_million=Decimal("2.00"),
         output_usd_per_million=Decimal("10.00"),
         thinking=True,
@@ -60,6 +65,7 @@ CHAT_MODELS = [
         label="Claude Sonnet 5.5",
         provider="anthropic",
         tier="General purpose",
+        cost_level="pricey",
         input_usd_per_million=Decimal("2.00"),
         output_usd_per_million=Decimal("10.00"),
         thinking=True,
@@ -69,6 +75,7 @@ CHAT_MODELS = [
         label="Qwen3 4B (local)",
         provider="ollama",
         tier="Free local testing",
+        cost_level="free",
         input_usd_per_million=Decimal(0),
         output_usd_per_million=Decimal(0),
         max_input_tokens=8_192,
@@ -78,6 +85,7 @@ CHAT_MODELS = [
         label="Llama 3.2 3B (local)",
         provider="ollama",
         tier="Free local testing",
+        cost_level="free",
         input_usd_per_million=Decimal(0),
         output_usd_per_million=Decimal(0),
         max_input_tokens=8_192,

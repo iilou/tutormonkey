@@ -107,6 +107,8 @@ Per answer, from the 2026-12-10 generation run (136 questions, the model call on
 | Full answer, p50 / p95 | 0.97 s / 1.66 s | 2.87 s / 4.15 s |
 | Tokens in / out, mean | 1,892 / 107 | 2,812 / 499 |
 
+GPT-6.2 Sol and Claude Sonnet 5.5 are not measured. At their list price ($2 in / $10 out per million tokens, 20× Haiku) and with thinking on, they are estimated at roughly $10–25 per 1,000 answers.
+
 A full eval run costs about $0.25: $0.14 to generate 272 answers and $0.09 to judge them.
 
 What keeps it cheap and safe to put online:
