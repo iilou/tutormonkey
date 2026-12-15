@@ -41,9 +41,12 @@ export function DocumentSidePanel({
   onGoToLocation,
 }: DocumentSidePanelProps) {
   const [activeTab, setActiveTab] = useState<Tab>("Chat");
-  const isQuestionHidden = focusQuestion && activeTab !== "Chat";
-  if (isQuestionHidden) {
-    setActiveTab("Chat");
+  const [seenFocusQuestion, setSeenFocusQuestion] = useState(focusQuestion);
+  if (focusQuestion !== seenFocusQuestion) {
+    setSeenFocusQuestion(focusQuestion);
+    if (focusQuestion) {
+      setActiveTab("Chat");
+    }
   }
   const annotationsQuery = useAnnotations({ documentId });
   const annotations = annotationsQuery.data ?? [];

@@ -306,3 +306,18 @@ test("pinning a course saves it and shows it pinned", async () => {
   expect(await shelf.findByRole("button", { name: "Unset current course" })).toHaveAttribute("aria-pressed", "true");
   expect(savedBodies).toEqual([{ course_id: shelfCourse.id }]);
 });
+
+test("a failed pin save puts the pin back and says so", async () => {
+  useShelfHandlers();
+  server.use(
+    http.put(`${API_URL}/documents/doc-1/current-course`, () => HttpResponse.json({ detail: "Nope." }, { status: 500 })),
+  );
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
+
+  await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));
+
+  expect(await shelf.findByText("Couldn’t save the current course.")).toBeInTheDocument();
+  expect(shelf.getByRole("button", { name: "Set as current course" })).toHaveAttribute("aria-pressed", "false");
+});

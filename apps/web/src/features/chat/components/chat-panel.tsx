@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { Message, ReaderPassage } from "@/types/api";
@@ -52,6 +52,14 @@ export function ChatPanel({
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
   const isPageIncluded = currentPassage !== null && !isPageExcluded;
   const context = chooseContext(selections, currentPassage, isPageIncluded);
+  const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
+  const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
+
+  useEffect(() => {
+    if (focusQuestion && hasNoQuestionBox) {
+      onQuestionFocused();
+    }
+  }, [focusQuestion, hasNoQuestionBox, onQuestionFocused]);
 
   let emptyModelLabel = "No models available";
   if (modelsQuery.isPending) {

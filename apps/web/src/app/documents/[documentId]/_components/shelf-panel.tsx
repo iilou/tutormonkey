@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { CourseShelf } from "@/features/courses/components/course-shelf";
@@ -29,6 +30,11 @@ export function ShelfPanel({ documentId, onClose }: { documentId: string; onClos
         </IconButton>
       </div>
       <TabPanel idPrefix={TAB_PREFIX} tab="Shelf" activeTab="Shelf" className="min-h-0 flex-1 overflow-auto pb-6">
+        {setCurrentCourse.isError && (
+          <Alert variant="destructive" className="mx-4 mt-3 sm:mx-6">
+            <AlertDescription>Couldn’t save the current course.</AlertDescription>
+          </Alert>
+        )}
         <CourseShelf documentId={documentId} currentCourseId={currentCourseId} onPinCourse={pinCourse} />
       </TabPanel>
     </div>

@@ -16,7 +16,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("@/features/reader/components/document-reader", () => ({
-  DocumentReader: () => <div role="region" aria-label="Reader pages" tabIndex={0} data-reader-scroll />,
+  DocumentReader: () => (
+    <>
+      <p>Reader margin</p>
+      <div role="region" aria-label="Reader pages" tabIndex={0} data-reader-scroll />
+    </>
+  ),
 }));
 
 const screenListeners = new Set<() => void>();
@@ -241,4 +246,45 @@ test("ctrl+arrows do nothing before the courses load", async () => {
 
   expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
+});
+
+test("on a small screen, i focuses the question box again after the chat was closed", async () => {
+  serveWorkspace();
+  stubScreen(true);
+  const reader = await renderWorkspace();
+  await waitFor(() => expect(reader).toHaveFocus());
+  await userEvent.keyboard("i");
+  await waitFor(() => expect(screen.getByLabelText("Question")).toHaveFocus());
+  await userEvent.keyboard("{Escape}");
+  expect(chatToggle()).toHaveAttribute("aria-expanded", "false");
+  await userEvent.keyboard("{Control>}{Shift>}e{/Shift}{/Control}");
+
+  await userEvent.keyboard("i");
+
+  await waitFor(() => expect(screen.getByLabelText("Question")).toHaveFocus());
+});
+
+test("with no conversations, i still lets the user switch to Annotations", async () => {
+  serveWorkspace();
+  server.use(http.get(`${API_URL}/conversations`, () => HttpResponse.json([])));
+  const reader = await renderWorkspace();
+  await waitFor(() => expect(reader).toHaveFocus());
+  await userEvent.keyboard("i");
+  await screen.findByText("No conversations yet.");
+
+  await userEvent.click(screen.getByRole("tab", { name: /Annotations/ }));
+
+  expect(screen.getByRole("tab", { name: /Annotations/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("clicking the reader column outside the page keeps hotkeys working", async () => {
+  serveWorkspace();
+  const reader = await renderWorkspace();
+  await waitFor(() => expect(reader).toHaveFocus());
+
+  await userEvent.click(screen.getByText("Reader margin"));
+  expect(reader).toHaveFocus();
+
+  await userEvent.keyboard("u");
+  expect(shelfToggle()).toHaveAttribute("aria-expanded", "true");
 });
