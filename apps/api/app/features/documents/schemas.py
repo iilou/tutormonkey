@@ -24,6 +24,10 @@ class RenameRequest(BaseModel):
     display_name: Title
 
 
+class CurrentCourseRequest(BaseModel):
+    course_id: UUID | None
+
+
 class UploadResponse(BaseModel):
     document_id: UUID
     upload_url: str
@@ -57,6 +61,7 @@ class DocumentOut(BaseModel):
     index_status: Literal["queued", "processing", "ready", "failed"] | None
     index_error: str | None
     reading_position: ReadingPosition | None
+    current_course_id: UUID | None
     created_at: datetime
 
 

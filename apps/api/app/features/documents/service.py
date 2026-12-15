@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.core import storage
 from app.core.config import settings
-from app.core.models import Document
+from app.core.models import Course, CourseDocument, Document
 from app.features.documents.file_check import InvalidFile, check_file
 from app.features.documents.schemas import (
+    CurrentCourseRequest,
     PdfPosition,
     ReadingPosition,
     RenameRequest,
@@ -140,6 +141,26 @@ def save_reading_position(db: Session, user_id: UUID, document_id: UUID, positio
 
     document.reading_position = position.model_dump()
     db.commit()
+
+
+def set_current_course(db: Session, user_id: UUID, document_id: UUID, request: CurrentCourseRequest) -> None:
+    document = get_owned_document(db, user_id, document_id)
+    if request.course_id is not None:
+        check_course_contains(db, user_id, request.course_id, document.id)
+    document.current_course_id = request.course_id
+    db.commit()
+
+
+def check_course_contains(db: Session, user_id: UUID, course_id: UUID, document_id: UUID) -> None:
+    membership = db.scalar(
+        select(CourseDocument)
+        .join(Course, Course.id == CourseDocument.course_id)
+        .where(Course.user_id == user_id)
+        .where(CourseDocument.course_id == course_id)
+        .where(CourseDocument.document_id == document_id)
+    )
+    if membership is None:
+        raise HTTPException(status_code=404, detail="Course not found.")
 
 
 def delete_document(db: Session, user_id: UUID, document_id: UUID) -> None:

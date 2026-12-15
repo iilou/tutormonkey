@@ -28,6 +28,7 @@ class Document(Base):
     index_status: Mapped[str | None]
     index_error: Mapped[str | None]
     reading_position: Mapped[dict | None] = mapped_column(JSONB)
+    current_course_id: Mapped[UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

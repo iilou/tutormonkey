@@ -2,7 +2,7 @@ from collections import defaultdict
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -50,6 +50,13 @@ def set_course_documents(
     db.execute(delete(CourseDocument).where(CourseDocument.course_id == course.id))
     for document_id in document_ids:
         db.add(CourseDocument(course_id=course.id, document_id=document_id))
+    db.execute(
+        update(Document)
+        .where(Document.user_id == user_id)
+        .where(Document.current_course_id == course.id)
+        .where(Document.id.not_in(document_ids))
+        .values(current_course_id=None)
+    )
     db.commit()
     return course_out(db, course)
 
