@@ -72,10 +72,10 @@ function courseStep(event: KeyboardEvent): -1 | 1 | null {
   if (!isCtrlOnly || isTypingTarget(event.target)) {
     return null;
   }
-  if (event.key === "ArrowLeft") {
+  if (event.key === ",") {
     return -1;
   }
-  if (event.key === "ArrowRight") {
+  if (event.key === ".") {
     return 1;
   }
   return null;

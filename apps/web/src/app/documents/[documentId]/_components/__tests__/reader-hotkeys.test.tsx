@@ -182,37 +182,37 @@ function captureCourseSaves() {
   return saves;
 }
 
-test("ctrl+right saves the course on the next document and opens it", async () => {
+test("ctrl+period saves the course on the next document and opens it", async () => {
   serveWorkspace({ current_course_id: "c1" });
   const saves = captureCourseSaves();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
-  await userEvent.keyboard("{Control>}{ArrowRight}{/Control}");
+  await userEvent.keyboard("{Control>}.{/Control}");
 
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/documents/doc-2"));
   expect(saves).toEqual([{ documentId: "doc-2", body: { course_id: "c1" } }]);
 });
 
-test("ctrl+right twice quickly navigates once", async () => {
+test("ctrl+period twice quickly navigates once", async () => {
   serveWorkspace({ current_course_id: "c1" });
   captureCourseSaves();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
-  await userEvent.keyboard("{Control>}{ArrowRight}{ArrowRight}{/Control}");
+  await userEvent.keyboard("{Control>}..{/Control}");
 
   await waitFor(() => expect(router.push).toHaveBeenCalled());
   expect(router.push).toHaveBeenCalledOnce();
 });
 
-test("ctrl+left on the first document of the course does nothing", async () => {
+test("ctrl+comma on the first document of the course does nothing", async () => {
   serveWorkspace({ current_course_id: "c1" });
   const saves = captureCourseSaves();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
-  await userEvent.keyboard("{Control>}{ArrowLeft}{/Control}");
+  await userEvent.keyboard("{Control>},{/Control}");
 
   expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
@@ -224,7 +224,7 @@ test("ctrl+arrows do nothing without a current course", async () => {
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
-  await userEvent.keyboard("{Control>}{ArrowRight}{/Control}");
+  await userEvent.keyboard("{Control>}.{/Control}");
 
   expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
@@ -242,7 +242,7 @@ test("ctrl+arrows do nothing before the courses load", async () => {
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
-  await userEvent.keyboard("{Control>}{ArrowRight}{/Control}");
+  await userEvent.keyboard("{Control>}.{/Control}");
 
   expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
