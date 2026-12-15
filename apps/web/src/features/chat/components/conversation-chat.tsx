@@ -113,7 +113,7 @@ export function ConversationChat({
             send();
           }}
         >
-          <div className="space-y-2 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating">
+          <div className="space-y-2 rounded-[18px] border border-line-strong bg-surface-elevated p-3 shadow-floating">
             {contextPreview}
             {model && (
               <>

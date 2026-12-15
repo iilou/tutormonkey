@@ -119,7 +119,7 @@ export function ReaderControls({
       <div
         id={searchPanelId}
         hidden={!isSearchOpen}
-        className={`${floatingPanel} p-2`}
+        className="pointer-events-auto max-w-full p-2"
         onKeyDown={closeSearchOnEscape}
       >
         {renderSearch(searchInput)}

@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, type RefObject, useState } from "react"
 import { ChevronLeft, ChevronRight, Minus, Plus, Search } from "lucide-react";
 
 import { Button, IconButton } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 
 const wording = {
   page: { unit: "page", Unit: "Page", group: "PDF controls", find: "Find in PDF", search: "reader-pdf-search" },
@@ -76,6 +77,7 @@ export function ReaderToolbar({
         <IconButton
           ref={searchToggle} label={words.find} size="sm"
           aria-controls={words.search} aria-expanded={searchOpen}
+          className={cn(searchOpen && "bg-active text-fg")}
           onClick={toggleSearch}
         >
           <Search />

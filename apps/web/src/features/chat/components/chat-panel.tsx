@@ -140,7 +140,7 @@ export function ChatPanel({
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
+        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-[18px] border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
           {contextPreview}
           {modelControl}
         </div>
