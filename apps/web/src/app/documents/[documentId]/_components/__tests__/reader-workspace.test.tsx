@@ -283,3 +283,22 @@ function stubScreen(matches: boolean) {
   }));
   act(() => screenListeners.forEach((listener) => listener()));
 }
+
+test("pinning a course saves it and shows it pinned", async () => {
+  useShelfHandlers();
+  const savedBodies: unknown[] = [];
+  server.use(
+    http.put(`${API_URL}/documents/doc-1/current-course`, async ({ request }) => {
+      savedBodies.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
+
+  await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));
+
+  expect(await shelf.findByRole("button", { name: "Unset current course" })).toHaveAttribute("aria-pressed", "true");
+  expect(savedBodies).toEqual([{ course_id: shelfCourse.id }]);
+});

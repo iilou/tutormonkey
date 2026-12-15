@@ -26,6 +26,7 @@ export type DocumentMetadata = {
   index_status: IndexStatus | null;
   index_error: string | null;
   reading_position: ReadingPosition | null;
+  current_course_id: string | null;
   created_at: string;
 };
 

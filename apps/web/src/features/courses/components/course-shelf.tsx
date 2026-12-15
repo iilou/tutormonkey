@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, FileText } from "lucide-react";
+import { ChevronRight, FileText, Pin } from "lucide-react";
 import Link from "next/link";
 
-import { buttonStyles } from "@/components/ui/button";
+import { IconButton, buttonStyles } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import type { Course, CourseDocument } from "@/types/api";
 import { cn } from "@/utils/cn";
@@ -14,7 +14,13 @@ import { sortByName } from "../utils/sort-by-name";
 
 const EDGE_PADDING = "px-4 sm:px-6";
 
-export function CourseShelf({ documentId }: { documentId: string }) {
+type CourseShelfProps = {
+  documentId: string;
+  currentCourseId: string | null;
+  onPinCourse: (courseId: string | null) => void;
+};
+
+export function CourseShelf({ documentId, currentCourseId, onPinCourse }: CourseShelfProps) {
   const coursesQuery = useCourses();
 
   if (coursesQuery.isPending) {
@@ -51,25 +57,55 @@ export function CourseShelf({ documentId }: { documentId: string }) {
   return (
     <nav aria-label="Courses with this document" className="flex flex-col divide-y divide-line">
       {courses.map((course) => (
-        <ShelfCourse key={course.id} course={course} documentId={documentId} />
+        <ShelfCourse
+          key={course.id}
+          course={course}
+          documentId={documentId}
+          isCurrentCourse={course.id === currentCourseId}
+          onPinCourse={onPinCourse}
+        />
       ))}
     </nav>
   );
 }
 
-function ShelfCourse({ course, documentId }: { course: Course; documentId: string }) {
+type ShelfCourseProps = {
+  course: Course;
+  documentId: string;
+  isCurrentCourse: boolean;
+  onPinCourse: (courseId: string | null) => void;
+};
+
+function ShelfCourse({ course, documentId, isCurrentCourse, onPinCourse }: ShelfCourseProps) {
   const headingId = `shelf-course-${course.id}`;
   const documents = sortByName(course.documents, (document) => document.display_name);
+  let pinLabel = "Set as current course";
+  let pinnedCourseId: string | null = course.id;
+  if (isCurrentCourse) {
+    pinLabel = "Unset current course";
+    pinnedCourseId = null;
+  }
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col py-3">
-      <h2
-        id={headingId}
-        title={course.name}
-        className={cn("h-8 min-w-0 truncate text-sm leading-8 font-medium text-fg-muted", EDGE_PADDING)}
-      >
-        {course.name}
-      </h2>
+      <div className={cn("flex min-w-0 items-center gap-2", EDGE_PADDING)}>
+        <h2
+          id={headingId}
+          title={course.name}
+          className="h-8 min-w-0 flex-1 truncate text-sm leading-8 font-medium text-fg-secondary"
+        >
+          {course.name}
+        </h2>
+        <IconButton
+          label={pinLabel}
+          size="sm"
+          aria-pressed={isCurrentCourse}
+          onClick={() => onPinCourse(pinnedCourseId)}
+          className={cn(!isCurrentCourse && "text-fg-muted", isCurrentCourse && "text-fg [&_svg]:fill-current")}
+        >
+          <Pin />
+        </IconButton>
+      </div>
       <ul className="flex min-w-0 flex-col">
         {documents.map((document) => (
           <li key={document.id} className="min-w-0">

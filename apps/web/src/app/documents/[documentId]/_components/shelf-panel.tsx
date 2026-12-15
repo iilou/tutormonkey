@@ -5,11 +5,21 @@ import { X } from "lucide-react";
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { CourseShelf } from "@/features/courses/components/course-shelf";
+import { useDocument } from "@/features/library/api/get-document";
+import { useSetCurrentCourse } from "@/features/library/api/set-current-course";
 
 const TAB_PREFIX = "shelf";
 const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "Shelf" }];
 
 export function ShelfPanel({ documentId, onClose }: { documentId: string; onClose: () => void }) {
+  const documentQuery = useDocument({ documentId });
+  const setCurrentCourse = useSetCurrentCourse();
+  const currentCourseId = documentQuery.data?.current_course_id ?? null;
+
+  function pinCourse(courseId: string | null) {
+    setCurrentCourse.mutate({ documentId, courseId });
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-end gap-3 px-4 pt-2 sm:px-6">
@@ -19,7 +29,7 @@ export function ShelfPanel({ documentId, onClose }: { documentId: string; onClos
         </IconButton>
       </div>
       <TabPanel idPrefix={TAB_PREFIX} tab="Shelf" activeTab="Shelf" className="min-h-0 flex-1 overflow-auto pb-6">
-        <CourseShelf documentId={documentId} />
+        <CourseShelf documentId={documentId} currentCourseId={currentCourseId} onPinCourse={pinCourse} />
       </TabPanel>
     </div>
   );
