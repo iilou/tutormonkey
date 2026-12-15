@@ -125,11 +125,10 @@ test("the trigger uses the given button variant", () => {
   expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
 });
 
-test("highlight style marks the checked item as current instead of showing a checkmark", async () => {
+test("marks the checked item as current without a checkmark", async () => {
   render(
     <Menu
       trigger="Conversation"
-      checkedStyle="highlight"
       items={[
         { label: "First", onSelect: vi.fn(), checked: true },
         { label: "Second", onSelect: vi.fn() },
@@ -139,7 +138,31 @@ test("highlight style marks the checked item as current instead of showing a che
 
   await userEvent.click(screen.getByRole("button", { name: "Conversation" }));
 
-  expect(screen.getByRole("menuitem", { name: "First" })).toHaveAttribute("aria-current", "true");
+  const first = screen.getByRole("menuitem", { name: "First" });
+  expect(first).toHaveAttribute("aria-current", "true");
+  expect(first).toHaveClass("bg-hover", "text-fg", "transition-none");
   expect(screen.getByRole("menuitem", { name: "Second" })).not.toHaveAttribute("aria-current");
   expect(screen.queryByLabelText("Selected")).not.toBeInTheDocument();
+});
+
+test("lines up icons, labels and details in shared columns", async () => {
+  render(
+    <Menu
+      trigger="Scope"
+      items={[
+        { label: "Global", detail: "All documents", icon: <svg />, onSelect: vi.fn() },
+        { label: "MAT 2141 test 2", onSelect: vi.fn() },
+      ]}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Scope" }));
+
+  const items = screen.getAllByRole("menuitem");
+  expect(items[0].parentElement).toHaveClass("grid", "grid-cols-[auto_minmax(0,1fr)_auto]");
+  for (const item of items) {
+    expect(item).toHaveClass("col-span-full", "grid-cols-subgrid");
+    expect(item.children).toHaveLength(3);
+  }
+  expect(screen.getByText("MAT 2141 test 2")).toHaveAttribute("title", "MAT 2141 test 2");
 });

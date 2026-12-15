@@ -22,6 +22,8 @@ type DocumentSidePanelProps = {
   initialConversationId: string | null;
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  focusQuestion: boolean;
+  onQuestionFocused: () => void;
   onClose: () => void;
   onRemoveSelection: (passage: ReaderPassage) => void;
   onGoToLocation: (location: DocumentLocation) => void;
@@ -32,11 +34,20 @@ export function DocumentSidePanel({
   initialConversationId,
   selections,
   currentPassage,
+  focusQuestion,
+  onQuestionFocused,
   onClose,
   onRemoveSelection,
   onGoToLocation,
 }: DocumentSidePanelProps) {
   const [activeTab, setActiveTab] = useState<Tab>("Chat");
+  const [seenFocusQuestion, setSeenFocusQuestion] = useState(focusQuestion);
+  if (focusQuestion !== seenFocusQuestion) {
+    setSeenFocusQuestion(focusQuestion);
+    if (focusQuestion) {
+      setActiveTab("Chat");
+    }
+  }
   const annotationsQuery = useAnnotations({ documentId });
   const annotations = annotationsQuery.data ?? [];
   const savedMessageIds = new Set(annotations.map((annotation) => annotation.message_id));
@@ -74,6 +85,8 @@ export function DocumentSidePanel({
           scopeCourses={scopeCourses}
           selections={selections}
           currentPassage={currentPassage}
+          focusQuestion={focusQuestion}
+          onQuestionFocused={onQuestionFocused}
           onRemoveSelection={onRemoveSelection}
           renderMessageAction={(message) =>
             annotationsQuery.isSuccess && (

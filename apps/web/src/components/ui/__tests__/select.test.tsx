@@ -25,10 +25,11 @@ test("marks the current option in the open list", async () => {
 
   await userEvent.click(trigger);
 
-  const currentOption = screen.getByRole("menuitem", { name: /Light/ });
+  const currentOption = screen.getByRole("menuitem", { name: "Light" });
   const otherOption = screen.getByRole("menuitem", { name: "Dark" });
-  expect(within(currentOption).getByLabelText("Selected")).toBeInTheDocument();
-  expect(within(otherOption).queryByLabelText("Selected")).not.toBeInTheDocument();
+  expect(currentOption).toHaveAttribute("aria-current", "true");
+  expect(otherOption).not.toHaveAttribute("aria-current");
+  expect(within(currentOption).queryByLabelText("Selected")).not.toBeInTheDocument();
 });
 
 test("reports the chosen value", async () => {

@@ -5,14 +5,14 @@
   --surface: #0f0f0f;
 
   --text-primary: #f5f5f5;
-  --text-secondary: #b8b8b8;
+  --text-secondary: #c6c6c6;
   --text-muted: #8c8c8c;
   --text-hover: #dcdcdc;
   --text-disabled: #5e5e5e;
 
   --button-primary-bg: #f5f5f5;
   --button-primary-text: #08090a;
-  --button-secondary-bg: #141414;
+  --button-secondary-bg: #181818;
   --button-secondary-text: #f5f5f5;
 
   --hover-surface: #1c1c1c;
@@ -22,8 +22,8 @@
   --surface-elevated: #0a0a0a;
   --surface-subtle: #1a1a1a;
 
-  --border-default: #242628;
-  --border-strong: #303234;
+  --border-default: #2c2e31;
+  --border-strong: #3a3c3f;
   --border-faint: #1a1b1d;
 
   --danger: #ef4444;
@@ -51,14 +51,14 @@
   --surface: #efeeed;
 
   --text-primary: #0a0a0a;
-  --text-secondary: #454545;
+  --text-secondary: #3a3a3a;
   --text-muted: #737373;
   --text-hover: #262626;
   --text-disabled: #9c9c9c;
 
   --button-primary-bg: #0a0a0a;
   --button-primary-text: #f7f6f5;
-  --button-secondary-bg: #eceae8;
+  --button-secondary-bg: #e8e6e4;
   --button-secondary-text: #0a0a0a;
 
   --hover-surface: #e3e1de;
@@ -68,8 +68,8 @@
   --surface-elevated: #f3f2f1;
   --surface-subtle: #e4e3e2;
 
-  --border-default: #dbd9d7;
-  --border-strong: #cfcdcb;
+  --border-default: #d2d0ce;
+  --border-strong: #c4c2c0;
   --border-faint: #e5e4e2;
 }
 
@@ -173,4 +173,12 @@
 
 .document-page .textLayer ::selection {
   color: transparent;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }

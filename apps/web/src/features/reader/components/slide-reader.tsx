@@ -26,6 +26,7 @@ export function SlideReader({
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
 }) {
+  const root = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const [showNotes, setShowNotes] = useShowNotes();
@@ -98,9 +99,9 @@ export function SlideReader({
   }
 
   return (
-    <div className="relative isolate flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
       <div
-        ref={viewport} tabIndex={0} role="region" aria-label="Slides"
+        ref={viewport} tabIndex={0} role="region" aria-label="Slides" data-reader-scroll
         className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
       >
         {!deck && <p role="status" className="py-6 text-center text-fg-muted">Loading slides…</p>}
@@ -116,6 +117,7 @@ export function SlideReader({
           zoom={zoom}
           setZoom={setZoom}
           content={stage}
+          keyTarget={root}
           onCapture={onCapture}
           onHeightChange={setControlsHeight}
           renderSearch={(inputRef) => (

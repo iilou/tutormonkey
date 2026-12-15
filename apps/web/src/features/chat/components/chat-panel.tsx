@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { Message, ReaderPassage } from "@/types/api";
@@ -21,6 +21,8 @@ type ChatPanelProps = {
   scopeCourses: ScopeCourse[];
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  focusQuestion?: boolean;
+  onQuestionFocused?: () => void;
   onRemoveSelection: (passage: ReaderPassage) => void;
   renderMessageAction: (message: Message) => ReactNode;
 };
@@ -31,6 +33,8 @@ export function ChatPanel({
   scopeCourses,
   selections,
   currentPassage,
+  focusQuestion = false,
+  onQuestionFocused = () => {},
   onRemoveSelection,
   renderMessageAction,
 }: ChatPanelProps) {
@@ -48,6 +52,14 @@ export function ChatPanel({
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
   const isPageIncluded = currentPassage !== null && !isPageExcluded;
   const context = chooseContext(selections, currentPassage, isPageIncluded);
+  const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
+  const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
+
+  useEffect(() => {
+    if (focusQuestion && hasNoQuestionBox) {
+      onQuestionFocused();
+    }
+  }, [focusQuestion, hasNoQuestionBox, onQuestionFocused]);
 
   let emptyModelLabel = "No models available";
   if (modelsQuery.isPending) {
@@ -130,11 +142,13 @@ export function ChatPanel({
           contextPreview={contextPreview}
           onSent={() => setIsPageExcluded(false)}
           modelControl={modelControl}
+          focusQuestion={focusQuestion}
+          onQuestionFocused={onQuestionFocused}
           renderMessageAction={renderMessageAction}
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-floating border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
+        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-[18px] border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
           {contextPreview}
           {modelControl}
         </div>

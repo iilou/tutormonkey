@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.core.ai.chat.models import CHAT_MODELS
 from app.core.models import AiUsage, Chunk, Citation, Message
 from app.features.chat import service
 from app.features.chat.schemas import ChatInput
@@ -282,3 +283,26 @@ def test_stopping_early_saves_a_stopped_reply(client, conversation, fake_ai, ses
     messages = client.get(f"/conversations/{conversation['id']}/messages", headers=conversation["headers"]).json()
     assert messages[-1]["status"] == "stopped"
     assert messages[-1]["content"] == "First part. "
+
+
+def test_every_chat_model_has_its_cost_level():
+    levels = {model.id: model.cost_level for model in CHAT_MODELS}
+
+    assert levels == {
+        "gpt-6-luna": "cheap",
+        "claude-haiku-5-5": "cheap",
+        "gpt-6.2-sol": "pricey",
+        "claude-sonnet-5-5": "pricey",
+        "qwen3:4b": "free",
+        "llama3.2:3b": "free",
+    }
+
+
+def test_models_list_reports_cost_level(client, create_user):
+    _, headers = create_user()
+
+    models = client.get("/models", headers=headers).json()
+    levels = {model["id"]: model["cost_level"] for model in models}
+
+    assert levels["qwen3:4b"] == "free"
+    assert levels["llama3.2:3b"] == "free"

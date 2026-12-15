@@ -42,8 +42,10 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWi
   }, []);
 
   useEffect(() => {
-    if (isOpen && isSmallScreen()) {
-      panelRef.current?.focus({ preventScroll: true });
+    const panel = panelRef.current;
+    const hasFocusInside = panel?.contains(document.activeElement) ?? false;
+    if (isOpen && isSmallScreen() && !hasFocusInside) {
+      panel?.focus({ preventScroll: true });
     }
   }, [isOpen]);
 

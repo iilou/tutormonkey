@@ -26,6 +26,7 @@ export type DocumentMetadata = {
   index_status: IndexStatus | null;
   index_error: string | null;
   reading_position: ReadingPosition | null;
+  current_course_id: string | null;
   created_at: string;
 };
 
@@ -69,11 +70,14 @@ export type Message = {
   created_at: string;
 };
 
+export type CostLevel = "free" | "cheap" | "pricey";
+
 export type ChatModel = {
   id: string;
   label: string;
   provider: string;
   tier: string;
+  cost_level: CostLevel;
   is_local: boolean;
 };
 

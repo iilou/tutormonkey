@@ -23,6 +23,7 @@ def list_models(user_id: CurrentUserId) -> list[ModelOut]:
                 label=model.label,
                 provider=model.provider,
                 tier=model.tier,
+                cost_level=model.cost_level,
                 is_local=model.is_local,
             )
         )

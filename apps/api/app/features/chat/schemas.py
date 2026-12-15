@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
 
+from app.core.ai.chat.models import CostLevel
 from app.core.schemas import PdfLocation, SlideLocation, TextLocation
 
 MAX_QUESTION_CHARACTERS = 2_000
@@ -56,6 +57,7 @@ class ModelOut(BaseModel):
     label: str
     provider: str
     tier: str
+    cost_level: CostLevel
     is_local: bool
 
 

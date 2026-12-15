@@ -8,6 +8,7 @@ from app.core.rate_limit import rate_limit
 from app.features.documents import service
 from app.features.documents.schemas import (
     ContentUrlOut,
+    CurrentCourseRequest,
     DocumentOut,
     ReadingPosition,
     RenameRequest,
@@ -64,6 +65,11 @@ def retry_indexing(document_id: UUID, user_id: CurrentUserId, db: Db) -> Documen
 @router.put("/{document_id}/reading-position", status_code=204)
 def save_reading_position(document_id: UUID, position: ReadingPosition, user_id: CurrentUserId, db: Db) -> None:
     service.save_reading_position(db, user_id, document_id, position)
+
+
+@router.put("/{document_id}/current-course", status_code=204)
+def set_current_course(document_id: UUID, request: CurrentCourseRequest, user_id: CurrentUserId, db: Db) -> None:
+    service.set_current_course(db, user_id, document_id, request)
 
 
 @router.delete("/{document_id}", status_code=204)

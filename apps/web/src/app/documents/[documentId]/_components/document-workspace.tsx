@@ -14,6 +14,9 @@ import { PanelResizeHandle } from "./panel-resize-handle";
 import { PanelToggle } from "./panel-toggle";
 import { ReaderHeader } from "./reader-header";
 import { ShelfPanel } from "./shelf-panel";
+import { useCourseNavigation } from "./use-course-navigation";
+import { useFocusReader } from "./use-focus-reader";
+import { useReaderHotkeys } from "./use-reader-hotkeys";
 import { useShelfPanel } from "./use-shelf-panel";
 import { useSidePanel } from "./use-side-panel";
 
@@ -27,67 +30,68 @@ type DocumentWorkspaceProps = {
 };
 
 export function DocumentWorkspace({ document, initialLocation, initialConversationId }: DocumentWorkspaceProps) {
-  const {
-    isOpen: isShelfOpen,
-    width: shelfWidth,
-    minWidth: shelfMinWidth,
-    maxWidth: shelfMaxWidth,
-    panelRef: shelfPanelRef,
-    toggleRef: shelfToggleRef,
-    toggle: toggleShelfPanel,
-    hide: hideShelf,
-    close: closeShelf,
-    closeOnEscape: closeShelfOnEscape,
-    resize: resizeShelf,
-  } = useShelfPanel();
+  const { panelRef: shelfPanelRef, toggleRef: shelfToggleRef, ...shelf } = useShelfPanel();
   let reservedWidth = 0;
-  if (isShelfOpen) {
-    reservedWidth = shelfWidth;
+  if (shelf.isOpen) {
+    reservedWidth = shelf.width;
   }
-  const {
-    isOpen: isChatOpen,
-    hasOpened: hasChatOpened,
-    width: chatWidth,
-    minWidth: chatMinWidth,
-    maxWidth: chatMaxWidth,
-    containerRef,
-    panelRef: chatPanelRef,
-    toggleRef: chatToggleRef,
-    toggle: toggleChatPanel,
-    hide: hideChat,
-    close: closeChat,
-    closeOnEscape: closeChatOnEscape,
-    resize: resizeChat,
-  } = useSidePanel({
+  const { containerRef, panelRef: chatPanelRef, toggleRef: chatToggleRef, ...chat } = useSidePanel({
     startsOpen: initialConversationId !== null,
     startsClosedOnSmallScreen: initialLocation !== null,
     reservedWidth,
   });
   const [selections, setSelections] = useState<ReaderPassage[]>([]);
   const [currentPassage, setCurrentPassage] = useState<ReaderPassage | null>(null);
+  const [isQuestionFocusPending, setIsQuestionFocusPending] = useState(false);
   const reader = useRef<DocumentReaderHandle>(null);
+  const readerColumn = useRef<HTMLDivElement>(null);
   const isSmallViewport = useIsSmallScreen();
-  const isChatCovered = isSmallViewport && isShelfOpen;
-  const isChatShown = isChatOpen && !isChatCovered;
+  const isChatCovered = isSmallViewport && shelf.isOpen;
+  const isChatShown = chat.isOpen && !isChatCovered;
+  let focusOnLoadKey: string | null = document.id;
+  if (initialConversationId !== null) {
+    focusOnLoadKey = null;
+  }
+  const focusReader = useFocusReader(readerColumn, focusOnLoadKey);
+  const { goToNeighbour } = useCourseNavigation({
+    documentId: document.id,
+    currentCourseId: document.current_course_id,
+  });
+  useReaderHotkeys(readerColumn, { toggleShelf, openChat, refocus, goToNeighbour });
 
   function toggleShelf() {
-    const isOpeningOnSmallScreen = !isShelfOpen && isSmallScreen();
+    const isOpeningOnSmallScreen = !shelf.isOpen && isSmallScreen();
     if (isOpeningOnSmallScreen) {
-      hideChat();
+      chat.hide();
     }
-    toggleShelfPanel();
+    shelf.toggle();
   }
 
   function toggleChat() {
     const isOpening = !isChatShown;
     if (isOpening && isSmallScreen()) {
-      hideShelf();
+      shelf.hide();
     }
-    const isAlreadyOpenUnderShelf = isOpening && isChatOpen;
+    const isAlreadyOpenUnderShelf = isOpening && chat.isOpen;
     if (isAlreadyOpenUnderShelf) {
       return;
     }
-    toggleChatPanel();
+    chat.toggle();
+  }
+
+  function openChat() {
+    if (!isChatShown) {
+      toggleChat();
+    }
+    setIsQuestionFocusPending(true);
+  }
+
+  function refocus() {
+    if (isSmallScreen()) {
+      shelf.hide();
+      chat.hide();
+    }
+    focusReader();
   }
 
   function captureSelection(passage: ReaderPassage) {
@@ -103,8 +107,8 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
   }
 
   const panelWidths = {
-    "--reader-panel-width": `${chatWidth}px`,
-    "--reader-shelf-width": `${shelfWidth}px`,
+    "--reader-panel-width": `${chat.width}px`,
+    "--reader-shelf-width": `${shelf.width}px`,
   } as CSSProperties;
 
   return (
@@ -119,7 +123,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           label="Shelf"
           panelName="shelf"
           icon={<Library />}
-          isOpen={isShelfOpen}
+          isOpen={shelf.isOpen}
           controls={SHELF_ID}
           onClick={toggleShelf}
         />
@@ -144,23 +148,23 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           ref={shelfPanelRef}
           id={SHELF_ID}
           aria-label="Shelf"
-          hidden={!isShelfOpen}
+          hidden={!shelf.isOpen}
           tabIndex={-1}
-          onKeyDown={closeShelfOnEscape}
+          onKeyDown={shelf.closeOnEscape}
           className="absolute inset-0 z-20 min-w-0 bg-canvas lg:relative lg:inset-auto lg:w-(--reader-shelf-width) lg:shrink-0 lg:border-e"
         >
           <PanelResizeHandle
             controls={SHELF_ID}
             label="Resize shelf"
             edge="right"
-            width={shelfWidth}
-            min={shelfMinWidth}
-            max={shelfMaxWidth}
-            onResize={resizeShelf}
+            width={shelf.width}
+            min={shelf.minWidth}
+            max={shelf.maxWidth}
+            onResize={shelf.resize}
           />
-          {isShelfOpen && <ShelfPanel documentId={document.id} onClose={closeShelf} />}
+          {shelf.isOpen && <ShelfPanel documentId={document.id} onClose={shelf.close} />}
         </aside>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+        <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
           <DocumentReader
             ref={reader}
             document={document}
@@ -175,24 +179,26 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           aria-label="Document chat"
           hidden={!isChatShown}
           tabIndex={-1}
-          onKeyDown={closeChatOnEscape}
+          onKeyDown={chat.closeOnEscape}
           className="absolute inset-0 z-10 min-w-0 bg-canvas lg:relative lg:inset-auto lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s"
         >
           <PanelResizeHandle
             controls={PANEL_ID}
             label="Resize document tools"
-            width={chatWidth}
-            min={chatMinWidth}
-            max={chatMaxWidth}
-            onResize={resizeChat}
+            width={chat.width}
+            min={chat.minWidth}
+            max={chat.maxWidth}
+            onResize={chat.resize}
           />
-          {hasChatOpened && (
+          {chat.hasOpened && (
             <DocumentSidePanel
               documentId={document.id}
               initialConversationId={initialConversationId}
               selections={selections}
               currentPassage={currentPassage}
-              onClose={closeChat}
+              focusQuestion={isQuestionFocusPending}
+              onQuestionFocused={() => setIsQuestionFocusPending(false)}
+              onClose={chat.close}
               onRemoveSelection={removeSelection}
               onGoToLocation={(location) => reader.current?.goToLocation(location)}
             />

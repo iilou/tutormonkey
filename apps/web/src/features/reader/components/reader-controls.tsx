@@ -4,8 +4,13 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, 
 
 import type { ReaderPassage } from "@/types/api";
 
+import { useReaderKeys } from "../hooks/use-reader-keys";
 import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
+
+const ZOOM_STEP = 25;
+const MIN_ZOOM = 50;
+const MAX_ZOOM = 200;
 
 const floatingPanel = "pointer-events-auto max-w-full rounded-floating border border-line-strong bg-surface-elevated shadow-floating";
 
@@ -17,6 +22,7 @@ type ReaderControlsProps = {
   zoom: number;
   setZoom: (zoom: number) => void;
   content: RefObject<HTMLElement | null>;
+  keyTarget: RefObject<HTMLElement | null>;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onHeightChange: (height: number) => void;
   renderSearch: (inputRef: RefObject<HTMLInputElement | null>) => ReactNode;
@@ -31,6 +37,7 @@ export function ReaderControls({
   zoom,
   setZoom,
   content,
+  keyTarget,
   onCapture,
   onHeightChange,
   renderSearch,
@@ -57,6 +64,36 @@ export function ReaderControls({
     }
   }, [isSearchOpen]);
 
+  useReaderKeys(keyTarget, {
+    previousPage: () => turnPage(page - 1),
+    nextPage: () => turnPage(page + 1),
+    zoomOut: () => changeZoom(zoom - ZOOM_STEP),
+    zoomIn: () => changeZoom(zoom + ZOOM_STEP),
+    openFind,
+  });
+
+  function turnPage(target: number) {
+    const isInRange = target >= 1 && target <= numPages;
+    if (isInRange) {
+      goToPage(target);
+    }
+  }
+
+  function changeZoom(target: number) {
+    const isInRange = target >= MIN_ZOOM && target <= MAX_ZOOM;
+    if (isInRange) {
+      setZoom(target);
+    }
+  }
+
+  function openFind() {
+    if (isSearchOpen) {
+      searchInput.current?.focus();
+      return;
+    }
+    setIsSearchOpen(true);
+  }
+
   function closeSearchOnEscape(event: KeyboardEvent) {
     if (event.key !== "Escape") {
       return;
@@ -82,7 +119,7 @@ export function ReaderControls({
       <div
         id={searchPanelId}
         hidden={!isSearchOpen}
-        className={`${floatingPanel} p-2`}
+        className="pointer-events-auto max-w-full p-2"
         onKeyDown={closeSearchOnEscape}
       >
         {renderSearch(searchInput)}

@@ -41,6 +41,7 @@ export function PdfReader({
 }) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
   const startingPage = useRef(initialPage);
+  const root = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
@@ -137,9 +138,9 @@ export function PdfReader({
 
   return (
     <ErrorBoundary fallback={failure}>
-      <div className="relative isolate flex min-h-0 flex-1 flex-col">
+      <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
         <div
-          ref={viewport} tabIndex={0} role="region" aria-label="PDF pages"
+          ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-reader-scroll
           className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
         >
           <div ref={content} className="flex w-max min-w-full justify-center py-6">
@@ -183,6 +184,7 @@ export function PdfReader({
             zoom={zoom}
             setZoom={setZoom}
             content={content}
+            keyTarget={root}
             onCapture={onCapture}
             onHeightChange={setControlsHeight}
             renderSearch={(inputRef) => (
