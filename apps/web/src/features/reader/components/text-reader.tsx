@@ -94,6 +94,7 @@ export function TextReader({
         role="region"
         aria-label="Text document"
         tabIndex={0}
+        data-reader-scroll
         className="document-page min-h-24 w-full max-w-[700px] flex-1 overflow-auto bg-document px-8 py-10 text-document-fg focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-12"
       >
         <pre ref={content} className="max-w-[65ch] font-sans text-base leading-relaxed wrap-anywhere whitespace-pre-wrap">{text}</pre>
