@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type ButtonVariant, buttonStyles } from "@/components/ui/button";
@@ -22,7 +21,6 @@ type MenuProps = {
   align?: "start" | "end";
   disabled?: boolean;
   variant?: ButtonVariant;
-  checkedStyle?: "icon" | "highlight";
   className?: string;
 };
 
@@ -33,10 +31,13 @@ export function Menu({
   align = "start",
   disabled = false,
   variant = "ghost",
-  checkedStyle = "icon",
   className,
 }: MenuProps) {
-  const isHighlightStyle = checkedStyle === "highlight";
+  const hasIcons = items.some((item) => item.icon !== undefined);
+  let columns = "grid-cols-[minmax(0,1fr)_auto]";
+  if (hasIcons) {
+    columns = "grid-cols-[auto_minmax(0,1fr)_auto]";
+  }
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -140,34 +141,48 @@ export function Menu({
         popover="manual"
         role="menu"
         onKeyDown={moveFocus}
-        className="m-0 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating"
+        className="m-0 max-w-80 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating"
       >
-        {isOpen &&
-          items.map((item, index) => (
-            <button
-              key={`${index}-${item.label}`}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              data-checked={item.checked}
-              aria-current={isHighlightStyle && item.checked ? "true" : undefined}
-              onClick={() => selectItem(item)}
-              className={cn(
-                "flex h-8 w-full items-center gap-2 rounded-floating px-2 text-left text-sm",
-                "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
-                "focus-visible:bg-hover focus-visible:text-fg focus-visible:outline-none [&_svg]:size-4",
-                isHighlightStyle && item.checked && "font-medium text-fg",
-                item.danger && "text-danger hover:text-danger focus-visible:text-danger",
-              )}
-            >
-              {item.icon}
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              {item.detail && <span className="shrink-0 text-xs text-fg-muted/70">{item.detail}</span>}
-              {!isHighlightStyle && item.checked && <Check aria-label="Selected" className="text-fg" />}
-            </button>
-          ))}
+        {isOpen && (
+          <div className={cn("grid gap-x-2", columns)}>
+            {items.map((item, index) => (
+              <MenuRow key={`${index}-${item.label}`} item={item} hasIcons={hasIcons} onSelect={() => selectItem(item)} />
+            ))}
+          </div>
+        )}
       </div>
     </>
+  );
+}
+
+function MenuRow({ item, hasIcons, onSelect }: { item: MenuItem; hasIcons: boolean; onSelect: () => void }) {
+  let currentMarker: "true" | undefined;
+  if (item.checked) {
+    currentMarker = "true";
+  }
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      data-checked={item.checked}
+      aria-current={currentMarker}
+      onClick={onSelect}
+      className={cn(
+        "col-span-full grid h-8 grid-cols-subgrid items-center rounded-floating px-2 text-left text-sm",
+        "focus-visible:bg-hover focus-visible:text-fg focus-visible:outline-none [&_svg]:size-4",
+        item.checked && "bg-hover text-fg transition-none",
+        !item.checked && "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
+        item.danger && "text-danger hover:text-danger focus-visible:text-danger",
+      )}
+    >
+      {hasIcons && <span className="flex">{item.icon}</span>}
+      <span title={item.label} className="min-w-0 truncate">
+        {item.label}
+      </span>
+      <span className="text-xs text-fg-muted/70">{item.detail}</span>
+    </button>
   );
 }
 
