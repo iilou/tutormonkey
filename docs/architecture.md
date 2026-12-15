@@ -28,14 +28,15 @@ flowchart TB
     worker --> ai
 ```
 
-- The browser talks to FastAPI directly, with the Supabase access token as a bearer token.
-- Next.js only handles sign-in and checks the session before rendering a page.
-- Sign-in is Google or email/password; sign-up asks for a username, email and password. Login accepts a username or an email: a server action turns a username into an email with `public.email_for_username`, which only the service role can call, so Next.js holds `SUPABASE_SECRET_KEY` (server-only, `src/config/server-env.ts`). The browser never sees another user's email.
-- Email confirmation is on. Supabase links a Google sign-in to an existing account with the same verified email; confirmation stops someone pre-registering a victim's email with their own password. Forgot password sends a recovery link through `/auth/callback?next=/reset-password`.
-- Supabase's built-in mailer only reaches project team addresses and is rate-limited. Set up custom SMTP before inviting users, or confirmation and reset emails won't arrive. An unconfirmed sign-up keeps its username until the user is deleted.
-- PostgreSQL is the only queue: the worker picks up documents whose `index_status` is `queued` (`FOR UPDATE SKIP LOCKED`). There is no Redis.
+- **Browser → FastAPI:** direct calls with the Supabase access token.
+- **Next.js:** sign-in, session checks and page shells only.
+- **Files:** go straight between the browser and R2 through signed URLs.
+- **Auth:** Supabase handles Google and email/password sign-in; FastAPI verifies the JWT.
+- **Indexing:** one worker polls Postgres for queued documents.
 
 ## 2. Backend
+
+The backend is organised as vertical slices: each feature owns its routes, logic and schemas in one folder, on top of a small shared core.
 
 ```
 apps/api/app/
@@ -47,93 +48,40 @@ apps/api/app/
     models.py          every table
     schemas.py         Location and Citation shapes used by several features
     storage.py         R2 signed URLs, read, delete
+    rate_limit.py      per-user request limits
     usage.py           ai_usage rows and daily spend totals
-    tracing.py         builds the one Langfuse client @observe uses
-    ai/                adapters: chat/ (base + openai/anthropic/ollama), embeddings/ (base + voyage/ollama), rerankers/ (base + voyage/ollama)
+    tracing.py         Langfuse client
+    ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
-    documents/         upload, check file, read URL, reading position, delete
-    indexing/          chunking + worker (no HTTP routes)
+    documents/         upload, file check, read URL, reading position, rename, delete
+    indexing/          chunking and the worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages
-    chat/              model list, library search, prompt, streaming reply
+    chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete
-    courses/           create, rename, delete, set a course's documents
-    profile/           username, profile picture (R2 under avatars/<user_id>/)
+    courses/           group documents into courses
+    profile/           username and profile picture
 ```
 
-Rules: a feature may read any table, but never imports another feature. Services are plain functions. All LLM and embedding calls go through `core/ai`. Ollama is only offered when `ENVIRONMENT` is not `production`; `EMBEDDING_PROVIDER` and `RERANK_PROVIDER` choose `voyage` (default) or `ollama`.
+Inside a slice:
 
-## 3. Upload and indexing
+- `router.py`: HTTP routes
+- `service.py`: the logic, as plain functions that take `db` and `user_id`
+- `schemas.py`: request and response shapes
+- Helpers only that feature needs, such as `chat/retrieval.py`
 
-```mermaid
-sequenceDiagram
-    actor B as Browser
-    participant A as FastAPI
-    participant D as PostgreSQL
-    participant R as R2
-    participant W as Worker
+Rules:
 
-    B->>A: POST /documents/uploads
-    A->>D: Insert pending document
-    A-->>B: Signed PUT URL
-    B->>R: PUT file
-    B->>A: POST /documents/{id}/complete
-    A->>R: Read file
-    A->>A: Check it is a readable PDF, PowerPoint deck or UTF-8 text
-    A->>D: upload_status = available, index_status = queued
-    W->>D: Claim oldest queued document
-    W->>R: Read file
-    W->>W: Chunk text, embed in batches
-    W->>D: Replace chunks, index_status = ready
-```
+- A feature can import `core`, never another feature. `core` never imports a feature.
+- A feature can read any table. Duplicating a small query is fine.
+- Every private query is scoped to the signed-in user.
+- Every model call goes through `core/ai`.
 
-- A failure sets `index_status = failed` with a readable `index_error`, and the user can retry.
-- On start-up the worker re-queues anything left in `processing`, so run exactly one worker.
-- Text locations are counted in JavaScript string positions, so the browser can jump straight to them.
-- A PowerPoint deck (`.pptx` only) is stored as uploaded and rendered in the browser by `@aiden0z/pptx-renderer`. Each slide is one passage: its text, then its speaker notes. Locations are `{kind: "slide", slide: n}`, counted from 1 in presentation order, hidden slides included. A deck with no text indexes to zero chunks and is still `ready`.
+Why vertical slices:
 
-## 4. Chat
+- **Faster to work in.** Features are independent, so one can be built or changed without understanding or touching the others.
+- **Changes stay local.** Most changes to a feature touch one folder.
 
-```mermaid
-sequenceDiagram
-    actor B as Browser
-    participant A as FastAPI
-    participant D as PostgreSQL
-    participant M as Model provider
-
-    B->>A: POST /conversations/{id}/messages/stream
-    A->>D: Check ownership and today's spend
-    A->>D: Save the question
-    A->>M: Rewrite question into a standalone search query (the chat's own model)
-    A->>D: Keyword search (tsvector) and dense search (pgvector), fused with RRF
-    A->>M: Rerank every fused candidate (Voyage rerank-3-lite, or local qwen3:0.6b as a yes/no judge)
-    A->>M: Stream the prompt
-    loop text
-        M-->>A: delta
-        A-->>B: SSE delta
-    end
-    A->>D: Save reply with citations and one ai_usage row
-    A-->>B: SSE done
-```
-
-- The reply is saved once, at the end. If the reader stops, the partial reply is saved as `stopped`. If the provider fails, it is saved as `failed`.
-- Before searching, the model chosen for the chat turns the question, recent turns and selected text into one standalone query. If it fails or is unavailable, the original question is searched.
-- Retrieval lives in `features/chat/retrieval.py` with five strategies: `bm25` (BM25 over the Postgres full-text vectors, with word rarity counted per user), `dense`, `hybrid` (reciprocal rank fusion of both), `dense_rerank` and `hybrid_rerank`. Chat always uses `hybrid_rerank`: keyword and dense search return 25 passages each, every fused candidate is reranked, and the top 5 are sent (5 chunks fit the 6,000-character evidence budget). The other strategies are kept for eval experiments. If dense search fails, hybrid uses keyword results alone. If reranking fails or hits `RERANK_DAILY_LIMIT_USD`, the fused order is used.
-- Silent fallbacks (rewrite, rerank, a failed retriever) log a warning.
-- Every chat reply is traced to Langfuse (see section 8).
-- Each assistant message stores `prompt_version` (`CHAT_PROMPT_VERSION` in `features/chat/prompt.py`). Bump it when the prompt changes.
-- The model cites library passages as `[[S1]]`. Citations for the IDs it actually used are saved as rows in `citations`, linked to the message.
-- Each document has a `title` and a `display_name`. `title` is the uploaded file name and never changes; the upload file check reads it and the eval golden labels match on it. `display_name` starts as the title and is what the reader renames on the library page. Everything shown to people uses `display_name`: the library, the reader header, the evidence sent to the model and citations. Citations store only the document ID, so old replies show the current name.
-- Chat, starting an upload and retrying indexing are rate limited per user (`CHAT_REQUESTS_PER_MINUTE`, `UPLOADS_PER_HOUR`, `INDEX_RETRIES_PER_HOUR`) in `core/rate_limit.py`. The counts live in the API process's memory: they reset on restart and each API instance counts on its own.
-- A chat reply holds a database connection only while it searches and while it saves, not while the model streams.
-- The spending cap compares today's chat `ai_usage` total for the user with `CHAT_DAILY_LIMIT_USD`. Embedding spend is capped globally by `EMBEDDING_DAILY_LIMIT_USD`. Local models are free and uncapped.
-
-## 5. Deletion
-
-Deleting a document removes the R2 file, then the row. Its annotations and chunks cascade. Conversations belong to the user, not a document, so they and their messages are kept. Replies and annotations in other documents that cited it are kept. Their `citations` rows get a null `document_id`, and the API returns them with `available: false` so the UI shows "Deleted document".
-
-A document can be in any number of courses. Deleting a document removes it from every course. Deleting a course removes only the course; its documents stay in the library.
-
-## 6. Frontend
+## 3. Frontend
 
 ```
 apps/web/src/
@@ -177,6 +125,11 @@ app/layout.tsx                         server  html, font, skip link
     │   ├── ƒ /library                 server  heading only
     │   │   ├── UploadForm             client
     │   │   └── DocumentList           client
+    │   ├── ƒ /courses                 server  heading only
+    │   │   ├── NewCourseButton        client
+    │   │   └── CourseList             client
+    │   ├── ƒ /courses/[courseId]      server  reads the course ID
+    │   │   └── OpenFirstDocument      client
     │   └── ƒ /profile                 server  reads the signed-in email
     │       ├── AvatarEditor           client  saves on its own
     │       └── ProfileForm            client  one Save: username via API, email and password via Supabase server actions
@@ -192,34 +145,50 @@ app/layout.tsx                         server  html, font, skip link
 ƒ /auth/callback                       route handler: exchanges the OAuth or email link code, then redirects
 ```
 
-## 7. Data model
+## 4. Data model
 
 ```mermaid
 erDiagram
     DOCUMENTS ||--o{ CHUNKS : "split into"
+    DOCUMENTS ||--o{ COURSE_DOCUMENTS : "in"
+    COURSES ||--o{ COURSE_DOCUMENTS : groups
+    COURSES |o--o{ DOCUMENTS : "current course of"
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
     MESSAGES |o--o{ ANNOTATIONS : "saved as"
-    MESSAGES ||--o{ CITATIONS : cites
-    ANNOTATIONS ||--o{ CITATIONS : cites
+    MESSAGES |o--o{ CITATIONS : cites
+    ANNOTATIONS |o--o{ CITATIONS : cites
     DOCUMENTS |o--o{ CITATIONS : "cited by"
 
     DOCUMENTS {
         uuid id PK
         uuid user_id
+        uuid current_course_id FK
         text title
         text display_name
+        text file_type
+        text storage_key
         text upload_status
         text index_status
-        text index_error
         jsonb reading_position
     }
     CHUNKS {
+        uuid id PK
         uuid document_id FK
         int chunk_index
+        text text
         vector embedding
-        text embedding_model
+        tsvector search_vector
         jsonb location
+    }
+    COURSES {
+        uuid id PK
+        uuid user_id
+        text name
+    }
+    COURSE_DOCUMENTS {
+        uuid course_id PK, FK
+        uuid document_id PK, FK
     }
     CONVERSATIONS {
         uuid id PK
@@ -227,18 +196,24 @@ erDiagram
         text title
     }
     MESSAGES {
+        uuid id PK
         uuid conversation_id FK
         text role
+        text content
         text status
+        text model
         text prompt_version
         jsonb reader_context
     }
     ANNOTATIONS {
+        uuid id PK
         uuid document_id FK
         uuid message_id FK
+        text content
         jsonb sources
     }
     CITATIONS {
+        uuid id PK
         uuid message_id FK
         uuid annotation_id FK
         uuid document_id FK
@@ -247,8 +222,12 @@ erDiagram
         jsonb location
     }
     AI_USAGE {
+        uuid id PK
         uuid user_id
         text kind
+        text model
+        int input_tokens
+        int output_tokens
         numeric cost
     }
     PROFILES {
@@ -258,91 +237,78 @@ erDiagram
     }
 ```
 
-The schema lives in `supabase/migrations/`. A conversation is the user's and can be used from any document. Each passage in `messages.reader_context` carries the `document_id` it was selected in, and a reply can be saved as an annotation once per document; only passages from that document become its `sources`. Each `citations` row belongs to exactly one message or one annotation; saving an annotation copies its message's rows so they outlive the conversation. `profiles` gets one row per `auth.users` row from a trigger; `username` is lowercase and null for Google-only users until they set one on `/profile`. `avatar_key` points at the profile picture in R2; the API returns a signed URL valid for an hour. Only the service role and the API's database user can read it. Email and password changes go through Supabase Auth from Next.js server actions, not FastAPI.
+The diagram shows the main columns. The full schema is in `supabase/migrations/`.
 
-## 8. Tracing
+- **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
+- **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
+- **courses:** a document can be in many courses. `documents.current_course_id` is the one it is currently read in. Deleting a course keeps its documents.
+- **conversations:** belong to the user, not a document, so they survive a document's deletion.
+- **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
+- **annotations:** replies saved to a document, at most once per document.
+- **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
+- **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`), used for the daily spending caps.
+- **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one.
 
-`core/tracing.py` builds the one Langfuse client per process (`start_tracing()`, called from the app lifespan and the eval commands). It sends traces to Langfuse Cloud when `TRACING_ENABLED` is true and `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set; otherwise it registers a disabled client so `@observe` stays silent.
+## 5. Tracing
 
-Each tree below is one trace: the name, its observation type, and what it records. Model calls are traced inside `stream_chat`, `rerank_documents`, `embed_query`, `embed_documents` and `judge_answer` in `core/ai/*/base.py`, so features never trace model calls themselves. A chat generation records model, prompt version, input and output tokens, cost, time to first token and output tokens per second.
+Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are set.
 
-### Chat message
+- Model calls are traced in `core/ai`, so features don't trace them.
+- Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
+- Silent fallbacks (rewrite, search, rerank) add a `<step>-fallback` warning event.
+- If Langfuse is down, the app keeps working.
 
-`stream_reply` in `features/chat/service.py`, one trace per reply.
-
-```
-chat-reply                  span        user = user ID, session = conversation ID
-│                                       input: question; output: reply, model, status, prompt_version, message_id
-├── rewrite                 generation  prompt rewrite-v2, the chat's own model
-├── retrieve                retriever   input: query, strategy hybrid_rerank, limit 5; output: final passages
-│   ├── keyword-search      retriever   BM25 over tsvector, 25 ranked chunk IDs, titles, locations, scores
-│   ├── embed-query         embedding   model, tokens, cost
-│   ├── vector-search       retriever   pgvector, 25 ranked chunks, same fields
-│   └── rerank              generation  Voyage rerank-3-lite or local qwen3:0.6b, tokens and scores
-├── chat                    generation  prompt chat-v2; WARNING if stopped or cut off, ERROR if the provider failed
-└── save-reply              span        output: status
-```
-
-### Indexing document
-
-`process_document` in `features/indexing/worker.py`, one trace per document the worker claims.
+**Chat**, one trace per reply, grouped by user and conversation:
 
 ```
-index-document              span        user = document owner
-│                                       input: document ID, title, file type; output: chunks, tokens
-│                                       ERROR with the readable message if indexing failed
-├── read-file               span        output: bytes
-├── chunk-file              span        output: chunks
-└── embed-documents         embedding   one per batch of 128 chunks: model, tokens, cost
+chat-reply
+├── rewrite              question -> standalone search query
+├── retrieve             hybrid_rerank, top 5 passages
+│   ├── keyword-search   BM25, top 25
+│   ├── embed-query
+│   ├── vector-search    pgvector, top 25
+│   └── rerank
+├── chat                 streamed answer
+└── save-reply
 ```
 
-### Eval retrieval
-
-`python -m evals.retrieval --trace`. Without `--trace` the same runner uses local items and a disabled client, so the eval and gate never need Langfuse.
+**Indexing**, one trace per document:
 
 ```
-dataset <golden file name>              the golden JSONL copied to Langfuse first (git stays the source of truth)
-└── experiment run <run id>_<strategy>  one per strategy; metadata: split, golden file, embedding and reranker model
-    └── experiment-item-run             one trace per question, environment sdk-experiment, linked to its dataset item
-        ├── experiment-item-task        span, input: question
-        │   └── retrieve                the chat subtree for that strategy, searching the question as written (no rewrite)
-        └── scores                      hit@5, mrr, precision@5, ndcg@5
+index-document
+├── read-file
+├── chunk-file
+└── embed-documents      one per batch
 ```
 
-Eval traces have no trace name: `run_experiment` names the root span but never sets `langfuse.trace.name`, and only `propagate_attributes(trace_name=...)` does, as chat and indexing do. Filter them by environment `sdk-experiment` or by experiment run.
-
-### Eval generation
-
-`python -m evals.generation --trace`, sharing `run_items` in `evals/common/experiment.py` with the retrieval eval. Evidence is retrieved once, so every generator answers from the same passages.
+**Evals**, only with `--trace`, one trace per question:
 
 ```
-generation-evidence                      span, its own trace, no trace name
-└── retrieve                             one per question, hybrid_rerank, same subtree as chat
-
-dataset <golden file name>
-└── experiment run <run id>_<generator>  one per generator
-    └── experiment-item-run              one trace per question, no trace name, linked to its dataset item
-        ├── experiment-item-task         span, input: question
-        │   ├── chat                     generation, no history or reader context; one per attempt, up to 3
-        │   └── judge-<criterion>        generation, one per criterion judged; skipped with --no-judge
-        └── scores                       BOOLEAN checks: cited or cited_when_unanswerable, cut_off
-                                         BOOLEAN verdicts: refusal_correctness, faithfulness, citation_correctness,
-                                         answer_correctness, with the judge's justification as comment
+experiment-item-run
+├── experiment-item-task
+│   ├── retrieve             retrieval eval
+│   └── chat, judge-*        generation eval
+└── scores                   retrieval metrics, or checks and judge verdicts
 ```
 
-The answers file keeps each trace ID. `python -m evals.judge --answers <file> --trace` judges those answers again and adds to the same trace:
+- Eval traces have no trace name: filter by environment `sdk-experiment` or by experiment run.
+- The generation eval retrieves evidence once, in its own `generation-evidence` trace, so every model answers from the same passages.
 
-```
-experiment-item-run                      existing trace
-└── judge-answer                         span
-    └── judge-<criterion>                generation
-    scores                               same names and IDs, so new verdicts replace old ones
-```
+**Open before the beta:** traces contain prompts, passages and answers, so users' document text reaches Langfuse. The privacy policy must say so.
 
-### Rules
+## 6. Design decisions and trade-offs
 
-- Silent fallbacks call `tracing.record_fallback`, which adds a WARNING event (`rewrite-fallback`, `keyword-search-fallback`, `dense-search-fallback`, `rerank-fallback`) with the reason, next to the log line. Budget checks (`spent_today`) aren't traced.
-- Embedding calls use `start_as_current_observation(as_type="embedding")`, because `update_current_generation` would retype the span.
-- `stream_reply` is an `@observe`d generator. Starlette steps through it in a thread pool, and Langfuse's generator wrapper runs every step in the context it captured, so children nest correctly.
-- Tracing fails open: export runs in a background thread, and a failed export is logged by the SDK. If Langfuse is down, chat works as before.
-- **Data:** traces hold full prompts, retrieved passages and answers, so users' document text goes to Langfuse, a third-party processor. A privacy policy that says so is required before the beta (open).
+| Decision | Why | Trade-off |
+| :--- | :--- | :--- |
+| Vertical slices, no cross-feature imports | Independent features are faster to work on | Some small queries are duplicated |
+| Postgres as the job queue, no Redis | Simplicity: no extra service to run | The worker polls every 2 seconds |
+| Exactly one indexing worker | Simple crash recovery: on start it re-queues anything left `processing` | Documents index one at a time; a second worker would repeat work |
+| pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
+| Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
+| Fall back when rewrite, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
+| Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
+| Browser calls FastAPI directly, not through Next.js | No extra hop or proxy code, and simple SSE streaming | CORS setup, and browser code can read the access token, so an XSS bug could leak it |
+| Replies saved once, when the stream ends | No database connection is held while the model streams | If the API crashes mid-reply, the partial text is lost |
+| Rate limits in API memory | No extra infrastructure | Counts reset on restart and aren't shared between API instances |
+| Spending caps checked before each call | Simple daily limit from `ai_usage` | Parallel requests can go slightly over |
+| Citations in their own table | Old replies keep their citations after a document is deleted | Saving an annotation copies its message's citation rows |
