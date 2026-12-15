@@ -69,11 +69,14 @@ export type Message = {
   created_at: string;
 };
 
+export type CostLevel = "free" | "cheap" | "pricey";
+
 export type ChatModel = {
   id: string;
   label: string;
   provider: string;
   tier: string;
+  cost_level: CostLevel;
   is_local: boolean;
 };
 

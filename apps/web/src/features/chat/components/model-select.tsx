@@ -5,6 +5,8 @@ import { ChevronDown } from "lucide-react";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import type { ChatModel } from "@/types/api";
 
+import { CostIcon } from "./cost-icon";
+
 type ModelSelectProps = {
   models: ChatModel[];
   selectedModel: ChatModel | undefined;
@@ -14,7 +16,9 @@ type ModelSelectProps = {
 
 export function ModelSelect({ models, selectedModel, onSelect, emptyLabel }: ModelSelectProps) {
   const items: MenuItem[] = models.map((model) => ({
-    label: `${model.label} · ${model.tier}`,
+    label: model.label,
+    detail: model.tier,
+    icon: <CostIcon level={model.cost_level} />,
     checked: model.id === selectedModel?.id,
     onSelect: () => onSelect(model.id),
   }));
