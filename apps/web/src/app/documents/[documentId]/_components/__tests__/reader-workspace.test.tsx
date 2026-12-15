@@ -9,6 +9,10 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 
 import { ReaderWorkspace } from "../reader-workspace";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 vi.mock("@/features/reader/components/document-reader", () => ({
   DocumentReader: () => null,
 }));

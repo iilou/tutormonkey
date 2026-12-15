@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, Square } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import type { ChatModel, Message, ReaderPassage } from "@/types/api";
@@ -21,6 +21,8 @@ type ConversationChatProps = {
   contextPreview: ReactNode;
   onSent: () => void;
   modelControl: ReactNode;
+  focusQuestion?: boolean;
+  onQuestionFocused?: () => void;
   renderMessageAction: (message: Message) => ReactNode;
 };
 
@@ -32,15 +34,27 @@ export function ConversationChat({
   contextPreview,
   onSent,
   modelControl,
+  focusQuestion = false,
+  onQuestionFocused = () => {},
   renderMessageAction,
 }: ConversationChatProps) {
   const messagesQuery = useMessages({ conversationId });
+  const questionBox = useRef<HTMLTextAreaElement>(null);
   const chat = useChatStream(conversationId);
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
   const contextError = contextLimitMessage(context);
   const isContextValid = contextError === null;
   const canSend = model !== undefined && hasQuestion && isContextValid && !chat.isStreaming && messagesQuery.isSuccess;
+
+  useEffect(() => {
+    const textarea = questionBox.current;
+    if (!focusQuestion || !textarea) {
+      return;
+    }
+    textarea.focus();
+    onQuestionFocused();
+  }, [focusQuestion, model, onQuestionFocused]);
 
   function send() {
     if (!canSend) {
@@ -107,6 +121,7 @@ export function ConversationChat({
                   Question
                 </label>
                 <textarea
+                  ref={questionBox}
                   id="chat-question"
                   rows={2}
                   maxLength={MAX_QUESTION_LENGTH}

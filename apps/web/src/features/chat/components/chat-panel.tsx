@@ -21,6 +21,8 @@ type ChatPanelProps = {
   scopeCourses: ScopeCourse[];
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  focusQuestion?: boolean;
+  onQuestionFocused?: () => void;
   onRemoveSelection: (passage: ReaderPassage) => void;
   renderMessageAction: (message: Message) => ReactNode;
 };
@@ -31,6 +33,8 @@ export function ChatPanel({
   scopeCourses,
   selections,
   currentPassage,
+  focusQuestion = false,
+  onQuestionFocused = () => {},
   onRemoveSelection,
   renderMessageAction,
 }: ChatPanelProps) {
@@ -130,6 +134,8 @@ export function ChatPanel({
           contextPreview={contextPreview}
           onSent={() => setIsPageExcluded(false)}
           modelControl={modelControl}
+          focusQuestion={focusQuestion}
+          onQuestionFocused={onQuestionFocused}
           renderMessageAction={renderMessageAction}
         />
       )}
