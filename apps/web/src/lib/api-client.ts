@@ -15,7 +15,6 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
-  keepalive?: boolean;
 };
 
 export async function apiRequest(path: string, options: RequestOptions = {}) {
@@ -35,7 +34,6 @@ export async function apiRequest(path: string, options: RequestOptions = {}) {
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: options.signal,
-      keepalive: options.keepalive,
       cache: "no-store",
     });
   } catch (error) {
@@ -73,8 +71,7 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
 export const api = {
   get: <T>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: "GET" }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body }),
-  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
-    request<T>(path, { ...options, method: "PUT", body }),
+  put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 };

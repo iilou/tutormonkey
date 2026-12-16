@@ -14,7 +14,6 @@ export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentM
     upload_status: "available",
     index_status: "ready",
     index_error: null,
-    reading_position: { page: 3 },
     current_course_id: null,
     created_at: "2026-11-01T10:00:00Z",
     ...changes,
@@ -28,7 +27,15 @@ export function makeAnnotation(changes: Partial<Annotation> = {}): Annotation {
     message_id: "message-1",
     content: "Mitochondria make energy [[S1]].",
     sources: [{ kind: "pdf", page: 2 }],
-    citations: [],
+    citations: [
+      {
+        source_id: "S1",
+        document_id: "doc-1",
+        display_name: "Biology notes.pdf",
+        location: { kind: "pdf", page: 2 },
+        available: true,
+      },
+    ],
     created_at: "2026-11-02T10:00:00Z",
     ...changes,
   };

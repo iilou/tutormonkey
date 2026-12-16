@@ -13,7 +13,6 @@ import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { formatDate } from "@/utils/format";
-import { readingPositionLabel } from "@/utils/locations";
 
 import { useDocuments } from "../api/get-documents";
 import { CheckUploadButton } from "./check-upload-button";
@@ -169,8 +168,6 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
         )}
         <p className="text-xs text-fg-muted tabular-nums">
           <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
-          {" · "}
-          <span>{readingPositionLabel(document.reading_position)}</span>
         </p>
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-line-faint pt-3">

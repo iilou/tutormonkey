@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -223,6 +223,20 @@ test("on a large screen, keeps the shelf open on the next document", async () =>
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
   expect(await screen.findByRole("button", { name: "Close shelf — Shelf" })).toBeInTheDocument();
+});
+
+test("keeps the shelf's scroll position on the next document", async () => {
+  useShelfHandlers();
+  window.sessionStorage.setItem("tutormonkey:shelf-open", "true");
+  const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  const shelf = await screen.findByRole("tabpanel", { name: /Shelf/ });
+  shelf.scrollTop = 320;
+  fireEvent.scroll(shelf);
+  first.unmount();
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect((await screen.findByRole("tabpanel", { name: /Shelf/ })).scrollTop).toBe(320);
 });
 
 test("on a small screen, the shelf and the chat replace each other", async () => {

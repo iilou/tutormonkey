@@ -5,7 +5,6 @@ import { useId, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { chipStyles } from "@/components/ui/chip";
-import { CitationLinks } from "@/components/ui/citation-links";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
@@ -123,7 +122,11 @@ function AnnotationItem({
         </div>
       </div>
       <div id={bodyId} className={bodyClassName}>
-        <MarkdownContent content={annotation.content} />
+        <MarkdownContent
+          content={annotation.content}
+          citations={annotation.citations}
+          currentDocumentId={annotation.document_id}
+        />
         {isExpanded && <AnnotationSources annotation={annotation} onGoToLocation={onGoToLocation} />}
       </div>
       {deleteAnnotation.error && (
@@ -152,9 +155,6 @@ function AnnotationSources({
 }) {
   return (
     <>
-      {annotation.citations.length > 0 && (
-        <CitationLinks citations={annotation.citations} currentDocumentId={annotation.document_id} />
-      )}
       {annotation.sources.length > 0 && (
         <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">
           {annotation.sources.map((source) => (

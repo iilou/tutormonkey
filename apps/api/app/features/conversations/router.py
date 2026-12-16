@@ -36,5 +36,10 @@ def delete_conversation(conversation_id: UUID, user_id: CurrentUserId, db: Db) -
 
 
 @router.get("/conversations/{conversation_id}/messages")
-def list_messages(conversation_id: UUID, user_id: CurrentUserId, db: Db) -> list[MessageOut]:
-    return service.list_messages(db, user_id, conversation_id)
+def list_messages(
+    conversation_id: UUID,
+    user_id: CurrentUserId,
+    db: Db,
+    before: UUID | None = None,
+) -> list[MessageOut]:
+    return service.list_messages(db, user_id, conversation_id, before)

@@ -9,7 +9,7 @@ import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
 import { contextLimitMessage } from "../utils/selected-passages";
-import { MessageList } from "./message-list";
+import { ConversationMessages } from "./conversation-messages";
 
 const MAX_QUESTION_LENGTH = 2_000;
 
@@ -45,7 +45,7 @@ export function ConversationChat({
   const hasQuestion = question.trim() !== "";
   const contextError = contextLimitMessage(context);
   const isContextValid = contextError === null;
-  const canSend = model !== undefined && hasQuestion && isContextValid && !chat.isStreaming && messagesQuery.isSuccess;
+  const canSend = model !== undefined && hasQuestion && isContextValid && !chat.isStreaming && messagesQuery.data !== undefined;
 
   useEffect(() => {
     const textarea = questionBox.current;
@@ -67,30 +67,13 @@ export function ConversationChat({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:min-h-72">
-      <div className="min-h-24 flex-1 overflow-auto mx-4 py-5 pr-3 [mask-image:linear-gradient(to_bottom,transparent,black_1.25rem)] sm:mx-6">
-        {messagesQuery.isPending && (
-          <p role="status" className="text-fg-muted">
-            Loading messages…
-          </p>
-        )}
-        {messagesQuery.isError && (
-          <p role="alert" className="text-danger">
-            Couldn’t load messages.{" "}
-            <button type="button" className="underline underline-offset-2" onClick={() => messagesQuery.refetch()}>
-              Retry messages
-            </button>
-          </p>
-        )}
-        {messagesQuery.isSuccess && (
-          <MessageList
-            messages={messagesQuery.data}
-            liveReply={chat.liveReply}
-            documentId={documentId}
-            conversationId={conversationId}
-            renderMessageAction={renderMessageAction}
-          />
-        )}
-      </div>
+      <ConversationMessages
+        messagesQuery={messagesQuery}
+        liveReply={chat.liveReply}
+        documentId={documentId}
+        conversationId={conversationId}
+        renderMessageAction={renderMessageAction}
+      />
       <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6">
         {chat.error && (
           <p role="alert" className="text-danger">

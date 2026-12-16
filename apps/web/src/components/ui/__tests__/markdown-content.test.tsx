@@ -1,6 +1,18 @@
 import { render, screen } from "@testing-library/react";
 
+import type { Citation } from "@/types/api";
+
 import { MarkdownContent } from "../markdown-content";
+
+function makeCitation(sourceId: string, page: number): Citation {
+  return {
+    source_id: sourceId,
+    document_id: "doc-1",
+    display_name: "Notes",
+    location: { kind: "pdf", page },
+    available: true,
+  };
+}
 
 function renderMarkdown(content: string) {
   return render(<MarkdownContent content={content} />).container;
@@ -64,10 +76,23 @@ test("renders broken math without a thrown error", () => {
   expect(container.textContent).toContain("see");
 });
 
-test("shows citation markers inside formatting", () => {
-  renderMarkdown("**it is linearly independent [[S1]]**");
+test("links each citation where it appears in the text", () => {
+  const citations: Citation[] = [makeCitation("S1", 2), makeCitation("S2", 7)];
+  const content = "**It is independent [[S1]]** and spans [[S1]][[S2]].\n\n- listed [[S2]]";
+  const { container } = render(<MarkdownContent content={content} citations={citations} currentDocumentId="doc-1" />);
 
-  expect(screen.getByText("it is linearly independent [S1]").tagName).toBe("STRONG");
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual(["S1", "S1", "S2", "S2"]);
+  expect(links[0].closest("strong")).not.toBeNull();
+  expect(links[2]).toHaveAttribute("href", "/documents/doc-1?sourcePage=7");
+  expect(links[3].closest("li")).not.toBeNull();
+  expect(container.textContent).not.toContain("[");
+});
+
+test("leaves citation markers inside code alone", () => {
+  const container = renderMarkdown("`[[S1]]`");
+
+  expect(container.querySelector("code")?.textContent).toBe("[[S1]]");
 });
 
 test("opens web links in a new tab", () => {

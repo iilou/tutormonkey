@@ -53,9 +53,9 @@ apps/api/app/
     tracing.py         Langfuse client
     ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
-    documents/         upload, file check, read URL, reading position, rename, delete
+    documents/         upload, file check, read URL, rename, delete
     indexing/          chunking and the worker (no HTTP routes)
-    conversations/     list, create, rename, delete, list messages
+    conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete
     courses/           group documents into courses
@@ -170,7 +170,6 @@ erDiagram
         text storage_key
         text upload_status
         text index_status
-        jsonb reading_position
     }
     CHUNKS {
         uuid id PK

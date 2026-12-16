@@ -14,11 +14,9 @@ function characterRect(range: Range, node: Text, offset: number) {
 }
 
 export function TextReader({
-  text, initialOffset, onOffsetChange, onCapture, onContextChange, jump, applyJump,
+  text, onCapture, onContextChange, jump, applyJump,
 }: {
   text: string;
-  initialOffset: number;
-  onOffsetChange: (offset: number) => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
   jump: { offset: number; end?: number } | null;
@@ -27,7 +25,7 @@ export function TextReader({
   const content = useRef<HTMLPreElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
-  const lastOffset = useRef(initialOffset);
+  const lastOffset = useRef(0);
   const viewportWidth = useRef(0);
 
   useLayoutEffect(() => {
@@ -58,9 +56,8 @@ export function TextReader({
       const node = content.current?.firstChild;
       const end = jump.end ?? jump.offset;
       if (!container || !(node instanceof Text) || !Number.isSafeInteger(jump.offset)
-        || !Number.isSafeInteger(end) || jump.offset < 0 || jump.offset > end || end > node.length) return null;
+        || !Number.isSafeInteger(end) || jump.offset < 0 || jump.offset > end || end > node.length) return false;
 
-      const origin = visibleOffset(container, node);
       scrollToOffset(container, node, jump.offset);
       lastScrollTop.current = container.scrollTop;
       const offset = visibleOffset(container, node);
@@ -68,7 +65,7 @@ export function TextReader({
       onContextChange(excerpt(text, offset));
       container.focus({ preventScroll: true });
       container.scrollIntoView({ block: "nearest" });
-      return { offset: origin };
+      return true;
     });
   }, [applyJump, jump, text, onContextChange]);
 
@@ -82,7 +79,6 @@ export function TextReader({
     lastScrollTop.current = container.scrollTop;
     const offset = visibleOffset(container, node);
     lastOffset.current = offset;
-    onOffsetChange(offset);
     onContextChange(excerpt(text, offset));
   }
 

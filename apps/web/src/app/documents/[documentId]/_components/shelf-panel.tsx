@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/button";
@@ -12,10 +13,23 @@ import { useSetCurrentCourse } from "@/features/library/api/set-current-course";
 const TAB_PREFIX = "shelf";
 const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "Shelf" }];
 
+let lastScrollTop = 0;
+
 export function ShelfPanel({ documentId, onClose }: { documentId: string; onClose: () => void }) {
   const documentQuery = useDocument({ documentId });
   const setCurrentCourse = useSetCurrentCourse();
+  const scrollArea = useRef<HTMLDivElement>(null);
   const currentCourseId = documentQuery.data?.current_course_id ?? null;
+
+  useLayoutEffect(() => {
+    if (scrollArea.current) {
+      scrollArea.current.scrollTop = lastScrollTop;
+    }
+  }, []);
+
+  function rememberScroll() {
+    lastScrollTop = scrollArea.current?.scrollTop ?? 0;
+  }
 
   function pinCourse(courseId: string | null) {
     setCurrentCourse.mutate({ documentId, courseId });
@@ -29,7 +43,14 @@ export function ShelfPanel({ documentId, onClose }: { documentId: string; onClos
           <X />
         </IconButton>
       </div>
-      <TabPanel idPrefix={TAB_PREFIX} tab="Shelf" activeTab="Shelf" className="min-h-0 flex-1 overflow-auto pb-6">
+      <TabPanel
+        ref={scrollArea}
+        idPrefix={TAB_PREFIX}
+        tab="Shelf"
+        activeTab="Shelf"
+        onScroll={rememberScroll}
+        className="min-h-0 flex-1 overflow-auto pb-6"
+      >
         {setCurrentCourse.isError && (
           <Alert variant="destructive" className="mx-4 mt-3 sm:mx-6">
             <AlertDescription>Couldn’t save the current course.</AlertDescription>
