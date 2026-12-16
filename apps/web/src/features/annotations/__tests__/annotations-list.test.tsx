@@ -8,10 +8,12 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 
 import { AnnotationsList } from "../components/annotations-list";
 
-test("shows saved annotations with readable citation markers", async () => {
+test("links citations inside the saved answer", async () => {
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
 
-  expect(await screen.findByText("Mitochondria make energy [S1].")).toBeInTheDocument();
+  const citation = await screen.findByRole("link", { name: "[S1] Biology notes.pdf · P2" });
+  expect(citation).toHaveTextContent(/^S1$/);
+  expect(citation.closest("p")).toHaveTextContent("Mitochondria make energy S1.");
 });
 
 test("starts collapsed with the answer preview and no source chips", async () => {
@@ -19,9 +21,9 @@ test("starts collapsed with the answer preview and no source chips", async () =>
 
   const expandButton = await screen.findByRole("button", { name: "Expand annotation" });
   expect(expandButton).toHaveAttribute("aria-expanded", "false");
-  expect(screen.getByText("Mitochondria make energy [S1].")).toBeInTheDocument();
+  expect(screen.getByText(/Mitochondria make energy/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "P2" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("list", { name: "Cited sources" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("list", { name: "Supplied context" })).not.toBeInTheDocument();
 });
 
 test("expands and collapses an annotation", async () => {
@@ -73,5 +75,5 @@ test("keeps the annotation when deleting is cancelled", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByText("Mitochondria make energy [S1].")).toBeInTheDocument();
+  expect(screen.getByText(/Mitochondria make energy/)).toBeInTheDocument();
 });

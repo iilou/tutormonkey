@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { CitationLinks } from "@/components/ui/citation-links";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import type { Message } from "@/types/api";
 
@@ -31,7 +30,7 @@ export function MessageList({
   }
 
   return (
-    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6">
+    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-base">
       {messages.map((message) => {
         if (message.role === "user") {
           return <QuestionBubble key={message.id} content={message.content} />;
@@ -44,14 +43,12 @@ export function MessageList({
         return (
           <li key={message.id} className="flex flex-col gap-2">
             <AssistantMeta model={message.model} status={status} />
-            <MarkdownContent content={message.content} />
-            {message.citations.length > 0 && (
-              <CitationLinks
-                citations={message.citations}
-                currentDocumentId={documentId}
-                conversationId={conversationId}
-              />
-            )}
+            <MarkdownContent
+              content={message.content}
+              citations={message.citations}
+              currentDocumentId={documentId}
+              conversationId={conversationId}
+            />
             {canAct && <div className="border-t border-line-faint pt-2">{renderMessageAction(message)}</div>}
           </li>
         );
