@@ -1,25 +1,40 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { type InfiniteData, infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api-client";
-import type { QueryConfig } from "@/lib/react-query";
 import type { Message } from "@/types/api";
 
-export function getMessages(conversationId: string): Promise<Message[]> {
-  return api.get(`/conversations/${conversationId}/messages`);
+const MESSAGE_PAGE_SIZE = 10;
+
+export function getMessages(conversationId: string, before: string | null): Promise<Message[]> {
+  const messagesPath = `/conversations/${conversationId}/messages`;
+  if (before === null) {
+    return api.get(messagesPath);
+  }
+  return api.get(`${messagesPath}?before=${before}`);
 }
 
 export function getMessagesQueryOptions(conversationId: string) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: ["messages", conversationId],
-    queryFn: () => getMessages(conversationId),
+    queryFn: ({ pageParam }) => getMessages(conversationId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: findOldestMessageId,
+    select: oldestFirst,
   });
 }
 
-type UseMessagesOptions = {
-  conversationId: string;
-  queryConfig?: QueryConfig<typeof getMessagesQueryOptions>;
-};
+export function useMessages({ conversationId }: { conversationId: string }) {
+  return useInfiniteQuery(getMessagesQueryOptions(conversationId));
+}
 
-export function useMessages({ conversationId, queryConfig }: UseMessagesOptions) {
-  return useQuery({ ...getMessagesQueryOptions(conversationId), ...queryConfig });
+function findOldestMessageId(page: Message[]) {
+  const isLastPage = page.length < MESSAGE_PAGE_SIZE;
+  if (isLastPage) {
+    return null;
+  }
+  return page[0].id;
+}
+
+function oldestFirst(data: InfiniteData<Message[], string | null>) {
+  return [...data.pages].reverse().flat();
 }

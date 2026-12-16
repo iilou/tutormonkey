@@ -14,7 +14,6 @@ export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentM
     upload_status: "available",
     index_status: "ready",
     index_error: null,
-    reading_position: { page: 3 },
     current_course_id: null,
     created_at: "2026-11-01T10:00:00Z",
     ...changes,

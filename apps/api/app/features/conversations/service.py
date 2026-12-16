@@ -2,12 +2,14 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core.models import Citation, Conversation, Document, Message
 from app.core.schemas import CitationOut
 from app.features.conversations.schemas import ConversationOut, MessageOut
+
+MESSAGE_PAGE_SIZE = 10
 
 
 def list_conversations(db: Session, user_id: UUID) -> list[ConversationOut]:
@@ -47,10 +49,14 @@ def delete_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> No
     db.commit()
 
 
-def list_messages(db: Session, user_id: UUID, conversation_id: UUID) -> list[MessageOut]:
+def list_messages(
+    db: Session,
+    user_id: UUID,
+    conversation_id: UUID,
+    before: UUID | None = None,
+) -> list[MessageOut]:
     get_owned_conversation(db, user_id, conversation_id)
-    query = select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at)
-    messages = list(db.scalars(query))
+    messages = load_message_page(db, conversation_id, before)
     message_ids = [message.id for message in messages]
     citations_by_message = load_citations(db, user_id, message_ids)
 
@@ -68,6 +74,29 @@ def list_messages(db: Session, user_id: UUID, conversation_id: UUID) -> list[Mes
         )
         results.append(result)
     return results
+
+
+def load_message_page(db: Session, conversation_id: UUID, before: UUID | None) -> list[Message]:
+    query = (
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(MESSAGE_PAGE_SIZE)
+    )
+    if before is not None:
+        oldest_loaded = get_message(db, conversation_id, before)
+        is_older = tuple_(Message.created_at, Message.id) < (oldest_loaded.created_at, oldest_loaded.id)
+        query = query.where(is_older)
+    newest_first = list(db.scalars(query))
+    return newest_first[::-1]
+
+
+def get_message(db: Session, conversation_id: UUID, message_id: UUID) -> Message:
+    query = select(Message).where(Message.id == message_id, Message.conversation_id == conversation_id)
+    message = db.scalar(query)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found.")
+    return message
 
 
 def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:

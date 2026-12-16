@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react";
+import { Quote } from "lucide-react";
 import Link from "next/link";
 
 import { paths } from "@/config/paths";
@@ -17,7 +17,7 @@ export function CitationLinks({ citations, currentDocumentId, conversationId }: 
   return (
     <ul aria-label="Cited sources" className="flex min-w-0 flex-wrap gap-2">
       {citations.map((citation) => (
-        <li key={citation.source_id} className="min-w-0 max-w-full">
+        <li key={citation.source_id} className="flex">
           <CitationLink
             citation={citation}
             currentDocumentId={currentDocumentId}
@@ -42,10 +42,15 @@ function CitationLink({
   const documentId = citation.document_id;
 
   if (!citation.available || documentId === null) {
+    const deletedLabel = `[${citation.source_id}] Deleted document · ${location}`;
     return (
-      <span className={chipStyles({ tone: "dashed", size: "md", className: "text-fg-disabled [&>svg]:text-fg-disabled" })}>
-        <FileText aria-hidden="true" />
-        <CitationLabel sourceId={citation.source_id} name="Deleted document" location={location} />
+      <span
+        title={deletedLabel}
+        className={chipStyles({ tone: "dashed", size: "md", className: "text-fg-disabled [&>svg]:text-fg-disabled" })}
+      >
+        <Quote aria-hidden="true" />
+        <span aria-hidden="true">{citation.source_id}</span>
+        <span className="sr-only">{deletedLabel}</span>
       </span>
     );
   }
@@ -61,24 +66,14 @@ function CitationLink({
 
   return (
     <Link
-      className={chipStyles({ tone: "source", size: "md" })}
+      className={chipStyles({ tone: "source", size: "md", className: "tabular-nums" })}
       prefetch={false}
       href={href}
       title={fullLabel}
       aria-label={fullLabel}
     >
-      <FileText aria-hidden="true" />
-      <CitationLabel sourceId={citation.source_id} name={name} location={location} />
+      <Quote aria-hidden="true" />
+      {citation.source_id}
     </Link>
-  );
-}
-
-function CitationLabel({ sourceId, name, location }: { sourceId: string; name: string; location: string }) {
-  return (
-    <span className="flex min-w-0 whitespace-pre">
-      <span>[{sourceId}] </span>
-      <span className="truncate">{name}</span>
-      <span> · {location}</span>
-    </span>
   );
 }

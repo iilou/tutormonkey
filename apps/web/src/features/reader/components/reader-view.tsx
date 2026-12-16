@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import type { ReaderPassage, ReadingPosition } from "@/types/api";
+import type { ReaderPassage } from "@/types/api";
 
 import type { ApplyReaderJump, ReaderTarget } from "../utils/reader-jump";
 import { TextReader } from "./text-reader";
@@ -32,8 +32,6 @@ export type LoadedDocument =
 
 type ReaderViewProps = {
   loaded: LoadedDocument;
-  readingPosition: ReadingPosition | null;
-  rememberPosition: (position: ReadingPosition) => void;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
@@ -42,14 +40,12 @@ type ReaderViewProps = {
 };
 
 export function ReaderView({
-  loaded, readingPosition, rememberPosition, onRetry, onCapture, onContextChange, target, applyJump,
+  loaded, onRetry, onCapture, onContextChange, target, applyJump,
 }: ReaderViewProps) {
   if (loaded.kind === "pdf") {
     return (
       <PdfReader
         bytes={loaded.bytes}
-        initialPage={readingPosition && "page" in readingPosition ? readingPosition.page : 1}
-        onPageChange={(page) => rememberPosition({ page })}
         onRetry={onRetry}
         onCapture={onCapture}
         onContextChange={onContextChange}
@@ -63,8 +59,6 @@ export function ReaderView({
     return (
       <SlideReader
         bytes={loaded.bytes}
-        initialSlide={readingPosition && "slide" in readingPosition ? readingPosition.slide : 1}
-        onSlideChange={(slide) => rememberPosition({ slide })}
         onRetry={onRetry}
         onCapture={onCapture}
         onContextChange={onContextChange}
@@ -77,8 +71,6 @@ export function ReaderView({
   return (
     <TextReader
       text={loaded.text}
-      initialOffset={readingPosition && "offset" in readingPosition ? readingPosition.offset : 0}
-      onOffsetChange={(offset) => rememberPosition({ offset })}
       onCapture={onCapture}
       onContextChange={onContextChange}
       jump={target && "offset" in target ? target : null}

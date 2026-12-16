@@ -15,11 +15,9 @@ import { ReaderControls } from "./reader-controls";
 import { SlideSearch } from "./slide-search";
 
 export function SlideReader({
-  bytes, initialSlide, onSlideChange, onRetry, onCapture, onContextChange, jump, applyJump,
+  bytes, onRetry, onCapture, onContextChange, jump, applyJump,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
-  initialSlide: number;
-  onSlideChange: (slide: number) => void;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
@@ -32,17 +30,13 @@ export function SlideReader({
   const [showNotes, setShowNotes] = useShowNotes();
   const [slide, setSlide] = useState(1);
   const slideRef = useRef(1);
-  const isRestored = useRef(false);
   const [zoom, setZoom] = useState(100);
   const [controlsHeight, setControlsHeight] = useState(0);
 
   const followScroll = useCallback((number: number) => {
-    const isNewSlide = isRestored.current && number !== slideRef.current;
-    if (!isNewSlide) return;
     slideRef.current = number;
     setSlide(number);
-    onSlideChange(number);
-  }, [onSlideChange]);
+  }, []);
 
   const readSlide = useCallback(() => slideRef.current, []);
   const { deck, failed } = useSlideDeck({
@@ -54,18 +48,11 @@ export function SlideReader({
     currentSlide: readSlide,
   });
 
-  const goToSlide = useCallback((number: number, save = true) => {
+  const goToSlide = useCallback((number: number) => {
     slideRef.current = number;
     setSlide(number);
-    if (save) onSlideChange(number);
     void deck?.viewer.goToSlide(number - 1, { behavior: "instant", block: "start" });
-  }, [deck, onSlideChange]);
-
-  useEffect(() => {
-    if (!deck || isRestored.current) return;
-    goToSlide(Math.min(Math.max(initialSlide, 1), deck.slideCount), false);
-    isRestored.current = true;
-  }, [deck, goToSlide, initialSlide]);
+  }, [deck]);
 
   useEffect(() => {
     if (!deck) return;
@@ -75,12 +62,11 @@ export function SlideReader({
   useEffect(() => {
     if (!deck || !jump) return;
     applyJump(jump, () => {
-      if (!isSlideInRange(jump.slide, deck.slideCount)) return null;
-      const origin = slideRef.current;
-      goToSlide(jump.slide, false);
+      if (!isSlideInRange(jump.slide, deck.slideCount)) return false;
+      goToSlide(jump.slide);
       viewport.current?.focus({ preventScroll: true });
       viewport.current?.scrollIntoView({ block: "nearest" });
-      return { slide: origin };
+      return true;
     });
   }, [applyJump, deck, goToSlide, jump]);
 

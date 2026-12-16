@@ -10,16 +10,10 @@ from app.core.models import Course, CourseDocument, Document
 from app.features.documents.file_check import InvalidFile, check_file
 from app.features.documents.schemas import (
     CurrentCourseRequest,
-    PdfPosition,
-    ReadingPosition,
     RenameRequest,
-    SlidePosition,
-    TextPosition,
     UploadRequest,
     UploadResponse,
 )
-
-FILE_TYPE_FOR_POSITION = {PdfPosition: "pdf", TextPosition: "text", SlidePosition: "slides"}
 
 
 def list_documents(db: Session, user_id: UUID) -> list[Document]:
@@ -128,19 +122,6 @@ def rename_document(db: Session, user_id: UUID, document_id: UUID, rename: Renam
     document.display_name = rename.display_name
     db.commit()
     return document
-
-
-def save_reading_position(db: Session, user_id: UUID, document_id: UUID, position: ReadingPosition) -> None:
-    document = get_available_document(db, user_id, document_id)
-
-    is_matching_position = FILE_TYPE_FOR_POSITION[type(position)] == document.file_type
-    if not is_matching_position:
-        raise HTTPException(status_code=422, detail="The reading position doesn't match the document type.")
-    if isinstance(position, TextPosition) and position.offset > document.file_size:
-        raise HTTPException(status_code=422, detail="The reading position is past the end of the file.")
-
-    document.reading_position = position.model_dump()
-    db.commit()
 
 
 def set_current_course(db: Session, user_id: UUID, document_id: UUID, request: CurrentCourseRequest) -> None:

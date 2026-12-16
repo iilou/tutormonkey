@@ -20,6 +20,7 @@ test("links within the current document and keeps the conversation", () => {
 
   const link = screen.getByRole("link", { name: "[S1] Notes · P2" });
   expect(link).toHaveAttribute("href", "/documents/doc-1?sourcePage=2&conversation=conv-1");
+  expect(link).toHaveTextContent(/^S1$/);
 });
 
 test("links to other documents without the conversation", () => {
@@ -33,11 +34,12 @@ test("marks citations to deleted documents", () => {
   const citation = makeCitation({ document_id: null, display_name: null, available: false });
   render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" />);
 
-  expect(screen.getByRole("listitem")).toHaveTextContent("[S1] Deleted document · P2");
+  expect(screen.getByText("S1")).toBeInTheDocument();
+  expect(screen.getByTitle("[S1] Deleted document · P2")).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
-test("keeps the full label in the tooltip when the name is cut short", () => {
+test("keeps the document name and page in the tooltip", () => {
   const citation = makeCitation({ display_name: "AI Engineering", location: { kind: "pdf", page: 112 } });
   render(<CitationLinks citations={[citation]} currentDocumentId="doc-1" />);
 

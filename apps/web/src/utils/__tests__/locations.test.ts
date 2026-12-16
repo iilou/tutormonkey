@@ -5,7 +5,6 @@ import {
   locationLabel,
   parseConversationId,
   parseSourceLocation,
-  readingPositionLabel,
   shortLocationLabel,
 } from "../locations";
 
@@ -45,11 +44,8 @@ test("builds document links that keep the conversation", () => {
   expect(paths.document.getHref("doc-1")).toBe("/documents/doc-1");
 });
 
-test("labels locations and reading positions", () => {
+test("labels locations", () => {
   expect(locationLabel({ kind: "pdf", page: 2 })).toBe("Page 2");
-  expect(readingPositionLabel({ page: 46 })).toBe("page 46");
-  expect(readingPositionLabel({ offset: 1200 })).toBe("offset 1,200");
-  expect(readingPositionLabel(null)).toBe("no saved position");
 });
 
 test("shortens PDF pages and keeps text ranges whole", () => {
@@ -60,7 +56,6 @@ test("shortens PDF pages and keeps text ranges whole", () => {
 test("labels slides", () => {
   expect(locationLabel({ kind: "slide", slide: 4 })).toBe("Slide 4");
   expect(shortLocationLabel({ kind: "slide", slide: 4 })).toBe("S4");
-  expect(readingPositionLabel({ slide: 1200 })).toBe("slide 1,200");
 });
 
 test("builds and reads slide links", () => {

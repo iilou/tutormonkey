@@ -1,6 +1,4 @@
-import type { DocumentLocation, FileType, ReadingPosition } from "@/types/api";
-
-const numberFormat = new Intl.NumberFormat("en");
+import type { DocumentLocation, FileType } from "@/types/api";
 
 const locationKinds: Record<FileType, DocumentLocation["kind"]> = { pdf: "pdf", text: "text", slides: "slide" };
 
@@ -26,19 +24,6 @@ export function shortLocationLabel(location: DocumentLocation) {
     return `S${location.slide}`;
   }
   return locationLabel(location);
-}
-
-export function readingPositionLabel(position: ReadingPosition | null) {
-  if (!position) {
-    return "no saved position";
-  }
-  if ("page" in position) {
-    return `page ${numberFormat.format(position.page)}`;
-  }
-  if ("slide" in position) {
-    return `slide ${numberFormat.format(position.slide)}`;
-  }
-  return `offset ${numberFormat.format(position.offset)}`;
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;

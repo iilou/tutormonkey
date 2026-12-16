@@ -1,22 +1,14 @@
 "use client";
 
-import { Undo2 } from "lucide-react";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { DocumentLocation, DocumentMetadata, ReaderPassage, ReadingPosition } from "@/types/api";
+import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/api";
 import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
-import { useReadingPosition } from "../hooks/use-reading-position";
-import {
-  type ApplyReaderJump,
-  type ReaderJump,
-  type ReaderTarget,
-  startingJump,
-  toReaderTarget,
-} from "../utils/reader-jump";
+import { type ApplyReaderJump, type ReaderTarget, startingJump, toReaderTarget } from "../utils/reader-jump";
 import { type LoadedDocument, ReaderView } from "./reader-view";
 
 type ReaderState = { kind: "loading" } | LoadedDocument | { kind: "error" };
@@ -34,16 +26,14 @@ type DocumentReaderProps = {
 };
 
 export function DocumentReader({ ref, document, initialLocation, onCapture, onContextChange }: DocumentReaderProps) {
-  const { id, file_type, file_size, reading_position } = document;
+  const { id, file_type, file_size } = document;
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [returnTo, setReturnTo] = useState<ReadingPosition | null>(null);
-  const [jump, setJump] = useState<ReaderJump | null>(() => startingJump(initialLocation, file_type));
+  const [jump, setJump] = useState<ReaderTarget | null>(() => startingJump(initialLocation, file_type));
   const [jumpFailed, setJumpFailed] = useState(
     initialLocation !== null && initialLocation.kind !== locationKindFor(file_type),
   );
   const lastAppliedTarget = useRef<ReaderTarget | null>(null);
-  const { savePosition, saveFailed } = useReadingPosition(id);
 
   useImperativeHandle(
     ref,
@@ -53,7 +43,7 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
           setJumpFailed(true);
           return;
         }
-        setJump({ target: toReaderTarget(location) });
+        setJump(toReaderTarget(location));
       },
     }),
     [file_type],
@@ -61,18 +51,13 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
 
   const applyJump = useCallback<ApplyReaderJump>(
     (target, move) => {
-      if (jump?.target !== target || lastAppliedTarget.current === target) {
+      if (jump !== target || lastAppliedTarget.current === target) {
         return;
       }
       lastAppliedTarget.current = target;
-      const previousPosition = move();
-      setJumpFailed(!previousPosition);
+      const hasMoved = move();
+      setJumpFailed(!hasMoved);
       setJump((pending) => (pending === jump ? null : pending));
-      if (jump.returning) {
-        setReturnTo(null);
-      } else if (previousPosition) {
-        setReturnTo((existing) => existing ?? previousPosition);
-      }
     },
     [jump],
   );
@@ -103,16 +88,9 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
 
   function retry() {
     onContextChange(null);
-    setReturnTo(null);
     setJumpFailed(false);
     setState({ kind: "loading" });
     setAttempt((current) => current + 1);
-  }
-
-  function rememberPosition(position: ReadingPosition) {
-    if (!returnTo) {
-      savePosition(position);
-    }
   }
 
   if (state.kind === "loading") {
@@ -136,38 +114,17 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
 
   return (
     <>
-      {returnTo && (
-        <div className="shrink-0 border-b border-line px-4 py-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2"
-            disabled={jump?.returning}
-            onClick={() => setJump({ target: returnTo, returning: true })}
-          >
-            <Undo2 />
-            Return to reading position
-          </Button>
-        </div>
-      )}
       {jumpFailed && (
         <Alert variant="destructive" className="m-3 shrink-0">
           <AlertDescription>This source location is unavailable.</AlertDescription>
         </Alert>
       )}
-      {saveFailed && (
-        <Alert variant="destructive" className="m-3 shrink-0">
-          <AlertDescription>Couldn’t save your reading position.</AlertDescription>
-        </Alert>
-      )}
       <ReaderView
         loaded={state}
-        readingPosition={reading_position}
-        rememberPosition={rememberPosition}
         onRetry={retry}
         onCapture={onCapture}
         onContextChange={onContextChange}
-        target={jump?.target ?? null}
+        target={jump}
         applyJump={applyJump}
       />
     </>

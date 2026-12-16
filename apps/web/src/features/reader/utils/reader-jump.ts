@@ -1,11 +1,9 @@
-import type { DocumentLocation, FileType, ReadingPosition } from "@/types/api";
+import type { DocumentLocation, FileType } from "@/types/api";
 import { locationKindFor } from "@/utils/locations";
 
 export type ReaderTarget = { page: number } | { offset: number; end?: number } | { slide: number };
 
-export type ApplyReaderJump = (target: ReaderTarget, move: () => ReadingPosition | null) => void;
-
-export type ReaderJump = { target: ReaderTarget; returning?: true };
+export type ApplyReaderJump = (target: ReaderTarget, move: () => boolean) => void;
 
 export function toReaderTarget(location: DocumentLocation): ReaderTarget {
   if (location.kind === "pdf") {
@@ -17,9 +15,9 @@ export function toReaderTarget(location: DocumentLocation): ReaderTarget {
   return { offset: location.start, end: location.end };
 }
 
-export function startingJump(location: DocumentLocation | null, fileType: FileType): ReaderJump | null {
+export function startingJump(location: DocumentLocation | null, fileType: FileType): ReaderTarget | null {
   if (location && location.kind === locationKindFor(fileType)) {
-    return { target: toReaderTarget(location) };
+    return toReaderTarget(location);
   }
   return null;
 }

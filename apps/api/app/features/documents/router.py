@@ -10,7 +10,6 @@ from app.features.documents.schemas import (
     ContentUrlOut,
     CurrentCourseRequest,
     DocumentOut,
-    ReadingPosition,
     RenameRequest,
     UploadRequest,
     UploadResponse,
@@ -60,11 +59,6 @@ def get_content_url(document_id: UUID, user_id: CurrentUserId, db: Db) -> Conten
 )
 def retry_indexing(document_id: UUID, user_id: CurrentUserId, db: Db) -> DocumentOut:
     return service.retry_indexing(db, user_id, document_id)
-
-
-@router.put("/{document_id}/reading-position", status_code=204)
-def save_reading_position(document_id: UUID, position: ReadingPosition, user_id: CurrentUserId, db: Db) -> None:
-    service.save_reading_position(db, user_id, document_id, position)
 
 
 @router.put("/{document_id}/current-course", status_code=204)

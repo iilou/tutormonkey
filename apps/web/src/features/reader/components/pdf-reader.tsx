@@ -28,11 +28,9 @@ const options = {
 };
 
 export function PdfReader({
-  bytes, initialPage, onPageChange, onRetry, onCapture, onContextChange, jump, applyJump,
+  bytes, onRetry, onCapture, onContextChange, jump, applyJump,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
-  initialPage: number;
-  onPageChange: (page: number) => void;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
@@ -40,7 +38,6 @@ export function PdfReader({
   applyJump: ApplyReaderJump;
 }) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
-  const startingPage = useRef(initialPage);
   const root = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -98,32 +95,29 @@ export function PdfReader({
     return () => { current = false; };
   }, [pdf, page, failed, onContextChange]);
 
-  const showPage = useCallback((number: number, save: boolean) => {
+  const showPage = useCallback((number: number) => {
     const isSamePage = number === pageRef.current;
     if (isSamePage) return;
     pageRef.current = number;
     setPage(number);
     onContextChange(null);
-    if (save) onPageChange(number);
-  }, [onContextChange, onPageChange]);
+  }, [onContextChange]);
 
-  const goToPage = useCallback((number: number, save = true) => {
-    showPage(number, save);
+  const goToPage = useCallback((number: number) => {
+    showPage(number);
     if (viewport.current) scrollToPage(viewport.current, number);
   }, [showPage]);
-
-  const followScroll = useCallback((number: number) => showPage(number, true), [showPage]);
 
   useEffect(() => {
     if (!pdf || !jump) return;
     applyJump(jump, () => {
-      if (!Number.isInteger(jump.page) || jump.page < 1 || jump.page > pdf.numPages) return null;
-      goToPage(jump.page, false);
+      if (!Number.isInteger(jump.page) || jump.page < 1 || jump.page > pdf.numPages) return false;
+      goToPage(jump.page);
       viewport.current?.focus({ preventScroll: true });
       viewport.current?.scrollIntoView({ block: "nearest" });
-      return { page };
+      return true;
     });
-  }, [applyJump, goToPage, jump, page, pdf]);
+  }, [applyJump, goToPage, jump, pdf]);
 
   const failure = (
     <div role="alert" className="m-6 space-y-3">
@@ -148,12 +142,7 @@ export function PdfReader({
               file={file}
               options={options}
               suspense={false}
-              onLoadSuccess={(loaded) => {
-                const restored = Math.min(startingPage.current, loaded.numPages);
-                pageRef.current = restored;
-                setPage(restored);
-                setPdf(loaded);
-              }}
+              onLoadSuccess={setPdf}
               onLoadError={() => setFailed(true)}
               onPassword={() => setFailed(true)}
               loading={<p role="status" className="text-fg-muted">Loading PDF…</p>}
@@ -166,7 +155,7 @@ export function PdfReader({
                   width={width}
                   zoom={zoom}
                   currentPage={page}
-                  onVisiblePageChange={followScroll}
+                  onVisiblePageChange={showPage}
                   onTextLayerRender={syncHighlights}
                   failure={failure}
                 />

@@ -19,23 +19,19 @@ vi.mock("../components/slide-reader", () => ({
   SlideReader: FakeSlideReader,
 }));
 
-function FakeSlideReader({ initialSlide, jump, applyJump }: {
-  initialSlide: number;
+function FakeSlideReader({ jump, applyJump }: {
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
 }) {
   useEffect(() => {
     if (!jump) return;
-    applyJump(jump, () => {
-      if (!isSlideInRange(jump.slide, SLIDE_COUNT)) return null;
-      return { slide: initialSlide };
-    });
-  }, [applyJump, initialSlide, jump]);
-  return <p>Slide reader at {initialSlide}</p>;
+    applyJump(jump, () => isSlideInRange(jump.slide, SLIDE_COUNT));
+  }, [applyJump, jump]);
+  return <p>Slide reader</p>;
 }
 
 function renderReader(initialLocation: DocumentLocation | null) {
-  const document = makeDocument({ file_type: "slides", file_size: 4, reading_position: { slide: 7 } });
+  const document = makeDocument({ file_type: "slides", file_size: 4 });
   renderWithQueryClient(
     <DocumentReader
       ref={null}
@@ -47,16 +43,23 @@ function renderReader(initialLocation: DocumentLocation | null) {
   );
 }
 
-test("slides documents open the slide reader at the saved slide", async () => {
+test("slides documents open the slide reader", async () => {
   renderReader(null);
 
-  expect(await screen.findByText("Slide reader at 7")).toBeInTheDocument();
+  expect(await screen.findByText("Slide reader")).toBeInTheDocument();
 });
 
 test("test_jump_past_last_slide_fails", async () => {
   renderReader({ kind: "slide", slide: 40 });
 
   expect(await screen.findByText("This source location is unavailable.")).toBeInTheDocument();
+});
+
+test("a jump inside the deck succeeds", async () => {
+  renderReader({ kind: "slide", slide: 4 });
+
+  expect(await screen.findByText("Slide reader")).toBeInTheDocument();
+  expect(screen.queryByText("This source location is unavailable.")).not.toBeInTheDocument();
 });
 
 test("a page citation cannot open in a deck", async () => {

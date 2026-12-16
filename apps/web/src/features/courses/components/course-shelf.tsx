@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, FileText, Pin } from "lucide-react";
+import { FileText, Pin } from "lucide-react";
 import Link from "next/link";
 
 import { IconButton, buttonStyles } from "@/components/ui/button";
@@ -138,7 +138,6 @@ function ShelfDocument({ document, isCurrent }: { document: CourseDocument; isCu
     <Link href={paths.document.getHref(document.id)} prefetch={false} title={document.display_name} className={rowStyles}>
       <FileText aria-hidden="true" />
       {name}
-      <ChevronRight aria-hidden="true" />
     </Link>
   );
 }

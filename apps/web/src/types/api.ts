@@ -8,8 +8,6 @@ export type DocumentLocation = PdfLocation | TextLocation | SlideLocation;
 
 export type ReaderPassage = DocumentLocation & { text: string };
 
-export type ReadingPosition = { page: number } | { offset: number } | { slide: number };
-
 export type FileType = "pdf" | "text" | "slides";
 
 export type UploadStatus = "pending" | "available" | "failed";
@@ -25,7 +23,6 @@ export type DocumentMetadata = {
   upload_status: UploadStatus;
   index_status: IndexStatus | null;
   index_error: string | null;
-  reading_position: ReadingPosition | null;
   current_course_id: string | null;
   created_at: string;
 };

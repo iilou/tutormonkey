@@ -15,60 +15,6 @@ def make_deck_conversation(client, create_user, upload_document) -> dict:
     return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}
 
 
-def test_save_slide_reading_position(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_deck(upload_document, headers)
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"slide": 2}, headers=headers)
-
-    assert response.status_code == 204
-    saved = client.get(f"/documents/{document['id']}", headers=headers).json()
-    assert saved["reading_position"] == {"slide": 2}
-
-
-def test_slide_position_on_text_file_is_rejected(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers, title="notes.txt")
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"slide": 1}, headers=headers)
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "The reading position doesn't match the document type."
-
-
-def test_page_position_on_deck_is_rejected(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_deck(upload_document, headers)
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"page": 1}, headers=headers)
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "The reading position doesn't match the document type."
-
-
-def test_slide_position_must_be_positive(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_deck(upload_document, headers)
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"slide": 0}, headers=headers)
-
-    assert response.status_code == 422
-
-
-def test_other_users_cannot_save_a_deck_position(client, create_user, upload_document):
-    _, owner_headers = create_user()
-    _, stranger_headers = create_user()
-    document = upload_deck(upload_document, owner_headers)
-
-    response = client.put(
-        f"/documents/{document['id']}/reading-position",
-        json={"slide": 1},
-        headers=stranger_headers,
-    )
-
-    assert response.status_code == 404
-
-
 def test_chat_accepts_slide_passages_on_a_deck(client, create_user, upload_document, fake_ai):
     provider = fake_ai(FakeChatProvider(["OK"]))
     conversation = make_deck_conversation(client, create_user, upload_document)

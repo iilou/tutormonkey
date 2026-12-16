@@ -12,7 +12,6 @@ test("shows the user's documents", async () => {
   renderWithQueryClient(<DocumentList />);
 
   expect(await screen.findByRole("link", { name: "Biology notes.pdf" })).toHaveAttribute("href", "/documents/doc-1");
-  expect(screen.getByText("page 3")).toBeInTheDocument();
   expect(screen.getByText("Index ready")).toBeInTheDocument();
 });
 

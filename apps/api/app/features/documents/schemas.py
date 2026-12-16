@@ -34,21 +34,6 @@ class UploadResponse(BaseModel):
     headers: dict[str, str]
 
 
-class PdfPosition(BaseModel):
-    page: int = Field(ge=1)
-
-
-class TextPosition(BaseModel):
-    offset: int = Field(ge=0)
-
-
-class SlidePosition(BaseModel):
-    slide: int = Field(ge=1)
-
-
-ReadingPosition = PdfPosition | TextPosition | SlidePosition
-
-
 class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -60,7 +45,6 @@ class DocumentOut(BaseModel):
     upload_status: Literal["pending", "available", "failed"]
     index_status: Literal["queued", "processing", "ready", "failed"] | None
     index_error: str | None
-    reading_position: ReadingPosition | None
     current_course_id: UUID | None
     created_at: datetime
 

@@ -147,26 +147,6 @@ def test_content_url(client, create_user, upload_document):
     assert response.json()["content_url"].startswith("https://download.test/documents/")
 
 
-def test_save_reading_position(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers, content=b"0123456789")
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"offset": 4}, headers=headers)
-
-    assert response.status_code == 204
-    saved = client.get(f"/documents/{document['id']}", headers=headers).json()
-    assert saved["reading_position"] == {"offset": 4}
-
-
-def test_reading_position_must_match_file_type(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-
-    response = client.put(f"/documents/{document['id']}/reading-position", json={"page": 2}, headers=headers)
-
-    assert response.status_code == 422
-
-
 @pytest.mark.parametrize("status", ["queued", "processing"])
 def test_documents_being_indexed_cannot_be_reindexed(client, create_user, upload_document, session, status):
     _, headers = create_user()
