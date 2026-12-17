@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from uuid import UUID
@@ -6,9 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.models import Chunk, Document
-from evals.golden.quotes import QUOTE_PREVIEW_CHARACTERS, normalize
 
 OVERLAP_SHARE = 0.5
+QUOTE_PREVIEW_CHARACTERS = 60
+WHITESPACE = re.compile(r"\s+")
 
 
 class LabelError(Exception):
@@ -86,3 +88,7 @@ def holds_span(chunk_text: str, span_text: str) -> bool:
 def describe_span(question_id: str, span: dict) -> str:
     preview = span["quote"][:QUOTE_PREVIEW_CHARACTERS]
     return f"{question_id}  {span['document']} p.{span['page']}  {preview!r}"
+
+
+def normalize(text: str) -> str:
+    return WHITESPACE.sub(" ", text).strip().lower()

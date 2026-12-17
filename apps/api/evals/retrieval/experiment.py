@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.features.chat.retrieval import Strategy, retrieve
 from app.features.chat.schemas import LibraryPassage
+from evals.loaders.golden import read_item
 from evals.retrieval.metrics import K, score_question
 
 
@@ -109,12 +110,6 @@ def run_items(
 
 def send_scores(*, output: dict, **kwargs) -> list[Evaluation]:
     return [Evaluation(name=metric, value=value) for metric, value in output["scores"].items()]
-
-
-def read_item(item: dict | DatasetItem) -> tuple[str, str]:
-    if isinstance(item, DatasetItem):
-        return item.metadata["question_id"], item.input["question"]
-    return item["metadata"]["question_id"], item["input"]["question"]
 
 
 def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy, grades: dict) -> dict:

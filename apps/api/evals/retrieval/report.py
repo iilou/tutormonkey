@@ -3,10 +3,11 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from evals.common.report import format_interval, format_table, result_name
-from evals.common.stats import paired_difference
 from evals.retrieval.gate import BASELINE_FILE, GATE_METRIC, GATE_STRATEGY, LATEST_FILE
 from evals.retrieval.metrics import METRICS
+from evals.retrieval.stats import paired_difference
+
+FILE_TIMESTAMP_FORMAT = "%Y-%m-%dT%H%M"
 
 
 def print_report(summary: dict, baseline: dict | None) -> None:
@@ -76,3 +77,23 @@ def write_results(directory: Path, summary: dict, questions: list[dict], save_ba
         shutil.copyfile(summary_path, baseline_path)
         paths.append(baseline_path)
     return paths
+
+
+def result_name(run_at: datetime, golden_file: str, split: str) -> str:
+    timestamp = run_at.strftime(FILE_TIMESTAMP_FORMAT)
+    golden_name = Path(golden_file).stem
+    return f"retrieval_{timestamp}_{golden_name}_{split}"
+
+
+def format_interval(interval: dict[str, float]) -> str:
+    return f"{interval['mean']:.3f} [{interval['low']:.3f}, {interval['high']:.3f}]"
+
+
+def format_table(header: list[str], rows: list[list[str]]) -> str:
+    lines = [format_row(header), format_row(["---"] * len(header))]
+    lines.extend(format_row(row) for row in rows)
+    return "\n".join(lines)
+
+
+def format_row(cells: list[str]) -> str:
+    return "| " + " | ".join(cells) + " |"

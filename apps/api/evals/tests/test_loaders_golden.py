@@ -2,7 +2,7 @@ import pytest
 from langfuse.api import DatasetStatus
 from pydantic import SecretStr
 
-from evals.golden.langfuse_sync import DatasetError, copy_golden_set, dataset_item, sync_dataset
+from evals.loaders.golden import DatasetError, copy_golden_set, dataset_item, sync_dataset
 from tests.fakes import FakeLangfuseDatasets, hosted_item
 
 GOLDEN_FILE = "golden_v2.jsonl"

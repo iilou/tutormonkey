@@ -1,18 +1,16 @@
-import argparse
-import sys
+import json
 from pathlib import Path
 
 from langfuse import Langfuse
 from langfuse.api import DatasetItem, DatasetStatus, NotFoundError
 
 from app.core import tracing
-from app.core.config import settings
-from evals.golden.build import DEFAULT_OUTPUT, read_golden
 
-MISSING_KEYS_ERROR = "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to copy the golden set to Langfuse."
+GOLDEN_FILE = Path(__file__).resolve().parents[1] / "data" / "golden" / "golden_v2.jsonl"
+MISSING_KEYS_ERROR = "Set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY to upload the golden set to Langfuse."
 DATASET_DESCRIPTION = (
-    "Copy of apps/api/evals/data/golden/{golden_file}, made by `python -m evals.golden.langfuse_sync` "
-    "or `python -m evals.retrieval --trace`. Git is the source of truth: edits made here are overwritten."
+    "Copy of apps/api/evals/data/golden/{golden_file}, uploaded by each eval run. "
+    "Git is the source of truth: edits made here are overwritten."
 )
 EVIDENCE_FIELDS = ("document", "page", "quote", "grade")
 
@@ -21,19 +19,9 @@ class DatasetError(Exception):
     pass
 
 
-def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Copy the golden set to a Langfuse dataset.")
-    parser.add_argument("--golden", type=Path, default=DEFAULT_OUTPUT)
-    options = parser.parse_args(arguments)
-
-    settings.tracing_enabled = True
-    langfuse = tracing.start_tracing()
-    rows = read_golden(options.golden)
-    try:
-        copy_golden_set(langfuse, options.golden.name, rows)
-    except DatasetError as error:
-        sys.exit(str(error))
-    print(f"The Langfuse dataset {dataset_name(options.golden.name)} now matches {len(rows)} questions.")
+def read_golden(path: Path) -> list[dict]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines if line.strip()]
 
 
 def copy_golden_set(langfuse: Langfuse, golden_file: str, rows: list[dict]) -> dict[str, DatasetItem]:
@@ -43,6 +31,24 @@ def copy_golden_set(langfuse: Langfuse, golden_file: str, rows: list[dict]) -> d
         return sync_dataset(langfuse, golden_file, rows)
     except Exception as error:
         raise DatasetError(f"Couldn't copy {golden_file} to Langfuse: {error}") from error
+
+
+def question_items(
+    golden_file: str,
+    rows: list[dict],
+    dataset_items: dict[str, DatasetItem] | None,
+) -> list[dict] | list[DatasetItem]:
+    name = dataset_name(golden_file)
+    local_items = [dataset_item(name, row) for row in rows]
+    if dataset_items is None:
+        return local_items
+    return [dataset_items[item["id"]] for item in local_items]
+
+
+def read_item(item: dict | DatasetItem) -> tuple[str, str]:
+    if isinstance(item, DatasetItem):
+        return item.metadata["question_id"], item.input["question"]
+    return item["metadata"]["question_id"], item["input"]["question"]
 
 
 def sync_dataset(langfuse: Langfuse, golden_file: str, rows: list[dict]) -> dict[str, DatasetItem]:
@@ -114,7 +120,3 @@ def archive(langfuse: Langfuse, item: DatasetItem) -> None:
         metadata=item.metadata,
         status=DatasetStatus.ARCHIVED,
     )
-
-
-if __name__ == "__main__":
-    main()

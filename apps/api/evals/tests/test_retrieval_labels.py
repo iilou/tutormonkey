@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.models import Chunk
-from evals.golden.labels import LabelError, resolve_grades
+from evals.retrieval.labels import LabelError, resolve_grades
 from tests.fakes import FakeEmbedder, vector_pointing_at
 
 FIRST_HALF = "Intro words. The key fact is that enzymes speed"

@@ -5,7 +5,7 @@ FLOOR = 0.70
 MAX_DROP = 0.05
 GATE_STRATEGY = "hybrid_rerank"
 GATE_METRIC = "hit@5"
-RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results"
+RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "retrieval"
 LATEST_FILE = "retrieval_latest.json"
 BASELINE_FILE = "baseline_retrieval.json"
 

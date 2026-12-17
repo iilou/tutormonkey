@@ -37,7 +37,7 @@ from app.core import auth, db, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
-from evals.golden import langfuse_sync as dataset
+from evals.loaders import golden as dataset
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"

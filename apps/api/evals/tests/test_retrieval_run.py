@@ -8,6 +8,8 @@ from langfuse._client.resource_manager import LangfuseResourceManager
 
 from app.core.models import Chunk
 from app.features.chat import rerank, search
+from app.features.chat.retrieval import STRATEGIES
+from evals.retrieval import library
 from evals.retrieval import run as retrieval
 from evals.retrieval.gate import BASELINE_FILE, LATEST_FILE, check_gate
 from evals.tests.conftest import make_corpus
@@ -47,7 +49,10 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         {**golden_row("q004", "mitochondria", CELL), "split": "test"},
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    corpus = make_corpus(tmp_path, ["biology.txt"])
+    make_corpus(tmp_path, ["biology.txt"], folder="test")
+    monkeypatch.setattr(retrieval, "GOLDEN_FILE", golden)
+    monkeypatch.setattr(retrieval, "RESULTS_DIRECTORY", tmp_path / "results")
+    monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)
 
     def use(reranker: FakeReranker | None = None) -> None:
         chosen_reranker = reranker or FakeReranker(usd_per_million_tokens=1)
@@ -58,22 +63,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         monkeypatch.setattr(retrieval, "get_reranker", lambda: chosen_reranker)
 
     def run(*extra: str) -> None:
-        retrieval.main(
-            [
-                "--user",
-                str(user_id),
-                "--golden",
-                str(golden),
-                "--corpus",
-                str(corpus),
-                "--results",
-                str(tmp_path / "results"),
-                "--strategies",
-                "bm25",
-                "hybrid_rerank",
-                *extra,
-            ]
-        )
+        retrieval.main(["--user", str(user_id), *extra])
 
     use()
     return {
@@ -107,7 +97,7 @@ def read_result(eval_run, name: str) -> dict:
 
 
 def test_a_run_scores_the_dev_split_and_writes_results(eval_run, capsys):
-    eval_run["run"]("--save-baseline", "--allow-free-models")
+    eval_run["run"]("--save-baseline", "--allow-free-models", "--no-upload")
 
     latest = read_result(eval_run, LATEST_FILE)
     assert latest["split"] == "dev"
@@ -122,21 +112,21 @@ def test_a_run_scores_the_dev_split_and_writes_results(eval_run, capsys):
 
 
 def test_a_second_run_is_compared_with_the_baseline(eval_run, capsys):
-    eval_run["run"]("--save-baseline", "--allow-free-models")
-    eval_run["run"]("--allow-free-models")
+    eval_run["run"]("--save-baseline", "--allow-free-models", "--no-upload")
+    eval_run["run"]("--allow-free-models", "--no-upload")
 
     output = capsys.readouterr().out
     assert "hybrid_rerank hit@5 vs baseline: +0.000" in output
     assert check_gate(read_result(eval_run, LATEST_FILE), read_result(eval_run, BASELINE_FILE)) == []
 
 
-def test_a_traced_run_is_one_experiment_per_strategy_on_the_golden_dataset(eval_run, hosted_dataset, spans):
-    eval_run["run"]("--trace", "--allow-free-models")
+def test_a_default_run_uploads_one_experiment_per_strategy(eval_run, hosted_dataset, spans):
+    eval_run["run"]("--allow-free-models")
 
     assert [item_id for item_id, _ in hosted_dataset.upserts] == [f"golden_test-q00{number}" for number in range(1, 5)]
     finished = spans()
     roots = [span for span in finished if span.name == "experiment-item-run"]
-    assert len(roots) == 4
+    assert len(roots) == 10
     for root in roots:
         assert root.parent is None
         assert root.attributes["langfuse.environment"] == "sdk-experiment"
@@ -144,31 +134,31 @@ def test_a_traced_run_is_one_experiment_per_strategy_on_the_golden_dataset(eval_
     item_ids = {root.attributes["langfuse.experiment.item.id"] for root in roots}
     assert item_ids == {"golden_test-q001", "golden_test-q002"}
     run_names = {root.attributes["langfuse.experiment.name"] for root in roots}
-    assert {name.split("_golden_test_dev_")[1] for name in run_names} == {"bm25", "hybrid_rerank"}
+    assert {name.split("_golden_test_dev_")[1] for name in run_names} == set(STRATEGIES)
     searches = [span for span in finished if span.name == "keyword-search"]
     assert searches
     assert all(span.attributes["langfuse.environment"] == "sdk-experiment" for span in searches)
     scores = eval_run["scores"]
     assert {score["name"] for score in scores} == {"hit@5", "mrr", "precision@5", "ndcg@5"}
-    assert len(scores) == 16
+    assert len(scores) == 40
     assert {score["trace_id"] for score in scores} == {format(root.context.trace_id, "032x") for root in roots}
 
 
-def test_a_traced_run_needs_langfuse_keys(eval_run, test_settings, monkeypatch):
+def test_an_upload_needs_langfuse_keys(eval_run, test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "langfuse_public_key", None)
 
     with pytest.raises(SystemExit, match="LANGFUSE_PUBLIC_KEY"):
-        eval_run["run"]("--trace", "--allow-free-models")
+        eval_run["run"]("--allow-free-models")
 
     assert not eval_run["results"].exists()
 
 
-def test_an_untraced_run_logs_no_tracing_warnings(eval_run, langfuse_client, monkeypatch, caplog):
+def test_a_run_without_upload_logs_no_tracing_warnings(eval_run, langfuse_client, monkeypatch, caplog):
     resources = LangfuseResourceManager._instances[langfuse_client._resources.public_key]
     monkeypatch.setattr(resources, "tracing_enabled", False)
 
     with caplog.at_level(logging.WARNING):
-        eval_run["run"]("--allow-free-models")
+        eval_run["run"]("--allow-free-models", "--no-upload")
 
     assert [record.getMessage() for record in caplog.records if record.name.startswith("langfuse")] == []
 
@@ -177,23 +167,23 @@ def test_a_stray_document_stops_the_run_before_scoring(eval_run, upload_document
     upload_document(eval_run["headers"], title="stray.txt", content=b"Stray.")
 
     with pytest.raises(SystemExit, match="Not in the corpus: stray.txt"):
-        eval_run["run"]("--allow-free-models")
+        eval_run["run"]("--allow-free-models", "--no-upload")
 
     assert not eval_run["results"].exists()
 
 
 def test_free_models_are_refused_by_default(eval_run):
     with pytest.raises(SystemExit, match="paid embedder and reranker"):
-        eval_run["run"]()
+        eval_run["run"]("--no-upload")
 
 
 def test_a_silent_fallback_fails_the_run_and_lists_every_failed_question(eval_run):
     eval_run["use"](FakeReranker(fail=True))
 
     with pytest.raises(SystemExit) as raised:
-        eval_run["run"]("--allow-free-models")
+        eval_run["run"]("--allow-free-models", "--no-upload")
 
     message = str(raised.value)
-    assert "q001 with hybrid_rerank failed: Reranking failed" in message
-    assert "q002 with hybrid_rerank failed: Reranking failed" in message
+    assert "q001 with dense_rerank failed: Reranking failed" in message
+    assert "q002 with dense_rerank failed: Reranking failed" in message
     assert not eval_run["results"].exists()

@@ -1,6 +1,6 @@
 import pytest
 
-from evals.common.stats import bootstrap_ci, paired_difference
+from evals.retrieval.stats import bootstrap_ci, paired_difference
 
 HITS = [1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1]
 

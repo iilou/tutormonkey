@@ -6,15 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.models import Document
-from evals.common.experiment import EvalError
+from evals.retrieval.experiment import EvalError
 
 CORPUS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "corpus"
 GOLDEN_PREFIX = "golden_"
 
 
-def choose_corpus(golden: Path, corpus: Path | None) -> Path:
-    if corpus is not None:
-        return corpus
+def choose_corpus(golden: Path) -> Path:
     version = golden.stem.removeprefix(GOLDEN_PREFIX)
     return CORPUS_DIRECTORY / version
 
@@ -37,7 +35,7 @@ def check_library(db: Session, user_id: UUID, corpus: Path) -> None:
 
 def corpus_documents(corpus: Path) -> set[str]:
     if not corpus.is_dir():
-        raise EvalError(f"The corpus folder {corpus} doesn't exist. Pass --corpus.")
+        raise EvalError(f"The corpus folder {corpus} doesn't exist.")
     return {path.name for path in corpus.iterdir() if path.is_file() and not path.name.startswith(".")}
 
 
