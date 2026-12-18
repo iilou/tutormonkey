@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import text, update
 
 from app.core.models import Chunk, Profile
 from app.features.indexing.chunking import IndexingError
@@ -235,17 +235,12 @@ def test_nightly_refill_adds_one_day_up_to_seven(session, create_user, before, a
 
 
 def test_refill_function_is_private(session):
-    query = text("select has_function_privilege('authenticated', 'public.refill_credits()', 'execute')")
+    query = text("select has_function_privilege('public', 'public.refill_credits()', 'execute')")
 
     assert session.scalar(query) is False
 
 
-def test_existing_profiles_get_full_credit_from_the_migration(schema_before):
-    engine, new_migrations = schema_before("20261218120000_credits.sql")
-    with engine.begin() as connection:
-        connection.execute(text("insert into auth.users (id) values (gen_random_uuid())"))
-        for migration in new_migrations:
-            connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        balances = connection.execute(select(text("llm_credit, embedding_credit")).select_from(text("profiles"))).one()
+def test_new_profile_starts_with_full_credit(session, create_user):
+    user_id, _ = create_user()
 
-    assert balances == (Decimal("1.40"), Decimal("1.40"))
+    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))

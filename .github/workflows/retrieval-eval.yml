@@ -29,7 +29,7 @@ jobs:
       RERANK_PROVIDER: voyage
       GLOBAL_DAILY_LIMIT_USD: "2"
       TRACING_ENABLED: "false"
-      SUPABASE_URL: https://unused.supabase.co
+      NEON_AUTH_BASE_URL: https://unused.neonauth.test/neondb/auth
       R2_ACCOUNT_ID: unused
       R2_ACCESS_KEY_ID: unused
       R2_SECRET_ACCESS_KEY: unused

@@ -38,7 +38,7 @@ flowchart LR
 
 - **Backend:** FastAPI with one folder per feature. Postgres is the only queue: the worker claims documents with `FOR UPDATE SKIP LOCKED`, no Redis.
 - **Frontend:** Next.js and React Query. PDFs render with pdf.js, slide decks in the browser.
-- **Auth and data:** Supabase Auth, Postgres with pgvector, private R2 storage. Every query is scoped to the signed-in user.
+- **Auth and data:** Neon Auth, Neon Postgres with pgvector, private R2 storage. Every query is scoped to the signed-in user.
 - **Observability:** every chat reply, indexing run and eval item is traced to Langfuse with tokens, cost and latency.
 
 Full detail: [docs/architecture.md](docs/architecture.md).
@@ -120,21 +120,23 @@ What keeps it cheap and safe to put online:
 
 ## Run it
 
-You need Docker, a Supabase project, a Cloudflare R2 bucket, and OpenAI, Anthropic and Voyage API keys.
+You need Docker, uv, a Neon project with Neon Auth enabled, a Cloudflare R2 bucket, and OpenAI, Anthropic and Voyage API keys.
 
 ```powershell
 git clone https://github.com/iilou/tutormonkey.git
 cd tutormonkey
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
-npx supabase db push
+cd apps/api
+uv run python -m migrate
+cd ../..
 docker compose up --build
 ```
 
 Then open http://localhost:3000.
 
-- Fill both `.env` files with your Supabase, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
-- `npx supabase db push` needs `npx supabase link` to your project first. Set up the R2 bucket's CORS and the Supabase redirect URL as in [docs/deploy.md](docs/deploy.md).
+- Fill both `.env` files with your Neon, Neon Auth, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
+- Fill the `.env` files before running `migrate`: it applies the SQL in `db/migrations` to `DATABASE_URL`. Set up the R2 bucket's CORS and the Neon Auth trusted domain as in [docs/deploy.md](docs/deploy.md).
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
 - Compose runs one indexing worker. Don't run a second one against the same database.
 

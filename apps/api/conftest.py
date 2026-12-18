@@ -1,7 +1,6 @@
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID, uuid4
 
 TEST_DATABASE_URL = os.environ.get(
@@ -22,6 +21,7 @@ os.environ.update(
 )
 
 import jwt
+import psycopg
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi.testclient import TestClient
@@ -38,29 +38,12 @@ from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
 from evals.loaders import golden as dataset
+from migrate import apply_migrations
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
-
-MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
     create table neon_auth."user" (id uuid primary key default gen_random_uuid(), email text, name text);
-    create function public.copy_old_user() returns trigger language plpgsql as $$
-    begin
-        insert into neon_auth."user" (id, email) values (new.id, new.email);
-        return new;
-    end;
-    $$;
-    create trigger copy_old_user before insert on auth.users
-        for each row execute function public.copy_old_user();
-"""
-
-SUPABASE_TEST_SETUP = """
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-    create role anon nologin;
-    create role authenticated nologin;
-    create role service_role nologin;
 """
 
 
@@ -75,7 +58,6 @@ def database_engine():
         with admin_engine.connect() as connection:
             connection.execute(text("drop database if exists tutormonkey_test with (force)"))
             connection.execute(text("create database tutormonkey_test"))
-            connection.execute(text("drop role if exists anon, authenticated, service_role"))
     except Exception as error:
         is_ci = os.environ.get("CI") == "true"
         if is_ci:
@@ -84,58 +66,13 @@ def database_engine():
     finally:
         admin_engine.dispose()
 
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        connection.exec_driver_sql(SUPABASE_TEST_SETUP)
-        connection.exec_driver_sql(NEON_AUTH_SETUP)
-        for migration in sorted(MIGRATIONS.glob("*.sql")):
-            connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        connection.exec_driver_sql("alter database tutormonkey_test set search_path = public, extensions")
-    engine.dispose()
+    with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as connection:
+        connection.execute(NEON_AUTH_SETUP)
+        apply_migrations(connection)
 
     engine = create_engine(url)
     yield engine
     engine.dispose()
-
-
-MIGRATION_DATABASE = "tutormonkey_migration_test"
-AUTH_SETUP = """
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-"""
-
-
-@pytest.fixture
-def schema_before(database_engine):
-    url = make_url(TEST_DATABASE_URL).set(drivername="postgresql+psycopg")
-    admin_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    engines = []
-
-    def build(first_new_migration: str):
-        with admin_engine.connect() as connection:
-            connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-            connection.execute(text(f"create database {MIGRATION_DATABASE}"))
-
-        engine = create_engine(url.set(database=MIGRATION_DATABASE))
-        engines.append(engine)
-        migrations = sorted(MIGRATIONS.glob("*.sql"))
-        old_migrations = [migration for migration in migrations if migration.name < first_new_migration]
-        new_migrations = [migration for migration in migrations if migration.name >= first_new_migration]
-        with engine.begin() as connection:
-            connection.exec_driver_sql("set search_path = public, extensions")
-            connection.exec_driver_sql(AUTH_SETUP)
-            connection.exec_driver_sql(NEON_AUTH_SETUP)
-            for migration in old_migrations:
-                connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        return engine, new_migrations
-
-    yield build
-
-    for engine in engines:
-        engine.dispose()
-    with admin_engine.connect() as connection:
-        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-    admin_engine.dispose()
 
 
 @pytest.fixture

@@ -239,7 +239,7 @@ erDiagram
     }
 ```
 
-The diagram shows the main columns. The full schema is in `supabase/migrations/` (the folder name is historical; the database is Neon).
+The diagram shows the main columns. The full schema is in `db/migrations/`, applied with `uv run python -m migrate` in `apps/api`.
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
