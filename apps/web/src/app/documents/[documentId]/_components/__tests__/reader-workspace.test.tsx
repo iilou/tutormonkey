@@ -13,6 +13,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
+
 vi.mock("@/features/reader/components/document-reader", () => ({
   DocumentReader: () => null,
 }));
@@ -191,14 +193,14 @@ test("puts the Shelf button directly before AI Chat", async () => {
   expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf — Shelf");
 });
 
-test("puts the profile link directly after AI Chat", async () => {
+test("puts the profile menu directly after AI Chat", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
   const chatToggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
 
   await vi.waitFor(() => expect(chatToggle.nextElementSibling).toHaveAccessibleName("Profile, ada"));
-  expect(chatToggle.nextElementSibling).toHaveAttribute("href", "/profile");
+  expect(chatToggle.nextElementSibling).toHaveAttribute("aria-haspopup", "menu");
 });
 
 test("opens the shelf with the document's courses", async () => {

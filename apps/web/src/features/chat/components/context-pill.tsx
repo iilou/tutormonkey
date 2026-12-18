@@ -4,7 +4,7 @@ import { Plus, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { chipStyles } from "@/components/ui/chip";
-import { placeMenu } from "@/components/ui/menu";
+import { followTrigger } from "@/components/ui/use-menu";
 
 const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-full pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
 
@@ -30,7 +30,7 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
       return;
     }
     panel.showPopover();
-    placeMenu(panel, trigger, "start");
+    const stopFollowing = followTrigger(panel, trigger, "start");
 
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target as Node;
@@ -43,6 +43,7 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      stopFollowing();
       panel.hidePopover();
     };
   }, [isOpen]);

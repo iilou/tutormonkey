@@ -16,7 +16,7 @@ export function Cell({ interactive = false, selected = false, className, ...prop
     <div
       data-selected={selected || undefined}
       className={cn(
-        "-mt-px -ml-px flex min-w-0 flex-col gap-1 border border-line px-6 py-5",
+        "isolate -mt-px -ml-px flex min-w-0 flex-col gap-1 border border-line px-6 py-5",
         interactive && "transition-colors duration-150 ease-out hover:bg-hover/30",
         selected && "bg-active hover:bg-active",
         className,

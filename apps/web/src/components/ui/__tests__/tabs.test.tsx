@@ -4,6 +4,10 @@ import { useState } from "react";
 
 import { TabPanel, Tabs } from "../tabs";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/library",
+}));
+
 const tabs = [
   { id: "chat", label: "Chat" },
   { id: "annotations", label: "Annotations" },
@@ -60,4 +64,37 @@ test("every tab is reachable with the tab key", async () => {
   expect(screen.getByRole("tab", { name: "Annotations" })).toHaveFocus();
   await userEvent.tab();
   expect(screen.getByRole("tab", { name: "Notes" })).toHaveFocus();
+});
+
+const workspaceTabs = [
+  { id: "library" as const, label: "Library" },
+  { id: "courses" as const, label: "Courses" },
+];
+
+const workspaceHrefs = { library: "/library", courses: "/courses" };
+
+test("link tabs are page links in a nav, and the current page is marked", () => {
+  render(<Tabs label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
+
+  const nav = screen.getByRole("navigation", { name: "Workspace" });
+  expect(nav).toBeInTheDocument();
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/library");
+  expect(screen.getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Courses" })).not.toHaveAttribute("aria-current");
+});
+
+test("link tabs keep the panel tabs' numbered labels", () => {
+  render(<Tabs label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
+
+  expect(screen.getByRole("link", { name: "Courses" })).toHaveTextContent("02Courses");
+});
+
+test("vertical tabs stack instead of sharing the row", () => {
+  render(
+    <Tabs label="Workspace" orientation="vertical" tabs={workspaceTabs} hrefs={workspaceHrefs} />,
+  );
+
+  expect(screen.getByRole("navigation", { name: "Workspace" })).toHaveClass("flex-col");
+  expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("flex-1");
 });

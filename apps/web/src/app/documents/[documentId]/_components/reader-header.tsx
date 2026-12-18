@@ -1,10 +1,10 @@
 import { ArrowLeft, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
-import { ProfileLink } from "@/features/profile/components/profile-link";
+import { signOut } from "@/features/auth/actions";
+import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import type { FileType } from "@/types/api";
 
 export function ReaderHeader({ title, fileType, status, children }: {
@@ -27,10 +27,10 @@ export function ReaderHeader({ title, fileType, status, children }: {
         href={paths.library.getHref()}
         prefetch={false}
         variant="ghost"
-        size="sm"
+        size="lg"
         aria-label="Back to library"
         title="Back to library"
-        className="w-7 px-0 sm:w-auto sm:px-2"
+        className="max-sm:aspect-square max-sm:px-0"
       >
         <ArrowLeft />
         <span className="hidden sm:inline">Library</span>
@@ -47,9 +47,8 @@ export function ReaderHeader({ title, fileType, status, children }: {
         )}
         {status}
       </div>
-      <ThemeToggle />
       {children}
-      <ProfileLink />
+      <ProfileMenu signOutAction={signOut} />
     </header>
   );
 }

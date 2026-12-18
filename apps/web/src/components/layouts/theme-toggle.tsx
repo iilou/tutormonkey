@@ -23,7 +23,7 @@ export function ThemeToggle() {
   }
 
   return (
-    <IconButton label={label} size="sm" disabled={!hydrated} onClick={() => setTheme(nextTheme)}>
+    <IconButton label={label} size="lg" disabled={!hydrated} onClick={() => setTheme(nextTheme)}>
       {icon}
     </IconButton>
   );

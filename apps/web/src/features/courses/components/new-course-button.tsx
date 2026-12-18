@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function NewCourseButton() {
   return (
     <>
       <Button variant="primary" onClick={openDialog}>
+        <Plus aria-hidden="true" />
         New course
       </Button>
       {isOpen && (
