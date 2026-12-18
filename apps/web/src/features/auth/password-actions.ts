@@ -1,26 +1,18 @@
 "use server";
 
-import type { AuthError } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
 
-import { env } from "@/config/env";
 import { paths } from "@/config/paths";
-import { requireSignedIn } from "@/lib/auth";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { authClient } from "@/lib/auth-client";
+import { neonAuth } from "@/lib/neon-auth";
 
-import { describePasswordError } from "./password-errors";
-import {
-  type AuthResult,
-  forgotPasswordSchema,
-  resetPasswordSchema,
-  signInSchema,
-  signUpSchema,
-} from "./schemas";
+import { createProfile, findEmail, isUsernameTaken } from "./accounts";
+import { type AuthApiError, describePasswordError, TOO_MANY_ATTEMPTS } from "./password-errors";
+import { type AuthResult, forgotPasswordSchema, resetWithCodeSchema, signInSchema, signUpSchema } from "./schemas";
 
+const emailOtp = neonAuth.emailOtp as (typeof authClient)["emailOtp"];
 const WRONG_CREDENTIALS = "Wrong username, email or password.";
 const UNAVAILABLE = "Sign-in is unavailable right now. Try again.";
-const TOO_MANY_ATTEMPTS = "Too many attempts. Wait a few minutes and try again.";
 
 export async function signInWithPassword(input: unknown): Promise<AuthResult> {
   const parsed = signInSchema.safeParse(input);
@@ -28,19 +20,17 @@ export async function signInWithPassword(input: unknown): Promise<AuthResult> {
     return { error: WRONG_CREDENTIALS };
   }
 
-  const lookup = await findEmail(parsed.data.identifier);
-  if (lookup.error) {
+  let email: string | null;
+  try {
+    email = await findEmail(parsed.data.identifier);
+  } catch {
     return { error: UNAVAILABLE };
   }
-  if (!lookup.email) {
+  if (!email) {
     return { error: WRONG_CREDENTIALS };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: lookup.email,
-    password: parsed.data.password,
-  });
+  const { error } = await neonAuth.signIn.email({ email, password: parsed.data.password });
   if (error) {
     return { error: describeSignInError(error) };
   }
@@ -54,110 +44,91 @@ export async function signUpWithPassword(input: unknown): Promise<AuthResult> {
   }
   const { username, email, password } = parsed.data;
 
-  const taken = await isUsernameTaken(username);
-  if (taken === null) {
+  let taken: boolean;
+  try {
+    taken = await isUsernameTaken(username);
+  } catch {
     return { error: UNAVAILABLE };
   }
   if (taken) {
     return { usernameError: "That username is taken." };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: { username },
-      emailRedirectTo: new URL(paths.authCallback.getHref(), env.APP_URL).href,
-    },
-  });
+  const { data, error } = await neonAuth.signUp.email({ email, password, name: username });
   if (error) {
     return { error: describeSignUpError(error) };
   }
-  if (data.session) {
-    redirect(paths.library.getHref());
-  }
-  return { notice: `Check ${email} for a link to confirm your account.` };
+  await createProfile(data.user.id, username);
+  redirect(paths.library.getHref());
 }
 
-export async function sendPasswordReset(input: unknown): Promise<AuthResult> {
+export async function sendResetCode(input: unknown): Promise<AuthResult> {
   const parsed = forgotPasswordSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Enter a valid email." };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const callback = paths.authCallback.getHref(paths.resetPassword.getHref());
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: new URL(callback, env.APP_URL).href,
+  const { error } = await emailOtp.sendVerificationOtp({
+    email: parsed.data.email,
+    type: "forget-password",
   });
-  const isRateLimited = error?.status === 429;
-  if (isRateLimited) {
+  if (error?.status === 429) {
     return { error: TOO_MANY_ATTEMPTS };
   }
-  return { notice: "If an account uses that email, a reset link is on its way." };
+  return { notice: "If an account uses that email, a 6-digit code is on its way.", codeSent: true };
 }
 
-export async function updatePassword(input: unknown): Promise<AuthResult> {
-  await requireSignedIn();
-  const parsed = resetPasswordSchema.safeParse(input);
+export async function resetPasswordWithCode(input: unknown): Promise<AuthResult> {
+  const parsed = resetWithCodeSchema.safeParse(input);
   if (!parsed.success) {
     return { error: "Check the form and try again." };
   }
+  const { email, code, password } = parsed.data;
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) {
-    return { error: describePasswordError(error) };
+  const reset = await emailOtp.resetPassword({ email, otp: code, password });
+  if (reset.error) {
+    return { error: describeResetError(reset.error) };
+  }
+  const signIn = await neonAuth.signIn.email({ email, password });
+  if (signIn.error) {
+    redirect(paths.signIn.getHref());
   }
   redirect(paths.library.getHref());
 }
 
-async function findEmail(identifier: string) {
-  const isEmail = identifier.includes("@");
-  if (isEmail) {
-    return { email: identifier, error: null };
-  }
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin.rpc("email_for_username", { target_username: identifier });
-  return { email: data as string | null, error };
-}
-
-async function isUsernameTaken(username: string) {
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
-    .from("profiles")
-    .select("user_id")
-    .eq("username", username)
-    .maybeSingle();
-  if (error) {
-    return null;
-  }
-  return data !== null;
-}
-
-function describeSignInError(error: AuthError) {
-  if (error.code === "email_not_confirmed") {
-    return "Confirm your email first. The link is in your inbox.";
+function describeSignInError(error: AuthApiError) {
+  if (error.code === "EMAIL_NOT_VERIFIED") {
+    return "Confirm your email first. The code is in your inbox.";
   }
   if (error.status === 429) {
     return TOO_MANY_ATTEMPTS;
   }
-  if (error.code === "invalid_credentials") {
+  if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
     return WRONG_CREDENTIALS;
   }
   return UNAVAILABLE;
 }
 
-function describeSignUpError(error: AuthError) {
+function describeSignUpError(error: AuthApiError) {
   if (error.status === 429) {
     return TOO_MANY_ATTEMPTS;
   }
-  if (error.code === "weak_password") {
-    return "Choose a stronger password.";
-  }
-  if (error.code === "user_already_exists") {
+  const isExistingUser = error.code?.startsWith("USER_ALREADY_EXISTS");
+  if (isExistingUser) {
     return "An account with that email already exists. Sign in or reset your password.";
   }
+  if (error.code === "PASSWORD_TOO_SHORT" || error.code === "PASSWORD_TOO_LONG") {
+    return describePasswordError(error);
+  }
   return "Couldn’t create your account. Try again.";
+}
+
+function describeResetError(error: AuthApiError) {
+  if (error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED") {
+    return "That code is wrong or has expired. Request a new one.";
+  }
+  if (error.code === "TOO_MANY_ATTEMPTS" || error.status === 429) {
+    return TOO_MANY_ATTEMPTS;
+  }
+  return describePasswordError(error);
 }

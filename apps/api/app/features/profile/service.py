@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core import storage
 from app.core.models import Profile
+from app.core.profiles import ensure_profile
 from app.features.profile.image_check import is_image
 from app.features.profile.schemas import (
     AvatarRequest,
@@ -93,6 +94,8 @@ def remove_avatar(db: Session, user_id: UUID) -> ProfileOut:
 
 
 def get_own_profile(db: Session, user_id: UUID) -> Profile:
+    ensure_profile(db, user_id)
+    db.commit()
     profile = db.get(Profile, user_id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Profile not found.")

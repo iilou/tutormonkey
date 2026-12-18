@@ -63,6 +63,31 @@ def test_new_user_starts_with_seven_days_of_credit(client, create_user):
     assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
 
 
+def test_google_user_without_profile_gets_full_credit(client, create_user, session):
+    user_id, headers = create_user()
+    delete_profile(session, user_id)
+
+    response = client.get("/credits", headers=headers)
+
+    assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
+    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))
+
+
+def test_paid_question_without_profile_is_answered_and_charged(client, conversation, fake_ai, paid_models, session):
+    fake_ai(FakeChatProvider(["OK"]))
+    delete_profile(session, conversation["user_id"])
+
+    ask(client, conversation, model=LUNA)
+
+    llm_credit, _ = credits_of(session, conversation["user_id"])
+    assert llm_credit == Decimal("1.40") - 2 * LUNA_CALL_COST
+
+
+def delete_profile(session, user_id: UUID) -> None:
+    session.execute(text("delete from profiles where user_id = :id"), {"id": user_id})
+    session.commit()
+
+
 def test_credits_need_sign_in(client):
     assert client.get("/credits").status_code == 401
 

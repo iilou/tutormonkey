@@ -1,5 +1,5 @@
 import { env } from "@/config/env";
-import { getAccessToken } from "@/lib/supabase/browser";
+import { getAccessToken } from "@/lib/auth-client";
 
 export class ApiError extends Error {
   constructor(

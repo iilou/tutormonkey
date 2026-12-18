@@ -11,7 +11,7 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ.update(
     {
         "ENVIRONMENT": "development",
-        "SUPABASE_URL": "https://test-project.supabase.co",
+        "NEON_AUTH_BASE_URL": "https://test-project.neonauth.example.com/neondb/auth",
         "DATABASE_URL": TEST_DATABASE_URL,
         "R2_ACCOUNT_ID": "test-account",
         "R2_ACCESS_KEY_ID": "test-key",
@@ -23,7 +23,7 @@ os.environ.update(
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi.testclient import TestClient
 from langfuse import Langfuse
 from opentelemetry.sdk.trace import TracerProvider
@@ -41,6 +41,19 @@ from evals.loaders import golden as dataset
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
+
+NEON_AUTH_SETUP = """
+    create schema neon_auth;
+    create table neon_auth."user" (id uuid primary key default gen_random_uuid(), email text, name text);
+    create function public.copy_old_user() returns trigger language plpgsql as $$
+    begin
+        insert into neon_auth."user" (id, email) values (new.id, new.email);
+        return new;
+    end;
+    $$;
+    create trigger copy_old_user before insert on auth.users
+        for each row execute function public.copy_old_user();
+"""
 
 SUPABASE_TEST_SETUP = """
     create schema auth;
@@ -74,6 +87,7 @@ def database_engine():
     engine = create_engine(url)
     with engine.begin() as connection:
         connection.exec_driver_sql(SUPABASE_TEST_SETUP)
+        connection.exec_driver_sql(NEON_AUTH_SETUP)
         for migration in sorted(MIGRATIONS.glob("*.sql")):
             connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
         connection.exec_driver_sql("alter database tutormonkey_test set search_path = public, extensions")
@@ -110,6 +124,7 @@ def schema_before(database_engine):
         with engine.begin() as connection:
             connection.exec_driver_sql("set search_path = public, extensions")
             connection.exec_driver_sql(AUTH_SETUP)
+            connection.exec_driver_sql(NEON_AUTH_SETUP)
             for migration in old_migrations:
                 connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
         return engine, new_migrations
@@ -178,9 +193,9 @@ def client(session) -> TestClient:
 
 @pytest.fixture
 def signing_key(monkeypatch):
-    private_key = ec.generate_private_key(ec.SECP256R1())
+    private_key = ed25519.Ed25519PrivateKey.generate()
     public_key = jwt.PyJWK.from_dict(
-        {**jwt.algorithms.ECAlgorithm.to_jwk(private_key.public_key(), as_dict=True), "alg": "ES256"}
+        {**jwt.algorithms.OKPAlgorithm.to_jwk(private_key.public_key(), as_dict=True), "alg": "EdDSA"}
     )
     monkeypatch.setattr(auth.signing_keys, "get_signing_key_from_jwt", lambda token: public_key)
     return private_key
@@ -191,20 +206,21 @@ def make_token(private_key, user_id: UUID, **changes) -> str:
     claims = {
         "sub": str(user_id),
         "iss": auth.ISSUER,
-        "aud": "authenticated",
+        "aud": auth.ISSUER,
         "role": "authenticated",
         "iat": now - timedelta(seconds=10),
         "exp": now + timedelta(minutes=5),
         **changes,
     }
-    return jwt.encode(claims, private_key, algorithm="ES256", headers={"kid": "test"})
+    return jwt.encode(claims, private_key, algorithm="EdDSA", headers={"kid": "test"})
 
 
 @pytest.fixture
 def create_user(session, signing_key):
     def create() -> tuple[UUID, dict]:
         user_id = uuid4()
-        session.execute(text("insert into auth.users (id) values (:id)"), {"id": user_id})
+        session.execute(text('insert into neon_auth."user" (id) values (:id)'), {"id": user_id})
+        session.execute(text("insert into profiles (user_id) values (:id)"), {"id": user_id})
         session.commit()
         headers = {"Authorization": f"Bearer {make_token(signing_key, user_id)}"}
         return user_id, headers

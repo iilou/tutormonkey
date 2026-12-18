@@ -7,11 +7,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import settings
 
-ISSUER = f"{settings.supabase_url}/auth/v1"
-ALLOWED_ALGORITHMS = ["ES256", "RS256"]
+ISSUER = settings.neon_auth_origin
+ALLOWED_ALGORITHMS = ["EdDSA"]
 CLOCK_SKEW_SECONDS = 30
 
-signing_keys = jwt.PyJWKClient(f"{ISSUER}/.well-known/jwks.json", timeout=3)
+signing_keys = jwt.PyJWKClient(f"{settings.neon_auth_base_url}/.well-known/jwks.json", timeout=3)
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -36,7 +36,7 @@ def verify_token(token: str) -> UUID:
         key=key,
         algorithms=ALLOWED_ALGORITHMS,
         issuer=ISSUER,
-        audience="authenticated",
+        audience=ISSUER,
         leeway=CLOCK_SKEW_SECONDS,
         options={"require": ["sub", "iss", "aud", "exp", "iat"]},
     )

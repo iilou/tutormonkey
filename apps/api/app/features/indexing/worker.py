@@ -3,6 +3,7 @@ import signal
 import time
 
 from langfuse import get_client, propagate_attributes
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core import tracing
@@ -33,14 +34,25 @@ def run_worker() -> None:
     logger.info("Indexing worker started in %s mode with %s.", settings.environment, embedder.model_name)
 
     while True:
-        with open_session() as db:
-            document = claim_next_document(db)
-            if document is None:
-                time.sleep(SECONDS_BETWEEN_CHECKS)
-                continue
+        try:
+            has_indexed = index_next_document(embedder)
+        except DBAPIError:
+            logger.warning("Lost the database connection. Retrying.", exc_info=True)
+            time.sleep(SECONDS_BETWEEN_CHECKS)
+            continue
+        if has_indexed:
+            langfuse.flush()
+        else:
+            time.sleep(SECONDS_BETWEEN_CHECKS)
 
-            process_document(db, document, embedder)
-        langfuse.flush()
+
+def index_next_document(embedder: Embedder) -> bool:
+    with open_session() as db:
+        document = claim_next_document(db)
+        if document is None:
+            return False
+        process_document(db, document, embedder)
+        return True
 
 
 def listen_for_shutdown() -> None:
