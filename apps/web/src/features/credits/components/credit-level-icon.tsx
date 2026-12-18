@@ -16,9 +16,14 @@ const COLORS: Record<CreditLevel, string> = {
   out: "text-danger",
 };
 
-export function CreditLevelIcon({ balance, label }: { balance: number; label: string }) {
+export function CreditLevelIcon({ balance, label }: { balance: number; label?: string }) {
   const level = creditLevel(balance);
   const Icon = ICONS[level];
+
+  if (!label) {
+    return <Icon aria-hidden="true" data-level={level} className={cn("size-4 shrink-0", COLORS[level])} />;
+  }
+
   const description = `${label}: ${formatCredit(balance)} left`;
 
   return (

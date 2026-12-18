@@ -65,12 +65,18 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
         {menu.isOpen && (
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
             <MenuRow item={viewProfileItem} hasIcons onSelect={viewProfile} />
+            <MenuDivider />
             {creditRow}
             <ThemeRow />
+            <MenuDivider />
             <MenuRow item={signOutItem} hasIcons onSelect={signOut} />
           </div>
         )}
       </div>
     </>
   );
+}
+
+function MenuDivider() {
+  return <div role="separator" className="col-span-full my-1 border-t border-line-faint" />;
 }

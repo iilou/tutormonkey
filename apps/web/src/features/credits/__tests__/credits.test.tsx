@@ -6,10 +6,10 @@ import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Credits } from "@/types/api";
 
-import { ChatCreditRow } from "../components/chat-credit-row";
 import { CreditBar } from "../components/credit-bar";
 import { CreditIcon } from "../components/credit-icon";
 import { CreditLevelIcon } from "../components/credit-level-icon";
+import { CreditRow } from "../components/credit-row";
 import { CreditsSection } from "../components/credits-section";
 import { creditLevel, formatCredit } from "../utils/credit-level";
 
@@ -89,12 +89,23 @@ test("the chat credit icon follows the chat balance", async () => {
   expect(icon).toHaveAttribute("data-level", "out");
 });
 
-test("the menu row shows the chat balance and its bar", async () => {
+test("the icon without a label is decorative", () => {
+  const { container } = render(<CreditLevelIcon balance={0.5} />);
+
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  expect(container.querySelector("title")).not.toBeInTheDocument();
+});
+
+test("the menu row shows only the chat balance and level, right-aligned, and no bar", async () => {
   serveCredits({ chat: 1.2, indexing: 0.1, cap: 1.4 });
 
-  renderWithQueryClient(<ChatCreditRow />);
+  renderWithQueryClient(<CreditRow />);
 
-  const row = await screen.findByRole("group", { name: "Chat credit" });
-  expect(within(row).getByText("$1.20")).toBeInTheDocument();
-  expect(within(row).getByRole("meter", { name: "Chat credit" })).toHaveAttribute("data-level", "good");
+  const row = await screen.findByRole("group", { name: "Credit" });
+  expect(within(row).getByText("Credit")).toBeInTheDocument();
+  expect(within(row).getByText("$1.20")).toHaveClass("justify-self-end");
+  expect(within(row).queryByText("$0.10")).not.toBeInTheDocument();
+  expect(within(row).queryByRole("meter")).not.toBeInTheDocument();
+  expect(row.querySelector("svg[data-level]")).toHaveAttribute("data-level", "good");
 });
