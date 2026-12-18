@@ -27,8 +27,7 @@ jobs:
       VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
       EMBEDDING_PROVIDER: voyage
       RERANK_PROVIDER: voyage
-      EMBEDDING_DAILY_LIMIT_USD: "1"
-      RERANK_DAILY_LIMIT_USD: "1"
+      GLOBAL_DAILY_LIMIT_USD: "2"
       TRACING_ENABLED: "false"
       SUPABASE_URL: https://unused.supabase.co
       R2_ACCOUNT_ID: unused

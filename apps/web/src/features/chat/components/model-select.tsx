@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import type { ChatModel } from "@/types/api";
@@ -12,9 +13,10 @@ type ModelSelectProps = {
   selectedModel: ChatModel | undefined;
   onSelect: (modelId: string) => void;
   emptyLabel: string;
+  leadingIcon?: ReactNode;
 };
 
-export function ModelSelect({ models, selectedModel, onSelect, emptyLabel }: ModelSelectProps) {
+export function ModelSelect({ models, selectedModel, onSelect, emptyLabel, leadingIcon }: ModelSelectProps) {
   const items: MenuItem[] = models.map((model) => ({
     label: model.label,
     detail: model.tier,
@@ -33,6 +35,7 @@ export function ModelSelect({ models, selectedModel, onSelect, emptyLabel }: Mod
       className="max-w-full pr-2 pl-2.5 text-xs"
       trigger={
         <>
+          {leadingIcon}
           <span className="truncate">{triggerText}</span>
           <ChevronDown className="text-fg-muted" />
         </>

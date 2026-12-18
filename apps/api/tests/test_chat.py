@@ -173,10 +173,10 @@ def test_unavailable_model_is_rejected(client, conversation, fake_ai):
     assert response.status_code == 422
 
 
-def test_daily_spending_cap(client, conversation, fake_ai, test_settings, monkeypatch, session):
+def test_global_daily_cap_blocks_paid_models(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "openai_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("0.01"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("0.01"))
     session.add(
         AiUsage(
             user_id=conversation["user_id"],
@@ -197,7 +197,7 @@ def test_daily_spending_cap(client, conversation, fake_ai, test_settings, monkey
 def test_hosted_model_usage_is_recorded(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "openai_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("1"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("1"))
 
     ask(client, conversation, model="gpt-6-luna")
 

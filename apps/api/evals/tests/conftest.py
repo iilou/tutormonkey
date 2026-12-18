@@ -22,8 +22,7 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
     monkeypatch.setattr(test_settings, "tracing_enabled", False)
     monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("sk-test"))
     monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("sk-ant-test"))
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal(1))
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(1))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(1))
     monkeypatch.setattr(test_settings, "openrouter_api_key", SecretStr("sk-or-test"))
     monkeypatch.setattr(answer, "RETRY_PAUSE_SECONDS", 0)
     judges = {"current": FakeJudge()}

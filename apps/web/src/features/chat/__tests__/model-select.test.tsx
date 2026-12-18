@@ -54,3 +54,18 @@ test("the button shows only the model name", () => {
   expect(trigger).toHaveTextContent("Claude Haiku 5.5");
   expect(within(trigger).queryByLabelText("Low cost")).not.toBeInTheDocument();
 });
+
+test("shows a leading icon inside the model button", () => {
+  render(
+    <ModelSelect
+      models={models}
+      selectedModel={models[0]}
+      onSelect={vi.fn()}
+      emptyLabel="No models"
+      leadingIcon={<svg role="img" aria-label="Chat credit: $0.84 left" />}
+    />,
+  );
+
+  const trigger = screen.getByRole("button", { name: "Model: Claude Haiku 5.5" });
+  expect(within(trigger).getByRole("img", { name: "Chat credit: $0.84 left" })).toBe(trigger.firstElementChild);
+});

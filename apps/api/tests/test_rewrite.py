@@ -24,7 +24,7 @@ def test_rewrite_runs_on_the_chat_model(client, conversation, fake_ai, test_sett
     rewriter = FakeChatProvider(["query"])
     fake_ai(FakeChatProvider(["OK"]), rewriter=rewriter)
     monkeypatch.setattr(test_settings, "openai_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("1"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("1"))
 
     ask(client, conversation, model="gpt-6-luna")
 
@@ -63,7 +63,7 @@ def test_rewrite_failure_falls_back_to_the_original_question(client, conversatio
 def test_hosted_rewrite_usage_is_recorded(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "anthropic_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("1"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("1"))
 
     ask(client, conversation, model="claude-haiku-5-5")
 

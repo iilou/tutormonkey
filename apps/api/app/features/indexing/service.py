@@ -6,9 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.core import storage
 from app.core.ai.embeddings.base import Embedder, embed_documents, embedding_cost
-from app.core.config import settings
+from app.core.credits import has_credit, is_global_limit_reached
 from app.core.models import Chunk, Document
-from app.core.usage import record_usage, spent_today
+from app.core.usage import record_usage
 from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
 
 EMBEDDING_BATCH_SIZE = 128
@@ -36,8 +36,10 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     chunks = chunk_document(data, document.file_type)
 
     is_paid = embedder.usd_per_million_tokens > 0
-    if is_paid and spent_today(db, "embedding") >= settings.embedding_daily_limit_usd:
-        raise IndexingError("Today's indexing budget is used up. Retry tomorrow.")
+    if is_paid and is_global_limit_reached(db):
+        raise IndexingError("TutorMonkey reached today's indexing limit. Retry after midnight UTC.")
+    if is_paid and not has_credit(db, document.user_id, "embedding"):
+        raise IndexingError("You're out of indexing credit. It refills by $0.20 at midnight UTC.")
 
     vectors = []
     tokens = 0

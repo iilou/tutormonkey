@@ -108,7 +108,7 @@ def is_available(model: ChatModel) -> bool:
     if model.is_local:
         return not settings.is_production
 
-    has_spending_cap = settings.chat_daily_limit_usd > 0
+    has_spending_cap = settings.global_daily_limit_usd > 0
     if model.provider == "openai":
         return has_spending_cap and settings.openai_api_key is not None
     if model.provider == "anthropic":

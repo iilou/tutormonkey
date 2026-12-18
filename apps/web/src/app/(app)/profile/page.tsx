@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { CreditsSection } from "@/features/credits/components/credits-section";
 import { AvatarEditor } from "@/features/profile/components/avatar-editor";
 import { getSignedInEmail } from "@/lib/auth";
 
@@ -15,8 +16,9 @@ export default async function ProfilePage() {
       <h1 className="text-2xl tracking-[-0.02em]">Profile</h1>
       <div className="grid gap-8 md:grid-cols-[8rem_minmax(0,1fr)] md:gap-12">
         <AvatarEditor />
-        <div className="max-w-md min-w-0">
+        <div className="flex max-w-md min-w-0 flex-col gap-8">
           <ProfileForm currentEmail={email} />
+          <CreditsSection />
         </div>
       </div>
     </div>

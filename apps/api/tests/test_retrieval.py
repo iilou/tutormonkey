@@ -270,14 +270,14 @@ def test_paid_reranker_over_the_daily_cap_is_skipped(session, library, test_sett
     library["add"]("The cell.", position=3)
     reranker = FakeReranker(usd_per_million_tokens=Decimal("0.02"))
     library["use"](reranker=reranker)
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(0))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(0))
 
     with caplog.at_level(logging.WARNING):
         texts, _ = run(session, library, "cell", "hybrid_rerank")
 
     assert texts == ["The cell."]
     assert reranker.calls == []
-    assert "Reranking is paused for today." in caplog.text
+    assert "Reranking is paused" in caplog.text
 
 
 def test_hybrid_keeps_keyword_results_when_dense_fails(session, library, caplog):

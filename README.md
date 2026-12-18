@@ -133,7 +133,7 @@ docker compose up --build
 
 Then open http://localhost:3000.
 
-- Fill both `.env` files with your Supabase, R2 and model keys. Set `CHAT_DAILY_LIMIT_USD`, `EMBEDDING_DAILY_LIMIT_USD` and `RERANK_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
+- Fill both `.env` files with your Supabase, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
 - `npx supabase db push` needs `npx supabase link` to your project first. Set up the R2 bucket's CORS and the Supabase redirect URL as in [docs/deploy.md](docs/deploy.md).
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
 - Compose runs one indexing worker. Don't run a second one against the same database.

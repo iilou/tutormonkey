@@ -26,6 +26,8 @@ type ChatPanelProps = {
   onQuestionFocused?: () => void;
   onRemoveSelection: (passage: ReaderPassage) => void;
   renderMessageAction: (message: Message) => ReactNode;
+  modelIcon?: ReactNode;
+  onReplyFinished?: () => void;
 };
 
 export function ChatPanel({
@@ -38,6 +40,8 @@ export function ChatPanel({
   onQuestionFocused = () => {},
   onRemoveSelection,
   renderMessageAction,
+  modelIcon,
+  onReplyFinished,
 }: ChatPanelProps) {
   const conversationsQuery = useConversations();
   const modelsQuery = useModels();
@@ -79,7 +83,13 @@ export function ChatPanel({
   );
   const modelControl = (
     <div className="flex min-w-0 items-center gap-1">
-      <ModelSelect models={models} selectedModel={selectedModel} onSelect={setSelectedModelId} emptyLabel={emptyModelLabel} />
+      <ModelSelect
+        models={models}
+        selectedModel={selectedModel}
+        onSelect={setSelectedModelId}
+        emptyLabel={emptyModelLabel}
+        leadingIcon={modelIcon}
+      />
       <ScopeSelect courses={scopeCourses} selectedScopeId={selectedScopeId} onSelect={setSelectedScopeId} />
     </div>
   );
@@ -144,6 +154,7 @@ export function ChatPanel({
           context={context}
           contextPreview={contextPreview}
           onSent={() => setIsPageExcluded(false)}
+          onReplyFinished={onReplyFinished}
           modelControl={modelControl}
           focusQuestion={focusQuestion}
           onQuestionFocused={onQuestionFocused}

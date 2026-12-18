@@ -25,7 +25,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
     scores = []
     monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: scores.append(score))
     monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(1))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(1))
     user_id, headers = create_user()
     document = upload_document(headers, title="biology.txt", content=b"Biology.")
     for index, (text, position) in enumerate([(ORCHID, 5), (CELL, 3), ("Unrelated filler text.", 7)]):

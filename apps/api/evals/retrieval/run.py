@@ -39,6 +39,7 @@ def main(arguments: list[str] | None = None) -> None:
 
     should_upload = not options.no_upload
     settings.tracing_enabled = should_upload
+    settings.personal_credits_enabled = False
     langfuse = tracing.start_tracing()
 
     rows = read_golden(GOLDEN_FILE)

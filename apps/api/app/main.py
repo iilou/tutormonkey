@@ -13,6 +13,7 @@ from app.features.annotations.router import router as annotations_router
 from app.features.chat.router import router as chat_router
 from app.features.conversations.router import router as conversations_router
 from app.features.courses.router import router as courses_router
+from app.features.credits.router import router as credits_router
 from app.features.documents.router import router as documents_router
 from app.features.profile.router import router as profile_router
 
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    warn_about_empty_budgets()
+    warn_about_empty_global_limit()
     langfuse = tracing.start_tracing()
     yield
     langfuse.shutdown()
@@ -47,6 +48,7 @@ app.include_router(chat_router)
 app.include_router(annotations_router)
 app.include_router(courses_router)
 app.include_router(profile_router)
+app.include_router(credits_router)
 
 
 @app.middleware("http")
@@ -66,12 +68,7 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-def warn_about_empty_budgets() -> None:
-    budgets = {
-        "CHAT_DAILY_LIMIT_USD": settings.chat_daily_limit_usd,
-        "EMBEDDING_DAILY_LIMIT_USD": settings.embedding_daily_limit_usd,
-        "RERANK_DAILY_LIMIT_USD": settings.rerank_daily_limit_usd,
-    }
-    empty_budgets = [name for name, limit in budgets.items() if limit <= 0]
-    if settings.is_production and empty_budgets:
-        logger.warning("These budgets are 0, so the paid features behind them are off: %s", ", ".join(empty_budgets))
+def warn_about_empty_global_limit() -> None:
+    is_limit_empty = settings.global_daily_limit_usd <= 0
+    if settings.is_production and is_limit_empty:
+        logger.warning("GLOBAL_DAILY_LIMIT_USD is 0, so every paid AI feature is off.")

@@ -22,6 +22,7 @@ type ConversationChatProps = {
   context: ReaderPassage[];
   contextPreview: ReactNode;
   onSent: () => void;
+  onReplyFinished?: () => void;
   modelControl: ReactNode;
   focusQuestion?: boolean;
   onQuestionFocused?: () => void;
@@ -36,6 +37,7 @@ export function ConversationChat({
   context,
   contextPreview,
   onSent,
+  onReplyFinished = () => {},
   modelControl,
   focusQuestion = false,
   onQuestionFocused = () => {},
@@ -43,7 +45,7 @@ export function ConversationChat({
 }: ConversationChatProps) {
   const messagesQuery = useMessages({ conversationId });
   const questionBox = useRef<HTMLTextAreaElement>(null);
-  const chat = useChatStream(conversationId);
+  const chat = useChatStream(conversationId, onReplyFinished);
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
   const contextError = contextLimitMessage(context);

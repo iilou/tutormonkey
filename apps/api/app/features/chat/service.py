@@ -17,10 +17,10 @@ from app.core.ai.chat.base import (
 )
 from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
+from app.core.credits import has_credit, is_global_limit_reached
 from app.core.db import open_session
 from app.core.models import Message
 from app.core.schemas import LOCATION_KIND_FOR_FILE_TYPE
-from app.core.usage import spent_today
 from app.features.chat.conversation import (
     NewChat,
     describe_context,
@@ -37,6 +37,8 @@ from app.features.chat.schemas import ChatInput, LibraryPassage
 from app.features.chat.scope import has_indexed_chunks, resolve_scope
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
+GLOBAL_LIMIT_ERROR = "TutorMonkey reached today's AI limit. It resets at midnight UTC."
+OUT_OF_CREDIT_ERROR = "You're out of chat credit. It refills by $0.20 at midnight UTC."
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +57,7 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
     scope = resolve_scope(db, user_id, chat_input, document)
 
     if not model.is_local:
-        spent = spent_today(db, "chat", user_id=user_id)
-        if spent >= settings.chat_daily_limit_usd:
-            raise HTTPException(
-                status_code=429, detail="You've reached today's chat budget. It resets at midnight UTC."
-            )
+        check_chat_credit(db, user_id)
 
     context = describe_context(chat_input.context, document)
     stored_context = store_context(chat_input.context, document)
@@ -84,6 +82,13 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
         history=history,
         scope=scope,
     )
+
+
+def check_chat_credit(db: Session, user_id: UUID) -> None:
+    if is_global_limit_reached(db):
+        raise HTTPException(status_code=429, detail=GLOBAL_LIMIT_ERROR)
+    if not has_credit(db, user_id, "llm"):
+        raise HTTPException(status_code=429, detail=OUT_OF_CREDIT_ERROR)
 
 
 @observe(name="chat-reply", capture_input=False, capture_output=False)

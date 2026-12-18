@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import next from "eslint-config-next";
 import nextTypescript from "eslint-config-next/typescript";
 
-const features = ["annotations", "auth", "chat", "courses", "library", "profile", "reader"];
+const features = ["annotations", "auth", "chat", "courses", "credits", "library", "profile", "reader"];
 
 const noCrossFeatureImports = features.map((feature) => ({
   target: `./src/features/${feature}`,

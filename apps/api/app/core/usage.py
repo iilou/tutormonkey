@@ -1,25 +1,19 @@
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.credits import CreditKind, charge_credit
 from app.core.models import AiUsage
 
 UsageKind = Literal["chat", "embedding", "rerank"]
 
-
-def spent_today(db: Session, kind: UsageKind, user_id: UUID | None = None) -> Decimal:
-    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-    query = select(func.coalesce(func.sum(AiUsage.cost), 0)).where(
-        AiUsage.kind == kind,
-        AiUsage.created_at >= midnight,
-    )
-    if user_id is not None:
-        query = query.where(AiUsage.user_id == user_id)
-    return db.scalar(query)
+CREDIT_KIND_FOR_USAGE: dict[UsageKind, CreditKind] = {
+    "chat": "llm",
+    "rerank": "llm",
+    "embedding": "embedding",
+}
 
 
 def record_usage(
@@ -41,3 +35,4 @@ def record_usage(
             cost=cost,
         )
     )
+    charge_credit(db, user_id, CREDIT_KIND_FOR_USAGE[kind], cost)

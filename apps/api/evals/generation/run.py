@@ -34,7 +34,7 @@ from evals.loaders.golden import GOLDEN_FILE, DatasetError, copy_golden_set, que
 
 RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "generation"
 MAX_USD = Decimal("2.00")
-UNAVAILABLE_ERROR = "{model} isn't available. Set its API key and CHAT_DAILY_LIMIT_USD, or choose another model."
+UNAVAILABLE_ERROR = "{model} isn't available. Set its API key and GLOBAL_DAILY_LIMIT_USD, or choose another model."
 FREE_MODELS_ERROR = (
     "Generation evals run on paid models, so results compare between runs. These models are free: {models}. "
     "Pass --allow-free-models for a local smoke run."
@@ -52,6 +52,7 @@ def main(arguments: list[str] | None = None) -> None:
     options = parser.parse_args(arguments)
 
     settings.tracing_enabled = True
+    settings.personal_credits_enabled = False
     langfuse = tracing.start_tracing()
 
     rows = read_golden(GOLDEN_FILE)

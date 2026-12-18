@@ -2,7 +2,7 @@
 
 import { LogOut, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { type ReactNode, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 import { MenuRow } from "@/components/ui/menu-row";
@@ -13,7 +13,12 @@ import { useProfile } from "../api/get-profile";
 import { Avatar } from "./avatar";
 import { ThemeRow } from "./theme-row";
 
-export function ProfileMenu({ signOutAction }: { signOutAction: () => Promise<void> }) {
+type ProfileMenuProps = {
+  signOutAction: () => Promise<void>;
+  creditRow?: ReactNode;
+};
+
+export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
   const router = useRouter();
   const [isSigningOut, startSignOut] = useTransition();
   const profileQuery = useProfile();
@@ -60,6 +65,7 @@ export function ProfileMenu({ signOutAction }: { signOutAction: () => Promise<vo
         {menu.isOpen && (
           <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
             <MenuRow item={viewProfileItem} hasIcons onSelect={viewProfile} />
+            {creditRow}
             <ThemeRow />
             <MenuRow item={signOutItem} hasIcons onSelect={signOut} />
           </div>

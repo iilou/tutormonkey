@@ -75,6 +75,12 @@ export type Profile = {
   avatar_url: string | null;
 };
 
+export type Credits = {
+  chat: number;
+  indexing: number;
+  cap: number;
+};
+
 export type CostLevel = "free" | "cheap" | "pricey";
 
 export type ChatModel = {

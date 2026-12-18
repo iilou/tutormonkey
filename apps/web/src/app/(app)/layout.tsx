@@ -5,6 +5,7 @@ import { NavLink } from "@/components/layouts/nav-link";
 import { Tabs } from "@/components/ui/tabs";
 import { paths } from "@/config/paths";
 import { signOut } from "@/features/auth/actions";
+import { ChatCreditRow } from "@/features/credits/components/chat-credit-row";
 import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { requireSignedIn } from "@/lib/auth";
 
@@ -41,7 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <NavLink href={WORKSPACE_HREFS.courses}>Courses</NavLink>
         </nav>
         <div className="ml-auto flex min-w-0 items-center lg:mt-auto lg:ml-0 lg:border-t lg:border-line lg:pt-6">
-          <ProfileMenu signOutAction={signOut} />
+          <ProfileMenu signOutAction={signOut} creditRow={<ChatCreditRow />} />
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="w-full min-w-0 px-6 py-8 sm:px-8 lg:px-12 lg:py-12">

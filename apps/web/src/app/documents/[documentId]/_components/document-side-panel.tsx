@@ -11,6 +11,8 @@ import { SaveAnnotationButton } from "@/features/annotations/components/save-ann
 import { ChatPanel } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { coursesWithDocument } from "@/features/courses/utils/courses-with-document";
+import { useCredits } from "@/features/credits/api/get-credits";
+import { CreditIcon } from "@/features/credits/components/credit-icon";
 import type { DocumentLocation, ReaderPassage } from "@/types/api";
 
 type Tab = "Chat" | "Annotations";
@@ -52,6 +54,7 @@ export function DocumentSidePanel({
   const annotations = annotationsQuery.data ?? [];
   const savedMessageIds = new Set(annotations.map((annotation) => annotation.message_id));
   const coursesQuery = useCourses();
+  const creditsQuery = useCredits();
   const scopeCourses = coursesWithDocument(coursesQuery.data ?? [], documentId);
 
   let annotationsBadge: number | undefined;
@@ -88,6 +91,8 @@ export function DocumentSidePanel({
           focusQuestion={focusQuestion}
           onQuestionFocused={onQuestionFocused}
           onRemoveSelection={onRemoveSelection}
+          modelIcon={<CreditIcon />}
+          onReplyFinished={() => creditsQuery.refetch()}
           renderMessageAction={(message) =>
             annotationsQuery.isSuccess && (
               <SaveAnnotationButton

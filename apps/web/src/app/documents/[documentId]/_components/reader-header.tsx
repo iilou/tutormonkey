@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import { signOut } from "@/features/auth/actions";
+import { ChatCreditRow } from "@/features/credits/components/chat-credit-row";
 import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import type { FileType } from "@/types/api";
 
@@ -48,7 +49,7 @@ export function ReaderHeader({ title, fileType, status, children }: {
         {status}
       </div>
       {children}
-      <ProfileMenu signOutAction={signOut} />
+      <ProfileMenu signOutAction={signOut} creditRow={<ChatCreditRow />} />
     </header>
   );
 }
