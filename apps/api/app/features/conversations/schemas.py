@@ -38,5 +38,6 @@ class MessageOut(BaseModel):
     content: str
     status: Literal["completed", "stopped", "failed"]
     model: str | None
+    scope: Literal["global", "document", "course", "none"] | None
     citations: list[CitationOut]
     created_at: datetime

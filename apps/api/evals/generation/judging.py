@@ -6,11 +6,11 @@ from langfuse import Langfuse
 
 from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, get_judge, judge_answer
 from app.core.config import settings
-from evals.common.experiment import EvalError
+from evals.generation.experiment import EvalError
 
 CRITERIA: list[Criterion] = ["refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"]
 UNANSWERABLE_CRITERIA = {"refusal_correctness", "faithfulness"}
-MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY. Set it, or pass --no-judge."
+MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY."
 
 
 @dataclass
@@ -25,13 +25,10 @@ def judge_result(
     answer: str,
     spend: JudgeSpend,
     check_spend: Callable[[], None],
-    criteria: list[Criterion] = CRITERIA,
 ) -> dict[str, dict]:
-    chosen = set(criteria)
-    if "citation_correctness" in chosen:
-        chosen.add("refusal_correctness")
+    chosen = set(CRITERIA)
     if not row["answerable"]:
-        chosen &= UNANSWERABLE_CRITERIA
+        chosen = UNANSWERABLE_CRITERIA
 
     verdicts = {}
     for criterion in CRITERIA:

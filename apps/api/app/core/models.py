@@ -84,6 +84,7 @@ class Message(Base):
     status: Mapped[str]
     model: Mapped[str | None]
     prompt_version: Mapped[str | None]
+    scope: Mapped[str | None]
     reader_context: Mapped[list | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
@@ -130,4 +131,6 @@ class Profile(Base):
     user_id: Mapped[UUID] = mapped_column(primary_key=True)
     username: Mapped[str | None]
     avatar_key: Mapped[str | None]
+    llm_credit: Mapped[Decimal] = mapped_column(Numeric, server_default="1.40")
+    embedding_credit: Mapped[Decimal] = mapped_column(Numeric, server_default="1.40")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -14,8 +14,8 @@ from app.core.ai.chat.base import (
 from app.core.ai.chat.models import find_available_chat_model
 from app.core.ai.embeddings.base import EmbeddingError, embed_query
 from app.core.ai.rerankers.base import rerank_documents
+from app.core.credits import is_global_limit_reached
 from app.core.models import AiUsage, Chunk
-from app.core.usage import spent_today
 from app.features.chat import rerank, rewrite, search, service
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
 
@@ -167,7 +167,7 @@ def test_chat_still_works_when_tracing_breaks(client, conversation, session, spa
 
 
 def test_budget_checks_are_not_traced(session, traces):
-    spent_today(session, "rerank")
+    is_global_limit_reached(session)
 
     assert "budget-check" not in traces()
 

@@ -25,12 +25,14 @@ const sizes = {
   sm: "h-7 px-3",
   md: "h-8 px-4",
   lg: "h-10 px-5",
+  xl: "h-11 px-6 text-base",
 };
 
 const iconSizes = {
   sm: "size-7",
   md: "size-8",
   lg: "size-10",
+  xl: "size-11",
 };
 
 export type ButtonVariant = keyof typeof variants;

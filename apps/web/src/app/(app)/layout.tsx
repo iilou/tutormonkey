@@ -1,14 +1,23 @@
-import { LogOut } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { NavLink } from "@/components/layouts/nav-link";
-import { ThemeToggle } from "@/components/layouts/theme-toggle";
+import { Tabs } from "@/components/ui/tabs";
 import { paths } from "@/config/paths";
 import { signOut } from "@/features/auth/actions";
-import { AuthSubmitButton } from "@/features/auth/components/auth-submit-button";
-import { ProfileLink } from "@/features/profile/components/profile-link";
+import { CreditRow } from "@/features/credits/components/credit-row";
+import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { requireSignedIn } from "@/lib/auth";
+
+const WORKSPACE_TABS = [
+  { id: "library" as const, label: "Library" },
+  { id: "courses" as const, label: "Courses" },
+];
+
+const WORKSPACE_HREFS = {
+  library: paths.library.getHref(),
+  courses: paths.courses.getHref(),
+};
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireSignedIn();
@@ -21,29 +30,19 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             TutorMonkey
           </Link>
         </div>
-        <nav aria-label="Workspace" className="flex gap-4 lg:flex-col lg:gap-1 max-sm:[&_span]:hidden">
-          <NavLink href={paths.library.getHref()} number="01">
-            Library
-          </NavLink>
-          <NavLink href={paths.courses.getHref()} number="02">
-            Courses
-          </NavLink>
+        <Tabs
+          label="Workspace"
+          orientation="vertical"
+          tabs={WORKSPACE_TABS}
+          hrefs={WORKSPACE_HREFS}
+          className="hidden gap-2 lg:flex lg:border-t lg:border-line lg:pt-6"
+        />
+        <nav aria-label="Workspace" className="flex gap-1 lg:hidden">
+          <NavLink href={WORKSPACE_HREFS.library}>Library</NavLink>
+          <NavLink href={WORKSPACE_HREFS.courses}>Courses</NavLink>
         </nav>
-        <div className="ml-auto flex items-center gap-2 lg:mt-auto lg:ml-0 lg:justify-between lg:gap-3">
-          <ThemeToggle />
-          <div className="flex items-center gap-2 lg:gap-3">
-            <form action={signOut}>
-              <AuthSubmitButton
-                label="Sign out"
-                pendingLabel="Signing out…"
-                variant="outline"
-                size="sm"
-                compactIcon={<LogOut />}
-                className="max-sm:w-7 max-sm:px-0 lg:h-8 lg:px-4"
-              />
-            </form>
-            <ProfileLink className="lg:size-8 lg:px-0 lg:[&_[data-slot=avatar]]:size-8 lg:[&_[data-slot=profile-label]]:hidden" />
-          </div>
+        <div className="ml-auto flex min-w-0 items-center lg:mt-auto lg:ml-0 lg:border-t lg:border-line lg:pt-6">
+          <ProfileMenu signOutAction={signOut} creditRow={<CreditRow />} />
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="w-full min-w-0 px-6 py-8 sm:px-8 lg:px-12 lg:py-12">

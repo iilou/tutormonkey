@@ -17,7 +17,8 @@ Three processes: the Next.js web app, the FastAPI API and exactly one indexing w
 - `ENVIRONMENT=production` (the default). `API_DOCS_ENABLED` defaults to false.
 - `APP_URL` must equal the web app's origin exactly (https, no trailing slash). It is the only CORS origin the API allows.
 - `DATABASE_URL` is Supabase's transaction pooler (port 6543). Prepared statements are already off for it in `core/db.py`.
-- Set `CHAT_DAILY_LIMIT_USD`, `EMBEDDING_DAILY_LIMIT_USD` and `RERANK_DAILY_LIMIT_USD` above 0. At 0, paid chat models are hidden, indexing fails with "budget used up" and reranking is skipped. The API logs a warning on start-up for each one left at 0.
+- Set `GLOBAL_DAILY_LIMIT_USD` above 0. It caps the AI spend of all users together per UTC day. At 0, paid chat models are hidden, indexing fails and reranking is skipped, and the API logs a warning on start-up.
+- Enable the `pg_cron` extension in the Supabase project before running the credits migration. It schedules `refill_credits()` at midnight UTC, which adds $0.20 to each user's chat and indexing credit, up to $1.40.
 - Set a monthly spending limit at OpenAI, Anthropic and Voyage too; the daily caps are checked before spending, so parallel requests can go past them.
 - The rate limits are counted in memory per API process. With more than one API instance each counts separately.
 

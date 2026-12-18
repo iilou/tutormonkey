@@ -55,5 +55,6 @@ export const handlers = [
   http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument()])),
   http.get(`${API_URL}/courses`, () => HttpResponse.json([])),
   http.get(`${API_URL}/profile`, () => HttpResponse.json({ username: "ada", avatar_url: null })),
+  http.get(`${API_URL}/credits`, () => HttpResponse.json({ chat: 1.4, indexing: 1.4, cap: 1.4 })),
   http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
 ];

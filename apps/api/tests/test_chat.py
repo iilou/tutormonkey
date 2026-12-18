@@ -20,7 +20,16 @@ def parse_events(body: str) -> list[tuple[str, dict]]:
     return events
 
 
-def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL, context=None, document_id=None):
+def ask(
+    client,
+    conversation,
+    question="What is this about?",
+    model=LOCAL_MODEL,
+    context=None,
+    document_id=None,
+    scope=None,
+    course_id=None,
+):
     if document_id is None:
         document_id = conversation["document"]["id"]
     body = {
@@ -29,6 +38,10 @@ def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL,
         "document_id": document_id,
         "context": context or [],
     }
+    if scope is not None:
+        body["scope"] = scope
+    if course_id is not None:
+        body["course_id"] = course_id
     return client.post(
         f"/conversations/{conversation['id']}/messages/stream",
         json=body,
@@ -160,10 +173,10 @@ def test_unavailable_model_is_rejected(client, conversation, fake_ai):
     assert response.status_code == 422
 
 
-def test_daily_spending_cap(client, conversation, fake_ai, test_settings, monkeypatch, session):
+def test_global_daily_cap_blocks_paid_models(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "openai_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("0.01"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("0.01"))
     session.add(
         AiUsage(
             user_id=conversation["user_id"],
@@ -184,7 +197,7 @@ def test_daily_spending_cap(client, conversation, fake_ai, test_settings, monkey
 def test_hosted_model_usage_is_recorded(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "openai_api_key", "key")
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal("1"))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("1"))
 
     ask(client, conversation, model="gpt-6-luna")
 

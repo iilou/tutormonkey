@@ -17,8 +17,9 @@ __pycache__/
 .mypy_cache/
 .uv-cache/
 logs/
-apps/api/evals/data/results/*
-!apps/api/evals/data/results/baseline_retrieval.json
+apps/api/evals/data/results/**/*.json
+apps/api/evals/data/results/**/*.jsonl
+!apps/api/evals/data/results/retrieval/baseline_retrieval.json
 
 # Reference decks for manual slide reader checks (course material, not ours to share)
 samples/

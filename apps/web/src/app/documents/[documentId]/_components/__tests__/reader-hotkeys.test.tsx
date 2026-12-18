@@ -15,6 +15,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router,
 }));
 
+vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
+
 vi.mock("@/features/reader/components/document-reader", () => ({
   DocumentReader: () => (
     <>

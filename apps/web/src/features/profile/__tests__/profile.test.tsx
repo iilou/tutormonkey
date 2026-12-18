@@ -8,39 +8,10 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Profile } from "@/types/api";
 
 import { AvatarEditor } from "../components/avatar-editor";
-import { ProfileLink } from "../components/profile-link";
 
 function serveProfile(profile: Profile) {
   server.use(http.get(`${API_URL}/profile`, () => HttpResponse.json(profile)));
 }
-
-test("profile link shows the username and goes to the profile page", async () => {
-  serveProfile({ username: "ada", avatar_url: null });
-
-  renderWithQueryClient(<ProfileLink />);
-
-  const link = await screen.findByRole("link", { name: "Profile, ada" });
-  expect(link).toHaveAttribute("href", "/profile");
-  expect(link).toHaveTextContent("ada");
-});
-
-test("profile link falls back to Profile without a username", async () => {
-  serveProfile({ username: null, avatar_url: null });
-
-  renderWithQueryClient(<ProfileLink />);
-
-  const link = await screen.findByRole("link", { name: "Profile" });
-  expect(link).toHaveTextContent("Profile");
-});
-
-test("profile link shows the avatar picture", async () => {
-  serveProfile({ username: "ada", avatar_url: "https://download.test/avatar" });
-
-  const { container } = renderWithQueryClient(<ProfileLink />);
-
-  await screen.findByRole("link", { name: "Profile, ada" });
-  expect(container.querySelector("img")).toHaveAttribute("src", "https://download.test/avatar");
-});
 
 test("uploads a picture, then sets it as the avatar", async () => {
   serveProfile({ username: "ada", avatar_url: null });

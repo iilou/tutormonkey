@@ -1,0 +1,46 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.models import AiUsage, Profile
+
+DAILY_CREDIT_USD = Decimal("0.20")
+CREDIT_CAP_USD = DAILY_CREDIT_USD * 7
+
+CreditKind = Literal["llm", "embedding"]
+
+CREDIT_COLUMNS = {
+    "llm": Profile.llm_credit,
+    "embedding": Profile.embedding_credit,
+}
+
+
+def has_credit(db: Session, user_id: UUID, kind: CreditKind) -> bool:
+    if not settings.personal_credits_enabled:
+        return True
+    balance = db.scalar(select(CREDIT_COLUMNS[kind]).where(Profile.user_id == user_id))
+    if balance is None:
+        return False
+    return balance >= 0
+
+
+def charge_credit(db: Session, user_id: UUID, kind: CreditKind, cost: Decimal) -> None:
+    if not settings.personal_credits_enabled:
+        return
+    column = CREDIT_COLUMNS[kind]
+    db.execute(update(Profile).where(Profile.user_id == user_id).values({column: column - cost}))
+
+
+def is_global_limit_reached(db: Session) -> bool:
+    return spent_today_by_everyone(db) >= settings.global_daily_limit_usd
+
+
+def spent_today_by_everyone(db: Session) -> Decimal:
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    query = select(func.coalesce(func.sum(AiUsage.cost), 0)).where(AiUsage.created_at >= midnight)
+    return db.scalar(query)

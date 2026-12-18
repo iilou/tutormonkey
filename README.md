@@ -86,15 +86,14 @@ I hand-labelled 80 answers from the 2026-12-10 run in Langfuse and compared my l
 | Answer correctness | 50 | 92.0% | 0.56 |
 | **Pooled** | **257** | **95.7%** | **0.82 [0.68, 0.94]** |
 
-The first calibration round, on an earlier run, came out at κ ≈ 0. I failed only 0 to 5 answers per criterion, so a handful of disagreements wiped out the score, and one case was labelled inconsistently by both me and the judge: an answer that says "the documents don't cover this" and then answers from general knowledge anyway. Settling how to label that case and relabelling a fresh run brought pooled κ to 0.82, with the judge prompts unchanged. Answer correctness is still below target, on a small sample with 5 failures each side, so it is the next judge prompt to tighten. `uv run python -m evals.agreement --answers <answers file>` recomputes this table from Langfuse.
+The first calibration round, on an earlier run, came out at κ ≈ 0. I failed only 0 to 5 answers per criterion, so a handful of disagreements wiped out the score, and one case was labelled inconsistently by both me and the judge: an answer that says "the documents don't cover this" and then answers from general knowledge anyway. Settling how to label that case and relabelling a fresh run brought pooled κ to 0.82, with the judge prompts unchanged. Answer correctness is still below target, on a small sample with 5 failures each side, so it is the next judge prompt to tighten. Human labels and judge scores sit side by side in Langfuse, where score analytics computes this agreement.
 
 ### Running the evals
 
-In `apps/api`, with the corpus indexed under an eval user:
+In `apps/api`, with the corpus indexed under an eval user. Both commands upload the golden set and every scored item to Langfuse:
 
 - `uv run python -m evals.retrieval --user <id>` scores every retrieval strategy; `uv run pytest evals/retrieval/test_gate.py` checks the result against the baseline.
-- `uv run python -m evals.generation --user <id> --trace` answers and judges the dev split (about $0.25; needs OpenAI, Anthropic and OpenRouter keys). `--resume <progress file>` finishes a stopped run.
-- `uv run python -m evals.judge --answers <generation answers file> --trace` re-judges saved answers without generating again.
+- `uv run python -m evals.generation <model> [limit] --user <id>` answers the dev split with one model and judges every answer (needs the model's key and OPENROUTER_API_KEY for the judge; stops at $2.00). `--resume <progress file>` finishes a stopped run.
 
 ## Cost & latency
 
@@ -134,7 +133,7 @@ docker compose up --build
 
 Then open http://localhost:3000.
 
-- Fill both `.env` files with your Supabase, R2 and model keys. Set `CHAT_DAILY_LIMIT_USD`, `EMBEDDING_DAILY_LIMIT_USD` and `RERANK_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
+- Fill both `.env` files with your Supabase, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
 - `npx supabase db push` needs `npx supabase link` to your project first. Set up the R2 bucket's CORS and the Supabase redirect URL as in [docs/deploy.md](docs/deploy.md).
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
 - Compose runs one indexing worker. Don't run a second one against the same database.

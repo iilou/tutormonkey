@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from evals.common.experiment import EvalError
+from evals.generation.experiment import EvalError
 from evals.generation.judging import CRITERIA, JudgeSpend, judge_result
 from tests.fakes import FakeJudge
 
@@ -18,15 +18,19 @@ def golden_row(answerable: bool = True) -> dict:
     }
 
 
-def judge(judge: FakeJudge, row: dict | None = None, spend: JudgeSpend | None = None, **options) -> dict:
+def judge(
+    judge: FakeJudge,
+    row: dict | None = None,
+    spend: JudgeSpend | None = None,
+    check_spend=None,
+) -> dict:
     return judge_result(
         judge,
         row or golden_row(),
         PASSAGES,
         ANSWER,
         spend or JudgeSpend(),
-        options.pop("check_spend", lambda: None),
-        **options,
+        check_spend or (lambda: None),
     )
 
 
@@ -99,14 +103,6 @@ def test_the_spend_check_runs_before_each_call():
         judge(fake, check_spend=check_spend)
 
     assert len(fake.requests) == 2
-
-
-def test_choosing_citation_correctness_also_runs_refusal():
-    fake = FakeJudge()
-
-    judge(fake, criteria=["citation_correctness"])
-
-    assert judged_criteria(fake) == ["refusal_correctness", "citation_correctness"]
 
 
 def test_the_judge_receives_the_sent_passages_and_the_reference_answer():

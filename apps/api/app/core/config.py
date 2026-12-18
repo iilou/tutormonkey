@@ -27,9 +27,8 @@ class Settings(BaseSettings):
     voyage_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
 
-    chat_daily_limit_usd: Decimal = Decimal(0)
-    embedding_daily_limit_usd: Decimal = Decimal(0)
-    rerank_daily_limit_usd: Decimal = Decimal(0)
+    global_daily_limit_usd: Decimal = Decimal(0)
+    personal_credits_enabled: bool = True
 
     chat_requests_per_minute: int = 30
     uploads_per_hour: int = 100

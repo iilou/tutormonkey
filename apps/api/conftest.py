@@ -37,7 +37,7 @@ from app.core import auth, db, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
-from evals.golden import langfuse_sync as dataset
+from evals.loaders import golden as dataset
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
 
 MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
@@ -161,9 +161,8 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "anthropic_api_key", None)
     monkeypatch.setattr(settings, "voyage_api_key", None)
     monkeypatch.setattr(settings, "openrouter_api_key", None)
-    monkeypatch.setattr(settings, "chat_daily_limit_usd", 0)
-    monkeypatch.setattr(settings, "embedding_daily_limit_usd", 0)
-    monkeypatch.setattr(settings, "rerank_daily_limit_usd", 0)
+    monkeypatch.setattr(settings, "global_daily_limit_usd", 0)
+    monkeypatch.setattr(settings, "personal_credits_enabled", True)
     monkeypatch.setattr(settings, "embedding_provider", "voyage")
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)

@@ -1,5 +1,5 @@
-from evals.common.stats import bootstrap_ci
 from evals.retrieval.metrics import METRICS
+from evals.retrieval.stats import bootstrap_ci
 
 GROUP_METRIC = "hit@5"
 

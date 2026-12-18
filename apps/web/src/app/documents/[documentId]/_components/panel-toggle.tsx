@@ -26,12 +26,12 @@ export function PanelToggle({ ref, label, panelName, icon, isOpen, controls, onC
     <Button
       ref={ref}
       variant={variant}
-      size="sm"
+      size="lg"
       aria-label={ariaLabel}
       aria-expanded={isOpen}
       aria-controls={controls}
       onClick={onClick}
-      className="max-sm:w-7 max-sm:px-0"
+      className="max-sm:aspect-square max-sm:px-0"
     >
       {icon}
       <span className="hidden sm:inline">{label}</span>

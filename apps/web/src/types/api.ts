@@ -57,12 +57,15 @@ export type Conversation = {
 
 export type MessageStatus = "completed" | "stopped" | "failed";
 
+export type MessageScope = "global" | "document" | "course" | "none";
+
 export type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   status: MessageStatus;
   model: string | null;
+  scope: MessageScope | null;
   citations: Citation[];
   created_at: string;
 };
@@ -70,6 +73,12 @@ export type Message = {
 export type Profile = {
   username: string | null;
   avatar_url: string | null;
+};
+
+export type Credits = {
+  chat: number;
+  indexing: number;
+  cap: number;
 };
 
 export type CostLevel = "free" | "cheap" | "pricey";

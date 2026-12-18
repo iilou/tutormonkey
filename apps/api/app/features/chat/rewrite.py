@@ -6,9 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.chat.base import ChatFinished, TextDelta, get_chat_provider, stream_chat
 from app.core.ai.chat.models import ChatModel
-from app.core.config import settings
 from app.core.tracing import record_fallback
-from app.core.usage import record_usage, spent_today
+from app.core.usage import record_usage
 from app.features.chat.prompt import HistoryTurn, build_rewrite_prompt
 from app.features.chat.schemas import MAX_QUESTION_CHARACTERS
 
@@ -25,12 +24,7 @@ def rewrite_query(
     context: list[dict],
     history: list[HistoryTurn],
 ) -> str:
-    model = choose_rewrite_model(db, user_id, chat_model)
-    if model is None:
-        logger.warning("Query rewrite skipped: the chat budget is used up.")
-        record_fallback("rewrite", "The chat budget is used up.")
-        return question
-
+    model = replace(chat_model, max_output_tokens=REWRITE_OUTPUT_TOKENS, thinking=False)
     request = build_rewrite_prompt(model, question, context, history)
     parts: list[str] = []
     finished: ChatFinished | None = None
@@ -64,15 +58,6 @@ def rewrite_query(
         record_fallback("rewrite", "The rewrite was more than one line.")
         return question
     return rewritten
-
-
-def choose_rewrite_model(db: Session, user_id: UUID, chat_model: ChatModel) -> ChatModel | None:
-    if not chat_model.is_local:
-        is_over_budget = spent_today(db, "chat", user_id=user_id) >= settings.chat_daily_limit_usd
-        if is_over_budget:
-            return None
-
-    return replace(chat_model, max_output_tokens=REWRITE_OUTPUT_TOKENS, thinking=False)
 
 
 def record_rewrite_usage(db: Session, user_id: UUID, model: ChatModel, finished: ChatFinished) -> None:

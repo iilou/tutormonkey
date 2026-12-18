@@ -27,6 +27,7 @@ def save_reply(
         status=status,
         model=chat.model.id,
         prompt_version=request.prompt_version,
+        scope=chat.scope.name,
         reader_context=chat.stored_context,
     )
     db.add(reply)

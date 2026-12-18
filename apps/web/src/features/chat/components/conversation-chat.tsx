@@ -8,6 +8,7 @@ import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
+import type { ChatScope } from "../utils/chat-scope";
 import { contextLimitMessage } from "../utils/selected-passages";
 import { ConversationMessages } from "./conversation-messages";
 
@@ -17,9 +18,11 @@ type ConversationChatProps = {
   conversationId: string;
   documentId: string;
   model: ChatModel | undefined;
+  scope: ChatScope;
   context: ReaderPassage[];
   contextPreview: ReactNode;
   onSent: () => void;
+  onReplyFinished?: () => void;
   modelControl: ReactNode;
   focusQuestion?: boolean;
   onQuestionFocused?: () => void;
@@ -30,9 +33,11 @@ export function ConversationChat({
   conversationId,
   documentId,
   model,
+  scope,
   context,
   contextPreview,
   onSent,
+  onReplyFinished = () => {},
   modelControl,
   focusQuestion = false,
   onQuestionFocused = () => {},
@@ -40,7 +45,7 @@ export function ConversationChat({
 }: ConversationChatProps) {
   const messagesQuery = useMessages({ conversationId });
   const questionBox = useRef<HTMLTextAreaElement>(null);
-  const chat = useChatStream(conversationId);
+  const chat = useChatStream(conversationId, onReplyFinished);
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
   const contextError = contextLimitMessage(context);
@@ -60,7 +65,13 @@ export function ConversationChat({
     if (!canSend) {
       return;
     }
-    void chat.send({ question: question.trim(), model: model.id, document_id: documentId, context });
+    void chat.send({
+      question: question.trim(),
+      model: model.id,
+      document_id: documentId,
+      context,
+      ...scope,
+    });
     setQuestion("");
     onSent();
   }

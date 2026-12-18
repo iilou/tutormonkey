@@ -27,8 +27,7 @@ jobs:
       VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
       EMBEDDING_PROVIDER: voyage
       RERANK_PROVIDER: voyage
-      EMBEDDING_DAILY_LIMIT_USD: "1"
-      RERANK_DAILY_LIMIT_USD: "1"
+      GLOBAL_DAILY_LIMIT_USD: "2"
       TRACING_ENABLED: "false"
       SUPABASE_URL: https://unused.supabase.co
       R2_ACCOUNT_ID: unused
@@ -48,7 +47,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Run retrieval eval
-        run: uv run python -m evals.retrieval --user "$EVAL_USER_ID"
+        run: uv run python -m evals.retrieval --user "$EVAL_USER_ID" --no-upload
 
       - name: Check the gate
         run: uv run pytest evals/retrieval/test_gate.py
@@ -58,5 +57,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: retrieval-eval-results
-          path: apps/api/evals/data/results/
+          path: apps/api/evals/data/results/retrieval/
           if-no-files-found: ignore

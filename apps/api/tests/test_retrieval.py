@@ -1,6 +1,6 @@
 import logging
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import select, text
@@ -45,7 +45,15 @@ def library(session, create_user, upload_document, monkeypatch):
         monkeypatch.setattr(rerank, "get_reranker", lambda: reranker or FakeReranker())
 
     use()
-    return {"user_id": user_id, "add": add, "use": use, "upload": upload_document, "create_user": create_user}
+    return {
+        "user_id": user_id,
+        "headers": headers,
+        "document": document,
+        "add": add,
+        "use": use,
+        "upload": upload_document,
+        "create_user": create_user,
+    }
 
 
 def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[list[str], str | None]:
@@ -128,9 +136,47 @@ def test_bm25_word_rarity_only_counts_the_users_own_chunks(session, library):
     assert [text for text, _ in after] == ["Orchids have zygomorphic petals.", "Roses have red petals."]
 
 
-def keyword_scores(session, library, query: str) -> list[tuple[str, float]]:
-    passages = keyword_search(session, library["user_id"], query, 10)
+def keyword_scores(session, library, query: str, document_ids=None) -> list[tuple[str, float]]:
+    passages = keyword_search(session, library["user_id"], query, 10, document_ids)
     return [(passage.text, passage.score) for passage in passages]
+
+
+@pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"])
+def test_document_ids_limit_every_strategy_to_those_documents(session, library, strategy):
+    library["add"]("Botany mentions zygomorphic orchids.", position=3)
+    other_document = library["upload"](library["headers"], content=b"Garden notes.")
+    library["add"]("Garden notes mention zygomorphic orchids too.", position=3, owner_document=other_document)
+    scope = [UUID(other_document["id"])]
+
+    passages, _ = retrieve(session, library["user_id"], "zygomorphic", strategy, 6, document_ids=scope)
+
+    assert [passage.text for passage in passages] == ["Garden notes mention zygomorphic orchids too."]
+
+
+@pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"])
+def test_another_users_document_ids_find_nothing(session, library, strategy):
+    _, other_headers = library["create_user"]()
+    other_document = library["upload"](other_headers, content=b"Theirs.")
+    library["add"]("Theirs mentions zygomorphic orchids.", position=3, owner_document=other_document)
+    scope = [UUID(other_document["id"])]
+
+    passages, _ = retrieve(session, library["user_id"], "zygomorphic", strategy, 6, document_ids=scope)
+
+    assert passages == []
+
+
+def test_bm25_word_rarity_only_counts_chunks_in_scope(session, library):
+    library["add"]("Orchids have zygomorphic petals.", position=3)
+    library["add"]("Roses have red petals.", position=4)
+    scope = [UUID(library["document"]["id"])]
+    before = keyword_scores(session, library, "zygomorphic petals", scope)
+
+    other_document = library["upload"](library["headers"], content=b"Other notes.")
+    for position in range(5):
+        library["add"]("Zygomorphic zygomorphic petals.", position=position, owner_document=other_document)
+    after = keyword_scores(session, library, "zygomorphic petals", scope)
+
+    assert after == before
 
 
 def test_hybrid_contains_keyword_only_and_dense_only_hits(session, library):
@@ -224,14 +270,14 @@ def test_paid_reranker_over_the_daily_cap_is_skipped(session, library, test_sett
     library["add"]("The cell.", position=3)
     reranker = FakeReranker(usd_per_million_tokens=Decimal("0.02"))
     library["use"](reranker=reranker)
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(0))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(0))
 
     with caplog.at_level(logging.WARNING):
         texts, _ = run(session, library, "cell", "hybrid_rerank")
 
     assert texts == ["The cell."]
     assert reranker.calls == []
-    assert "Reranking is paused for today." in caplog.text
+    assert "Reranking is paused" in caplog.text
 
 
 def test_hybrid_keeps_keyword_results_when_dense_fails(session, library, caplog):
@@ -270,7 +316,7 @@ def test_no_strategy_returns_another_users_chunks(session, library, strategy):
 def test_hybrid_keeps_dense_results_when_keyword_search_breaks(session, library, monkeypatch, caplog):
     library["add"]("The mitochondria is the powerhouse of the cell.", position=3)
 
-    def broken_keyword_search(db, user_id, query, limit):
+    def broken_keyword_search(db, user_id, query, limit, document_ids):
         db.execute(text("select missing_column from chunks"))
 
     monkeypatch.setattr(retrieval, "keyword_search", broken_keyword_search)

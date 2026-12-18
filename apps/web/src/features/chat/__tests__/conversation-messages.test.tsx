@@ -44,6 +44,7 @@ function makeMessage(index: number): Message {
     content: `Question ${index}`,
     status: "completed",
     model: null,
+    scope: null,
     citations: [],
     created_at: "2026-12-01T10:00:00Z",
   };

@@ -14,7 +14,7 @@ export type LiveReply = {
   content: string;
 };
 
-export function useChatStream(conversationId: string) {
+export function useChatStream(conversationId: string, onReplyFinished: () => void = () => {}) {
   const queryClient = useQueryClient();
   const activeRequest = useRef<AbortController | null>(null);
   const [liveReply, setLiveReply] = useState<LiveReply | null>(null);
@@ -55,6 +55,7 @@ export function useChatStream(conversationId: string) {
       activeRequest.current = null;
       await refreshMessages();
       setLiveReply(null);
+      onReplyFinished();
       if (controller.signal.aborted) {
         setTimeout(refreshMessages, RECHECK_AFTER_STOP_MS);
       }

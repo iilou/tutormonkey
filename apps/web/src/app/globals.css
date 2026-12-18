@@ -30,6 +30,8 @@
   --danger-surface: #2b1111;
   --success: #22c55e;
   --success-surface: #0f2416;
+  --warning: #f59e0b;
+  --warning-surface: #2b1f0b;
 
   --document-bg: #fafaf9;
   --document-fg: #1a1a1a;
@@ -46,6 +48,8 @@
   --danger-surface: #fbecec;
   --success: #16a34a;
   --success-surface: #e3f6e9;
+  --warning: #d97706;
+  --warning-surface: #fdf3e1;
 
   --bg: #f7f6f5;
   --surface: #efeeed;
@@ -107,6 +111,8 @@
   --color-danger-surface: var(--danger-surface);
   --color-success: var(--success);
   --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
 
   --color-document: var(--document-bg);
   --color-document-fg: var(--document-fg);

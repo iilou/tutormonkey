@@ -49,7 +49,8 @@ apps/api/app/
     schemas.py         Location and Citation shapes used by several features
     storage.py         R2 signed URLs, read, delete
     rate_limit.py      per-user request limits
-    usage.py           ai_usage rows and daily spend totals
+    usage.py           ai_usage rows; charges each cost to the user's credit
+    credits.py         per-user credit checks and the global daily limit
     tracing.py         Langfuse client
     ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
@@ -60,6 +61,7 @@ apps/api/app/
     annotations/       save a reply, list, delete
     courses/           group documents into courses
     profile/           username and profile picture
+    credits/           the signed-in user's chat and indexing credit
 ```
 
 Inside a slice:
@@ -245,8 +247,8 @@ The diagram shows the main columns. The full schema is in `supabase/migrations/`
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
 - **annotations:** replies saved to a document, at most once per document.
 - **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
-- **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`), used for the daily spending caps.
-- **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one.
+- **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`). Today's total across all users is checked against `GLOBAL_DAILY_LIMIT_USD`.
+- **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one. `llm_credit` (chat, rewrite, rerank) and `embedding_credit` (indexing, query embedding) start at $1.40; a pg_cron job runs `refill_credits()` at midnight UTC to add $0.20 each, up to $1.40. A paid call may push a balance negative once; while negative, new paid questions, vector search and indexing are refused.
 
 ## 5. Tracing
 
@@ -270,6 +272,8 @@ chat-reply
 ├── chat                 streamed answer
 └── save-reply
 ```
+
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, rewrite and retrieve are skipped. Each reply stores its scope in `messages.scope`.
 
 **Indexing**, one trace per document:
 
@@ -309,5 +313,5 @@ experiment-item-run
 | Browser calls FastAPI directly, not through Next.js | No extra hop or proxy code, and simple SSE streaming | CORS setup, and browser code can read the access token, so an XSS bug could leak it |
 | Replies saved once, when the stream ends | No database connection is held while the model streams | If the API crashes mid-reply, the partial text is lost |
 | Rate limits in API memory | No extra infrastructure | Counts reset on restart and aren't shared between API instances |
-| Spending caps checked before each call | Simple daily limit from `ai_usage` | Parallel requests can go slightly over |
+| Credit and global caps checked before each call | Balances on `profiles`, global total from `ai_usage` | Parallel requests can go slightly over |
 | Citations in their own table | Old replies keep their citations after a document is deleted | Saving an annotation copies its message's citation rows |

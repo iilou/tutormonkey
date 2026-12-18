@@ -52,47 +52,116 @@ test("shows the display name instead of the file name", async () => {
   expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
 });
 
-test("renames a document from its cell", async () => {
+function serveRenames() {
   let current = makeDocument();
-  let sentBody: unknown = null;
+  const sentBodies: unknown[] = [];
   server.use(
     http.get(`${API_URL}/documents`, () => HttpResponse.json([current])),
     http.patch(`${API_URL}/documents/doc-1`, async ({ request }) => {
-      sentBody = await request.json();
-      current = makeDocument({ display_name: "Cell biology" });
+      const body = (await request.json()) as { display_name: string };
+      sentBodies.push(body);
+      current = makeDocument({ display_name: body.display_name });
       return HttpResponse.json(current);
     }),
   );
+  return sentBodies;
+}
+
+function titleField(name = "Biology notes.pdf") {
+  return screen.findByRole("textbox", { name: `Name of ${name}` });
+}
+
+test("clicking the title edits it in place, and Enter saves", async () => {
+  const sentBodies = serveRenames();
   renderWithQueryClient(<DocumentList />);
+  const title = await titleField();
 
-  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
-  const nameInput = screen.getByRole("textbox", { name: "Name" });
-  expect(nameInput).toHaveValue("Biology notes.pdf");
-  await userEvent.clear(nameInput);
-  await userEvent.type(nameInput, "  Cell biology  ");
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(title);
+  await userEvent.clear(title);
+  await userEvent.type(title, "  Cell biology  {Enter}");
 
-  expect(await screen.findByRole("link", { name: "Cell biology" })).toBeInTheDocument();
-  expect(sentBody).toEqual({ display_name: "Cell biology" });
+  expect(await titleField("Cell biology")).toHaveValue("Cell biology");
+  expect(sentBodies).toEqual([{ display_name: "Cell biology" }]);
+  expect(screen.getByRole("link", { name: "Cell biology" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-test("does not save an empty name", async () => {
-  let wasSaved = false;
-  server.use(
-    http.patch(`${API_URL}/documents/doc-1`, () => {
-      wasSaved = true;
-      return HttpResponse.json(makeDocument());
-    }),
-  );
+test("clicking away saves the new name", async () => {
+  const sentBodies = serveRenames();
+  renderWithQueryClient(<DocumentList />);
+  const title = await titleField();
+
+  await userEvent.click(title);
+  await userEvent.type(title, " v2");
+  await userEvent.click(document.body);
+
+  expect(await titleField("Biology notes.pdf v2")).toBeInTheDocument();
+  expect(sentBodies).toEqual([{ display_name: "Biology notes.pdf v2" }]);
+});
+
+test("Escape puts the old name back without saving", async () => {
+  const sentBodies = serveRenames();
+  renderWithQueryClient(<DocumentList />);
+  const title = await titleField();
+
+  await userEvent.click(title);
+  await userEvent.type(title, " draft{Escape}");
+
+  expect(title).toHaveValue("Biology notes.pdf");
+  expect(title).not.toHaveFocus();
+  expect(sentBodies).toEqual([]);
+});
+
+test("leaving the title unchanged sends nothing", async () => {
+  const sentBodies = serveRenames();
   renderWithQueryClient(<DocumentList />);
 
-  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
-  await userEvent.clear(screen.getByRole("textbox", { name: "Name" }));
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(await titleField());
+  await userEvent.keyboard("{Enter}");
 
-  expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
-  expect(wasSaved).toBe(false);
+  expect(sentBodies).toEqual([]);
+});
+
+test("the pencil button selects the title for editing", async () => {
+  serveRenames();
+  renderWithQueryClient(<DocumentList />);
+  const title = (await titleField()) as HTMLInputElement;
+
+  await userEvent.click(screen.getByRole("button", { name: "Rename Biology notes.pdf" }));
+
+  expect(title).toHaveFocus();
+  expect(title.selectionStart).toBe(0);
+  expect(title.selectionEnd).toBe("Biology notes.pdf".length);
+});
+
+test("undo puts the name from before the last rename back, then goes away", async () => {
+  const sentBodies = serveRenames();
+  renderWithQueryClient(<DocumentList />);
+  expect(screen.queryByRole("button", { name: /Undo rename/ })).not.toBeInTheDocument();
+  const title = await titleField();
+  await userEvent.click(title);
+  await userEvent.clear(title);
+  await userEvent.type(title, "Cell biology{Enter}");
+  await titleField("Cell biology");
+
+  await userEvent.click(screen.getByRole("button", { name: "Undo rename, back to Biology notes.pdf" }));
+
+  expect(await titleField("Biology notes.pdf")).toBeInTheDocument();
+  expect(sentBodies).toEqual([{ display_name: "Cell biology" }, { display_name: "Biology notes.pdf" }]);
+  expect(screen.queryByRole("button", { name: /Undo rename/ })).not.toBeInTheDocument();
+});
+
+test("does not save an empty name", async () => {
+  const sentBodies = serveRenames();
+  renderWithQueryClient(<DocumentList />);
+  const title = await titleField();
+
+  await userEvent.click(title);
+  await userEvent.clear(title);
+  await userEvent.keyboard("{Enter}");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Enter a name.");
+  expect(sentBodies).toEqual([]);
 });
 
 test("shows the server's message when renaming fails", async () => {
@@ -102,12 +171,13 @@ test("shows the server's message when renaming fails", async () => {
     ),
   );
   renderWithQueryClient(<DocumentList />);
+  const title = await titleField();
 
-  await userEvent.click(await screen.findByRole("button", { name: "Rename Biology notes.pdf" }));
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(title);
+  await userEvent.type(title, " v2{Enter}");
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Document not found.");
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(title).toHaveValue("Biology notes.pdf v2");
 });
 
 test("searches and sorts by display name", async () => {

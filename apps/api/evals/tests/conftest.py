@@ -7,7 +7,7 @@ from pydantic import SecretStr
 
 from app.core.models import Chunk
 from app.features.chat import rerank, search
-from evals.generation import answer, judging
+from evals.generation import answer, judging, library
 from evals.generation import run as generation
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeJudge, FakeReranker, vector_pointing_at
 
@@ -18,12 +18,11 @@ HAIKU = "claude-haiku-5-5"
 
 
 @pytest.fixture
-def generation_run(session, create_user, upload_document, tmp_path, monkeypatch, test_settings):
+def generation_run(session, create_user, upload_document, tmp_path, monkeypatch, test_settings, hosted_dataset):
     monkeypatch.setattr(test_settings, "tracing_enabled", False)
     monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("sk-test"))
     monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("sk-ant-test"))
-    monkeypatch.setattr(test_settings, "chat_daily_limit_usd", Decimal(1))
-    monkeypatch.setattr(test_settings, "rerank_daily_limit_usd", Decimal(1))
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(1))
     monkeypatch.setattr(test_settings, "openrouter_api_key", SecretStr("sk-or-test"))
     monkeypatch.setattr(answer, "RETRY_PAUSE_SECONDS", 0)
     judges = {"current": FakeJudge()}
@@ -54,39 +53,29 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
         golden_row("q004", "mitochondria", split="test"),
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    corpus = make_corpus(tmp_path, ["biology.txt"])
+    make_corpus(tmp_path, ["biology.txt"], folder="test")
+    monkeypatch.setattr(generation, "GOLDEN_FILE", golden)
+    monkeypatch.setattr(generation, "RESULTS_DIRECTORY", tmp_path / "results")
+    monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)
 
     providers = {}
 
-    def use(luna: FakeChatProvider, haiku: FakeChatProvider, reranker: FakeReranker | None = None) -> None:
-        providers[LUNA] = luna
-        providers[HAIKU] = haiku
+    def use(provider: FakeChatProvider, reranker: FakeReranker | None = None) -> None:
+        providers["current"] = provider
         chosen_reranker = reranker or FakeReranker()
-        monkeypatch.setattr(answer, "get_chat_provider", lambda model: providers[model.id])
+        monkeypatch.setattr(answer, "get_chat_provider", lambda model: providers["current"])
         monkeypatch.setattr(search, "get_embedder", lambda: FakeEmbedder(query_position=3))
         monkeypatch.setattr(rerank, "get_reranker", lambda: chosen_reranker)
         monkeypatch.setattr(generation, "get_embedder", lambda: FakeEmbedder())
         monkeypatch.setattr(generation, "get_reranker", lambda: chosen_reranker)
 
-    def run(*extra: str) -> None:
-        generation.main(
-            [
-                "--user",
-                str(user_id),
-                "--golden",
-                str(golden),
-                "--corpus",
-                str(corpus),
-                "--results",
-                str(tmp_path / "results"),
-                *extra,
-            ]
-        )
+    def run(*arguments: str) -> None:
+        generation.main([*arguments, "--user", str(user_id)])
 
     def use_judge(judge: FakeJudge) -> None:
         judges["current"] = judge
 
-    use(FakeChatProvider(["Orchids are zygomorphic [[S1]]."]), FakeChatProvider(["Orchids are symmetric."]))
+    use(FakeChatProvider(["Orchids are zygomorphic [[S1]]."]))
     return {
         "run": run,
         "use": use,
@@ -99,8 +88,8 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
     }
 
 
-def make_corpus(tmp_path, names: list[str]):
-    corpus = tmp_path / "corpus"
+def make_corpus(tmp_path, names: list[str], folder: str = "corpus"):
+    corpus = tmp_path / folder
     corpus.mkdir(exist_ok=True)
     for name in names:
         (corpus / name).write_bytes(b"")

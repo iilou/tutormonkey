@@ -1,7 +1,7 @@
-from typing import Annotated
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator, model_validator
 
 from app.core.ai.chat.models import CostLevel
 from app.core.schemas import PdfLocation, SlideLocation, TextLocation
@@ -34,6 +34,8 @@ class SlidePassage(SlideLocation):
 
 ReaderPassage = Annotated[PdfPassage | TextPassage | SlidePassage, Field(discriminator="kind")]
 
+Scope = Literal["global", "document", "course", "none"]
+
 
 class ChatInput(BaseModel):
     question: Annotated[
@@ -42,6 +44,18 @@ class ChatInput(BaseModel):
     model: str
     document_id: UUID
     context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)
+    scope: Scope = "global"
+    course_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def check_course_id(self) -> Self:
+        is_course_scope = self.scope == "course"
+        has_course_id = self.course_id is not None
+        if is_course_scope and not has_course_id:
+            raise ValueError("Choose a course to search.")
+        if has_course_id and not is_course_scope:
+            raise ValueError("A course can only be given with the course scope.")
+        return self
 
     @field_validator("context")
     @classmethod

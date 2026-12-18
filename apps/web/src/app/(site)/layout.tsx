@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 
 import { SiteLayout } from "@/components/layouts/site-layout";
-import { ProfileLink } from "@/features/profile/components/profile-link";
+import { signOut } from "@/features/auth/actions";
+import { CreditRow } from "@/features/credits/components/credit-row";
+import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { getSignedInUserId } from "@/lib/auth";
 
 export default async function SiteGroupLayout({ children }: { children: ReactNode }) {
   const userId = await getSignedInUserId();
   let headerActions: ReactNode = null;
   if (userId) {
-    headerActions = <ProfileLink />;
+    headerActions = <ProfileMenu signOutAction={signOut} creditRow={<CreditRow />} />;
   }
 
   return <SiteLayout headerActions={headerActions}>{children}</SiteLayout>;

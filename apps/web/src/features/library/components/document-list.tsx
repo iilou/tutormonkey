@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
@@ -17,8 +17,8 @@ import { formatDate } from "@/utils/format";
 import { useDocuments } from "../api/get-documents";
 import { CheckUploadButton } from "./check-upload-button";
 import { DeleteDocumentButton } from "./delete-document-button";
+import { DocumentTitle } from "./document-title";
 import { IndexStatus } from "./index-status";
-import { RenameDocumentButton } from "./rename-document-button";
 
 const uploadStatusLabels = {
   available: null,
@@ -143,29 +143,37 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
   const isAvailable = document.upload_status === "available";
   const uploadStatus = uploadStatusLabels[document.upload_status];
   const hasFooterButton = document.upload_status === "pending";
+  const titleRef = useRef<HTMLInputElement>(null);
+  const [previousName, setPreviousName] = useState<string | null>(null);
   let deletePlacement = "self-start";
   if (hasFooterButton) {
     deletePlacement = "self-end";
   }
 
+  function editTitle() {
+    titleRef.current?.focus();
+    titleRef.current?.select();
+  }
+
   return (
-    <Cell role="listitem" interactive={isAvailable} className="relative gap-6">
+    <Cell role="listitem" interactive={isAvailable} className="group/cell relative gap-6">
       <div className="flex min-w-0 flex-col gap-1">
         {isAvailable && (
           <Link
             href={paths.document.getHref(document.id)}
             prefetch={false}
-            title={document.display_name}
-            className="truncate font-medium text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
+            className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
           >
-            {document.display_name}
+            <span className="sr-only">{document.display_name}</span>
           </Link>
         )}
-        {!isAvailable && (
-          <p title={document.display_name} className="truncate font-medium text-fg">
-            {document.display_name}
-          </p>
-        )}
+        <DocumentTitle
+          key={document.display_name}
+          document={document}
+          inputRef={titleRef}
+          previousName={previousName}
+          onRenamed={setPreviousName}
+        />
         <p className="text-xs text-fg-muted tabular-nums">
           <time dateTime={document.created_at}>{formatDate(document.created_at)}</time>
         </p>
@@ -177,7 +185,9 @@ function DocumentCell({ document }: { document: DocumentMetadata }) {
           {document.upload_status === "pending" && <CheckUploadButton documentId={document.id} />}
         </div>
         <div className={cn("relative z-10 -mr-2 flex items-start gap-1", deletePlacement)}>
-          <RenameDocumentButton document={document} />
+          <IconButton label={`Rename ${document.display_name}`} size="sm" onClick={editTitle}>
+            <Pencil />
+          </IconButton>
           <DeleteDocumentButton documentId={document.id} displayName={document.display_name} />
         </div>
       </div>

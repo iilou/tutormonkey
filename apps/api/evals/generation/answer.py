@@ -16,11 +16,11 @@ from app.core.schemas import CitationOut
 from app.core.usage import record_usage
 from app.features.chat.prompt import build_prompt, find_cited_sources
 from app.features.chat.schemas import LibraryPassage
-from evals.common.experiment import EvalError, run_items
+from evals.generation.experiment import EvalError, run_items
 from evals.generation.judging import JudgeSpend, judge_result, send_verdict_scores
 from evals.generation.progress import Progress, save_answer
 
-SPEND_CAP_ERROR = "The run has spent ${spent:.5f}, which reached --max-usd ${limit}. Pass --limit or raise --max-usd."
+SPEND_CAP_ERROR = "The run has spent ${spent:.5f}, which reached the ${limit} cap. Pass a smaller limit."
 ANSWER_ATTEMPTS = 3
 RETRY_PAUSE_SECONDS = 10
 
@@ -33,7 +33,7 @@ class GenerationRun:
     user_id: UUID
     max_usd: Decimal
     spent_before: Decimal
-    judge: Judge | None
+    judge: Judge
     judge_spend: JudgeSpend
     progress: Progress
 
@@ -60,19 +60,18 @@ def run_generator(
         result = answer_with_retries(db, run, model, question, evidence[question_id])
         result["checks"] = check_answer(row["answerable"], result)
         result["trace_id"] = langfuse.get_current_trace_id()
-        if run.judge is not None:
-            result["judge_model"] = run.judge.model_name
-            result["verdicts"] = judge_result(
-                run.judge,
-                row,
-                sent_passages[question_id],
-                result["answer"],
-                run.judge_spend,
-                lambda: check_spend(db, run),
-            )
-            if result["trace_id"] is not None:
-                send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
-        save_answer(run.progress, model.id, question_id, result)
+        result["judge_model"] = run.judge.model_name
+        result["verdicts"] = judge_result(
+            run.judge,
+            row,
+            sent_passages[question_id],
+            result["answer"],
+            run.judge_spend,
+            lambda: check_spend(db, run),
+        )
+        if result["trace_id"] is not None:
+            send_verdict_scores(langfuse, result["trace_id"], run.judge.model_name, result["verdicts"])
+        save_answer(run.progress, question_id, result)
         return result
 
     return run_items(

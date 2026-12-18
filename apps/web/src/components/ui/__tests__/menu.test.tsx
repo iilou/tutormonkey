@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { Menu, placeMenu } from "../menu";
+import { Menu } from "../menu";
+import { placeMenu } from "../use-menu";
 
 function renderMenu() {
   const onSelectFast = vi.fn();
@@ -117,6 +118,50 @@ test("keeps a start-aligned menu inside the window", () => {
   placeMenu(menu, trigger, "start");
 
   expect(menu.style.left).toBe(`${window.innerWidth - 320 - 8}px`);
+});
+
+test("lines an end-aligned menu up with the trigger's right edge", () => {
+  const menu = document.createElement("div");
+  const trigger = document.createElement("button");
+  vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 100));
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(500, 10, 80, 40));
+
+  placeMenu(menu, trigger, "end");
+
+  expect(menu.style.left).toBe("380px");
+});
+
+test("keeps an end-aligned menu wider than its trigger inside the window", () => {
+  const menu = document.createElement("div");
+  const trigger = document.createElement("button");
+  vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, 100));
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(16, 10, 80, 40));
+
+  placeMenu(menu, trigger, "end");
+
+  expect(menu.style.left).toBe("8px");
+});
+
+test("an open menu follows its trigger on scroll and resize, and stops once closed", async () => {
+  const { trigger } = renderMenu();
+  const triggerBox = { top: 10 };
+  vi.spyOn(trigger, "getBoundingClientRect").mockImplementation(() => new DOMRect(20, triggerBox.top, 80, 24));
+  await userEvent.click(trigger);
+  const menu = screen.getByRole("menu");
+  expect(menu.style.top).toBe("38px");
+
+  triggerBox.top = 100;
+  fireEvent.scroll(document.body);
+  expect(menu.style.top).toBe("128px");
+
+  triggerBox.top = 200;
+  fireEvent(window, new Event("resize"));
+  expect(menu.style.top).toBe("228px");
+
+  await userEvent.keyboard("{Escape}");
+  triggerBox.top = 300;
+  fireEvent(window, new Event("resize"));
+  expect(menu.style.top).toBe("228px");
 });
 
 test("the trigger uses the given button variant", () => {

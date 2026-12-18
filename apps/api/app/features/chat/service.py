@@ -17,10 +17,10 @@ from app.core.ai.chat.base import (
 )
 from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
+from app.core.credits import has_credit, is_global_limit_reached
 from app.core.db import open_session
 from app.core.models import Message
 from app.core.schemas import LOCATION_KIND_FOR_FILE_TYPE
-from app.core.usage import spent_today
 from app.features.chat.conversation import (
     NewChat,
     describe_context,
@@ -34,8 +34,11 @@ from app.features.chat.reply import save_reply
 from app.features.chat.retrieval import retrieve
 from app.features.chat.rewrite import rewrite_query
 from app.features.chat.schemas import ChatInput, LibraryPassage
+from app.features.chat.scope import has_indexed_chunks, resolve_scope
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
+GLOBAL_LIMIT_ERROR = "TutorMonkey reached today's AI limit. It resets at midnight UTC."
+OUT_OF_CREDIT_ERROR = "You're out of chat credit. It refills by $0.20 at midnight UTC."
 
 logger = logging.getLogger(__name__)
 
@@ -51,13 +54,10 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
     for passage in chat_input.context:
         if passage.kind != expected_kind:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")
+    scope = resolve_scope(db, user_id, chat_input, document)
 
     if not model.is_local:
-        spent = spent_today(db, "chat", user_id=user_id)
-        if spent >= settings.chat_daily_limit_usd:
-            raise HTTPException(
-                status_code=429, detail="You've reached today's chat budget. It resets at midnight UTC."
-            )
+        check_chat_credit(db, user_id)
 
     context = describe_context(chat_input.context, document)
     stored_context = store_context(chat_input.context, document)
@@ -80,7 +80,15 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
         context=context,
         stored_context=stored_context,
         history=history,
+        scope=scope,
     )
+
+
+def check_chat_credit(db: Session, user_id: UUID) -> None:
+    if is_global_limit_reached(db):
+        raise HTTPException(status_code=429, detail=GLOBAL_LIMIT_ERROR)
+    if not has_credit(db, user_id, "llm"):
+        raise HTTPException(status_code=429, detail=OUT_OF_CREDIT_ERROR)
 
 
 @observe(name="chat-reply", capture_input=False, capture_output=False)
@@ -134,6 +142,7 @@ def reply_events(chat: NewChat) -> Iterator[str]:
                 "status": status,
                 "prompt_version": request.prompt_version,
                 "message_id": message_id,
+                "scope": chat.scope.name,
             },
         )
 
@@ -153,8 +162,16 @@ def reply_events(chat: NewChat) -> Iterator[str]:
 def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str | None]:
     if not settings.library_search_enabled:
         return [], None
+    if chat.scope.name == "none":
+        return [], None
+
+    document_ids = chat.scope.document_ids
+    is_limited = document_ids is not None
+    if is_limited and not has_indexed_chunks(db, document_ids):
+        return [], chat.scope.empty_notice
+
     query = rewrite_query(db, chat.user_id, chat.model, chat.question, chat.context, chat.history)
-    return retrieve(db, chat.user_id, query, strategy="hybrid_rerank")
+    return retrieve(db, chat.user_id, query, strategy="hybrid_rerank", document_ids=document_ids)
 
 
 def server_sent_event(event: str, data: dict) -> str:
