@@ -30,11 +30,18 @@ def retrieve(
     query: str,
     strategy: Strategy,
     limit: int = FINAL_LIMIT,
+    document_ids: list[UUID] | None = None,
 ) -> tuple[list[LibraryPassage], str | None]:
     langfuse = get_client()
-    langfuse.update_current_span(input={"query": query, "strategy": strategy, "limit": limit})
+    step_input = {
+        "query": query,
+        "strategy": strategy,
+        "limit": limit,
+        "document_ids": describe_document_ids(document_ids),
+    }
+    langfuse.update_current_span(input=step_input)
 
-    passages, notice = run_strategy(db, user_id, query, strategy, limit)
+    passages, notice = run_strategy(db, user_id, query, strategy, limit, document_ids)
 
     step_output = {"passages": [passage.model_dump(mode="json") for passage in passages], "notice": notice}
     langfuse.update_current_span(output=step_output)
@@ -47,19 +54,27 @@ def run_strategy(
     query: str,
     strategy: Strategy,
     limit: int,
+    document_ids: list[UUID] | None,
 ) -> tuple[list[LibraryPassage], str | None]:
     if strategy == "bm25":
-        return keyword_search(db, user_id, query, limit), None
+        return keyword_search(db, user_id, query, limit, document_ids), None
     if strategy == "dense":
-        return dense_search(db, user_id, query, limit)
+        return dense_search(db, user_id, query, limit, document_ids)
     if strategy == "hybrid":
-        return hybrid_search(db, user_id, query, limit)
+        return hybrid_search(db, user_id, query, limit, document_ids)
 
     if strategy == "dense_rerank":
-        candidates, notice = dense_search(db, user_id, query, max(DENSE_CANDIDATES, limit))
+        dense_limit = max(DENSE_CANDIDATES, limit)
+        candidates, notice = dense_search(db, user_id, query, dense_limit, document_ids)
     else:
-        candidates, notice = hybrid_candidates(db, user_id, query, limit)
+        candidates, notice = hybrid_candidates(db, user_id, query, limit, document_ids)
     return rerank_passages(db, user_id, query, candidates, limit), notice
+
+
+def describe_document_ids(document_ids: list[UUID] | None) -> list[str] | None:
+    if document_ids is None:
+        return None
+    return [str(document_id) for document_id in document_ids]
 
 
 def hybrid_search(
@@ -67,8 +82,9 @@ def hybrid_search(
     user_id: UUID,
     query: str,
     limit: int,
+    document_ids: list[UUID] | None,
 ) -> tuple[list[LibraryPassage], str | None]:
-    candidates, notice = hybrid_candidates(db, user_id, query, limit)
+    candidates, notice = hybrid_candidates(db, user_id, query, limit, document_ids)
     return candidates[:limit], notice
 
 
@@ -77,6 +93,7 @@ def hybrid_candidates(
     user_id: UUID,
     query: str,
     limit: int,
+    document_ids: list[UUID] | None,
 ) -> tuple[list[LibraryPassage], str | None]:
     keyword_limit = max(KEYWORD_CANDIDATES, limit)
     dense_limit = max(DENSE_CANDIDATES, limit)
@@ -85,12 +102,12 @@ def hybrid_candidates(
     notice = None
 
     try:
-        keyword_passages = keyword_search(db, user_id, query, keyword_limit)
+        keyword_passages = keyword_search(db, user_id, query, keyword_limit, document_ids)
     except SQLAlchemyError as error:
         notice = record_retriever_failure(db, "keyword", error)
 
     try:
-        dense_passages, dense_notice = dense_search(db, user_id, query, dense_limit)
+        dense_passages, dense_notice = dense_search(db, user_id, query, dense_limit, document_ids)
         notice = dense_notice or notice
     except SQLAlchemyError as error:
         notice = record_retriever_failure(db, "dense", error)

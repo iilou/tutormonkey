@@ -10,6 +10,7 @@ from app.core.ai.chat.models import ChatModel
 from app.core.models import Conversation, Document, Message
 from app.features.chat.prompt import HistoryTurn
 from app.features.chat.schemas import ReaderPassage
+from app.features.chat.scope import SearchScope
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,7 @@ class NewChat:
     context: list[dict]
     stored_context: list[dict]
     history: list[HistoryTurn]
+    scope: SearchScope
 
 
 def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:

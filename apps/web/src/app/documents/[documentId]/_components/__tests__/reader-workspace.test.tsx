@@ -85,6 +85,7 @@ function useChatHandlers() {
           content: `Question in ${params.conversationId}`,
           status: "completed",
           model: null,
+          scope: null,
           citations: [],
           created_at: "2026-11-29T10:00:00Z",
         },
@@ -165,7 +166,9 @@ test("sends the open document with each question", async () => {
   await userEvent.type(screen.getByPlaceholderText("Ask about this document…"), "What is this?");
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  await waitFor(() => expect(sentBody).toMatchObject({ question: "What is this?", document_id: "doc-1" }));
+  await waitFor(() =>
+    expect(sentBody).toMatchObject({ question: "What is this?", document_id: "doc-1", scope: "global" }),
+  );
 });
 
 const shelfCourse = makeCourse({
@@ -266,7 +269,7 @@ test("on a small screen, closes the shelf when opening another document", async 
   stubScreen(false);
 });
 
-test("offers the document's courses as chat scopes without sending a scope", async () => {
+test("sends the chosen course as the chat scope", async () => {
   useShelfHandlers();
   let sentBody: Record<string, unknown> = {};
   server.use(
@@ -283,8 +286,7 @@ test("offers the document's courses as chat scopes without sending a scope", asy
   await userEvent.type(screen.getByPlaceholderText("Ask about this document…"), "Hi");
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi" }));
-  expect(Object.keys(sentBody)).not.toContain("scope");
+  await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi", scope: "course", course_id: "course-1" }));
 });
 
 test("when the shelf covers the chat, the chat button shows it closed and brings it back", async () => {

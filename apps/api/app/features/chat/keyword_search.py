@@ -11,12 +11,12 @@ TEXT_SEARCH_CONFIG = "english"
 TERM_SATURATION = 1.2
 LENGTH_NORMALIZATION = 0.75
 
-BM25_QUERY = text("""
+BM25_TEMPLATE = """
     with user_chunks as (
         select chunks.id, chunks.search_vector
         from chunks
         join documents on documents.id = chunks.document_id
-        where documents.user_id = :user_id
+        where documents.user_id = :user_id {scope_filter}
     ),
     corpus as (
         select count(*) as chunk_count, avg(length(search_vector)) as average_length
@@ -59,7 +59,10 @@ BM25_QUERY = text("""
     join documents on documents.id = chunks.document_id
     order by scores.score desc, chunks.id
     limit :limit
-""")
+"""
+SCOPE_FILTER = "and documents.id = any(cast(:document_ids as uuid[]))"
+BM25_QUERY = text(BM25_TEMPLATE.format(scope_filter=""))
+SCOPED_BM25_QUERY = text(BM25_TEMPLATE.format(scope_filter=SCOPE_FILTER))
 
 
 @observe(name="keyword-search", as_type="retriever", capture_input=False, capture_output=False)
@@ -68,6 +71,7 @@ def keyword_search(
     user_id: UUID,
     query: str,
     limit: int,
+    document_ids: list[UUID] | None = None,
 ) -> list[LibraryPassage]:
     langfuse = get_client()
     langfuse.update_current_span(input={"query": query, "limit": limit})
@@ -87,9 +91,13 @@ def keyword_search(
         "b": LENGTH_NORMALIZATION,
         "limit": limit,
     }
+    search_query = BM25_QUERY
+    if document_ids is not None:
+        search_query = SCOPED_BM25_QUERY
+        parameters["document_ids"] = document_ids
 
     passages = []
-    for row in db.execute(BM25_QUERY, parameters):
+    for row in db.execute(search_query, parameters):
         passage = LibraryPassage(
             chunk_id=row.id,
             score=row.score,

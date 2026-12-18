@@ -271,6 +271,8 @@ chat-reply
 └── save-reply
 ```
 
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, rewrite and retrieve are skipped. Each reply stores its scope in `messages.scope`.
+
 **Indexing**, one trace per document:
 
 ```

@@ -1,12 +1,14 @@
 import { apiRequest } from "@/lib/api-client";
 import type { Citation, MessageStatus, ReaderPassage } from "@/types/api";
 
+import type { ChatScope } from "../utils/chat-scope";
+
 export type ChatInput = {
   question: string;
   model: string;
   document_id: string;
   context: ReaderPassage[];
-};
+} & ChatScope;
 
 export type ChatEvent =
   | { event: "delta"; data: { text: string } }

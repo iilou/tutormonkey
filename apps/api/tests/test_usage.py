@@ -38,7 +38,7 @@ def test_usage_survives_a_vector_search_error(client, conversation, fake_ai, ses
     add_chunk(session, conversation)
     fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3), FakeChatProvider(["mitochondria"]))
 
-    def broken_vector_search(db, user_id, query_vector, embedding_model, limit):
+    def broken_vector_search(db, user_id, query_vector, embedding_model, limit, document_ids):
         db.execute(text("select missing_column from chunks"))
 
     monkeypatch.setattr(search, "find_closest_chunks", broken_vector_search)

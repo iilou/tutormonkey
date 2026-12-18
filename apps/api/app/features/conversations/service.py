@@ -69,6 +69,7 @@ def list_messages(
             content=message.content,
             status=message.status,
             model=message.model,
+            scope=message.scope,
             citations=citations,
             created_at=message.created_at,
         )

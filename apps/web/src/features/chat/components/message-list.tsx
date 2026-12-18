@@ -1,13 +1,19 @@
 import type { ReactNode } from "react";
 
 import { MarkdownContent } from "@/components/ui/markdown-content";
-import type { Message } from "@/types/api";
+import type { Message, MessageScope } from "@/types/api";
 
 import type { LiveReply } from "../hooks/use-chat-stream";
 
 const statusLabels = {
   stopped: "Stopped",
   failed: "Failed",
+} as const;
+
+const scopeTags = {
+  global: "(global)",
+  course: "(course)",
+  none: "(blind)",
 } as const;
 
 type MessageListProps = {
@@ -42,7 +48,7 @@ export function MessageList({
         const canAct = message.status === "completed" && message.content.trim() !== "";
         return (
           <li key={message.id} className="flex flex-col gap-2">
-            <AssistantMeta model={message.model} status={status} />
+            <AssistantMeta model={message.model} scope={message.scope} status={status} />
             <MarkdownContent
               content={message.content}
               citations={message.citations}
@@ -75,12 +81,22 @@ function QuestionBubble({ content }: { content: string }) {
   );
 }
 
-function AssistantMeta({ model, status }: { model: string | null; status: string | null }) {
+type AssistantMetaProps = {
+  model: string | null;
+  scope?: MessageScope | null;
+  status: string | null;
+};
+
+function AssistantMeta({ model, scope = null, status }: AssistantMetaProps) {
+  let label = model ?? "assistant";
+  if (scope && scope !== "document") {
+    label = `${label} ${scopeTags[scope]}`;
+  }
   return (
     <p className="flex items-center justify-between gap-2 text-xs text-fg-muted">
       <span className="truncate">
         <span className="sr-only">Assistant </span>
-        {model ?? "assistant"}
+        {label}
       </span>
       {status && <span className="shrink-0">{status}</span>}
     </p>

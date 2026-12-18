@@ -8,6 +8,7 @@ import type { Message, ReaderPassage } from "@/types/api";
 
 import { useConversations } from "../api/get-conversations";
 import { useModels } from "../api/get-models";
+import { toChatScope } from "../utils/chat-scope";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
 import { ConversationMenu } from "./conversation-menu";
@@ -52,6 +53,7 @@ export function ChatPanel({
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
   const isPageIncluded = currentPassage !== null && !isPageExcluded;
   const context = chooseContext(selections, currentPassage, isPageIncluded);
+  const scope = toChatScope(selectedScopeId, scopeCourses);
   const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
   const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
 
@@ -138,6 +140,7 @@ export function ChatPanel({
           conversationId={activeConversation.id}
           documentId={documentId}
           model={selectedModel}
+          scope={scope}
           context={context}
           contextPreview={contextPreview}
           onSent={() => setIsPageExcluded(false)}

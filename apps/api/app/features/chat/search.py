@@ -23,6 +23,7 @@ def dense_search(
     user_id: UUID,
     query: str,
     limit: int,
+    document_ids: list[UUID] | None = None,
 ) -> tuple[list[LibraryPassage], str | None]:
     embedder = get_embedder()
     is_paid = embedder.usd_per_million_tokens > 0
@@ -49,7 +50,14 @@ def dense_search(
     db.commit()
 
     query_vector = embeddings.vectors[0]
-    passages = find_closest_chunks(db, user_id, query_vector, embedder.model_name, limit)
+    passages = find_closest_chunks(
+        db,
+        user_id,
+        query_vector,
+        embedder.model_name,
+        limit,
+        document_ids,
+    )
     return passages, None
 
 
@@ -60,6 +68,7 @@ def find_closest_chunks(
     query_vector: list[float],
     embedding_model: str,
     limit: int,
+    document_ids: list[UUID] | None = None,
 ) -> list[LibraryPassage]:
     langfuse = get_client()
     langfuse.update_current_span(input={"embedding_model": embedding_model, "limit": limit})
@@ -72,6 +81,8 @@ def find_closest_chunks(
         .order_by(distance, Chunk.id)
         .limit(limit)
     )
+    if document_ids is not None:
+        query = query.where(Chunk.document_id.in_(document_ids))
 
     passages = []
     for chunk, display_name, chunk_distance in db.execute(query):

@@ -20,7 +20,16 @@ def parse_events(body: str) -> list[tuple[str, dict]]:
     return events
 
 
-def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL, context=None, document_id=None):
+def ask(
+    client,
+    conversation,
+    question="What is this about?",
+    model=LOCAL_MODEL,
+    context=None,
+    document_id=None,
+    scope=None,
+    course_id=None,
+):
     if document_id is None:
         document_id = conversation["document"]["id"]
     body = {
@@ -29,6 +38,10 @@ def ask(client, conversation, question="What is this about?", model=LOCAL_MODEL,
         "document_id": document_id,
         "context": context or [],
     }
+    if scope is not None:
+        body["scope"] = scope
+    if course_id is not None:
+        body["course_id"] = course_id
     return client.post(
         f"/conversations/{conversation['id']}/messages/stream",
         json=body,
