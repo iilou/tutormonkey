@@ -5,11 +5,12 @@ import { useId, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { chipStyles } from "@/components/ui/chip";
+import { keycapStyles } from "@/components/ui/keycap";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
-import { locationLabel, shortLocationLabel } from "@/utils/locations";
+import { locationLabel, pageKeycapLabel, shortLocationLabel } from "@/utils/locations";
 
 import { useAnnotations } from "../api/get-annotations";
 import { useDeleteAnnotation } from "../api/delete-annotation";
@@ -159,18 +160,38 @@ function AnnotationSources({
         <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">
           {annotation.sources.map((source) => (
             <li key={locationLabel(source)}>
-              <button
-                type="button"
-                className={chipStyles({ tone: "source", size: "md" })}
-                onClick={() => onGoToLocation(source)}
-              >
-                <FileText aria-hidden="true" />
-                {shortLocationLabel(source)}
-              </button>
+              <SourceButton source={source} onGoToLocation={onGoToLocation} />
             </li>
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+function SourceButton({
+  source,
+  onGoToLocation,
+}: {
+  source: DocumentLocation;
+  onGoToLocation: (location: DocumentLocation) => void;
+}) {
+  const keycapLabel = pageKeycapLabel(source);
+  if (keycapLabel) {
+    return (
+      <button
+        type="button"
+        className={keycapStyles({ isInteractive: true })}
+        onClick={() => onGoToLocation(source)}
+      >
+        {keycapLabel}
+      </button>
+    );
+  }
+  return (
+    <button type="button" className={chipStyles({ tone: "source", size: "md" })} onClick={() => onGoToLocation(source)}>
+      <FileText aria-hidden="true" />
+      {shortLocationLabel(source)}
+    </button>
   );
 }

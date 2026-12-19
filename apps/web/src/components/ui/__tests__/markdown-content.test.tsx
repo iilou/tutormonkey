@@ -82,7 +82,7 @@ test("links each citation where it appears in the text", () => {
   const { container } = render(<MarkdownContent content={content} citations={citations} currentDocumentId="doc-1" />);
 
   const links = screen.getAllByRole("link");
-  expect(links.map((link) => link.textContent)).toEqual(["S1", "S1", "S2", "S2"]);
+  expect(links.map((link) => link.textContent)).toEqual(["p 2", "p 2", "p 7", "p 7"]);
   expect(links[0].closest("strong")).not.toBeNull();
   expect(links[2]).toHaveAttribute("href", "/documents/doc-1?sourcePage=7");
   expect(links[3].closest("li")).not.toBeNull();
