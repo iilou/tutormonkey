@@ -17,6 +17,7 @@ from app.features.indexing.service import (
     requeue_document,
     seconds_until_stale,
 )
+from app.features.indexing.sweeper import sweep_stuck_documents
 
 RETRY_DELAY_SECONDS = 60
 
@@ -46,6 +47,14 @@ def handle_dead_letters(event: dict, context: object) -> None:
         logger.warning("Document %s reached the dead-letter queue.", document_id)
         with open_session() as db:
             mark_failed_if_stale(db, document_id, REPEATED_FAILURE_MESSAGE)
+
+
+def handle_sweep(event: dict, context: object) -> None:
+    with open_session() as db:
+        document_ids = sweep_stuck_documents(db)
+    for document_id in document_ids:
+        queue.send_index_job(document_id)
+    logger.info("Sweep sent %s documents to the queue again.", len(document_ids))
 
 
 def index_job(record: dict, embedder: Embedder) -> None:
