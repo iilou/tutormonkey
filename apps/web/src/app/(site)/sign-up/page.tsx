@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { paths } from "@/config/paths";
+import { AuthCard } from "@/features/auth/components/auth-card";
 import { AuthDivider } from "@/features/auth/components/auth-divider";
 import { AuthLink } from "@/features/auth/components/auth-link";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
@@ -16,14 +17,13 @@ export default async function SignUpPage() {
   }
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-6">
-      <h1 className="text-2xl tracking-[-0.02em]">Create account</h1>
+    <AuthCard title="Create account">
       <SignUpForm />
       <AuthDivider />
       <GoogleSignInButton />
       <p className="text-sm text-fg-muted">
         Already have an account? <AuthLink href={paths.signIn.getHref()}>Sign in</AuthLink>
       </p>
-    </div>
+    </AuthCard>
   );
 }

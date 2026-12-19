@@ -12,7 +12,7 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
   }
 
   return (
-    <header className="border-b border-line bg-canvas">
+    <header>
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <div className="flex items-center gap-4">
           <Wordmark />
