@@ -3,9 +3,11 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from botocore.exceptions import ClientError
 from sqlalchemy import func, update
 from sqlalchemy.exc import OperationalError
 
+from app.core import queue
 from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import Document
 from app.features.indexing import lambda_handler
@@ -116,6 +118,18 @@ def test_transient_error_still_delays_when_the_database_is_down(stored_document,
         handle_index_jobs(job_for(document.id), None)
 
     assert fake_queue.delays == [("handle-1", 60)]
+
+
+def test_transient_error_is_reraised_when_the_delay_fails(stored_document, use_embedder, fake_queue, monkeypatch):
+    def broken_delay(receipt_handle, seconds):
+        raise ClientError({"Error": {"Code": "AccessDenied"}}, "ChangeMessageVisibility")
+
+    monkeypatch.setattr(queue, "delay_message", broken_delay)
+    use_embedder(FailingEmbedder())
+    document = stored_document()
+
+    with pytest.raises(EmbeddingError):
+        handle_index_jobs(job_for(document.id), None)
 
 
 def test_busy_document_is_delayed_until_stale(stored_document, use_embedder, fake_queue):

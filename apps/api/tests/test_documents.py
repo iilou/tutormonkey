@@ -195,6 +195,22 @@ def test_stuck_documents_can_be_reindexed(client, create_user, upload_document, 
     assert fake_queue.sent[-1] == UUID(document["id"])
 
 
+def test_retrying_a_stuck_queued_document_restarts_its_clock(client, create_user, upload_document, session, fake_queue):
+    _, headers = create_user()
+    document = upload_document(headers)
+    move_index_updated_at(session, document["id"], minutes_ago=6)
+
+    client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+
+    is_fresh = session.scalar(
+        text("select index_updated_at = now() from documents where id = :id"),
+        {"id": document["id"]},
+    )
+    assert is_fresh is True
+    second_retry = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+    assert second_retry.status_code == 409
+
+
 def test_reindexing_resets_attempts(client, create_user, upload_document, session, fake_queue):
     _, headers = create_user()
     document = upload_document(headers)

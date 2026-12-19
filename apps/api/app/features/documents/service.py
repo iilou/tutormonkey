@@ -99,6 +99,7 @@ def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
     document.file_type = file_type
     document.upload_status = "available"
     document.index_status = "queued"
+    document.index_updated_at = func.now()
     document.index_attempts = 0
     db.commit()
     queue.send_index_job(document.id)
@@ -119,6 +120,7 @@ def retry_indexing(db: Session, user_id: UUID, document_id: UUID) -> Document:
 
     document.index_status = "queued"
     document.index_error = None
+    document.index_updated_at = func.now()
     document.index_attempts = 0
     db.commit()
     queue.send_index_job(document.id)

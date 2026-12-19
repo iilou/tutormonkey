@@ -70,6 +70,14 @@ def test_delay_changes_the_message_visibility(recording):
     assert recording.calls == [("change_message_visibility", change)]
 
 
+def test_client_gives_up_quickly_when_sqs_is_unreachable():
+    config = queue.client.meta.config
+
+    assert config.connect_timeout <= 3
+    assert config.read_timeout <= 5
+    assert config.retries["total_max_attempts"] <= 2
+
+
 def test_production_needs_a_queue_url():
     with pytest.raises(ValidationError, match="INDEXING_QUEUE_URL"):
         Settings(

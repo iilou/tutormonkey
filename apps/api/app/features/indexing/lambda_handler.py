@@ -107,4 +107,7 @@ def retry_later(db: Session, document_id: UUID, receipt_handle: str) -> None:
         requeue_document(db, document_id)
     except Exception:
         logger.warning("Couldn't put document %s back in the queue.", document_id, exc_info=True)
-    queue.delay_message(receipt_handle, RETRY_DELAY_SECONDS)
+    try:
+        queue.delay_message(receipt_handle, RETRY_DELAY_SECONDS)
+    except Exception:
+        logger.warning("Couldn't shorten the retry delay for document %s.", document_id, exc_info=True)

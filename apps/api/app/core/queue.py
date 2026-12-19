@@ -3,13 +3,22 @@ import logging
 from uuid import UUID
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-client = boto3.client("sqs", region_name=settings.aws_region)
+client = boto3.client(
+    "sqs",
+    region_name=settings.aws_region,
+    config=Config(
+        connect_timeout=2,
+        read_timeout=5,
+        retries={"mode": "standard", "total_max_attempts": 2},
+    ),
+)
 
 
 def send_index_job(document_id: UUID) -> None:
