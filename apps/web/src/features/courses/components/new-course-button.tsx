@@ -23,7 +23,7 @@ export function NewCourseButton() {
 
   return (
     <>
-      <Button variant="primary" onClick={openDialog}>
+      <Button variant="primary" size="lg" onClick={openDialog}>
         <Plus aria-hidden="true" />
         New course
       </Button>

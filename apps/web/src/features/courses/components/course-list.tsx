@@ -2,7 +2,6 @@
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Grid } from "@/components/ui/cell";
 
 import { useCourses } from "../api/get-courses";
 import { sortByName } from "@/utils/sort-by-name";
@@ -38,17 +37,26 @@ export function CourseList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <p role="status" className="text-xs text-fg-muted tabular-nums">
+      <p role="status" className="font-mono text-xs text-fg-muted tabular-nums">
         {countLabel}
       </p>
-      {courses.length === 0 && <p className="border-t border-line pt-4 text-fg-muted">No courses yet.</p>}
+      {courses.length === 0 && <EmptyCourses />}
       {courses.length > 0 && (
-        <Grid role="list" aria-label="Courses" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+        <div role="list" aria-label="Courses" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
           {courses.map((course) => (
             <CourseCell key={course.id} course={course} />
           ))}
-        </Grid>
+        </div>
       )}
     </div>
+  );
+}
+
+function EmptyCourses() {
+  return (
+    <section className="flex flex-col items-start gap-2 rounded-tray bg-surface p-8 surface-grain edge-lit">
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">Make your first course</h2>
+      <p className="text-fg-muted">Group documents so chat can answer across them.</p>
+    </section>
   );
 }

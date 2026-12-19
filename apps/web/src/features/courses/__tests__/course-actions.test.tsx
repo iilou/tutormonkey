@@ -42,7 +42,7 @@ test("creates a course from the header button", async () => {
     }),
   );
   renderPage();
-  await screen.findByText("No courses yet.");
+  await screen.findByText("Make your first course");
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
   const dialog = screen.getByRole("dialog", { name: "New course" });
