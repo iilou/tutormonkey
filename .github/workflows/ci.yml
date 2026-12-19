@@ -58,6 +58,11 @@ jobs:
       - name: Build Docker image
         run: docker build --tag tutormonkey-api:ci .
 
+      - uses: docker/setup-qemu-action@v3
+
+      - name: Build indexing Lambda image
+        run: docker build --platform linux/arm64 -f Dockerfile.lambda --tag tutormonkey-indexer:ci .
+
   web:
     name: web
     runs-on: ubuntu-latest

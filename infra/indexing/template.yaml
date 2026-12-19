@@ -1,0 +1,154 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: TutorMonkey document indexing on SQS and Lambda.
+
+Parameters:
+  DatabaseUrl:
+    Type: String
+    NoEcho: true
+  NeonAuthBaseUrl:
+    Type: String
+  R2AccountId:
+    Type: String
+  R2AccessKeyId:
+    Type: String
+    NoEcho: true
+  R2SecretAccessKey:
+    Type: String
+    NoEcho: true
+  R2BucketName:
+    Type: String
+  VoyageApiKey:
+    Type: String
+    NoEcho: true
+  LangfusePublicKey:
+    Type: String
+  LangfuseSecretKey:
+    Type: String
+    NoEcho: true
+  LangfuseBaseUrl:
+    Type: String
+    Default: https://cloud.langfuse.com
+  GlobalDailyLimitUsd:
+    Type: String
+
+Globals:
+  Function:
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        ENVIRONMENT: production
+        DATABASE_URL: !Ref DatabaseUrl
+        NEON_AUTH_BASE_URL: !Ref NeonAuthBaseUrl
+        R2_ACCOUNT_ID: !Ref R2AccountId
+        R2_ACCESS_KEY_ID: !Ref R2AccessKeyId
+        R2_SECRET_ACCESS_KEY: !Ref R2SecretAccessKey
+        R2_BUCKET_NAME: !Ref R2BucketName
+        VOYAGE_API_KEY: !Ref VoyageApiKey
+        LANGFUSE_PUBLIC_KEY: !Ref LangfusePublicKey
+        LANGFUSE_SECRET_KEY: !Ref LangfuseSecretKey
+        LANGFUSE_BASE_URL: !Ref LangfuseBaseUrl
+        GLOBAL_DAILY_LIMIT_USD: !Ref GlobalDailyLimitUsd
+        INDEXING_QUEUE_URL: !Ref IndexQueue
+
+Resources:
+  IndexQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 1800
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IndexDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  IndexDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  IndexFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageConfig:
+        Command:
+          - app.features.indexing.lambda_handler.handle_index_jobs
+      Timeout: 300
+      MemorySize: 1536
+      Events:
+        IndexJobs:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IndexQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 5
+    Metadata:
+      DockerContext: ../../apps/api
+      Dockerfile: Dockerfile.lambda
+      DockerTag: indexing
+
+  DeadLetterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageConfig:
+        Command:
+          - app.features.indexing.lambda_handler.handle_dead_letters
+      Timeout: 30
+      MemorySize: 512
+      Events:
+        DeadLetters:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IndexDeadLetterQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 2
+    Metadata:
+      DockerContext: ../../apps/api
+      Dockerfile: Dockerfile.lambda
+      DockerTag: indexing
+
+  SweepFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      ImageConfig:
+        Command:
+          - app.features.indexing.lambda_handler.handle_sweep
+      Timeout: 60
+      MemorySize: 512
+      ReservedConcurrentExecutions: 1
+      Policies:
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt IndexQueue.QueueName
+      Events:
+        EveryFiveMinutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+    Metadata:
+      DockerContext: ../../apps/api
+      Dockerfile: Dockerfile.lambda
+      DockerTag: indexing
+
+  ApiQueueUser:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: send-index-jobs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt IndexQueue.Arn
+
+Outputs:
+  IndexQueueUrl:
+    Value: !Ref IndexQueue
+  IndexDeadLetterQueueUrl:
+    Value: !Ref IndexDeadLetterQueue
+  ApiQueueUserName:
+    Value: !Ref ApiQueueUser

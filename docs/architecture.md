@@ -9,7 +9,9 @@ flowchart TB
     browser["Browser<br/>Next.js pages + React Query"]
     next["Next.js server<br/>Sign-in, session check, page shells"]
     api["FastAPI<br/>All app logic and authorization"]
-    worker["Indexing worker<br/>python -m app.features.indexing.worker"]
+    sqs[["SQS index queue<br/>DLQ after 3 receives"]]
+    worker["Index Lambda<br/>dev: python -m app.features.indexing.worker"]
+    sweeper["Sweeper Lambda<br/>every 5 min"]
     auth["Neon Auth (Managed Better Auth)<br/>Google and email/password sign-in, JWT signing"]
     db[("Neon Postgres + pgvector")]
     r2[("Private Cloudflare R2")]
@@ -24,9 +26,13 @@ flowchart TB
     api --> db
     api --> r2
     api --> ai
-    worker -->|"Poll queued documents"| db
+    api -->|"Index job after commit"| sqs
+    sqs -->|"One document per invocation"| worker
+    worker -->|"Claim, chunks, status"| db
     worker --> r2
     worker --> ai
+    sweeper -->|"Find lost and stale jobs"| db
+    sweeper -->|"Send again"| sqs
 ```
 
 - **Browser → FastAPI:** direct calls with a Neon Auth JWT from `authClient.token()`, cached per user until shortly before it expires.
@@ -34,7 +40,7 @@ flowchart TB
 - **Files:** go straight between the browser and R2 through signed URLs.
 - **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Password reset emails a 6-digit code; email can't be changed.
 - **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
-- **Indexing:** one worker polls Postgres for queued documents. It logs and retries when the database connection drops, such as on a Neon compute restart.
+- **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
 - **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
 
 ## 2. Backend
@@ -58,7 +64,7 @@ apps/api/app/
     ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking and the worker (no HTTP routes)
+    indexing/          chunking, the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete
@@ -305,8 +311,9 @@ experiment-item-run
 | Decision | Why | Trade-off |
 | :--- | :--- | :--- |
 | Vertical slices, no cross-feature imports | Independent features are faster to work on | Some small queries are duplicated |
-| Postgres as the job queue, no Redis | Simplicity: no extra service to run | The worker polls every 2 seconds |
-| Exactly one indexing worker | Simple crash recovery: on start it re-queues anything left `processing` | Documents index one at a time; a second worker would repeat work |
+| SQS and Lambda for indexing, Postgres keeps the status | No always-on worker; up to 5 documents index at once | An AWS account and a SAM stack to deploy; the API needs AWS keys |
+| Conditional claim and an attempt cap in Postgres | Duplicate deliveries and re-sent jobs are safe, and a broken document stops after 3 attempts | A timed-out run blocks its document for 5 minutes before a retry |
+| Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
 | Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
 | Fall back when rewrite, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |

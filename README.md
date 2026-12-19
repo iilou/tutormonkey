@@ -17,7 +17,7 @@ University students read lecture PDFs, slide decks and textbooks, then ask ChatG
 flowchart LR
     subgraph upload["Upload and indexing"]
         file["PDF, PowerPoint or text file"] -->|"signed URL"| r2[("Cloudflare R2")]
-        r2 --> worker["Indexing worker<br/>chunk, embed (voyage-4-lite)"]
+        r2 --> worker["Indexing Lambda via SQS<br/>chunk, embed (voyage-4-lite)"]
         worker --> pg[("Postgres<br/>pgvector + full-text")]
     end
 
@@ -36,7 +36,7 @@ flowchart LR
     pg --> dense
 ```
 
-- **Backend:** FastAPI with one folder per feature. Postgres is the only queue: the worker claims documents with `FOR UPDATE SKIP LOCKED`, no Redis.
+- **Backend:** FastAPI with one folder per feature. In production, documents are indexed by a Lambda fed from SQS, with a sweeper for lost jobs. Locally, a worker polls Postgres with `FOR UPDATE SKIP LOCKED`.
 - **Frontend:** Next.js and React Query. PDFs render with pdf.js, slide decks in the browser.
 - **Auth and data:** Neon Auth, Neon Postgres with pgvector, private R2 storage. Every query is scoped to the signed-in user.
 - **Observability:** every chat reply, indexing run and eval item is traced to Langfuse with tokens, cost and latency.
@@ -138,7 +138,7 @@ Then open http://localhost:3000.
 - Fill both `.env` files with your Neon, Neon Auth, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
 - Fill the `.env` files before running `migrate`: it applies the SQL in `db/migrations` to `DATABASE_URL`. Set up the R2 bucket's CORS and the Neon Auth trusted domain as in [docs/deploy.md](docs/deploy.md).
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
-- Compose runs one indexing worker. Don't run a second one against the same database.
+- Compose runs one local indexing worker instead of the production SQS and Lambda setup. Don't run a second one against the same database.
 
 For development with hot reload, see the commands in each app: `uv run uvicorn app.main:app --reload` and `uv run python -m app.features.indexing.worker` in `apps/api`, `pnpm dev` in `apps/web`. Deploying: [docs/deploy.md](docs/deploy.md).
 

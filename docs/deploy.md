@@ -1,6 +1,6 @@
 # Deploying TutorMonkey
 
-Three processes: the Next.js web app, the FastAPI API and exactly one indexing worker. The API and worker share one image and differ only in the start command.
+Two processes, the Next.js web app and the FastAPI API, plus an AWS stack for indexing: an SQS queue, its dead-letter queue and three Lambdas (index, dead letters, sweeper) built from `apps/api/Dockerfile.lambda`.
 
 ## Web (`apps/web`)
 
@@ -9,18 +9,36 @@ Three processes: the Next.js web app, the FastAPI API and exactly one indexing w
 - `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` (at least 32 random characters) and `DATABASE_URL` are read at runtime on the server only.
 - Start with `pnpm start`. It listens on all interfaces; set `PORT` if the host needs another port.
 
-## API and worker (`apps/api`)
+## API (`apps/api`)
 
 - Image: `docker build --tag tutormonkey-api apps/api`. It runs as a non-root user, holds no secrets, and takes every setting from the environment at runtime.
 - API: the image's default command, uvicorn with one process on `$PORT` (8000 if unset) and proxy headers on. Point the host's health check at `/health`.
-- Worker: the same image with the command `python -m app.features.indexing.worker`. It has no health endpoint. It exits on SIGTERM; a document it was indexing is re-queued when the next worker starts. Run exactly one, and stop the old one before the new one starts on a redeploy: a starting worker re-queues every document marked `processing`, so two overlapping workers index the same document twice.
 - `ENVIRONMENT=production` (the default). `API_DOCS_ENABLED` defaults to false.
+- Indexing: set `INDEXING_QUEUE_URL` (the stack's `IndexQueueUrl` output), `AWS_REGION=us-east-2`, and `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` of the stack's `ApiQueueUser`. The API refuses to start in production without `INDEXING_QUEUE_URL`. A failed send is logged and the sweeper picks the document up.
 - `APP_URL` must equal the web app's origin exactly (https, no trailing slash). It is the only CORS origin the API allows.
 - `DATABASE_URL` is Neon's pooled connection string (the `-pooler` host). Prepared statements are already off for it in `core/db.py`. `NEON_AUTH_BASE_URL` is the Neon Auth URL from the Neon console; the API reads its JWKS from there.
 - Set `GLOBAL_DAILY_LIMIT_USD` above 0. It caps the AI spend of all users together per UTC day. At 0, paid chat models are hidden, indexing fails and reranking is skipped, and the API logs a warning on start-up.
 - Enable the `pg_cron` extension on the Neon branch before running the baseline migration. It schedules `refill_credits()` at midnight UTC, which adds $0.20 to each user's chat and indexing credit, up to $1.40. Cron jobs only run while the compute is awake, so turn off scale-to-zero or a refill can be skipped.
 - Set a monthly spending limit at OpenAI, Anthropic and Voyage too; the daily caps are checked before spending, so parallel requests can go past them.
 - The rate limits are counted in memory per API process. With more than one API instance each counts separately.
+
+## Indexing on AWS (`infra/indexing`)
+
+Needs the AWS CLI, SAM CLI and Docker, with AWS credentials for the account. Everything lives in `us-east-2`, next to the Neon compute. The Lambdas run outside a VPC, so they reach Neon, R2, Voyage and Langfuse without a NAT gateway.
+
+1. Once: create the image repository with `aws cloudformation deploy --region us-east-2 --stack-name tutormonkey-indexing-ecr --template-file infra/indexing/ecr.yaml`, then read its `RepositoryUri` output. Its lifecycle rule keeps the newest 9 images, enough for 3 deploys of 3 functions; Lambda needs the image it runs to stay in ECR.
+2. First switch from the old worker only: stop the worker process before anything else. On start it re-queues every `processing` document, which would undo Lambda claims.
+3. Apply new migrations with `uv run python -m migrate` in `apps/api`.
+4. Copy `infra/indexing/samconfig.toml` to `infra/indexing/samconfig.local.toml` (gitignored) and add `parameter_overrides` under `[default.deploy.parameters]`, listing `DatabaseUrl`, `NeonAuthBaseUrl`, `R2AccountId`, `R2AccessKeyId`, `R2SecretAccessKey`, `R2BucketName`, `VoyageApiKey`, `LangfusePublicKey`, `LangfuseSecretKey`, `LangfuseBaseUrl` and `GlobalDailyLimitUsd`. The secret ones are `NoEcho` and end up as encrypted Lambda environment variables.
+5. In `infra/indexing`: `sam build`, then `sam deploy --config-file samconfig.local.toml --image-repository <RepositoryUri>`. It shows the change set before applying it.
+6. Once: `aws iam create-access-key --user-name <ApiQueueUserName output>` and set the API's indexing variables (see the API section). That user may only send messages to the index queue.
+
+How it runs:
+
+- The index Lambda: arm64, 1536 MB, 5-minute timeout, one message per invocation, at most 5 at once. The queue's visibility timeout is 30 minutes. After 3 receives a message moves to the dead-letter queue, which keeps it 14 days.
+- Transient errors put the document back to `queued` and retry after 60 seconds. A document fails for good after 3 attempts, counted in `documents.index_attempts`.
+- The sweeper runs every 5 minutes. It re-sends documents `queued` for more than 2 minutes and `processing` for more than 5, at most 100 per run.
+- Logs are in CloudWatch under each function's log group. Messages piling up in the dead-letter queue mean documents are failing repeatedly.
 
 ## Neon (console)
 
@@ -43,4 +61,4 @@ The API talks to R2 from the server, so its own URL doesn't need to be listed.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests into `dev` and `main` and on pushes to them. Job `api`: ruff check, ruff format check, pytest against a pgvector Postgres service, docker build. Job `web`: lint, typecheck, test, build with placeholder `NEXT_PUBLIC_*`, Neon Auth and database values. It uses no secrets. To make it block merging, require the `api` and `web` checks under Settings → Branches for `dev` and `main`.
+`.github/workflows/ci.yml` runs on pull requests into `dev` and `main` and on pushes to them. Job `api`: ruff check, ruff format check, pytest against a pgvector Postgres service, docker build of the API image and of the arm64 Lambda image (through QEMU). Job `web`: lint, typecheck, test, build with placeholder `NEXT_PUBLIC_*`, Neon Auth and database values. It uses no secrets. To make it block merging, require the `api` and `web` checks under Settings → Branches for `dev` and `main`.

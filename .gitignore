@@ -55,3 +55,4 @@ docs/suggestions
 docs/quotas
 docs/superpowers
 .neon
+infra/indexing/samconfig.local.toml
