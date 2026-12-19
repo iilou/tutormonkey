@@ -100,7 +100,7 @@ test("says so when nothing matches the search", async () => {
 
 test("shows a clear button whenever the search has text", async () => {
   renderWithQueryClient(<LibraryView />);
-  await screen.findByText("Biology notes.pdf");
+  await screen.findByText("Biology notes");
   expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
 
   const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
@@ -113,16 +113,16 @@ test("shows a clear button whenever the search has text", async () => {
 
 test("clearing the search shows every document again", async () => {
   renderWithQueryClient(<LibraryView />);
-  await screen.findByText("Biology notes.pdf");
+  await screen.findByText("Biology notes");
   const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
   await userEvent.type(searchbox, "history");
-  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
 
   expect(searchbox).toHaveValue("");
   expect(searchbox).toHaveFocus();
-  expect(screen.getByText("Biology notes.pdf")).toBeInTheDocument();
+  expect(screen.getByText("Biology notes")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
 });
 
@@ -132,7 +132,7 @@ test("shows the display name instead of the file name", async () => {
   renderWithQueryClient(<LibraryView />);
 
   expect(await screen.findByRole("link", { name: "Week 3 reading" })).toBeInTheDocument();
-  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 });
 
 test("searches and sorts by display name", async () => {
@@ -143,7 +143,7 @@ test("searches and sorts by display name", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "Sort documents: Newest uploaded" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Name A–Z" }));
-  const names = screen.getAllByRole("link").map((link) => link.textContent);
+  const names = screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"));
   expect(names).toEqual(["Algebra essay", "Biology notes.pdf"]);
 
   await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "zz");
@@ -154,13 +154,13 @@ test("filters documents by file type", async () => {
   const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<LibraryView />);
-  await screen.findByText("History essay.txt");
+  await screen.findByText("History essay");
 
   await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Text" }));
 
-  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
-  expect(screen.getByText("History essay.txt")).toBeInTheDocument();
+  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
+  expect(screen.getByText("History essay")).toBeInTheDocument();
 });
 
 test("filters documents to slides", async () => {
@@ -172,7 +172,7 @@ test("filters documents to slides", async () => {
   await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Slides" }));
 
-  expect(screen.queryByText("Biology notes.pdf")).not.toBeInTheDocument();
+  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
   expect(screen.getByText("Lecture 9")).toBeInTheDocument();
 });
 
@@ -189,7 +189,7 @@ test("stacks link each course to its page and show its count", async () => {
 
   expect(tray).toHaveAttribute("href", "/courses/course-1");
   expect(within(tray).getByText("1 document")).toBeInTheDocument();
-  expect(within(tray).getByText("Biology notes.pdf")).toBeInTheDocument();
+  expect(within(tray).getByText("Biology notes")).toBeInTheDocument();
 });
 
 test("an empty course says so", async () => {

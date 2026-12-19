@@ -9,6 +9,7 @@ import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { formatDate } from "@/utils/format";
 
+import { coverTitle } from "../utils/cover-title";
 import { CoverMenu } from "./cover-menu";
 import { DocumentStatusPill } from "./document-status-pill";
 import { DocumentTitle } from "./document-title";
@@ -84,6 +85,7 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
         <Link
           href={paths.document.getHref(document.id)}
           prefetch={false}
+          aria-label={document.display_name}
           className={cn(
             "block rounded-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
             liftStyles,
@@ -118,28 +120,41 @@ type CoverFaceProps = {
   renameField?: ReactNode;
 };
 
+const fileTypeLabels = {
+  pdf: "pdf",
+  slides: "slides",
+  text: "text",
+};
+
 function CoverFace({ document, size, renameField }: CoverFaceProps) {
   const Glyph = glyphs[document.file_type];
   const isSmall = size === "sm";
-  let faceStyles = "p-3";
-  let nameStyles = "text-[0.9375rem] leading-[1.15] line-clamp-5";
+  let faceStyles = "py-3 pr-3 pl-[18px]";
+  let nameStyles = "text-lg leading-[1.05] tracking-[-0.04em] line-clamp-5";
   if (isSmall) {
-    faceStyles = "p-2";
-    nameStyles = "text-xs leading-tight line-clamp-3";
+    faceStyles = "py-2 pr-2 pl-3.5";
+    nameStyles = "text-xs leading-tight tracking-[-0.02em] line-clamp-3";
   }
 
   return (
     <span
       className={cn(
-        "flex aspect-[3/4] min-w-0 flex-col justify-between rounded-cover bg-document text-document-fg ring-1 ring-line",
+        "relative flex aspect-[3/4] min-w-0 flex-col justify-between overflow-hidden rounded-cover bg-document text-document-fg ring-1 ring-line",
         faceStyles,
       )}
     >
-      <Glyph aria-hidden="true" className="size-4 text-document-fg/50" />
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 border-r border-document-fg/12 bg-document-fg/8" />
+      {!isSmall && (
+        <span className="inline-flex h-[18px] w-fit items-center gap-1 rounded-full bg-document-fg/6 px-1.5 font-mono text-2xs text-document-fg/60">
+          <Glyph aria-hidden="true" className="size-3" />
+          {fileTypeLabels[document.file_type]}
+        </span>
+      )}
+      {isSmall && <span />}
       {renameField}
       {!renameField && (
-        <span title={document.display_name} className={cn("font-bold tracking-[-0.03em] break-all", nameStyles)}>
-          {document.display_name}
+        <span title={document.display_name} className={cn("font-bold break-words", nameStyles)}>
+          {coverTitle(document.display_name)}
         </span>
       )}
     </span>
