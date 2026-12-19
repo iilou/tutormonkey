@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { paths } from "@/config/paths";
+import { AuthCard } from "@/features/auth/components/auth-card";
 import { AuthDivider } from "@/features/auth/components/auth-divider";
 import { AuthLink } from "@/features/auth/components/auth-link";
 import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
@@ -27,8 +28,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   }
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-6">
-      <h1 className="text-2xl tracking-[-0.02em]">Sign in</h1>
+    <AuthCard title="Sign in">
       {errorMessage && (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage}</AlertDescription>
@@ -43,6 +43,6 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
       <p className="text-sm text-fg-muted">
         No account yet? <AuthLink href={paths.signUp.getHref()}>Create one</AuthLink>
       </p>
-    </div>
+    </AuthCard>
   );
 }

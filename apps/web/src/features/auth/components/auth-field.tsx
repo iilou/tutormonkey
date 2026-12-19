@@ -29,6 +29,7 @@ export function AuthField({
         {label}
       </label>
       <Input
+        variant="pill"
         id={id}
         type={type}
         autoComplete={autoComplete}

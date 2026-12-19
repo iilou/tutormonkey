@@ -1,13 +1,16 @@
 "use client";
 
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 
 export type MenuAlign = "start" | "end";
+
+export type MenuPoint = { x: number; y: number };
 
 const MENU_ITEM_SELECTOR = "[role=menuitem],[role=menuitemradio]";
 
 export function useMenu(align: MenuAlign) {
   const [isOpen, setIsOpen] = useState(false);
+  const [point, setPoint] = useState<MenuPoint | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -19,7 +22,12 @@ export function useMenu(align: MenuAlign) {
       return;
     }
     menu.showPopover();
-    const stopFollowing = followTrigger(menu, triggerButton, align);
+    let stopFollowing = () => {};
+    if (point) {
+      placeMenuAtPoint(menu, point);
+    } else {
+      stopFollowing = followTrigger(menu, triggerButton, align);
+    }
     focusStartingItem(menu);
 
     function closeOnOutsidePointer(event: PointerEvent) {
@@ -36,7 +44,17 @@ export function useMenu(align: MenuAlign) {
       stopFollowing();
       menu.hidePopover();
     };
-  }, [isOpen, align]);
+  }, [isOpen, align, point]);
+
+  const openAt = useCallback((nextPoint: MenuPoint) => {
+    setPoint(nextPoint);
+    setIsOpen(true);
+  }, []);
+
+  function toggleFromTrigger() {
+    setPoint(null);
+    setIsOpen((wasOpen) => !wasOpen);
+  }
 
   function closeAndRefocus() {
     setIsOpen(false);
@@ -49,6 +67,7 @@ export function useMenu(align: MenuAlign) {
       return;
     }
     event.preventDefault();
+    setPoint(null);
     setIsOpen(true);
   }
 
@@ -90,7 +109,7 @@ export function useMenu(align: MenuAlign) {
     "aria-haspopup": "menu" as const,
     "aria-expanded": isOpen,
     "aria-controls": menuId,
-    onClick: () => setIsOpen((wasOpen) => !wasOpen),
+    onClick: toggleFromTrigger,
     onKeyDown: openWithArrows,
   };
   const menuProps = {
@@ -100,10 +119,28 @@ export function useMenu(align: MenuAlign) {
     role: "menu",
     onKeyDown: moveFocus,
     className:
-      "m-0 max-w-80 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating",
+      "m-0 max-w-80 min-w-44 rounded-tray bg-surface p-1.5 text-fg-secondary ring-1 ring-line-faint inset-shadow-lit shadow-floating open:animate-rise-in",
   };
 
-  return { isOpen, closeAndRefocus, triggerProps, menuProps };
+  return { isOpen, openAt, closeAndRefocus, triggerProps, menuProps };
+}
+
+export function placeMenuAtPoint(menu: HTMLElement, point: MenuPoint) {
+  const menuHeight = menu.getBoundingClientRect().height;
+  const menuWidth = menu.getBoundingClientRect().width;
+  const spaceBelow = window.innerHeight - point.y;
+  const opensAbove = spaceBelow < menuHeight + 8 && point.y > spaceBelow;
+  if (opensAbove) {
+    menu.style.top = "auto";
+    menu.style.bottom = `${window.innerHeight - point.y + 4}px`;
+  } else {
+    menu.style.top = `${point.y + 4}px`;
+    menu.style.bottom = "auto";
+  }
+  const rightmostLeft = window.innerWidth - menuWidth - 8;
+  const left = Math.max(8, Math.min(point.x, rightmostLeft));
+  menu.style.left = `${left}px`;
+  menu.style.right = "auto";
 }
 
 export function followTrigger(menu: HTMLElement, trigger: HTMLElement, align: MenuAlign) {

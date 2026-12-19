@@ -79,7 +79,7 @@ export function UploadForm() {
         className="hidden"
         onChange={uploadChosenFiles}
       />
-      <Button variant="primary" disabled={isBusy} onClick={() => inputRef.current?.click()}>
+      <Button variant="primary" size="lg" disabled={isBusy} onClick={() => inputRef.current?.click()}>
         <Upload />
         <span aria-live="polite" className="tabular-nums">
           {buttonLabel}

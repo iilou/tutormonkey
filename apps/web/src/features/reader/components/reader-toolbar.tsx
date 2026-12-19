@@ -5,6 +5,7 @@ import { type FormEvent, type ReactNode, type RefObject, useState } from "react"
 import { ChevronLeft, ChevronRight, Minus, Plus, Search } from "lucide-react";
 
 import { Button, IconButton } from "@/components/ui/button";
+import { ControlTray, ControlTrayDivider } from "@/components/ui/control-tray";
 import { cn } from "@/utils/cn";
 
 const wording = {
@@ -13,9 +14,8 @@ const wording = {
 };
 
 export function ReaderToolbar({
-  className, unit, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle, children,
+  unit, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle, children,
 }: {
-  className: string;
   unit: "page" | "slide";
   page: number;
   numPages: number;
@@ -47,28 +47,34 @@ export function ReaderToolbar({
   }
 
   return (
-    <div className={`${className} flex flex-wrap items-center justify-center gap-0.5 p-1`} aria-label={words.group} role="group">
+    <ControlTray
+      isFloating
+      role="group"
+      aria-label={words.group}
+      className="pointer-events-auto max-w-full flex-wrap justify-center gap-0.5"
+    >
       <IconButton label={`Previous ${words.unit}`} size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
         <ChevronLeft />
       </IconButton>
-      <form onSubmit={submitPage} className="flex items-center gap-1 text-xs whitespace-nowrap text-fg-muted tabular-nums">
+      <form onSubmit={submitPage} className="flex items-center gap-1 font-mono text-xs whitespace-nowrap text-fg-muted tabular-nums">
         <label htmlFor={inputId} className="sr-only">{words.Unit}</label>
         <input
           type="number" id={inputId} min={1} max={numPages}
           required value={pageInput} onChange={(event) => setPageInput(event.target.value)}
-          className="h-7 w-9 rounded-control bg-transparent text-center text-fg [appearance:textfield] hover:bg-hover focus-visible:bg-hover focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-7 w-10 rounded-full bg-transparent text-center text-fg [appearance:textfield] hover:bg-hover focus-visible:bg-hover focus-visible:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span>/ {numPages}</span>
-        <Button type="submit" variant="ghost" size="sm" className="px-1.5 font-sans">Go</Button>
+        <Button type="submit" variant="ghost" size="sm" isMono className="px-2">go</Button>
       </form>
       <IconButton label={`Next ${words.unit}`} size="sm" disabled={page >= numPages} onClick={() => goToPage(page + 1)}>
         <ChevronRight />
       </IconButton>
-      <div className="flex items-center gap-0.5 border-s border-line ps-1">
+      <ControlTrayDivider />
+      <div className="flex items-center gap-0.5">
         <IconButton label="Zoom out" size="sm" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
           <Minus />
         </IconButton>
-        <output aria-label="Zoom" className="min-w-10 text-center text-xs text-fg-muted tabular-nums">
+        <output aria-label="Zoom" className="min-w-11 text-center font-mono text-xs text-fg-muted tabular-nums">
           {zoom}%
         </output>
         <IconButton label="Zoom in" size="sm" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}>
@@ -77,13 +83,13 @@ export function ReaderToolbar({
         <IconButton
           ref={searchToggle} label={words.find} size="sm"
           aria-controls={words.search} aria-expanded={searchOpen}
-          className={cn(searchOpen && "bg-active text-fg")}
+          className={cn(searchOpen && "bg-active text-fg [&_svg]:text-accent")}
           onClick={toggleSearch}
         >
           <Search />
         </IconButton>
         {children}
       </div>
-    </div>
+    </ControlTray>
   );
 }

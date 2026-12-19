@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useEffect } from "react";
 
-import { type ButtonVariant, buttonStyles } from "@/components/ui/button";
+import { type ButtonSize, type ButtonVariant, buttonStyles } from "@/components/ui/button";
 import { MenuRow } from "@/components/ui/menu-row";
 import { type MenuAlign, useMenu } from "@/components/ui/use-menu";
 import { cn } from "@/utils/cn";
@@ -23,7 +23,10 @@ type MenuProps = {
   align?: MenuAlign;
   disabled?: boolean;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   className?: string;
+  contextAreaRef?: RefObject<HTMLElement | null>;
+  isContextMenuDisabled?: boolean;
 };
 
 export function Menu({
@@ -33,7 +36,10 @@ export function Menu({
   align = "start",
   disabled = false,
   variant = "ghost",
+  size = "sm",
   className,
+  contextAreaRef,
+  isContextMenuDisabled = false,
 }: MenuProps) {
   const hasIcons = items.some((item) => item.icon !== undefined);
   let columns = "grid-cols-[minmax(0,1fr)_auto]";
@@ -41,6 +47,22 @@ export function Menu({
     columns = "grid-cols-[auto_minmax(0,1fr)_auto]";
   }
   const menu = useMenu(align);
+  const { openAt } = menu;
+
+  useEffect(() => {
+    const area = contextAreaRef?.current;
+    if (!area || isContextMenuDisabled) {
+      return;
+    }
+
+    function openAtPointer(event: MouseEvent) {
+      event.preventDefault();
+      openAt({ x: event.clientX, y: event.clientY });
+    }
+
+    area.addEventListener("contextmenu", openAtPointer);
+    return () => area.removeEventListener("contextmenu", openAtPointer);
+  }, [contextAreaRef, isContextMenuDisabled, openAt]);
 
   function selectItem(item: MenuItem) {
     menu.closeAndRefocus();
@@ -53,7 +75,7 @@ export function Menu({
         {...menu.triggerProps}
         aria-label={triggerLabel}
         disabled={disabled}
-        className={buttonStyles({ variant, size: "sm", className })}
+        className={buttonStyles({ variant, size, className })}
       >
         {trigger}
       </button>

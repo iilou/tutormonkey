@@ -1,16 +1,17 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
-import { Cell } from "@/components/ui/cell";
+import { ControlTray } from "@/components/ui/control-tray";
+import { PaperCover } from "@/components/ui/paper-cover";
 import { paths } from "@/config/paths";
 import type { Course } from "@/types/api";
+import { sortByName } from "@/utils/sort-by-name";
 
-import { sortByName } from "../utils/sort-by-name";
 import { CourseDocumentsButton } from "./course-documents-button";
 import { DeleteCourseButton } from "./delete-course-button";
 import { RenameCourseButton } from "./rename-course-button";
 
-const PREVIEW_COUNT = 3;
+const PREVIEW_COUNT = 4;
 
 export function CourseCell({ course }: { course: Course }) {
   const documentCount = course.documents.length;
@@ -19,63 +20,66 @@ export function CourseCell({ course }: { course: Course }) {
   const hiddenCount = documentCount - previewDocuments.length;
 
   return (
-    <Cell role="listitem" interactive={hasDocuments} className="group relative gap-6">
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          {hasDocuments && (
-            <Link
-              href={paths.course.getHref(course.id)}
-              prefetch={false}
-              title={course.name}
-              data-course-name
-              className="truncate font-medium text-fg after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-fg-muted"
-            >
-              {course.name}
-            </Link>
-          )}
-          {!hasDocuments && (
-            <p title={course.name} data-course-name className="truncate font-medium text-fg">
-              {course.name}
-            </p>
-          )}
-          {hasDocuments && (
-            <ArrowUpRight
-              aria-hidden="true"
-              data-testid="open-icon"
-              className="size-4 shrink-0 text-fg-muted transition-colors duration-150 ease-out group-focus-within:text-fg group-hover:text-fg"
-            />
-          )}
-        </div>
-        <p className="text-xs text-fg-muted tabular-nums">{documentCountLabel(documentCount)}</p>
+    <div
+      role="listitem"
+      className="group relative flex min-w-0 flex-col gap-4 rounded-tray bg-surface p-5 surface-grain edge-lit"
+    >
+      <div className="flex min-w-0 items-baseline gap-2">
+        <CourseName course={course} hasDocuments={hasDocuments} />
+        <p className="shrink-0 font-mono text-xs text-fg-muted tabular-nums">{documentCountLabel(documentCount)}</p>
+        {hasDocuments && (
+          <ArrowUpRight
+            aria-hidden="true"
+            data-testid="open-icon"
+            className="ml-auto size-4 shrink-0 self-center text-fg-muted transition-colors duration-150 ease-out group-focus-within:text-fg group-hover:text-fg"
+          />
+        )}
       </div>
+      {!hasDocuments && <p className="text-fg-muted">No documents yet</p>}
       {hasDocuments && (
-        <ul className="flex min-w-0 flex-col gap-1">
+        <ul className="grid grid-cols-4 gap-2">
           {previewDocuments.map((document) => (
-            <li
-              key={document.id}
-              title={document.display_name}
-              data-testid="course-document-name"
-              className="truncate text-fg-secondary"
-            >
-              {document.display_name}
+            <li key={document.id} data-testid="course-document-name" className="min-w-0">
+              <PaperCover name={document.display_name} fileType={document.file_type} size="sm" />
             </li>
           ))}
-          {hiddenCount > 0 && <li className="text-fg-muted">+ {hiddenCount} more</li>}
         </ul>
       )}
-      <div className="relative z-10 mt-auto -mr-2 flex items-start justify-end gap-1 border-t border-line-faint pt-3">
-        <CourseDocumentsButton course={course} />
-        <RenameCourseButton course={course} />
-        <DeleteCourseButton course={course} />
+      <div className="relative z-10 mt-auto flex items-center justify-between gap-2">
+        <span className="font-mono text-xs text-fg-muted">{hiddenCount > 0 && `+ ${hiddenCount} more`}</span>
+        <ControlTray>
+          <CourseDocumentsButton course={course} />
+          <RenameCourseButton course={course} />
+          <DeleteCourseButton course={course} />
+        </ControlTray>
       </div>
-    </Cell>
+    </div>
+  );
+}
+
+function CourseName({ course, hasDocuments }: { course: Course; hasDocuments: boolean }) {
+  const nameStyles = "min-w-0 truncate text-base font-semibold tracking-[-0.02em] text-fg";
+  if (!hasDocuments) {
+    return (
+      <p title={course.name} data-course-name className={nameStyles}>
+        {course.name}
+      </p>
+    );
+  }
+  return (
+    <Link
+      href={paths.course.getHref(course.id)}
+      prefetch={false}
+      title={course.name}
+      data-course-name
+      className={`${nameStyles} after:absolute after:inset-0 after:rounded-tray focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent`}
+    >
+      {course.name}
+    </Link>
   );
 }
 
 function documentCountLabel(count: number) {
-  if (count === 0) {
-    return "No documents";
-  }
   if (count === 1) {
     return "1 document";
   }

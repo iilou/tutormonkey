@@ -12,8 +12,11 @@ export type TabItem<Id extends string> = {
   badge?: ReactNode;
 };
 
+type TabsVariant = "underline" | "pill";
+
 type TabsLayout = {
   orientation?: "horizontal" | "vertical";
+  variant?: TabsVariant;
 };
 
 type BaseTabsProps<Id extends string> = TabsLayout & {
@@ -53,7 +56,7 @@ function PanelTabs<Id extends string>({ label, idPrefix, tabs, activeTab, onChan
           onClick={() => onChange(tab.id)}
           className={tabStyles(layout)}
         >
-          <TabContent tab={tab} index={index} />
+          <TabContent tab={tab} index={index} variant={layout.variant} />
         </button>
       ))}
     </div>
@@ -73,7 +76,7 @@ function LinkTabs<Id extends string>({ label, tabs, hrefs, className, ...layout 
         }
         return (
           <Link key={tab.id} href={href} prefetch={false} aria-current={ariaCurrent} className={tabStyles(layout)}>
-            <TabContent tab={tab} index={index} />
+            <TabContent tab={tab} index={index} variant={layout.variant} />
           </Link>
         );
       })}
@@ -81,12 +84,22 @@ function LinkTabs<Id extends string>({ label, tabs, hrefs, className, ...layout 
   );
 }
 
-function listStyles({ orientation = "horizontal" }: TabsLayout, className: string | undefined) {
+function listStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout, className: string | undefined) {
   const isVertical = orientation === "vertical";
+  if (variant === "pill") {
+    return cn("flex gap-1", isVertical && "flex-col", className);
+  }
   return cn("flex w-full", isVertical && "flex-col", className);
 }
 
-function tabStyles({ orientation = "horizontal" }: TabsLayout) {
+function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout) {
+  if (variant === "pill") {
+    return cn(
+      "flex h-8 min-w-0 items-center rounded-full px-3 font-mono text-sm text-fg-muted",
+      "transition-colors duration-150 ease-out hover:text-fg",
+      "aria-selected:bg-active aria-selected:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg",
+    );
+  }
   const isHorizontal = orientation === "horizontal";
   return cn(
     "group flex h-11 min-w-0 items-center gap-2 border-b border-line text-left text-base font-medium",
@@ -96,7 +109,21 @@ function tabStyles({ orientation = "horizontal" }: TabsLayout) {
   );
 }
 
-function TabContent<Id extends string>({ tab, index }: { tab: TabItem<Id>; index: number }) {
+type TabContentProps<Id extends string> = {
+  tab: TabItem<Id>;
+  index: number;
+  variant?: TabsVariant;
+};
+
+function TabContent<Id extends string>({ tab, index, variant = "underline" }: TabContentProps<Id>) {
+  if (variant === "pill") {
+    return (
+      <>
+        <span className="truncate">{tab.label}</span>
+        {tab.badge !== undefined && <span className="ml-1.5 text-xs text-fg-muted tabular-nums">{tab.badge}</span>}
+      </>
+    );
+  }
   const number = String(index + 1).padStart(2, "0");
   return (
     <>

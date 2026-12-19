@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { AppProvider } from "@/app/provider";
+import { cn } from "@/utils/cn";
 
 import "./globals.css";
 
@@ -12,13 +13,19 @@ const geist = localFont({
   variable: "--font-geist",
 });
 
+const geistMono = localFont({
+  src: "./fonts/geist-mono.woff2",
+  weight: "100 900",
+  variable: "--font-geist-mono",
+});
+
 export const metadata: Metadata = {
   title: "TutorMonkey",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={geist.variable} suppressHydrationWarning>
+    <html lang="en" className={cn(geist.variable, geistMono.variable)} suppressHydrationWarning>
       <body>
         <AppProvider>
           <a

@@ -5,11 +5,12 @@ import { useId, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { chipStyles } from "@/components/ui/chip";
+import { keycapStyles } from "@/components/ui/keycap";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { ConfirmModal } from "@/components/ui/modal";
 import type { Annotation, DocumentLocation } from "@/types/api";
 import { formatDateTime } from "@/utils/format";
-import { locationLabel, shortLocationLabel } from "@/utils/locations";
+import { locationLabel, pageKeycapLabel, shortLocationLabel } from "@/utils/locations";
 
 import { useAnnotations } from "../api/get-annotations";
 import { useDeleteAnnotation } from "../api/delete-annotation";
@@ -52,14 +53,14 @@ export function AnnotationsList({ documentId, onGoToLocation }: AnnotationsListP
         <p className="text-xs text-fg-muted tabular-nums">{countLabel}</p>
       </header>
       {annotations.length > 0 && (
-        <ul role="list" aria-label="Saved annotations" className="border-t border-line">
+        <ul role="list" aria-label="Saved annotations" className="flex flex-col gap-4">
           {annotations.map((annotation) => (
             <AnnotationItem key={annotation.id} annotation={annotation} onGoToLocation={onGoToLocation} />
           ))}
         </ul>
       )}
       {annotations.length === 0 && (
-        <div className="border-t border-line pt-4">
+        <div className="rounded-tray bg-canvas p-4">
           <p className="text-fg">No saved annotations.</p>
           <p className="mt-1 text-fg-muted">Save an assistant response from the Chat tab to keep it with this document.</p>
         </div>
@@ -95,7 +96,7 @@ function AnnotationItem({
   }
 
   return (
-    <li className="flex flex-col gap-3 border-b border-line py-4">
+    <li className="flex flex-col gap-3 rounded-tray bg-canvas p-4">
       <div className="flex items-center justify-between gap-2">
         <time dateTime={annotation.created_at} className="text-xs text-fg-muted">
           {formatDateTime(annotation.created_at)}
@@ -159,18 +160,38 @@ function AnnotationSources({
         <ul aria-label="Supplied context" className="flex min-w-0 flex-wrap gap-2">
           {annotation.sources.map((source) => (
             <li key={locationLabel(source)}>
-              <button
-                type="button"
-                className={chipStyles({ tone: "source", size: "md" })}
-                onClick={() => onGoToLocation(source)}
-              >
-                <FileText aria-hidden="true" />
-                {shortLocationLabel(source)}
-              </button>
+              <SourceButton source={source} onGoToLocation={onGoToLocation} />
             </li>
           ))}
         </ul>
       )}
     </>
+  );
+}
+
+function SourceButton({
+  source,
+  onGoToLocation,
+}: {
+  source: DocumentLocation;
+  onGoToLocation: (location: DocumentLocation) => void;
+}) {
+  const keycapLabel = pageKeycapLabel(source);
+  if (keycapLabel) {
+    return (
+      <button
+        type="button"
+        className={keycapStyles({ isInteractive: true })}
+        onClick={() => onGoToLocation(source)}
+      >
+        {keycapLabel}
+      </button>
+    );
+  }
+  return (
+    <button type="button" className={chipStyles({ tone: "source", size: "md" })} onClick={() => onGoToLocation(source)}>
+      <FileText aria-hidden="true" />
+      {shortLocationLabel(source)}
+    </button>
   );
 }

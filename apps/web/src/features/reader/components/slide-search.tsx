@@ -2,11 +2,8 @@
 
 import { type FormEvent, type RefObject, useEffect, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { fieldStyles } from "@/components/ui/input";
-import { cn } from "@/utils/cn";
-
 import type { SlideDeck } from "../hooks/use-slide-deck";
+import { FindBar } from "./find-bar";
 
 const HIGHLIGHT_NAME = "slide-match";
 
@@ -54,33 +51,25 @@ export function SlideSearch({ deck, slide, goToSlide, stage, inputRef }: {
     setStatus("");
   }
 
+  let currentKeycap: string | null = null;
+  if (matches.includes(slide)) {
+    currentKeycap = `s ${slide}`;
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <form onSubmit={search} className="flex min-w-0 items-center gap-2">
-        <label htmlFor="slide-search" className="sr-only">Find in slides</label>
-        <input
-          id="slide-search"
-          ref={inputRef}
-          type="search"
-          placeholder="Find in slides"
-          value={query}
-          onChange={(event) => changeQuery(event.target.value)}
-          className={cn(fieldStyles, "w-44 min-w-0")}
-        />
-        <Button type="submit" variant="secondary">Search</Button>
-      </form>
-      {matches.length > 0 && (
-        <>
-          <Button variant="ghost" onClick={() => goToSlide(matches.findLast((number) => number < slide) ?? matches.at(-1)!)}>
-            Previous match
-          </Button>
-          <Button variant="ghost" onClick={() => goToSlide(matches.find((number) => number > slide) ?? matches[0])}>
-            Next match
-          </Button>
-        </>
-      )}
-      {status && <p role="status" className="text-fg-muted">{status}</p>}
-    </div>
+    <FindBar
+      inputId="slide-search"
+      label="Find in slides"
+      inputRef={inputRef}
+      query={query}
+      onQueryChange={changeQuery}
+      onSubmit={search}
+      hasMatches={matches.length > 0}
+      onPrevious={() => goToSlide(matches.findLast((number) => number < slide) ?? matches.at(-1)!)}
+      onNext={() => goToSlide(matches.find((number) => number > slide) ?? matches[0])}
+      status={status}
+      currentKeycap={currentKeycap}
+    />
   );
 }
 

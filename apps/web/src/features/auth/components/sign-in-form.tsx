@@ -43,7 +43,7 @@ export function SignInForm() {
         />
       </div>
       <AuthResultAlert result={signIn.result} />
-      <Button type="submit" variant="primary" disabled={signIn.isPending} className="self-start">
+      <Button type="submit" variant="primary" size="lg" disabled={signIn.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

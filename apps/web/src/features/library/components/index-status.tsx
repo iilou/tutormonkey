@@ -1,45 +1,38 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
+import { Check, CircleAlert, Clock, LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { chipStyles } from "@/components/ui/chip";
 import type { DocumentMetadata } from "@/types/api";
-import { cn } from "@/utils/cn";
 
 import { useRetryIndexing } from "../api/retry-indexing";
 
 type IndexState = NonNullable<DocumentMetadata["index_status"]>;
 
 const labels: Record<IndexState, string> = {
-  queued: "Indexing queued",
-  processing: "Indexing in progress",
-  ready: "Index ready",
-  failed: "Indexing failed",
+  queued: "queued",
+  processing: "indexing",
+  ready: "indexed",
+  failed: "index failed",
 };
 
-const dotColors: Record<IndexState, string> = {
-  queued: "bg-fg-muted",
-  processing: "bg-fg-muted",
-  ready: "bg-success",
-  failed: "bg-danger",
+const icons: Record<IndexState, ReactNode> = {
+  queued: <Clock aria-hidden="true" />,
+  processing: <LoaderCircle aria-hidden="true" />,
+  ready: <Check aria-hidden="true" />,
+  failed: <CircleAlert aria-hidden="true" />,
 };
 
-type IndexStatusProps = {
-  document: DocumentMetadata;
-  layout?: "stacked" | "inline";
+const iconColors: Record<IndexState, string> = {
+  queued: "",
+  processing: "",
+  ready: "[&>svg]:text-success",
+  failed: "[&>svg]:text-danger",
 };
 
-export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) {
-  if (!document.index_status) {
-    return null;
-  }
-  if (layout === "inline") {
-    return <InlineIndexStatus document={document} />;
-  }
-  return <StackedIndexStatus document={document} />;
-}
-
-function StackedIndexStatus({ document }: { document: DocumentMetadata }) {
+export function IndexStatus({ document }: { document: DocumentMetadata }) {
   const retryIndexing = useRetryIndexing();
   const status = document.index_status;
   if (!status) {
@@ -47,69 +40,29 @@ function StackedIndexStatus({ document }: { document: DocumentMetadata }) {
   }
 
   const isFailed = status === "failed";
-  const canReindex = status === "ready" || isFailed;
-
-  return (
-    <div className="min-w-0 text-xs text-fg-muted">
-      <div className="flex h-7 items-center gap-1">
-        <span role="status" title={labels[status]} className="flex size-4 shrink-0 items-center justify-center">
-          <StatusDot status={status} />
-          <span className="sr-only">{labels[status]}</span>
-        </span>
-        {canReindex && (
-          <IconButton
-            label={`Re-index ${document.display_name}`}
-            size="sm"
-            onClick={() => retryIndexing.mutate(document.id)}
-            disabled={retryIndexing.isPending}
-          >
-            <RotateCw />
-          </IconButton>
-        )}
-      </div>
-      {isFailed && document.index_error && (
-        <p className="truncate text-danger" title={document.index_error}>
-          {document.index_error}
-        </p>
-      )}
-      {retryIndexing.error && (
-        <p role="alert" className="truncate text-danger" title={retryIndexing.error.message}>
-          {retryIndexing.error.message}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function InlineIndexStatus({ document }: { document: DocumentMetadata }) {
-  const retryIndexing = useRetryIndexing();
-  const status = document.index_status;
-  if (!status) {
-    return null;
+  let tone: "label" | "danger" = "label";
+  if (isFailed) {
+    tone = "danger";
   }
-
-  const isFailed = status === "failed";
-  let retryLabel = "Retry indexing";
+  let retryLabel = "retry indexing";
   if (retryIndexing.isPending) {
-    retryLabel = "Retrying…";
+    retryLabel = "retrying…";
   }
 
   return (
-    <div className="flex min-w-0 shrink-0 items-center gap-2 ps-2 text-xs text-fg-muted">
-      <div role="status" className="flex items-center gap-2">
-        <StatusDot status={status} />
-        <span className={cn("sr-only font-medium sm:not-sr-only", isFailed && "text-danger")}>{labels[status]}</span>
-        {isFailed && document.index_error && (
-          <p className="mt-0 sr-only lg:not-sr-only" title={document.index_error}>
-            <span className="block max-w-64 truncate text-xs">{document.index_error}</span>
-          </p>
-        )}
-      </div>
+    <div className="flex min-w-0 shrink-0 items-center gap-2 text-xs text-fg-muted">
+      <span role="status" title={document.index_error ?? undefined} className={chipStyles({ tone, size: "xs", className: iconColors[status] })}>
+        {icons[status]}
+        {labels[status]}
+      </span>
+      {isFailed && document.index_error && (
+        <p className="sr-only mt-0 max-w-64 truncate text-danger lg:not-sr-only">{document.index_error}</p>
+      )}
       {isFailed && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="shrink-0"
+          isMono
           onClick={() => retryIndexing.mutate(document.id)}
           disabled={retryIndexing.isPending}
         >
@@ -123,8 +76,4 @@ function InlineIndexStatus({ document }: { document: DocumentMetadata }) {
       )}
     </div>
   );
-}
-
-function StatusDot({ status }: { status: IndexState }) {
-  return <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dotColors[status])} />;
 }

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { NavLink } from "@/components/layouts/nav-link";
 import { ThemeToggle } from "@/components/layouts/theme-toggle";
+import { Wordmark } from "@/components/layouts/wordmark";
 import { paths } from "@/config/paths";
 
 export function SiteHeader({ actions }: { actions?: ReactNode }) {
@@ -12,14 +12,12 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
   }
 
   return (
-    <header className="border-b border-line bg-canvas">
+    <header>
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
         <div className="flex items-center gap-4">
-          <Link href={paths.home.getHref()} className="text-sm font-medium tracking-[-0.01em] text-fg">
-            TutorMonkey
-          </Link>
+          <Wordmark />
           <nav aria-label="Main" className="border-s border-line ps-3">
-            <NavLink href={paths.library.getHref()}>Library</NavLink>
+            <NavLink href={paths.library.getHref()}>library</NavLink>
           </nav>
         </div>
         <div className="flex min-w-0 items-center gap-2">

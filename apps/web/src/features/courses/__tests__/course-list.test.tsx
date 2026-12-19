@@ -31,13 +31,13 @@ test("lists courses by name with natural numbers", async () => {
   expect(names).toEqual(["Algebra", "CS 61B", "CS 161"]);
 });
 
-test("shows the count and the first three document names", async () => {
-  serveCourses([makeCourse({ documents: makeDocuments(["Lecture 10", "Week 1", "Lecture 2", "Problem set"]) })]);
+test("shows the count and the first four documents as covers", async () => {
+  serveCourses([makeCourse({ documents: makeDocuments(["Lecture 10", "Week 1", "Lecture 2", "Problem set", "Reading"]) })]);
   renderWithQueryClient(<CourseList />);
 
-  expect(await screen.findByText("4 documents")).toBeInTheDocument();
+  expect(await screen.findByText("5 documents")).toBeInTheDocument();
   const shownNames = screen.getAllByTestId("course-document-name").map((item) => item.textContent);
-  expect(shownNames).toEqual(["Lecture 2", "Lecture 10", "Problem set"]);
+  expect(shownNames).toEqual(["Lecture 2", "Lecture 10", "Problem set", "Reading"]);
   expect(screen.getByText("+ 1 more")).toBeInTheDocument();
   expect(screen.queryByText("Week 1")).not.toBeInTheDocument();
 });
@@ -70,7 +70,7 @@ test("an empty course is not a link", async () => {
   serveCourses([makeCourse()]);
   renderWithQueryClient(<CourseList />);
 
-  expect(await screen.findByText("No documents")).toBeInTheDocument();
+  expect(await screen.findByText("No documents yet")).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
   expect(screen.queryByTestId("open-icon")).not.toBeInTheDocument();
 });
@@ -102,7 +102,7 @@ test("uses singular wording for one course", async () => {
 test("shows an empty state", async () => {
   renderWithQueryClient(<CourseList />);
 
-  expect(await screen.findByText("No courses yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Make your first course")).toBeInTheDocument();
 });
 
 test("offers a retry when courses fail to load", async () => {

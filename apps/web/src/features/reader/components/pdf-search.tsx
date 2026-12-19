@@ -3,11 +3,8 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { fieldStyles } from "@/components/ui/input";
-import { cn } from "@/utils/cn";
-
 import { findPdfMatches, normalizeQuery, readPdfPageText } from "../utils/pdf-matches";
+import { FindBar } from "./find-bar";
 
 export function PdfSearch({
   document,
@@ -66,38 +63,32 @@ export function PdfSearch({
     }
   }
 
+  function changeQuery(value: string) {
+    active.current?.abort();
+    setQuery(value);
+    setMatches([]);
+    setStatus("");
+    highlight("");
+  }
+
+  let currentKeycap: string | null = null;
+  if (matches.includes(page)) {
+    currentKeycap = `p ${page}`;
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <form onSubmit={search} className="flex min-w-0 items-center gap-2">
-        <label htmlFor="pdf-search" className="sr-only">Find in PDF</label>
-        <input
-          id="pdf-search"
-          ref={inputRef}
-          type="search"
-          placeholder="Find in PDF"
-          value={query}
-          onChange={(event) => {
-            active.current?.abort();
-            setQuery(event.target.value);
-            setMatches([]);
-            setStatus("");
-            highlight("");
-          }}
-          className={cn(fieldStyles, "w-44 min-w-0")}
-        />
-        <Button type="submit" variant="secondary">Search</Button>
-      </form>
-      {matches.length > 0 && (
-        <>
-          <Button variant="ghost" onClick={() => goToPage(matches.findLast((number) => number < page) ?? matches.at(-1)!)}>
-            Previous match
-          </Button>
-          <Button variant="ghost" onClick={() => goToPage(matches.find((number) => number > page) ?? matches[0])}>
-            Next match
-          </Button>
-        </>
-      )}
-      {status && <p role="status" className="text-fg-muted">{status}</p>}
-    </div>
+    <FindBar
+      inputId="pdf-search"
+      label="Find in PDF"
+      inputRef={inputRef}
+      query={query}
+      onQueryChange={changeQuery}
+      onSubmit={search}
+      hasMatches={matches.length > 0}
+      onPrevious={() => goToPage(matches.findLast((number) => number < page) ?? matches.at(-1)!)}
+      onNext={() => goToPage(matches.find((number) => number > page) ?? matches[0])}
+      status={status}
+      currentKeycap={currentKeycap}
+    />
   );
 }

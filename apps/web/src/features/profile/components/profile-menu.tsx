@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 
@@ -8,6 +8,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { MenuRow } from "@/components/ui/menu-row";
 import { useMenu } from "@/components/ui/use-menu";
 import { paths } from "@/config/paths";
+import { cn } from "@/utils/cn";
 
 import { useProfile } from "../api/get-profile";
 import { Avatar } from "./avatar";
@@ -16,9 +17,10 @@ import { ThemeRow } from "./theme-row";
 type ProfileMenuProps = {
   signOutAction: () => Promise<void>;
   creditRow?: ReactNode;
+  isWide?: boolean;
 };
 
-export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
+export function ProfileMenu({ signOutAction, creditRow, isWide = false }: ProfileMenuProps) {
   const router = useRouter();
   const [isSigningOut, startSignOut] = useTransition();
   const profileQuery = useProfile();
@@ -54,12 +56,18 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
         aria-label={accessibleName}
         title={label}
         disabled={isSigningOut}
-        className={buttonStyles({ variant: "outline", size: "xl", className: "min-w-0 py-1.5 pr-1.5 max-sm:pl-1.5" })}
+        className={buttonStyles({
+          variant: "tray",
+          size: "lg",
+          isMono: true,
+          className: cn("min-w-0 justify-start pr-4 pl-1 max-sm:pr-1", isWide && "lg:w-full"),
+        })}
       >
+        <Avatar url={profileQuery.data?.avatar_url} className="size-8" />
         <span className="hidden max-w-32 min-w-0 truncate sm:inline">
           {label}
         </span>
-        <Avatar url={profileQuery.data?.avatar_url} className="aspect-square h-full w-auto" />
+        {isWide && <ChevronsUpDown aria-hidden="true" className="ml-auto hidden text-fg-muted lg:block" />}
       </button>
       <div {...menu.menuProps}>
         {menu.isOpen && (

@@ -20,7 +20,7 @@ test("links within the current document and keeps the conversation", () => {
 
   const link = screen.getByRole("link", { name: "[S1] Notes · P2" });
   expect(link).toHaveAttribute("href", "/documents/doc-1?sourcePage=2&conversation=conv-1");
-  expect(link).toHaveTextContent(/^S1$/);
+  expect(link).toHaveTextContent(/^p 2$/);
 });
 
 test("links to other documents without the conversation", () => {
@@ -34,7 +34,7 @@ test("marks citations to deleted documents", () => {
   const citation = makeCitation({ document_id: null, display_name: null, available: false });
   render(<CitationLink sourceId="S1" citation={citation} currentDocumentId="doc-1" />);
 
-  expect(screen.getByText("S1")).toBeInTheDocument();
+  expect(screen.getByText("p 2")).toBeInTheDocument();
   expect(screen.getByTitle("[S1] Deleted document · P2")).toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });

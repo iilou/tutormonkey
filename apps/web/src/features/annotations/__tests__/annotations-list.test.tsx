@@ -12,8 +12,8 @@ test("links citations inside the saved answer", async () => {
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={vi.fn()} />);
 
   const citation = await screen.findByRole("link", { name: "[S1] Biology notes.pdf · P2" });
-  expect(citation).toHaveTextContent(/^S1$/);
-  expect(citation.closest("p")).toHaveTextContent("Mitochondria make energy S1.");
+  expect(citation).toHaveTextContent(/^p 2$/);
+  expect(citation.closest("p")).toHaveTextContent("Mitochondria make energy p 2.");
 });
 
 test("starts collapsed with the answer preview and no source chips", async () => {
@@ -22,7 +22,7 @@ test("starts collapsed with the answer preview and no source chips", async () =>
   const expandButton = await screen.findByRole("button", { name: "Expand annotation" });
   expect(expandButton).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByText(/Mitochondria make energy/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "P2" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "p 2" })).not.toBeInTheDocument();
   expect(screen.queryByRole("list", { name: "Supplied context" })).not.toBeInTheDocument();
 });
 
@@ -33,12 +33,12 @@ test("expands and collapses an annotation", async () => {
 
   const collapseButton = screen.getByRole("button", { name: "Collapse annotation" });
   expect(collapseButton).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("button", { name: "P2" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "p 2" })).toBeInTheDocument();
 
   await userEvent.click(collapseButton);
 
   expect(screen.getByRole("button", { name: "Expand annotation" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "P2" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "p 2" })).not.toBeInTheDocument();
 });
 
 test("jumps to the supplied context", async () => {
@@ -46,7 +46,7 @@ test("jumps to the supplied context", async () => {
   renderWithQueryClient(<AnnotationsList documentId="doc-1" onGoToLocation={onGoToLocation} />);
 
   await userEvent.click(await screen.findByRole("button", { name: "Expand annotation" }));
-  await userEvent.click(screen.getByRole("button", { name: "P2" }));
+  await userEvent.click(screen.getByRole("button", { name: "p 2" }));
 
   expect(onGoToLocation).toHaveBeenCalledWith({ kind: "pdf", page: 2 });
 });

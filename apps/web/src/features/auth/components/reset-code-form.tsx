@@ -54,7 +54,7 @@ export function ResetCodeForm({ email, notice }: { email: string; notice: string
         registration={form.register("confirmPassword")}
       />
       <AuthResultAlert result={result} />
-      <Button type="submit" variant="primary" disabled={reset.isPending} className="self-start">
+      <Button type="submit" variant="primary" size="lg" disabled={reset.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

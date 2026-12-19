@@ -8,12 +8,20 @@ export const fieldStyles = cn(
   "focus-visible:border-line-strong disabled:cursor-not-allowed disabled:text-fg-disabled",
 );
 
+const pillFieldStyles = cn(
+  fieldStyles,
+  "h-10 rounded-full bg-canvas px-4 focus-visible:ring-2 focus-visible:ring-accent",
+);
+
 type InputProps = ComponentProps<"input"> & {
-  variant?: "box" | "underline";
+  variant?: "box" | "underline" | "pill";
   glyph?: ReactNode;
 };
 
 export function Input({ variant = "box", glyph, className, ...props }: InputProps) {
+  if (variant === "pill") {
+    return <input className={cn(pillFieldStyles, className)} {...props} />;
+  }
   const isUnderline = variant === "underline";
   if (!isUnderline) {
     return <input className={cn(fieldStyles, className)} {...props} />;

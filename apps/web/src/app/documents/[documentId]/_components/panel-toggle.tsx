@@ -3,6 +3,7 @@
 import type { ReactNode, Ref } from "react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/utils/cn";
 
 type PanelToggleProps = {
   ref: Ref<HTMLButtonElement>;
@@ -15,23 +16,26 @@ type PanelToggleProps = {
 };
 
 export function PanelToggle({ ref, label, panelName, icon, isOpen, controls, onClick }: PanelToggleProps) {
-  let ariaLabel = `Open ${panelName} — ${label}`;
-  let variant: "primary" | "secondary" = "secondary";
+  let ariaLabel = `Open ${panelName}`;
+  let variant: "ghost" | "raised" = "ghost";
+  let iconColor = "";
   if (isOpen) {
-    ariaLabel = `Close ${panelName} — ${label}`;
-    variant = "primary";
+    ariaLabel = `Close ${panelName}`;
+    variant = "raised";
+    iconColor = "[&_svg]:text-accent";
   }
 
   return (
     <Button
       ref={ref}
       variant={variant}
-      size="lg"
+      size="md"
+      isMono
       aria-label={ariaLabel}
       aria-expanded={isOpen}
       aria-controls={controls}
       onClick={onClick}
-      className="max-sm:aspect-square max-sm:px-0"
+      className={cn("max-sm:aspect-square max-sm:px-0", iconColor)}
     >
       {icon}
       <span className="hidden sm:inline">{label}</span>

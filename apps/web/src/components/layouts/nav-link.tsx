@@ -6,8 +6,15 @@ import type { ReactNode } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
 
-export function NavLink({ href, children }: { href: string; children: ReactNode }) {
-  const isActive = usePathname() === href;
+type NavLinkProps = {
+  href: string;
+  icon?: ReactNode;
+  children: ReactNode;
+};
+
+export function NavLink({ href, icon, children }: NavLinkProps) {
+  const pathname = usePathname();
+  const isActive = pathname === href || pathname.startsWith(`${href}/`);
   let ariaCurrent: "page" | undefined;
   if (isActive) {
     ariaCurrent = "page";
@@ -20,10 +27,12 @@ export function NavLink({ href, children }: { href: string; children: ReactNode 
       aria-current={ariaCurrent}
       className={buttonStyles({
         variant: "ghost",
-        size: "lg",
-        className: "aria-[current=page]:bg-active aria-[current=page]:text-fg",
+        size: "md",
+        isMono: true,
+        className: "justify-start aria-[current=page]:bg-active aria-[current=page]:text-fg aria-[current=page]:[&_svg]:text-accent",
       })}
     >
+      {icon}
       {children}
     </Link>
   );
