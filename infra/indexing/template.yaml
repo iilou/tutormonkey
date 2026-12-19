@@ -99,7 +99,7 @@ Resources:
         Command:
           - app.features.indexing.lambda_handler.handle_dead_letters
       Timeout: 30
-      MemorySize: 512
+      MemorySize: 1024
       Events:
         DeadLetters:
           Type: SQS
@@ -121,7 +121,7 @@ Resources:
         Command:
           - app.features.indexing.lambda_handler.handle_sweep
       Timeout: 60
-      MemorySize: 512
+      MemorySize: 1024
       Policies:
         - SQSSendMessagePolicy:
             QueueName: !GetAtt IndexQueue.QueueName
