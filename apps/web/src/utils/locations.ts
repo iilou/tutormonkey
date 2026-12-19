@@ -36,7 +36,7 @@ export function pageKeycapLabel(location: DocumentLocation) {
   return null;
 }
 
-type SearchParams =Record<string, string | string[] | undefined>;
+type SearchParams = Record<string, string | string[] | undefined>;
 
 export function parseSourceLocation(params: SearchParams): DocumentLocation | null {
   const page = readPositiveInteger(params.sourcePage);

@@ -119,7 +119,7 @@ export function useMenu(align: MenuAlign) {
     role: "menu",
     onKeyDown: moveFocus,
     className:
-      "m-0 max-w-80 min-w-44 rounded-floating border border-line-strong bg-surface-elevated p-1 text-fg-secondary shadow-floating",
+      "m-0 max-w-80 min-w-44 rounded-tray bg-surface p-1.5 text-fg-secondary ring-1 ring-line-faint inset-shadow-lit shadow-floating open:animate-rise-in",
   };
 
   return { isOpen, openAt, closeAndRefocus, triggerProps, menuProps };

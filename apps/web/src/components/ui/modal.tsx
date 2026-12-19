@@ -77,12 +77,12 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       onKeyDown={closeOnEscape}
       onClick={closeOnBackdropClick}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-md rounded-floating border border-line-strong bg-surface-elevated p-0",
-        "text-fg-secondary shadow-floating backdrop:bg-canvas/70",
+        "m-auto w-[calc(100%-2rem)] max-w-md rounded-tray bg-surface p-0 ring-1 ring-line-faint inset-shadow-lit",
+        "text-fg-secondary shadow-floating backdrop:bg-canvas/70 open:animate-rise-in",
         className,
       )}
     >
-      <div className="flex flex-col gap-4 px-6 py-5">
+      <div className="flex flex-col gap-4 p-6">
         <h2 id={titleId} className="text-base font-medium tracking-[-0.01em] text-fg">
           {title}
         </h2>
@@ -119,10 +119,10 @@ export function ConfirmModal({
       title={title}
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="danger" size="sm" disabled={isPending} onClick={onConfirm}>
+          <Button variant="danger" disabled={isPending} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>
