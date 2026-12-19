@@ -57,3 +57,10 @@ docs/superpowers
 .neon
 infra/indexing/samconfig.local.toml
 infra/indexing/.aws-sam/
+
+# Local tooling (root only)
+/.worktreeinclude
+/skills-lock.json
+/neon.ts
+/package.json
+/package-lock.json
