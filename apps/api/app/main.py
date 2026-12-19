@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    check_indexing_queue()
     warn_about_empty_global_limit()
     langfuse = tracing.start_tracing()
     yield
@@ -66,6 +67,12 @@ def storage_unavailable(request: Request, error: StorageError) -> JSONResponse:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+def check_indexing_queue() -> None:
+    is_missing_queue = settings.is_production and settings.indexing_queue_url is None
+    if is_missing_queue:
+        raise RuntimeError("INDEXING_QUEUE_URL must be set in production, or uploads are never indexed.")
 
 
 def warn_about_empty_global_limit() -> None:

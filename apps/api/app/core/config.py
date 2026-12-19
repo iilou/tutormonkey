@@ -62,13 +62,6 @@ class Settings(BaseSettings):
             raise ValueError("Ollama embeddings and reranking are only available outside production.")
         return self
 
-    @model_validator(mode="after")
-    def check_indexing_queue(self) -> "Settings":
-        is_missing_queue = self.is_production and self.indexing_queue_url is None
-        if is_missing_queue:
-            raise ValueError("INDEXING_QUEUE_URL must be set in production.")
-        return self
-
     @field_validator("database_url")
     @classmethod
     def check_database_url(cls, value: str) -> str:

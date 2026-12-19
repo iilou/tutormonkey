@@ -4,10 +4,10 @@ from uuid import uuid4
 
 import pytest
 from botocore.exceptions import ClientError
-from pydantic import ValidationError
 
 from app.core import queue
 from app.core.config import Settings
+from app.main import check_indexing_queue
 
 QUEUE_URL = "https://sqs.test/q"
 
@@ -78,12 +78,31 @@ def test_client_gives_up_quickly_when_sqs_is_unreachable():
     assert config.retries["total_max_attempts"] <= 2
 
 
-def test_production_needs_a_queue_url():
-    with pytest.raises(ValidationError, match="INDEXING_QUEUE_URL"):
-        Settings(
-            _env_file=None,
-            environment="production",
-            embedding_provider="voyage",
-            rerank_provider="voyage",
-            indexing_queue_url=None,
-        )
+def test_settings_load_in_production_without_a_queue_url():
+    loaded = Settings(
+        _env_file=None,
+        environment="production",
+        embedding_provider="voyage",
+        rerank_provider="voyage",
+        indexing_queue_url=None,
+    )
+
+    assert loaded.indexing_queue_url is None
+
+
+def test_api_refuses_to_start_in_production_without_a_queue_url(monkeypatch, test_settings):
+    monkeypatch.setattr(test_settings, "environment", "production")
+
+    with pytest.raises(RuntimeError, match="INDEXING_QUEUE_URL"):
+        check_indexing_queue()
+
+
+def test_api_starts_in_production_with_a_queue_url(monkeypatch, test_settings):
+    monkeypatch.setattr(test_settings, "environment", "production")
+    monkeypatch.setattr(test_settings, "indexing_queue_url", QUEUE_URL)
+
+    check_indexing_queue()
+
+
+def test_api_starts_in_development_without_a_queue_url(test_settings):
+    check_indexing_queue()
