@@ -131,7 +131,7 @@ function CoverFace({ document, size, renameField }: CoverFaceProps) {
   return (
     <span
       className={cn(
-        "flex aspect-[3/4] min-w-0 flex-col justify-between rounded-cover bg-document text-document-fg",
+        "flex aspect-[3/4] min-w-0 flex-col justify-between rounded-cover bg-document text-document-fg ring-1 ring-line",
         faceStyles,
       )}
     >
