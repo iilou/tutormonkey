@@ -41,7 +41,7 @@ export function PaperCover({ name, fileType, size = "md", renameField }: PaperCo
         sizes[size].face,
       )}
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 border-r border-document-fg/12 bg-document-fg/8" />
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 border-r border-document-fg/20 bg-document-fg/14" />
       {isSmall && <span />}
       {!isSmall && <FileTypeChip fileType={fileType} />}
       {renameField}
