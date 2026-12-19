@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -199,13 +199,16 @@ test("an empty course says so", async () => {
   expect(within(screen.getByRole("link", { name: /Linear Algebra/ })).getByText("No documents yet")).toBeInTheDocument();
 });
 
-test("the Not in a course stack switches to the shelf", async () => {
+test("the Not in a course stack switches to the shelf and scrolls to its row", async () => {
+  const scrollIntoView = vi.fn();
+  Element.prototype.scrollIntoView = scrollIntoView;
   await openStacks();
 
   await userEvent.click(screen.getByRole("button", { name: /Not in a course/ }));
 
   expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("list", { name: "Not in a course" })).toBeInTheDocument();
+  const looseRow = screen.getByRole("list", { name: "Not in a course" });
+  await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(looseRow));
 });
 
 test("counts courses in stacks", async () => {
