@@ -1,8 +1,6 @@
 "use client";
 
-import { RotateCw } from "lucide-react";
-
-import { Button, IconButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
@@ -24,64 +22,7 @@ const dotColors: Record<IndexState, string> = {
   failed: "bg-danger",
 };
 
-type IndexStatusProps = {
-  document: DocumentMetadata;
-  layout?: "stacked" | "inline";
-};
-
-export function IndexStatus({ document, layout = "stacked" }: IndexStatusProps) {
-  if (!document.index_status) {
-    return null;
-  }
-  if (layout === "inline") {
-    return <InlineIndexStatus document={document} />;
-  }
-  return <StackedIndexStatus document={document} />;
-}
-
-function StackedIndexStatus({ document }: { document: DocumentMetadata }) {
-  const retryIndexing = useRetryIndexing();
-  const status = document.index_status;
-  if (!status) {
-    return null;
-  }
-
-  const isFailed = status === "failed";
-  const canReindex = status === "ready" || isFailed;
-
-  return (
-    <div className="min-w-0 text-xs text-fg-muted">
-      <div className="flex h-7 items-center gap-1">
-        <span role="status" title={labels[status]} className="flex size-4 shrink-0 items-center justify-center">
-          <StatusDot status={status} />
-          <span className="sr-only">{labels[status]}</span>
-        </span>
-        {canReindex && (
-          <IconButton
-            label={`Re-index ${document.display_name}`}
-            size="sm"
-            onClick={() => retryIndexing.mutate(document.id)}
-            disabled={retryIndexing.isPending}
-          >
-            <RotateCw />
-          </IconButton>
-        )}
-      </div>
-      {isFailed && document.index_error && (
-        <p className="truncate text-danger" title={document.index_error}>
-          {document.index_error}
-        </p>
-      )}
-      {retryIndexing.error && (
-        <p role="alert" className="truncate text-danger" title={retryIndexing.error.message}>
-          {retryIndexing.error.message}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function InlineIndexStatus({ document }: { document: DocumentMetadata }) {
+export function IndexStatus({ document }: { document: DocumentMetadata }) {
   const retryIndexing = useRetryIndexing();
   const status = document.index_status;
   if (!status) {

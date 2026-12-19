@@ -142,6 +142,21 @@
   --radius-tray: 18px;
 
   --shadow-floating: var(--shadow-floating);
+
+  --animate-fade-in: fade-in 120ms ease-out;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@utility page-title {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 @utility surface-dots {

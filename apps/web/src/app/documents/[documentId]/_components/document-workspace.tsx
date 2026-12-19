@@ -116,7 +116,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
       <ReaderHeader
         title={document.display_name}
         fileType={document.file_type}
-        status={<IndexStatus document={document} layout="inline" />}
+        status={<IndexStatus document={document} />}
       >
         <PanelToggle
           ref={shelfToggleRef}
