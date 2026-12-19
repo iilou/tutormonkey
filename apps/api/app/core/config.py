@@ -1,5 +1,6 @@
 from decimal import Decimal
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
     app_url: str = "http://localhost:3000"
     api_docs_enabled: bool = False
 
-    supabase_url: str
+    neon_auth_base_url: str
     database_url: str
 
     r2_account_id: str
@@ -38,10 +39,17 @@ class Settings(BaseSettings):
     rerank_provider: Literal["voyage", "ollama"] = "voyage"
     library_search_enabled: bool = True
 
+    indexing_queue_url: str | None = None
+    aws_region: str = "us-east-2"
+
     tracing_enabled: bool = True
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
+
+    @property
+    def neon_auth_origin(self) -> str:
+        return urlsplit(self.neon_auth_base_url)._replace(path="", query="", fragment="").geturl()
 
     @property
     def is_production(self) -> bool:
@@ -61,7 +69,7 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must start with postgresql://")
         return value
 
-    @field_validator("supabase_url", "app_url")
+    @field_validator("neon_auth_base_url", "app_url")
     @classmethod
     def remove_trailing_slash(cls, value: str) -> str:
         return value.rstrip("/")

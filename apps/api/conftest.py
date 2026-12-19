@@ -1,7 +1,6 @@
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID, uuid4
 
 TEST_DATABASE_URL = os.environ.get(
@@ -11,7 +10,7 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ.update(
     {
         "ENVIRONMENT": "development",
-        "SUPABASE_URL": "https://test-project.supabase.co",
+        "NEON_AUTH_BASE_URL": "https://test-project.neonauth.example.com/neondb/auth",
         "DATABASE_URL": TEST_DATABASE_URL,
         "R2_ACCOUNT_ID": "test-account",
         "R2_ACCESS_KEY_ID": "test-key",
@@ -22,8 +21,9 @@ os.environ.update(
 )
 
 import jwt
+import psycopg
 import pytest
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ed25519
 from fastapi.testclient import TestClient
 from langfuse import Langfuse
 from opentelemetry.sdk.trace import TracerProvider
@@ -33,21 +33,17 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core import auth, db, rate_limit, storage, tracing
+from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat import rerank, rewrite, search, service
 from app.main import app
 from evals.loaders import golden as dataset
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeReranker
+from migrate import apply_migrations
+from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeQueue, FakeReranker
 
-MIGRATIONS = Path(__file__).resolve().parents[2] / "supabase" / "migrations"
-
-SUPABASE_TEST_SETUP = """
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-    create role anon nologin;
-    create role authenticated nologin;
-    create role service_role nologin;
+NEON_AUTH_SETUP = """
+    create schema neon_auth;
+    create table neon_auth."user" (id uuid primary key default gen_random_uuid(), email text, name text);
 """
 
 
@@ -62,7 +58,6 @@ def database_engine():
         with admin_engine.connect() as connection:
             connection.execute(text("drop database if exists tutormonkey_test with (force)"))
             connection.execute(text("create database tutormonkey_test"))
-            connection.execute(text("drop role if exists anon, authenticated, service_role"))
     except Exception as error:
         is_ci = os.environ.get("CI") == "true"
         if is_ci:
@@ -71,56 +66,13 @@ def database_engine():
     finally:
         admin_engine.dispose()
 
-    engine = create_engine(url)
-    with engine.begin() as connection:
-        connection.exec_driver_sql(SUPABASE_TEST_SETUP)
-        for migration in sorted(MIGRATIONS.glob("*.sql")):
-            connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        connection.exec_driver_sql("alter database tutormonkey_test set search_path = public, extensions")
-    engine.dispose()
+    with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as connection:
+        connection.execute(NEON_AUTH_SETUP)
+        apply_migrations(connection)
 
     engine = create_engine(url)
     yield engine
     engine.dispose()
-
-
-MIGRATION_DATABASE = "tutormonkey_migration_test"
-AUTH_SETUP = """
-    create schema auth;
-    create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
-"""
-
-
-@pytest.fixture
-def schema_before(database_engine):
-    url = make_url(TEST_DATABASE_URL).set(drivername="postgresql+psycopg")
-    admin_engine = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    engines = []
-
-    def build(first_new_migration: str):
-        with admin_engine.connect() as connection:
-            connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-            connection.execute(text(f"create database {MIGRATION_DATABASE}"))
-
-        engine = create_engine(url.set(database=MIGRATION_DATABASE))
-        engines.append(engine)
-        migrations = sorted(MIGRATIONS.glob("*.sql"))
-        old_migrations = [migration for migration in migrations if migration.name < first_new_migration]
-        new_migrations = [migration for migration in migrations if migration.name >= first_new_migration]
-        with engine.begin() as connection:
-            connection.exec_driver_sql("set search_path = public, extensions")
-            connection.exec_driver_sql(AUTH_SETUP)
-            for migration in old_migrations:
-                connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        return engine, new_migrations
-
-    yield build
-
-    for engine in engines:
-        engine.dispose()
-    with admin_engine.connect() as connection:
-        connection.execute(text(f"drop database if exists {MIGRATION_DATABASE} with (force)"))
-    admin_engine.dispose()
 
 
 @pytest.fixture
@@ -166,6 +118,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "embedding_provider", "voyage")
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
+    monkeypatch.setattr(settings, "indexing_queue_url", None)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     rate_limit.forget_recent_requests()
     return settings
@@ -178,9 +131,9 @@ def client(session) -> TestClient:
 
 @pytest.fixture
 def signing_key(monkeypatch):
-    private_key = ec.generate_private_key(ec.SECP256R1())
+    private_key = ed25519.Ed25519PrivateKey.generate()
     public_key = jwt.PyJWK.from_dict(
-        {**jwt.algorithms.ECAlgorithm.to_jwk(private_key.public_key(), as_dict=True), "alg": "ES256"}
+        {**jwt.algorithms.OKPAlgorithm.to_jwk(private_key.public_key(), as_dict=True), "alg": "EdDSA"}
     )
     monkeypatch.setattr(auth.signing_keys, "get_signing_key_from_jwt", lambda token: public_key)
     return private_key
@@ -191,20 +144,21 @@ def make_token(private_key, user_id: UUID, **changes) -> str:
     claims = {
         "sub": str(user_id),
         "iss": auth.ISSUER,
-        "aud": "authenticated",
+        "aud": auth.ISSUER,
         "role": "authenticated",
         "iat": now - timedelta(seconds=10),
         "exp": now + timedelta(minutes=5),
         **changes,
     }
-    return jwt.encode(claims, private_key, algorithm="ES256", headers={"kid": "test"})
+    return jwt.encode(claims, private_key, algorithm="EdDSA", headers={"kid": "test"})
 
 
 @pytest.fixture
 def create_user(session, signing_key):
     def create() -> tuple[UUID, dict]:
         user_id = uuid4()
-        session.execute(text("insert into auth.users (id) values (:id)"), {"id": user_id})
+        session.execute(text('insert into neon_auth."user" (id) values (:id)'), {"id": user_id})
+        session.execute(text("insert into profiles (user_id) values (:id)"), {"id": user_id})
         session.commit()
         headers = {"Authorization": f"Bearer {make_token(signing_key, user_id)}"}
         return user_id, headers
@@ -226,6 +180,14 @@ def fake_storage(monkeypatch) -> dict[str, bytes]:
     monkeypatch.setattr(storage, "read_file", read_file)
     monkeypatch.setattr(storage, "delete_file", lambda key: files.pop(key, None))
     return files
+
+
+@pytest.fixture
+def fake_queue(monkeypatch) -> FakeQueue:
+    fake = FakeQueue()
+    monkeypatch.setattr(queue, "send_index_job", fake.send_index_job)
+    monkeypatch.setattr(queue, "delay_message", fake.delay_message)
+    return fake
 
 
 @pytest.fixture

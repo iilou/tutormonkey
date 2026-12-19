@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { paths } from "@/config/paths";
-import { signInWithGoogle } from "@/features/auth/actions";
 import { AuthDivider } from "@/features/auth/components/auth-divider";
 import { AuthLink } from "@/features/auth/components/auth-link";
-import { AuthSubmitButton } from "@/features/auth/components/auth-submit-button";
+import { GoogleSignInButton } from "@/features/auth/components/google-sign-in-button";
 import { SignUpForm } from "@/features/auth/components/sign-up-form";
 import { getSignedInUserId } from "@/lib/auth";
 
@@ -21,9 +20,7 @@ export default async function SignUpPage() {
       <h1 className="text-2xl tracking-[-0.02em]">Create account</h1>
       <SignUpForm />
       <AuthDivider />
-      <form action={signInWithGoogle}>
-        <AuthSubmitButton label="Continue with Google" pendingLabel="Connecting…" variant="outline" />
-      </form>
+      <GoogleSignInButton />
       <p className="text-sm text-fg-muted">
         Already have an account? <AuthLink href={paths.signIn.getHref()}>Sign in</AuthLink>
       </p>

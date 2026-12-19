@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import text, update
 
 from app.core.models import Chunk, Profile
 from app.features.indexing.chunking import IndexingError
@@ -61,6 +61,31 @@ def test_new_user_starts_with_seven_days_of_credit(client, create_user):
 
     assert response.status_code == 200
     assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
+
+
+def test_google_user_without_profile_gets_full_credit(client, create_user, session):
+    user_id, headers = create_user()
+    delete_profile(session, user_id)
+
+    response = client.get("/credits", headers=headers)
+
+    assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
+    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))
+
+
+def test_paid_question_without_profile_is_answered_and_charged(client, conversation, fake_ai, paid_models, session):
+    fake_ai(FakeChatProvider(["OK"]))
+    delete_profile(session, conversation["user_id"])
+
+    ask(client, conversation, model=LUNA)
+
+    llm_credit, _ = credits_of(session, conversation["user_id"])
+    assert llm_credit == Decimal("1.40") - 2 * LUNA_CALL_COST
+
+
+def delete_profile(session, user_id: UUID) -> None:
+    session.execute(text("delete from profiles where user_id = :id"), {"id": user_id})
+    session.commit()
 
 
 def test_credits_need_sign_in(client):
@@ -210,17 +235,12 @@ def test_nightly_refill_adds_one_day_up_to_seven(session, create_user, before, a
 
 
 def test_refill_function_is_private(session):
-    query = text("select has_function_privilege('authenticated', 'public.refill_credits()', 'execute')")
+    query = text("select has_function_privilege('public', 'public.refill_credits()', 'execute')")
 
     assert session.scalar(query) is False
 
 
-def test_existing_profiles_get_full_credit_from_the_migration(schema_before):
-    engine, new_migrations = schema_before("20261218120000_credits.sql")
-    with engine.begin() as connection:
-        connection.execute(text("insert into auth.users (id) values (gen_random_uuid())"))
-        for migration in new_migrations:
-            connection.exec_driver_sql(migration.read_text(encoding="utf-8"))
-        balances = connection.execute(select(text("llm_credit, embedding_credit")).select_from(text("profiles"))).one()
+def test_new_profile_starts_with_full_credit(session, create_user):
+    user_id, _ = create_user()
 
-    assert balances == (Decimal("1.40"), Decimal("1.40"))
+    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))

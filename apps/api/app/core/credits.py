@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.models import AiUsage, Profile
+from app.core.profiles import ensure_profile
 
 DAILY_CREDIT_USD = Decimal("0.20")
 CREDIT_CAP_USD = DAILY_CREDIT_USD * 7
@@ -23,6 +24,7 @@ CREDIT_COLUMNS = {
 def has_credit(db: Session, user_id: UUID, kind: CreditKind) -> bool:
     if not settings.personal_credits_enabled:
         return True
+    ensure_profile(db, user_id)
     balance = db.scalar(select(CREDIT_COLUMNS[kind]).where(Profile.user_id == user_id))
     if balance is None:
         return False

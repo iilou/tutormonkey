@@ -2,22 +2,20 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { changeEmail, changePassword } from "@/features/auth/account-actions";
+import { changePassword } from "@/features/auth/account-actions";
 import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 
 import { ProfileForm } from "../profile-form";
 
-vi.mock("@/features/auth/account-actions", () => ({ changeEmail: vi.fn(), changePassword: vi.fn() }));
+vi.mock("@/features/auth/account-actions", () => ({ changePassword: vi.fn() }));
 
-const changeEmailAction = vi.mocked(changeEmail);
 const changePasswordAction = vi.mocked(changePassword);
 
 let sentUsernames: unknown[] = [];
 
 beforeEach(() => {
-  changeEmailAction.mockReset();
   changePasswordAction.mockReset();
   sentUsernames = [];
   server.use(
@@ -30,9 +28,15 @@ beforeEach(() => {
   );
 });
 
-async function renderForm() {
-  renderWithQueryClient(<ProfileForm currentEmail="ada@example.com" />);
+async function renderForm(hasPassword = true) {
+  renderWithQueryClient(<ProfileForm account={{ email: "ada@example.com", hasPassword }} />);
   await screen.findByDisplayValue("ada");
+}
+
+async function typeNewPassword(current: string, next: string, confirm = next) {
+  await userEvent.type(screen.getByLabelText("Current password"), current);
+  await userEvent.type(screen.getByLabelText("New password"), next);
+  await userEvent.type(screen.getByLabelText("Confirm new password"), confirm);
 }
 
 function saveButton() {
@@ -75,33 +79,59 @@ test("one save sends only what changed", async () => {
   const username = screen.getByLabelText("Username");
   await userEvent.clear(username);
   await userEvent.type(username, "Grace");
-  await userEvent.type(screen.getByLabelText("New password"), "correct horse");
-  await userEvent.type(screen.getByLabelText("Confirm new password"), "correct horse");
+  await typeNewPassword("old horse", "correct horse");
 
   await userEvent.click(saveButton());
 
   expect(await screen.findByText("Password updated.")).toBeInTheDocument();
   expect(screen.getByText("Username saved.")).toBeInTheDocument();
   expect(sentUsernames).toEqual([{ username: "grace" }]);
-  expect(changePasswordAction).toHaveBeenCalledWith({ password: "correct horse", confirmPassword: "correct horse" });
-  expect(changeEmailAction).not.toHaveBeenCalled();
+  expect(changePasswordAction).toHaveBeenCalledWith({
+    currentPassword: "old horse",
+    password: "correct horse",
+    confirmPassword: "correct horse",
+  });
+  expect(screen.getByLabelText("Current password")).toHaveValue("");
   expect(screen.getByLabelText("New password")).toHaveValue("");
   expect(saveButton()).toBeDisabled();
 });
 
-test("a new email asks for confirmation and keeps the current one", async () => {
-  changeEmailAction.mockImplementation(async () => ({ notice: "Check grace@example.com for a link to confirm the change." }));
+test("email is shown but can't be changed", async () => {
   await renderForm();
+
   const email = screen.getByLabelText("Email");
-  await userEvent.clear(email);
-  await userEvent.type(email, "grace@example.com");
+
+  expect(email).toHaveValue("ada@example.com");
+  expect(email).toHaveAttribute("readonly");
+});
+
+test("google-only accounts have no password section", async () => {
+  await renderForm(false);
+
+  expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("New password")).not.toBeInTheDocument();
+});
+
+test("a new password needs the current one", async () => {
+  await renderForm();
+  await userEvent.type(screen.getByLabelText("New password"), "correct horse");
+  await userEvent.type(screen.getByLabelText("Confirm new password"), "correct horse");
 
   await userEvent.click(saveButton());
 
-  expect(await screen.findByText("Check grace@example.com for a link to confirm the change.")).toBeInTheDocument();
-  expect(changeEmailAction).toHaveBeenCalledWith({ email: "grace@example.com" });
-  expect(email).toHaveValue("ada@example.com");
-  expect(sentUsernames).toEqual([]);
+  expect(await screen.findByText("Enter your current password.")).toBeInTheDocument();
+  expect(changePasswordAction).not.toHaveBeenCalled();
+});
+
+test("a wrong current password is shown on that field", async () => {
+  changePasswordAction.mockImplementation(async () => ({ currentPasswordError: "Your current password is wrong." }));
+  await renderForm();
+  await typeNewPassword("wrong horse", "correct horse");
+
+  await userEvent.click(saveButton());
+
+  const message = await screen.findByText("Your current password is wrong.");
+  expect(screen.getByLabelText("Current password")).toHaveAttribute("aria-describedby", message.id);
 });
 
 test("shows each failure on its own field and keeps the rest saved", async () => {
@@ -115,8 +145,7 @@ test("shows each failure on its own field and keeps the rest saved", async () =>
   const username = screen.getByLabelText("Username");
   await userEvent.clear(username);
   await userEvent.type(username, "grace");
-  await userEvent.type(screen.getByLabelText("New password"), "correct horse");
-  await userEvent.type(screen.getByLabelText("Confirm new password"), "correct horse");
+  await typeNewPassword("old horse", "correct horse");
 
   await userEvent.click(saveButton());
 
@@ -131,8 +160,7 @@ test("checks the fields before sending anything", async () => {
   const username = screen.getByLabelText("Username");
   await userEvent.clear(username);
   await userEvent.type(username, "no spaces");
-  await userEvent.type(screen.getByLabelText("New password"), "correct horse");
-  await userEvent.type(screen.getByLabelText("Confirm new password"), "correct horsf");
+  await typeNewPassword("old horse", "correct horse", "correct horsf");
 
   await userEvent.click(saveButton());
 

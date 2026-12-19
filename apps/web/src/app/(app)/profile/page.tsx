@@ -2,14 +2,17 @@ import type { Metadata } from "next";
 
 import { CreditsSection } from "@/features/credits/components/credits-section";
 import { AvatarEditor } from "@/features/profile/components/avatar-editor";
-import { getSignedInEmail } from "@/lib/auth";
+import { getSignedInEmail, hasPasswordSignIn } from "@/lib/auth";
 
 import { ProfileForm } from "./_components/profile-form";
 
 export const metadata: Metadata = { title: "Profile | TutorMonkey" };
 
 export default async function ProfilePage() {
-  const email = await getSignedInEmail();
+  const account = {
+    email: await getSignedInEmail(),
+    hasPassword: await hasPasswordSignIn(),
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -17,7 +20,7 @@ export default async function ProfilePage() {
       <div className="grid gap-8 md:grid-cols-[8rem_minmax(0,1fr)] md:gap-12">
         <AvatarEditor />
         <div className="flex max-w-md min-w-0 flex-col gap-8">
-          <ProfileForm currentEmail={email} />
+          <ProfileForm account={account} />
           <CreditsSection />
         </div>
       </div>

@@ -24,10 +24,6 @@ apps/api/evals/data/results/**/*.jsonl
 # Reference decks for manual slide reader checks (course material, not ours to share)
 samples/
 
-# Supabase CLI local state (not the committed schema in supabase/migrations/)
-supabase/.branches/
-supabase/.temp/
-
 # Secrets
 .env
 .env.*
@@ -58,3 +54,13 @@ temp
 docs/suggestions
 docs/quotas
 docs/superpowers
+.neon
+infra/indexing/samconfig.local.toml
+infra/indexing/.aws-sam/
+
+# Local tooling (root only)
+/.worktreeinclude
+/skills-lock.json
+/neon.ts
+/package.json
+/package-lock.json

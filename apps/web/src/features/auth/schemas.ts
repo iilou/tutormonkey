@@ -32,9 +32,7 @@ export const signUpSchema = z
 
 export const forgotPasswordSchema = z.object({ email });
 
-export const changeEmailSchema = z.object({ email });
-
-export const resetPasswordSchema = z
+const newPassword = z
   .object({
     password,
     confirmPassword: z.string(),
@@ -44,14 +42,26 @@ export const resetPasswordSchema = z
     path: ["confirmPassword"],
   });
 
+export const resetWithCodeSchema = z
+  .object({
+    email,
+    code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email."),
+  })
+  .and(newPassword);
+
+export const changePasswordSchema = z
+  .object({ currentPassword: z.string().min(1, "Enter your current password.") })
+  .and(newPassword);
+
 export type SignInInput = z.infer<typeof signInSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
-export type ChangeEmailInput = z.infer<typeof changeEmailSchema>;
-export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetWithCodeInput = z.infer<typeof resetWithCodeSchema>;
 
 export type AuthResult = {
   error?: string;
   usernameError?: string;
+  currentPasswordError?: string;
   notice?: string;
+  codeSent?: boolean;
 };

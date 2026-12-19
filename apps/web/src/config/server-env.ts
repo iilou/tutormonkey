@@ -3,9 +3,13 @@ import "server-only";
 import { z } from "zod";
 
 const ServerEnvSchema = z.object({
-  SUPABASE_SECRET_KEY: z.string().min(1),
+  NEON_AUTH_BASE_URL: z.url(),
+  NEON_AUTH_COOKIE_SECRET: z.string().min(32),
+  DATABASE_URL: z.string().startsWith("postgres"),
 });
 
 export const serverEnv = ServerEnvSchema.parse({
-  SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+  NEON_AUTH_BASE_URL: process.env.NEON_AUTH_BASE_URL,
+  NEON_AUTH_COOKIE_SECRET: process.env.NEON_AUTH_COOKIE_SECRET,
+  DATABASE_URL: process.env.DATABASE_URL,
 });

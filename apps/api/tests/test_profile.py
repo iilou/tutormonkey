@@ -30,6 +30,19 @@ def test_new_profile_has_no_username_or_avatar(client, create_user):
     assert response.json() == {"username": None, "avatar_url": None}
 
 
+def test_google_user_without_profile_gets_one(client, create_user, session):
+    user_id, headers = create_user()
+    session.execute(text("delete from profiles where user_id = :id"), {"id": user_id})
+    session.commit()
+
+    response = client.get("/profile", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json() == {"username": None, "avatar_url": None}
+    remaining = session.execute(text("select count(*) from profiles where user_id = :id"), {"id": user_id})
+    assert remaining.scalar_one() == 1
+
+
 def test_profile_needs_sign_in(client):
     assert client.get("/profile").status_code == 401
     assert client.put("/profile/username", json={"username": "ada"}).status_code == 401

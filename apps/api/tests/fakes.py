@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from uuid import UUID
 
 from langfuse.api import DatasetItem, DatasetStatus, NotFoundError
 
@@ -15,6 +16,18 @@ def vector_pointing_at(position: int) -> list[float]:
     vector = [0.0] * EMBEDDING_DIMENSIONS
     vector[position] = 1.0
     return vector
+
+
+class FakeQueue:
+    def __init__(self) -> None:
+        self.sent: list[UUID] = []
+        self.delays: list[tuple[str, int]] = []
+
+    def send_index_job(self, document_id: UUID) -> None:
+        self.sent.append(document_id)
+
+    def delay_message(self, receipt_handle: str, seconds: int) -> None:
+        self.delays.append((receipt_handle, seconds))
 
 
 class FakeEmbedder:

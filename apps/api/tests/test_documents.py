@@ -1,8 +1,12 @@
 from io import BytesIO
+from uuid import UUID
 
 import pytest
+from botocore.exceptions import ClientError
 from pypdf import PdfWriter
 from sqlalchemy import text
+
+from app.core import queue
 
 
 def make_pdf() -> bytes:
@@ -147,15 +151,78 @@ def test_content_url(client, create_user, upload_document):
     assert response.json()["content_url"].startswith("https://download.test/documents/")
 
 
+def test_completed_upload_sends_an_index_job(client, create_user, upload_document, fake_queue):
+    _, headers = create_user()
+
+    document = upload_document(headers)
+
+    assert fake_queue.sent == [UUID(document["id"])]
+
+
+def test_upload_still_succeeds_when_the_send_fails(client, create_user, upload_document, monkeypatch, test_settings):
+    monkeypatch.setattr(test_settings, "indexing_queue_url", "https://sqs.test/q")
+    monkeypatch.setattr(queue, "client", FailingQueueClient())
+    _, headers = create_user()
+
+    document = upload_document(headers)
+
+    assert document["index_status"] == "queued"
+
+
 @pytest.mark.parametrize("status", ["queued", "processing"])
 def test_documents_being_indexed_cannot_be_reindexed(client, create_user, upload_document, session, status):
     _, headers = create_user()
     document = upload_document(headers)
     set_index_status(session, document["id"], status)
+    move_index_updated_at(session, document["id"], minutes_ago=1)
 
     response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
 
     assert response.status_code == 409
+
+
+@pytest.mark.parametrize("status", ["queued", "processing"])
+def test_stuck_documents_can_be_reindexed(client, create_user, upload_document, session, fake_queue, status):
+    _, headers = create_user()
+    document = upload_document(headers)
+    set_index_status(session, document["id"], status)
+    move_index_updated_at(session, document["id"], minutes_ago=6)
+
+    response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["index_status"] == "queued"
+    assert fake_queue.sent[-1] == UUID(document["id"])
+
+
+def test_retrying_a_stuck_queued_document_restarts_its_clock(client, create_user, upload_document, session, fake_queue):
+    _, headers = create_user()
+    document = upload_document(headers)
+    move_index_updated_at(session, document["id"], minutes_ago=6)
+
+    client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+
+    is_fresh = session.scalar(
+        text("select index_updated_at = now() from documents where id = :id"),
+        {"id": document["id"]},
+    )
+    assert is_fresh is True
+    second_retry = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+    assert second_retry.status_code == 409
+
+
+def test_reindexing_resets_attempts(client, create_user, upload_document, session, fake_queue):
+    _, headers = create_user()
+    document = upload_document(headers)
+    set_index_status(session, document["id"], "failed")
+    session.execute(text("update documents set index_attempts = 3 where id = :id"), {"id": document["id"]})
+    session.commit()
+
+    response = client.post(f"/documents/{document['id']}/index/retry", headers=headers)
+
+    assert response.status_code == 200
+    attempts = session.scalar(text("select index_attempts from documents where id = :id"), {"id": document["id"]})
+    assert attempts == 0
 
 
 @pytest.mark.parametrize("status", ["ready", "failed"])
@@ -171,7 +238,7 @@ def test_ready_and_failed_documents_can_be_reindexed(client, create_user, upload
     assert response.json()["index_error"] is None
 
 
-def test_other_users_cannot_reindex_a_document(client, create_user, upload_document, session):
+def test_other_users_cannot_reindex_a_document(client, create_user, upload_document, session, fake_queue):
     _, owner_headers = create_user()
     _, stranger_headers = create_user()
     document = upload_document(owner_headers)
@@ -180,6 +247,7 @@ def test_other_users_cannot_reindex_a_document(client, create_user, upload_docum
     response = client.post(f"/documents/{document['id']}/index/retry", headers=stranger_headers)
 
     assert response.status_code == 404
+    assert fake_queue.sent == [UUID(document["id"])]
     owner_view = client.get(f"/documents/{document['id']}", headers=owner_headers).json()
     assert owner_view["index_status"] == "ready"
 
@@ -190,6 +258,19 @@ def set_index_status(session, document_id: str, status: str) -> None:
         {"status": status, "id": document_id},
     )
     session.commit()
+
+
+def move_index_updated_at(session, document_id: str, minutes_ago: int) -> None:
+    session.execute(
+        text("update documents set index_updated_at = now() - make_interval(mins => :minutes) where id = :id"),
+        {"minutes": minutes_ago, "id": document_id},
+    )
+    session.commit()
+
+
+class FailingQueueClient:
+    def send_message(self, **arguments) -> dict:
+        raise ClientError({"Error": {"Code": "InternalError"}}, "SendMessage")
 
 
 def test_delete_document_removes_file_and_row(client, create_user, upload_document, fake_storage):

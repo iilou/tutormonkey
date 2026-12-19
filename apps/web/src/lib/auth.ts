@@ -3,26 +3,22 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { paths } from "@/config/paths";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { neonAuth } from "@/lib/neon-auth";
 
 export async function getSignedInUserId() {
-  const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const isSignedIn = !error && data?.claims.role === "authenticated";
-  if (!isSignedIn) {
-    return null;
-  }
-  return data.claims.sub;
+  const user = await getSignedInUser();
+  return user?.id ?? null;
 }
 
 export async function getSignedInEmail() {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = data?.claims.email;
-  if (typeof email !== "string") {
-    return null;
-  }
-  return email;
+  const user = await getSignedInUser();
+  return user?.email ?? null;
+}
+
+export async function hasPasswordSignIn() {
+  const { data } = await neonAuth.listAccounts();
+  const accounts = data ?? [];
+  return accounts.some((account) => account.providerId === "credential");
 }
 
 export async function requireSignedIn() {
@@ -31,4 +27,9 @@ export async function requireSignedIn() {
     redirect(paths.signIn.getHref());
   }
   return userId;
+}
+
+async function getSignedInUser() {
+  const { data } = await neonAuth.getSession();
+  return data?.user ?? null;
 }

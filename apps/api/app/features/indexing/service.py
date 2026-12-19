@@ -1,7 +1,8 @@
+from datetime import timedelta
 from uuid import UUID
 
 from langfuse import get_client, observe
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core import storage
@@ -12,6 +13,63 @@ from app.core.usage import record_usage
 from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
 
 EMBEDDING_BATCH_SIZE = 128
+STALE_AFTER = timedelta(minutes=5)
+MAX_ATTEMPTS = 3
+REPEATED_FAILURE_MESSAGE = "Indexing failed repeatedly. Retry indexing."
+UNFINISHED_STATUSES = ("queued", "processing")
+
+
+def claim_document(db: Session, document_id: UUID) -> Document | None:
+    is_queued = Document.index_status == "queued"
+    is_stale = and_(Document.index_status == "processing", is_older_than_stale())
+    query = (
+        update(Document)
+        .where(Document.id == document_id, or_(is_queued, is_stale))
+        .values(index_status="processing", index_attempts=Document.index_attempts + 1)
+        .returning(Document)
+        .execution_options(synchronize_session=False)
+    )
+    document = db.scalar(query)
+    db.commit()
+    return document
+
+
+def seconds_until_stale(db: Session, document_id: UUID) -> int | None:
+    time_left = Document.index_updated_at + STALE_AFTER - func.now()
+    query = select(time_left).where(Document.id == document_id, Document.index_status == "processing")
+    remaining = db.scalar(query)
+    if remaining is None:
+        return None
+    return max(int(remaining.total_seconds()), 1)
+
+
+def requeue_document(db: Session, document_id: UUID) -> None:
+    db.rollback()
+    query = (
+        update(Document)
+        .where(Document.id == document_id, Document.index_status == "processing")
+        .values(index_status="queued")
+    )
+    db.execute(query)
+    db.commit()
+
+
+def mark_failed_if_stale(db: Session, document_id: UUID, message: str) -> None:
+    query = (
+        update(Document)
+        .where(
+            Document.id == document_id,
+            Document.index_status.in_(UNFINISHED_STATUSES),
+            is_older_than_stale(),
+        )
+        .values(index_status="failed", index_error=message)
+    )
+    db.execute(query)
+    db.commit()
+
+
+def is_older_than_stale():
+    return Document.index_updated_at < func.now() - STALE_AFTER
 
 
 def claim_next_document(db: Session) -> Document | None:
@@ -81,8 +139,8 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
 def read_document_file(document: Document) -> bytes:
     try:
         data = storage.read_file(document.storage_key, max_bytes=document.file_size)
-    except storage.StorageError:
-        raise IndexingError("The stored file couldn't be read. Retry indexing.") from None
+    except storage.FileMissing:
+        raise IndexingError("The stored file is missing. Upload the file again.") from None
 
     get_client().update_current_span(output={"bytes": len(data)})
     return data

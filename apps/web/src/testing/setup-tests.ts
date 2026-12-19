@@ -30,7 +30,8 @@ if (!HTMLElement.prototype.showPopover) {
   };
 }
 
-vi.mock("@/lib/supabase/browser", () => ({
+vi.mock("@/lib/auth-client", () => ({
+  authClient: { signIn: { social: vi.fn() } },
   getAccessToken: async () => "test-token",
 }));
 

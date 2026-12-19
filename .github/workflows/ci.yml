@@ -47,16 +47,21 @@ jobs:
         run: uv sync --frozen
 
       - name: Lint
-        run: uv run ruff check app tests evals
+        run: uv run ruff check app tests evals migrate.py
 
       - name: Check formatting
-        run: uv run ruff format --check app tests evals
+        run: uv run ruff format --check app tests evals migrate.py
 
       - name: Test
         run: uv run pytest
 
       - name: Build Docker image
         run: docker build --tag tutormonkey-api:ci .
+
+      - uses: docker/setup-qemu-action@v3
+
+      - name: Build indexing Lambda image
+        run: docker build --platform linux/arm64 -f Dockerfile.lambda --tag tutormonkey-indexer:ci .
 
   web:
     name: web
@@ -67,9 +72,9 @@ jobs:
     env:
       NEXT_PUBLIC_API_URL: http://api.test
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      NEXT_PUBLIC_SUPABASE_URL: http://supabase.test
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
-      SUPABASE_SECRET_KEY: sb_secret_ci
+      NEON_AUTH_BASE_URL: http://neon-auth.test/neondb/auth
+      NEON_AUTH_COOKIE_SECRET: ci-cookie-secret-at-least-32-characters
+      DATABASE_URL: postgresql://ci:ci@db.test/neondb
     steps:
       - uses: actions/checkout@v5
 

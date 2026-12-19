@@ -12,8 +12,6 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_API_URL: "http://api.test",
       NEXT_PUBLIC_APP_URL: "http://localhost:3000",
-      NEXT_PUBLIC_SUPABASE_URL: "http://supabase.test",
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
     },
   },
 });

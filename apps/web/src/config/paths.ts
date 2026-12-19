@@ -11,13 +11,7 @@ export const paths = {
     getHref: () => "/sign-up",
   },
   forgotPassword: {
-    getHref: (error?: string) => (error ? `/forgot-password?error=${error}` : "/forgot-password"),
-  },
-  resetPassword: {
-    getHref: () => "/reset-password",
-  },
-  authCallback: {
-    getHref: (next?: string) => (next ? `/auth/callback?next=${encodeURIComponent(next)}` : "/auth/callback"),
+    getHref: () => "/forgot-password",
   },
   library: {
     getHref: () => "/library",

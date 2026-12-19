@@ -9,30 +9,39 @@ flowchart TB
     browser["Browser<br/>Next.js pages + React Query"]
     next["Next.js server<br/>Sign-in, session check, page shells"]
     api["FastAPI<br/>All app logic and authorization"]
-    worker["Indexing worker<br/>python -m app.features.indexing.worker"]
-    auth["Supabase Auth<br/>Google and email/password sign-in, JWT signing"]
-    db[("PostgreSQL + pgvector")]
+    sqs[["SQS index queue<br/>DLQ after 3 receives"]]
+    worker["Index Lambda<br/>dev: python -m app.features.indexing.worker"]
+    sweeper["Sweeper Lambda<br/>every 5 min"]
+    auth["Neon Auth (Managed Better Auth)<br/>Google and email/password sign-in, JWT signing"]
+    db[("Neon Postgres + pgvector")]
     r2[("Private Cloudflare R2")]
     ai["AI adapters<br/>OpenAI, Anthropic, Voyage<br/>Ollama in development"]
 
     browser -->|"Pages"| next
     browser -->|"JSON and SSE with bearer token"| api
     browser <-->|"Signed upload and download URLs"| r2
-    next <-->|"OAuth and session cookies"| auth
+    next <-->|"/api/auth proxy, session cookies"| auth
+    next -->|"Username lookup, sign-up profile"| db
     api -->|"Verify JWT with JWKS"| auth
     api --> db
     api --> r2
     api --> ai
-    worker -->|"Poll queued documents"| db
+    api -->|"Index job after commit"| sqs
+    sqs -->|"One document per invocation"| worker
+    worker -->|"Claim, chunks, status"| db
     worker --> r2
     worker --> ai
+    sweeper -->|"Find lost and stale jobs"| db
+    sweeper -->|"Send again"| sqs
 ```
 
-- **Browser → FastAPI:** direct calls with the Supabase access token.
+- **Browser → FastAPI:** direct calls with a Neon Auth JWT from `authClient.token()`, cached per user until shortly before it expires.
 - **Next.js:** sign-in, session checks and page shells only.
 - **Files:** go straight between the browser and R2 through signed URLs.
-- **Auth:** Supabase handles Google and email/password sign-in; FastAPI verifies the JWT.
-- **Indexing:** one worker polls Postgres for queued documents.
+- **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Password reset emails a 6-digit code; email can't be changed.
+- **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
+- **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
+- **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
 
 ## 2. Backend
 
@@ -44,7 +53,7 @@ apps/api/app/
   core/                shared plumbing; never imports a feature
     config.py          settings from environment variables
     db.py              engine and session dependency
-    auth.py            Supabase JWT check -> CurrentUserId
+    auth.py            Neon Auth JWT check -> CurrentUserId
     models.py          every table
     schemas.py         Location and Citation shapes used by several features
     storage.py         R2 signed URLs, read, delete
@@ -55,7 +64,7 @@ apps/api/app/
     ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking and the worker (no HTTP routes)
+    indexing/          chunking, the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete
@@ -92,7 +101,7 @@ apps/web/src/
   config/              env.ts, paths.ts
   features/            annotations, auth, chat, courses, library, profile, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
-  lib/                 api-client.ts, react-query.ts, supabase, auth
+  lib/                 api-client.ts, react-query.ts, neon-auth, auth-client, database, auth
   types/api.ts         API shapes
   testing/             Vitest + MSW setup
 ```
@@ -101,7 +110,7 @@ ESLint stops features from importing each other, and stops shared code from impo
 
 ### Rendering: server, client, static
 
-`pnpm build` marks each route `ƒ` (rendered on each request) or `○` (prerendered at build). Every page reads the Supabase session cookie, so every real page is `ƒ`. Server components render HTML and never ship JavaScript; client components (`"use client"`) hydrate and fetch API data with React Query. A component imported by a client component is client too.
+`pnpm build` marks each route `ƒ` (rendered on each request) or `○` (prerendered at build). Every page reads the Neon Auth session cookie, so every real page is `ƒ`. Server components render HTML and never ship JavaScript; client components (`"use client"`) hydrate and fetch API data with React Query. A component imported by a client component is client too.
 
 ```
 proxy.ts                               refreshes the session cookie before every page route below
@@ -112,17 +121,15 @@ app/layout.tsx                         server  html, font, skip link
     │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
     │   │   ├── SignInForm             client
-    │   │   └── AuthSubmitButton       client  Google sign-in server action
+    │   │   └── GoogleSignInButton     client  authClient.signIn.social
     │   ├── ƒ /sign-up                 server  redirects if signed in
     │   │   ├── SignUpForm             client
-    │   │   └── AuthSubmitButton       client  Google sign-in server action
-    │   ├── ƒ /forgot-password         server  reads ?error
-    │   │   └── ForgotPasswordForm     client
-    │   └── ƒ /reset-password          server  requireSignedIn
-    │       └── ResetPasswordForm      client
+    │   │   └── GoogleSignInButton     client  authClient.signIn.social
+    │   └── ƒ /forgot-password         server
+    │       └── ForgotPasswordForm     client  emails a code, then ResetCodeForm
     ├── (app)/layout                   server  requireSignedIn, sidebar
     │   ├── NavLink, ThemeToggle       client
-    │   ├── AuthSubmitButton           client  sign-out server action
+    │   ├── ProfileMenu                client  sign-out server action
     │   ├── ProfileLink                client
     │   ├── ƒ /library                 server  heading only
     │   │   ├── UploadForm             client
@@ -132,9 +139,9 @@ app/layout.tsx                         server  html, font, skip link
     │   │   └── CourseList             client
     │   ├── ƒ /courses/[courseId]      server  reads the course ID
     │   │   └── OpenFirstDocument      client
-    │   └── ƒ /profile                 server  reads the signed-in email
+    │   └── ƒ /profile                 server  reads the signed-in email and whether the account has a password
     │       ├── AvatarEditor           client  saves on its own
-    │       └── ProfileForm            client  one Save: username via API, email and password via Supabase server actions
+    │       └── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location and conversation from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
@@ -144,7 +151,7 @@ app/layout.tsx                         server  html, font, skip link
     │           └── DocumentSidePanel  ChatPanel, SaveAnnotationButton, AnnotationsList
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
-ƒ /auth/callback                       route handler: exchanges the OAuth or email link code, then redirects
+ƒ /api/auth/[...path]                  route handler: Neon Auth proxy
 ```
 
 ## 4. Data model
@@ -238,7 +245,7 @@ erDiagram
     }
 ```
 
-The diagram shows the main columns. The full schema is in `supabase/migrations/`.
+The diagram shows the main columns. The full schema is in `db/migrations/`, applied with `uv run python -m migrate` in `apps/api`.
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
@@ -304,8 +311,9 @@ experiment-item-run
 | Decision | Why | Trade-off |
 | :--- | :--- | :--- |
 | Vertical slices, no cross-feature imports | Independent features are faster to work on | Some small queries are duplicated |
-| Postgres as the job queue, no Redis | Simplicity: no extra service to run | The worker polls every 2 seconds |
-| Exactly one indexing worker | Simple crash recovery: on start it re-queues anything left `processing` | Documents index one at a time; a second worker would repeat work |
+| SQS and Lambda for indexing, Postgres keeps the status | No always-on worker; up to 5 documents index at once | An AWS account and a SAM stack to deploy; the API needs AWS keys |
+| Conditional claim and an attempt cap in Postgres | Duplicate deliveries and re-sent jobs are safe, and a broken document stops after 3 attempts | A timed-out run blocks its document for 5 minutes before a retry |
+| Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
 | Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
 | Fall back when rewrite, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
