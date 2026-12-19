@@ -122,7 +122,6 @@ Resources:
           - app.features.indexing.lambda_handler.handle_sweep
       Timeout: 60
       MemorySize: 512
-      ReservedConcurrentExecutions: 1
       Policies:
         - SQSSendMessagePolicy:
             QueueName: !GetAtt IndexQueue.QueueName

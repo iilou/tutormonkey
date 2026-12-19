@@ -56,3 +56,4 @@ docs/quotas
 docs/superpowers
 .neon
 infra/indexing/samconfig.local.toml
+infra/indexing/.aws-sam/

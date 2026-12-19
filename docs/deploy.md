@@ -30,14 +30,15 @@ Needs the AWS CLI, SAM CLI and Docker, with AWS credentials for the account. Eve
 2. First switch from the old worker only: stop the worker process before anything else. On start it re-queues every `processing` document, which would undo Lambda claims.
 3. Apply new migrations with `uv run python -m migrate` in `apps/api`.
 4. Copy `infra/indexing/samconfig.toml` to `infra/indexing/samconfig.local.toml` (gitignored) and add `parameter_overrides` under `[default.deploy.parameters]`, listing `DatabaseUrl`, `NeonAuthBaseUrl`, `R2AccountId`, `R2AccessKeyId`, `R2SecretAccessKey`, `R2BucketName`, `VoyageApiKey`, `LangfusePublicKey`, `LangfuseSecretKey`, `LangfuseBaseUrl` and `GlobalDailyLimitUsd`. The secret ones are `NoEcho` and end up as encrypted Lambda environment variables.
-5. In `infra/indexing`: `sam build`, then `sam deploy --config-file samconfig.local.toml --image-repository <RepositoryUri>`. It shows the change set before applying it.
+5. In `infra/indexing`: `sam build --use-buildkit` (without BuildKit, Docker Desktop's containerd image store fails the image export), then `sam deploy --config-file samconfig.local.toml --image-repository <RepositoryUri>`. It shows the change set before applying it.
 6. Once: `aws iam create-access-key --user-name <ApiQueueUserName output>` and set the API's indexing variables (see the API section). That user may only send messages to the index queue.
 
 How it runs:
 
 - The index Lambda: arm64, 1536 MB, 5-minute timeout, one message per invocation, at most 5 at once. The queue's visibility timeout is 30 minutes. After 3 receives a message moves to the dead-letter queue, which keeps it 14 days.
 - Transient errors put the document back to `queued` and retry after 60 seconds. A document fails for good after 3 attempts, counted in `documents.index_attempts`.
-- The sweeper runs every 5 minutes. It re-sends documents `queued` for more than 2 minutes and `processing` for more than 5, at most 100 per run.
+- The sweeper runs every 5 minutes. It re-sends documents `queued` for more than 2 minutes and `processing` for more than 5, at most 100 per run. It has no reserved concurrency: a new account's limit of 10 concurrent executions leaves nothing to reserve, since AWS keeps 10 unreserved. Two overlapping sweeps are harmless, because each locks its rows with `skip locked`.
+- At most 8 functions run at once (5 index, 2 dead letters, 1 sweep), so the stack fits in a limit of 10. Requesting a higher limit in Service Quotas (Lambda, "Concurrent executions") is free and gives headroom.
 - Logs are in CloudWatch under each function's log group. Messages piling up in the dead-letter queue mean documents are failing repeatedly.
 
 ## Neon (console)
