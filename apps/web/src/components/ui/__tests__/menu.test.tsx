@@ -220,7 +220,7 @@ test("the trigger uses the given button variant", () => {
   expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
 });
 
-test("marks the checked item as current without a checkmark", async () => {
+test("marks the checked item as current with an accent checkmark", async () => {
   render(
     <Menu
       trigger="Conversation"
@@ -235,7 +235,9 @@ test("marks the checked item as current without a checkmark", async () => {
 
   const first = screen.getByRole("menuitem", { name: "First" });
   expect(first).toHaveAttribute("aria-current", "true");
-  expect(first).toHaveClass("bg-hover", "text-fg", "transition-none");
+  expect(first).toHaveClass("text-fg");
+  expect(first.querySelector("svg.text-accent")).not.toBeNull();
+  expect(screen.getByRole("menuitem", { name: "Second" }).querySelector("svg")).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Second" })).not.toHaveAttribute("aria-current");
   expect(screen.queryByLabelText("Selected")).not.toBeInTheDocument();
 });
