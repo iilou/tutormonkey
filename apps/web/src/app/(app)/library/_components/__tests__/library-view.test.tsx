@@ -176,6 +176,54 @@ test("filters documents to slides", async () => {
   expect(screen.getByText("Lecture 9")).toBeInTheDocument();
 });
 
+async function openStacks() {
+  renderWithQueryClient(<LibraryView />);
+  await userEvent.click(await screen.findByRole("tab", { name: "stacks" }));
+}
+
+test("stacks link each course to its page and show its count", async () => {
+  serveOneCourse();
+  await openStacks();
+
+  const tray = screen.getByRole("link", { name: /Linear Algebra/ });
+
+  expect(tray).toHaveAttribute("href", "/courses/course-1");
+  expect(within(tray).getByText("1 document")).toBeInTheDocument();
+  expect(within(tray).getByText("Biology notes.pdf")).toBeInTheDocument();
+});
+
+test("an empty course says so", async () => {
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [] })])));
+  await openStacks();
+
+  expect(within(screen.getByRole("link", { name: /Linear Algebra/ })).getByText("No documents yet")).toBeInTheDocument();
+});
+
+test("the Not in a course stack switches to the shelf", async () => {
+  await openStacks();
+
+  await userEvent.click(screen.getByRole("button", { name: /Not in a course/ }));
+
+  expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("list", { name: "Not in a course" })).toBeInTheDocument();
+});
+
+test("counts courses in stacks", async () => {
+  serveOneCourse();
+  await openStacks();
+
+  expect(screen.getByText("1 course")).toBeInTheDocument();
+});
+
+test("stacks show courses that match the search by name", async () => {
+  serveOneCourse();
+  await openStacks();
+
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "linear");
+
+  expect(screen.getByRole("link", { name: /Linear Algebra/ })).toBeInTheDocument();
+});
+
 test("shows an error when the library can't load", async () => {
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json({ detail: "Down" }, { status: 503 })));
 

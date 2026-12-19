@@ -129,7 +129,7 @@ function CoverFace({ document, size, renameField }: CoverFaceProps) {
   }
 
   return (
-    <div
+    <span
       className={cn(
         "flex aspect-[3/4] min-w-0 flex-col justify-between rounded-cover bg-document text-document-fg",
         faceStyles,
@@ -138,10 +138,10 @@ function CoverFace({ document, size, renameField }: CoverFaceProps) {
       <Glyph aria-hidden="true" className="size-4 text-document-fg/50" />
       {renameField}
       {!renameField && (
-        <p title={document.display_name} className={cn("font-bold tracking-[-0.03em] break-all", nameStyles)}>
+        <span title={document.display_name} className={cn("font-bold tracking-[-0.03em] break-all", nameStyles)}>
           {document.display_name}
-        </p>
+        </span>
       )}
-    </div>
+    </span>
   );
 }

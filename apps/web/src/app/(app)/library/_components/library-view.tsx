@@ -10,8 +10,10 @@ import { useDocuments } from "@/features/library/api/get-documents";
 import { LIBRARY_VIEW_ID, LibraryToolbar } from "@/features/library/components/library-toolbar";
 import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
 
-import { buildShelfRows } from "./shelf-rows";
+import { buildShelfRows, NOT_IN_A_COURSE } from "./shelf-rows";
 import { ShelfView } from "./shelf-view";
+import { buildStacks } from "./stack-rows";
+import { StacksView } from "./stacks-view";
 import { useSavedView } from "./use-saved-view";
 
 export function LibraryView() {
@@ -50,7 +52,22 @@ export function LibraryView() {
   const courses = coursesQuery.data ?? [];
   const visibleDocuments = filterAndSort(allDocuments, search, fileType, sortOrder);
   const rows = buildShelfRows(visibleDocuments, courses);
-  const hasMatches = visibleDocuments.length > 0;
+  const stacks = buildStacks(allDocuments, courses, search, fileType, sortOrder);
+  let count = countLabel(visibleDocuments.length, "document");
+  let hasMatches = visibleDocuments.length > 0;
+  if (view === "stacks") {
+    const courseStacks = stacks.filter((stack) => stack.courseId);
+    count = countLabel(courseStacks.length, "course");
+    hasMatches = stacks.length > 0;
+  }
+
+  function showUncategorised() {
+    setView("shelf");
+    requestAnimationFrame(() => {
+      const looseRow = document.querySelector(`[role="list"][aria-label="${NOT_IN_A_COURSE}"]`);
+      looseRow?.scrollIntoView({ block: "start" });
+    });
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,11 +89,12 @@ export function LibraryView() {
           </Button>
         </Alert>
       )}
-      <p className="font-mono text-xs text-fg-muted tabular-nums">{countLabel(visibleDocuments.length, "document")}</p>
+      <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
       {!hasMatches && <p className="border-t border-line pt-4 text-fg-muted">No matching documents.</p>}
       {hasMatches && (
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
           {view === "shelf" && <ShelfView rows={rows} />}
+          {view === "stacks" && <StacksView stacks={stacks} onShowUncategorised={showUncategorised} />}
         </TabPanel>
       )}
     </div>
