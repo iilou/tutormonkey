@@ -1,8 +1,58 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useRef } from "react";
 
 import { Menu } from "../menu";
-import { placeMenu } from "../use-menu";
+import { placeMenu, placeMenuAtPoint } from "../use-menu";
+
+function ContextHarness({ isContextMenuDisabled = false }: { isContextMenuDisabled?: boolean }) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={areaRef} data-testid="area">
+      <Menu
+        trigger="Actions"
+        contextAreaRef={areaRef}
+        isContextMenuDisabled={isContextMenuDisabled}
+        items={[{ label: "Rename", onSelect: vi.fn() }]}
+      />
+    </div>
+  );
+}
+
+test("right-clicking the context area opens the menu at the pointer", () => {
+  render(<ContextHarness />);
+
+  fireEvent.contextMenu(screen.getByTestId("area"), { clientX: 120, clientY: 80 });
+
+  const menu = screen.getByRole("menu");
+  expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+  expect(menu.style.left).toBe("120px");
+  expect(menu.style.top).toBe("84px");
+});
+
+test("a disabled context area lets the browser menu through", () => {
+  render(<ContextHarness isContextMenuDisabled />);
+
+  const wasNotCancelled = fireEvent.contextMenu(screen.getByTestId("area"), { clientX: 120, clientY: 80 });
+
+  expect(wasNotCancelled).toBe(true);
+  expect(screen.queryByRole("menuitem", { name: "Rename" })).not.toBeInTheDocument();
+});
+
+test("placeMenuAtPoint keeps the menu inside the window", () => {
+  const menu = document.createElement("div");
+  menu.getBoundingClientRect = () => ({ width: 176, height: 120 }) as DOMRect;
+  const windowSize = { width: window.innerWidth, height: window.innerHeight };
+  window.innerWidth = 1024;
+  window.innerHeight = 768;
+
+  placeMenuAtPoint(menu, { x: 1000, y: 700 });
+
+  expect(menu.style.left).toBe("840px");
+  expect(menu.style.bottom).toBe("72px");
+  window.innerWidth = windowSize.width;
+  window.innerHeight = windowSize.height;
+});
 
 function renderMenu() {
   const onSelectFast = vi.fn();
