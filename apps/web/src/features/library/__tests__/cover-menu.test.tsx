@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { API_URL, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
@@ -264,4 +264,53 @@ test("right-click during a rename does not open the menu", async () => {
   fireEvent.contextMenu(field, { clientX: 40, clientY: 40 });
 
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+});
+
+test("the actions button stays visible on touch screens", async () => {
+  renderWithQueryClient(<CoversHarness />);
+
+  expect(await screen.findByRole("button", { name: "Actions for Biology notes.pdf" })).toHaveClass(
+    "pointer-coarse:opacity-100",
+  );
+});
+
+test("a failed undo says why", async () => {
+  const sentBodies = serveRenames();
+  renderWithQueryClient(<CoversHarness />);
+  const field = await startRename();
+  await userEvent.clear(field);
+  await userEvent.type(field, "Cell biology{Enter}");
+  await screen.findByRole("link", { name: "Cell biology" });
+  server.use(
+    http.patch(`${API_URL}/documents/doc-1`, () =>
+      HttpResponse.json({ detail: "Document not found." }, { status: 404 }),
+    ),
+  );
+
+  await openActions("Cell biology");
+  await userEvent.click(screen.getByRole("menuitem", { name: "Undo rename, back to Biology notes.pdf" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Document not found.");
+  expect(sentBodies).toEqual([{ display_name: "Cell biology" }]);
+});
+
+test("the cover shows the new name as soon as the rename is saved", async () => {
+  let documentsCalls = 0;
+  server.use(
+    http.get(`${API_URL}/documents`, async () => {
+      documentsCalls += 1;
+      if (documentsCalls > 1) {
+        await delay("infinite");
+      }
+      return HttpResponse.json([makeDocument()]);
+    }),
+    http.patch(`${API_URL}/documents/doc-1`, () => HttpResponse.json(makeDocument({ display_name: "Cell biology" }))),
+  );
+  renderWithQueryClient(<CoversHarness />);
+  const field = await startRename();
+
+  await userEvent.clear(field);
+  await userEvent.type(field, "Cell biology{Enter}");
+
+  expect(await screen.findByRole("link", { name: "Cell biology" })).toBeInTheDocument();
 });

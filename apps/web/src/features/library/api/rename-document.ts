@@ -38,9 +38,18 @@ export function useRenameDocument({ mutationConfig }: UseRenameDocumentOptions =
   const { onSuccess, ...restConfig } = mutationConfig ?? {};
 
   return useMutation({
-    onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: getDocumentsQueryOptions().queryKey });
-      onSuccess?.(...args);
+    onSuccess: (renamed, ...args) => {
+      const documentsKey = getDocumentsQueryOptions().queryKey;
+      queryClient.setQueryData<DocumentMetadata[]>(documentsKey, (documents) =>
+        documents?.map((document) => {
+          if (document.id === renamed.id) {
+            return renamed;
+          }
+          return document;
+        }),
+      );
+      queryClient.invalidateQueries({ queryKey: documentsKey });
+      onSuccess?.(renamed, ...args);
     },
     ...restConfig,
     mutationFn: renameDocument,

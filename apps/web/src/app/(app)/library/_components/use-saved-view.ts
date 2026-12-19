@@ -12,7 +12,11 @@ export function useSavedView(): [LibraryViewName, (view: LibraryViewName) => voi
   const view = useSyncExternalStore(subscribe, readSavedView, readServerView);
 
   function saveView(nextView: LibraryViewName) {
-    localStorage.setItem(STORAGE_KEY, nextView);
+    try {
+      localStorage.setItem(STORAGE_KEY, nextView);
+    } catch {
+      return;
+    }
     listeners.forEach((listener) => listener());
   }
 
@@ -29,11 +33,19 @@ function subscribe(listener: () => void) {
 }
 
 function readSavedView(): LibraryViewName {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = readStorage();
   if (saved === "stacks") {
     return "stacks";
   }
   return "shelf";
+}
+
+function readStorage() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 function readServerView(): LibraryViewName {

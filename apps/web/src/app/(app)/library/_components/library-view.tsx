@@ -10,8 +10,8 @@ import { useDocuments } from "@/features/library/api/get-documents";
 import { LIBRARY_VIEW_ID, LibraryToolbar } from "@/features/library/components/library-toolbar";
 import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
 
-import { buildShelfRows, NOT_IN_A_COURSE } from "./shelf-rows";
-import { ShelfView } from "./shelf-view";
+import { buildShelfRows, LOOSE_ROW_ID } from "./shelf-rows";
+import { shelfRowHeadingId, ShelfView } from "./shelf-view";
 import { buildStacks } from "./stack-rows";
 import { StacksView } from "./stacks-view";
 import { useSavedView } from "./use-saved-view";
@@ -64,8 +64,9 @@ export function LibraryView() {
   function showUncategorised() {
     setView("shelf");
     requestAnimationFrame(() => {
-      const looseRow = document.querySelector(`[role="list"][aria-label="${NOT_IN_A_COURSE}"]`);
-      looseRow?.scrollIntoView({ block: "start" });
+      const looseHeading = document.getElementById(shelfRowHeadingId(LOOSE_ROW_ID));
+      looseHeading?.scrollIntoView({ block: "start" });
+      looseHeading?.focus({ preventScroll: true });
     });
   }
 

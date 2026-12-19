@@ -3,6 +3,8 @@ import { sortByName } from "@/utils/sort-by-name";
 
 export const NOT_IN_A_COURSE = "Not in a course";
 
+export const LOOSE_ROW_ID = "none";
+
 export type ShelfRow = {
   id: string;
   name: string;
@@ -24,7 +26,7 @@ export function buildShelfRows(documents: DocumentMetadata[], courses: Course[])
   });
 
   const looseDocuments = documents.filter((document) => !coursedIds.has(document.id));
-  const looseRow = { id: "none", name: NOT_IN_A_COURSE, courseId: null, documents: looseDocuments };
+  const looseRow = { id: LOOSE_ROW_ID, name: NOT_IN_A_COURSE, courseId: null, documents: looseDocuments };
   const rows = [...courseRows, looseRow];
   return rows.filter((row) => row.documents.length > 0);
 }

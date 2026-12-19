@@ -41,7 +41,8 @@ export function CoverMenu({
   const name = document.display_name;
 
   function undoRename() {
-    if (!previousName) {
+    const isBlocked = !previousName || renameDocument.isPending;
+    if (isBlocked) {
       return;
     }
     const data = { display_name: previousName };
@@ -67,7 +68,7 @@ export function CoverMenu({
   }
   items.push({ label: "Delete", danger: true, onSelect: () => setIsConfirmOpen(true) });
 
-  let errorMessage = retryIndexing.error?.message ?? completeUpload.error?.message;
+  let errorMessage = retryIndexing.error?.message ?? completeUpload.error?.message ?? renameDocument.error?.message;
   if (deleteDocument.isError) {
     errorMessage = DELETE_FAILED;
   }
@@ -83,7 +84,7 @@ export function CoverMenu({
           variant="raised"
           contextAreaRef={contextAreaRef}
           isContextMenuDisabled={isRenaming}
-          className="aspect-square px-0 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 aria-expanded:opacity-100"
+          className="aspect-square px-0 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
         />
       </div>
       <ConfirmModal

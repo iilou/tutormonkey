@@ -207,8 +207,19 @@ test("the Not in a course stack switches to the shelf and scrolls to its row", a
   await userEvent.click(screen.getByRole("button", { name: /Not in a course/ }));
 
   expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
-  const looseRow = screen.getByRole("list", { name: "Not in a course" });
-  await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(looseRow));
+  const looseHeading = screen.getByRole("heading", { name: /Not in a course/ });
+  await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(looseHeading));
+  expect(looseHeading).toHaveFocus();
+});
+
+test("opens on the shelf when browser storage is unavailable", async () => {
+  const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("Storage is disabled");
+  });
+  renderWithQueryClient(<LibraryView />);
+
+  expect(await screen.findByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  getItem.mockRestore();
 });
 
 test("counts courses in stacks", async () => {

@@ -27,7 +27,11 @@ function ShelfRowSection({ row }: { row: ShelfRow }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="flex min-w-0 items-baseline gap-3 text-lg font-bold tracking-[-0.03em]">
+      <h2
+        id={shelfRowHeadingId(row.id)}
+        tabIndex={-1}
+        className="flex min-w-0 items-baseline gap-3 text-lg font-bold tracking-[-0.03em]"
+      >
         <span className="min-w-0 truncate">{title}</span>
         <span className="font-mono text-xs font-normal tracking-normal text-fg-muted tabular-nums">
           {row.documents.length}
@@ -40,4 +44,8 @@ function ShelfRowSection({ row }: { row: ShelfRow }) {
       </div>
     </div>
   );
+}
+
+export function shelfRowHeadingId(rowId: string) {
+  return `shelf-row-${rowId}`;
 }

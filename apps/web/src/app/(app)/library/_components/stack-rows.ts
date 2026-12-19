@@ -2,7 +2,7 @@ import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/l
 import type { Course, DocumentMetadata } from "@/types/api";
 import { sortByName } from "@/utils/sort-by-name";
 
-import { NOT_IN_A_COURSE, type ShelfRow } from "./shelf-rows";
+import { LOOSE_ROW_ID, NOT_IN_A_COURSE, type ShelfRow } from "./shelf-rows";
 
 export function buildStacks(
   allDocuments: DocumentMetadata[],
@@ -35,6 +35,6 @@ export function buildStacks(
   if (visibleLoose.length === 0) {
     return courseStacks;
   }
-  const looseStack = { id: "none", name: NOT_IN_A_COURSE, courseId: null, documents: visibleLoose };
+  const looseStack = { id: LOOSE_ROW_ID, name: NOT_IN_A_COURSE, courseId: null, documents: visibleLoose };
   return [...courseStacks, looseStack];
 }
