@@ -1,10 +1,11 @@
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import storage
+from app.core import queue, storage
 from app.core.config import settings
 from app.core.models import Course, CourseDocument, Document
 from app.features.documents.file_check import InvalidFile, check_file
@@ -14,6 +15,8 @@ from app.features.documents.schemas import (
     UploadRequest,
     UploadResponse,
 )
+
+STUCK_AFTER = timedelta(minutes=5)
 
 
 def list_documents(db: Session, user_id: UUID) -> list[Document]:
@@ -96,7 +99,9 @@ def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
     document.file_type = file_type
     document.upload_status = "available"
     document.index_status = "queued"
+    document.index_attempts = 0
     db.commit()
+    queue.send_index_job(document.id)
     return document
 
 
@@ -107,14 +112,23 @@ def get_content_url(db: Session, user_id: UUID, document_id: UUID) -> str:
 
 def retry_indexing(db: Session, user_id: UUID, document_id: UUID) -> Document:
     document = get_available_document(db, user_id, document_id)
-    can_reindex = document.index_status in ("ready", "failed")
+    is_finished = document.index_status in ("ready", "failed")
+    can_reindex = is_finished or is_stuck(db, document.id)
     if not can_reindex:
-        raise HTTPException(status_code=409, detail="Only ready or failed documents can be re-indexed.")
+        raise HTTPException(status_code=409, detail="This document is still being indexed. Try again in a few minutes.")
 
     document.index_status = "queued"
     document.index_error = None
+    document.index_attempts = 0
     db.commit()
+    queue.send_index_job(document.id)
     return document
+
+
+def is_stuck(db: Session, document_id: UUID) -> bool:
+    is_old = Document.index_updated_at < func.now() - STUCK_AFTER
+    query = select(is_old).where(Document.id == document_id)
+    return db.scalar(query) is True
 
 
 def rename_document(db: Session, user_id: UUID, document_id: UUID, rename: RenameRequest) -> Document:
