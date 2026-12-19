@@ -234,14 +234,14 @@ test("keeps the shelf's scroll position on the next document", async () => {
   useShelfHandlers();
   window.sessionStorage.setItem("tutormonkey:shelf-open", "true");
   const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  const shelf = await screen.findByRole("tabpanel", { name: /Shelf/ });
+  const shelf = await screen.findByRole("tabpanel", { name: /shelf/ });
   shelf.scrollTop = 320;
   fireEvent.scroll(shelf);
   first.unmount();
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  expect((await screen.findByRole("tabpanel", { name: /Shelf/ })).scrollTop).toBe(320);
+  expect((await screen.findByRole("tabpanel", { name: /shelf/ })).scrollTop).toBe(320);
 });
 
 test("on a small screen, the shelf and the chat replace each other", async () => {

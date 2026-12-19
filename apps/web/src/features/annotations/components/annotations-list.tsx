@@ -52,14 +52,14 @@ export function AnnotationsList({ documentId, onGoToLocation }: AnnotationsListP
         <p className="text-xs text-fg-muted tabular-nums">{countLabel}</p>
       </header>
       {annotations.length > 0 && (
-        <ul role="list" aria-label="Saved annotations" className="border-t border-line">
+        <ul role="list" aria-label="Saved annotations" className="flex flex-col gap-4">
           {annotations.map((annotation) => (
             <AnnotationItem key={annotation.id} annotation={annotation} onGoToLocation={onGoToLocation} />
           ))}
         </ul>
       )}
       {annotations.length === 0 && (
-        <div className="border-t border-line pt-4">
+        <div className="rounded-tray bg-canvas p-4">
           <p className="text-fg">No saved annotations.</p>
           <p className="mt-1 text-fg-muted">Save an assistant response from the Chat tab to keep it with this document.</p>
         </div>
@@ -95,7 +95,7 @@ function AnnotationItem({
   }
 
   return (
-    <li className="flex flex-col gap-3 border-b border-line py-4">
+    <li className="flex flex-col gap-3 rounded-tray bg-canvas p-4">
       <div className="flex items-center justify-between gap-2">
         <time dateTime={annotation.created_at} className="text-xs text-fg-muted">
           {formatDateTime(annotation.created_at)}

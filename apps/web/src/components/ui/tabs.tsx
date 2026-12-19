@@ -117,7 +117,12 @@ type TabContentProps<Id extends string> = {
 
 function TabContent<Id extends string>({ tab, index, variant = "underline" }: TabContentProps<Id>) {
   if (variant === "pill") {
-    return <span className="truncate">{tab.label}</span>;
+    return (
+      <>
+        <span className="truncate">{tab.label}</span>
+        {tab.badge !== undefined && <span className="ml-1.5 text-xs text-fg-muted tabular-nums">{tab.badge}</span>}
+      </>
+    );
   }
   const number = String(index + 1).padStart(2, "0");
   return (

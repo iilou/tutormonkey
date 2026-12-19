@@ -12,7 +12,7 @@ import { useCourses } from "../api/get-courses";
 import { coursesWithDocument } from "../utils/courses-with-document";
 import { sortByName } from "@/utils/sort-by-name";
 
-const EDGE_PADDING = "px-4 sm:px-6";
+const EDGE_PADDING = "px-4";
 
 type CourseShelfProps = {
   documentId: string;
@@ -55,7 +55,7 @@ export function CourseShelf({ documentId, currentCourseId, onPinCourse }: Course
   }
 
   return (
-    <nav aria-label="Courses with this document" className="flex flex-col divide-y divide-line">
+    <nav aria-label="Courses with this document" className="flex flex-col gap-2">
       {courses.map((course) => (
         <ShelfCourse
           key={course.id}
@@ -120,8 +120,8 @@ function ShelfCourse({ course, documentId, isCurrentCourse, onPinCourse }: Shelf
 function ShelfDocument({ document, isCurrent }: { document: CourseDocument; isCurrent: boolean }) {
   const rowStyles = buttonStyles({
     variant: "ghost",
-    size: "lg",
-    className: "flex w-full min-w-0 justify-start rounded-none ps-8 pe-4 focus-visible:-outline-offset-2 sm:ps-10 sm:pe-6",
+    size: "md",
+    className: "flex w-[calc(100%-1rem)] min-w-0 justify-start mx-2 ps-6 pe-3 font-normal focus-visible:-outline-offset-2",
   });
   const name = <span className="min-w-0 flex-1 truncate text-left">{document.display_name}</span>;
 

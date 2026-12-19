@@ -274,9 +274,9 @@ test("with no conversations, i still lets the user switch to Annotations", async
   await userEvent.keyboard("i");
   await screen.findByText("No conversations yet.");
 
-  await userEvent.click(screen.getByRole("tab", { name: /Annotations/ }));
+  await userEvent.click(screen.getByRole("tab", { name: /annotations/ }));
 
-  expect(screen.getByRole("tab", { name: /Annotations/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /annotations/ })).toHaveAttribute("aria-selected", "true");
 });
 
 test("clicking the reader column outside the page keeps hotkeys working", async () => {

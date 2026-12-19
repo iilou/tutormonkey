@@ -151,7 +151,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           hidden={!shelf.isOpen}
           tabIndex={-1}
           onKeyDown={shelf.closeOnEscape}
-          className="absolute inset-0 z-20 min-w-0 bg-canvas lg:relative lg:inset-auto lg:w-(--reader-shelf-width) lg:shrink-0 lg:border-e"
+          className="absolute inset-0 z-20 min-w-0 bg-surface lg:relative lg:inset-auto lg:w-(--reader-shelf-width) lg:shrink-0"
         >
           <PanelResizeHandle
             controls={SHELF_ID}
@@ -180,7 +180,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           hidden={!isChatShown}
           tabIndex={-1}
           onKeyDown={chat.closeOnEscape}
-          className="absolute inset-0 z-10 min-w-0 bg-canvas lg:relative lg:inset-auto lg:w-(--reader-panel-width) lg:shrink-0 lg:border-s"
+          className="absolute inset-0 z-10 min-w-0 bg-surface lg:relative lg:inset-auto lg:w-(--reader-panel-width) lg:shrink-0"
         >
           <PanelResizeHandle
             controls={PANEL_ID}

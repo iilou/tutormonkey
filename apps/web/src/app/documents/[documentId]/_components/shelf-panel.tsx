@@ -11,7 +11,7 @@ import { useDocument } from "@/features/library/api/get-document";
 import { useSetCurrentCourse } from "@/features/library/api/set-current-course";
 
 const TAB_PREFIX = "shelf";
-const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "Shelf" }];
+const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "shelf" }];
 
 let lastScrollTop = 0;
 
@@ -37,9 +37,9 @@ export function ShelfPanel({ documentId, onClose }: { documentId: string; onClos
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-end gap-3 px-4 pt-2 sm:px-6">
-        <Tabs label="Shelf" idPrefix={TAB_PREFIX} tabs={TABS} activeTab="Shelf" onChange={() => {}} />
-        <IconButton label="Close shelf panel" size="sm" className="mb-1.5" onClick={onClose}>
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
+        <Tabs variant="pill" label="Shelf" idPrefix={TAB_PREFIX} tabs={TABS} activeTab="Shelf" onChange={() => {}} />
+        <IconButton label="Close shelf panel" size="sm" onClick={onClose}>
           <X />
         </IconButton>
       </div>

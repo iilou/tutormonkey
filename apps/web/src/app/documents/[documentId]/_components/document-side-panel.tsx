@@ -62,22 +62,22 @@ export function DocumentSidePanel({
     annotationsBadge = annotations.length;
   }
   const tabs: TabItem<Tab>[] = [
-    { id: "Chat", label: "Chat" },
-    { id: "Annotations", label: "Annotations", badge: annotationsBadge },
+    { id: "Chat", label: "chat" },
+    { id: "Annotations", label: "annotations", badge: annotationsBadge },
   ];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-end gap-3 px-4 pt-2 sm:px-6">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
         <Tabs
+          variant="pill"
           label="Document tools"
           idPrefix={TAB_PREFIX}
           tabs={tabs}
           activeTab={activeTab}
           onChange={setActiveTab}
-          className="gap-4"
         />
-        <IconButton label="Close document tools" size="sm" className="mb-1.5" onClick={onClose}>
+        <IconButton label="Close document tools" size="sm" onClick={onClose}>
           <X />
         </IconButton>
       </div>
