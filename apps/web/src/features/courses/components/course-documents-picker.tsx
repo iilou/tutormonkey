@@ -13,7 +13,7 @@ import type { Course, DocumentMetadata } from "@/types/api";
 import { useCourses } from "../api/get-courses";
 import { useLibraryDocuments } from "../api/get-library-documents";
 import { useSetCourseDocuments } from "../api/set-course-documents";
-import { sortByName } from "../utils/sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 import { DocumentOption } from "./document-option";
 
 type CourseDocumentsPickerProps = {

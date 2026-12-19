@@ -10,7 +10,7 @@ import { cn } from "@/utils/cn";
 
 import { useCourses } from "../api/get-courses";
 import { coursesWithDocument } from "../utils/courses-with-document";
-import { sortByName } from "../utils/sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 
 const EDGE_PADDING = "px-4 sm:px-6";
 

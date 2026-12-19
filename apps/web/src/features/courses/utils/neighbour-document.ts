@@ -1,6 +1,6 @@
 import type { Course } from "@/types/api";
 
-import { sortByName } from "./sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 
 export function neighbourDocument(
   courses: Course[],

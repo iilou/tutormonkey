@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 
 import { useCourses } from "../api/get-courses";
-import { sortByName } from "../utils/sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 
 export function OpenFirstDocument({ courseId }: { courseId: string }) {
   const router = useRouter();

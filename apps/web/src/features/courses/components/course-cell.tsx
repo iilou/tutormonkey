@@ -5,7 +5,7 @@ import { Cell } from "@/components/ui/cell";
 import { paths } from "@/config/paths";
 import type { Course } from "@/types/api";
 
-import { sortByName } from "../utils/sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 import { CourseDocumentsButton } from "./course-documents-button";
 import { DeleteCourseButton } from "./delete-course-button";
 import { RenameCourseButton } from "./rename-course-button";

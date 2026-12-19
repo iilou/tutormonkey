@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Grid } from "@/components/ui/cell";
 
 import { useCourses } from "../api/get-courses";
-import { sortByName } from "../utils/sort-by-name";
+import { sortByName } from "@/utils/sort-by-name";
 import { CourseCell } from "./course-cell";
 
 export function CourseList() {
