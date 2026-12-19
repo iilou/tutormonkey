@@ -37,6 +37,12 @@
   --document-fg: #1a1a1a;
   --document-highlight: #ffda66;
 
+  --accent: #5b7cff;
+  --accent-text: #08090a;
+  --line-lit: #3a3a3a;
+  --dot-grid: rgb(255 255 255 / 0.07);
+  --grain: rgb(255 255 255 / 0.05);
+
   --shadow-floating: 0 4px 12px rgb(0 0 0 / 0.15);
 
   color-scheme: dark;
@@ -75,10 +81,17 @@
   --border-default: #d2d0ce;
   --border-strong: #c4c2c0;
   --border-faint: #e5e4e2;
+
+  --accent: #3657e8;
+  --accent-text: #ffffff;
+  --line-lit: #ffffff;
+  --dot-grid: rgb(0 0 0 / 0.08);
+  --grain: rgb(0 0 0 / 0.04);
 }
 
 @theme inline {
   --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -118,11 +131,31 @@
   --color-document-fg: var(--document-fg);
   --color-document-highlight: var(--document-highlight);
 
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-text);
+  --color-line-lit: var(--line-lit);
+
   --radius-chip: 4px;
   --radius-control: 6px;
   --radius-floating: 2px;
+  --radius-cover: 12px;
+  --radius-tray: 18px;
 
   --shadow-floating: var(--shadow-floating);
+}
+
+@utility surface-dots {
+  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+@utility surface-grain {
+  background-image: radial-gradient(var(--grain) 0.6px, transparent 0.7px);
+  background-size: 3px 3px;
+}
+
+@utility edge-lit {
+  border-top: 1px solid var(--color-line-lit);
 }
 
 @layer base {

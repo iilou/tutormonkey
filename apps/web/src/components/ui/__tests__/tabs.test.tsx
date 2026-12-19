@@ -98,3 +98,30 @@ test("vertical tabs stack instead of sharing the row", () => {
   expect(screen.getByRole("navigation", { name: "Workspace" })).toHaveClass("flex-col");
   expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("flex-1");
 });
+
+function PillHarness() {
+  const [activeTab, setActiveTab] = useState<"shelf" | "stacks">("shelf");
+  const viewTabs = [
+    { id: "shelf" as const, label: "shelf" },
+    { id: "stacks" as const, label: "stacks" },
+  ];
+  return (
+    <Tabs
+      variant="pill"
+      label="Library view"
+      idPrefix="view"
+      tabs={viewTabs}
+      activeTab={activeTab}
+      onChange={setActiveTab}
+    />
+  );
+}
+
+test("pill tabs show no numbers and mark the selected tab", async () => {
+  render(<PillHarness />);
+
+  expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByText("01")).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
+  expect(screen.getByRole("tab", { name: "stacks" })).toHaveAttribute("aria-selected", "true");
+});
