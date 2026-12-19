@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     rerank_provider: Literal["voyage", "ollama"] = "voyage"
     library_search_enabled: bool = True
 
+    indexing_queue_url: str | None = None
+    aws_region: str = "us-east-2"
+
     tracing_enabled: bool = True
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
@@ -57,6 +60,13 @@ class Settings(BaseSettings):
         uses_ollama = "ollama" in (self.embedding_provider, self.rerank_provider)
         if self.is_production and uses_ollama:
             raise ValueError("Ollama embeddings and reranking are only available outside production.")
+        return self
+
+    @model_validator(mode="after")
+    def check_indexing_queue(self) -> "Settings":
+        is_missing_queue = self.is_production and self.indexing_queue_url is None
+        if is_missing_queue:
+            raise ValueError("INDEXING_QUEUE_URL must be set in production.")
         return self
 
     @field_validator("database_url")
