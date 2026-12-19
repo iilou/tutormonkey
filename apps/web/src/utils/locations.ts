@@ -26,7 +26,17 @@ export function shortLocationLabel(location: DocumentLocation) {
   return locationLabel(location);
 }
 
-type SearchParams = Record<string, string | string[] | undefined>;
+export function pageKeycapLabel(location: DocumentLocation) {
+  if (location.kind === "pdf") {
+    return `p ${location.page}`;
+  }
+  if (location.kind === "slide") {
+    return `s ${location.slide}`;
+  }
+  return null;
+}
+
+type SearchParams =Record<string, string | string[] | undefined>;
 
 export function parseSourceLocation(params: SearchParams): DocumentLocation | null {
   const page = readPositiveInteger(params.sourcePage);
