@@ -142,6 +142,7 @@
   --radius-tray: 18px;
 
   --shadow-floating: var(--shadow-floating);
+  --inset-shadow-lit: inset 0 1px 0 var(--line-lit);
 
   --animate-fade-in: fade-in 120ms ease-out;
 
@@ -187,7 +188,7 @@
   }
 
   :where(a, button):focus-visible {
-    @apply outline-2 outline-offset-2 outline-fg-muted;
+    @apply outline-2 outline-offset-2 outline-accent;
   }
 
   :where(input, select, textarea):focus {

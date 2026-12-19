@@ -2,7 +2,7 @@
 
 import { type ReactNode, type RefObject, useEffect } from "react";
 
-import { type ButtonVariant, buttonStyles } from "@/components/ui/button";
+import { type ButtonSize, type ButtonVariant, buttonStyles } from "@/components/ui/button";
 import { MenuRow } from "@/components/ui/menu-row";
 import { type MenuAlign, useMenu } from "@/components/ui/use-menu";
 import { cn } from "@/utils/cn";
@@ -23,6 +23,7 @@ type MenuProps = {
   align?: MenuAlign;
   disabled?: boolean;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   className?: string;
   contextAreaRef?: RefObject<HTMLElement | null>;
   isContextMenuDisabled?: boolean;
@@ -35,6 +36,7 @@ export function Menu({
   align = "start",
   disabled = false,
   variant = "ghost",
+  size = "sm",
   className,
   contextAreaRef,
   isContextMenuDisabled = false,
@@ -73,7 +75,7 @@ export function Menu({
         {...menu.triggerProps}
         aria-label={triggerLabel}
         disabled={disabled}
-        className={buttonStyles({ variant, size: "sm", className })}
+        className={buttonStyles({ variant, size, className })}
       >
         {trigger}
       </button>

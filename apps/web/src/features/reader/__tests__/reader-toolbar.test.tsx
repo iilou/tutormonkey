@@ -6,7 +6,6 @@ import { ReaderToolbar } from "../components/reader-toolbar";
 function renderToolbar(unit: "page" | "slide") {
   render(
     <ReaderToolbar
-      className=""
       unit={unit}
       page={2}
       numPages={30}
@@ -44,7 +43,6 @@ test.each([
 ])("with find open %s, the find button is highlighted %s", (searchOpen, isHighlighted) => {
   render(
     <ReaderToolbar
-      className=""
       unit="page"
       page={2}
       numPages={30}

@@ -89,11 +89,11 @@ async function renderWorkspace(initialConversationId: string | null = null) {
 }
 
 function shelfToggle() {
-  return screen.getByRole("button", { name: /shelf — Shelf/ });
+  return screen.getByRole("button", { name: /^(Open|Close) shelf$/ });
 }
 
 function chatToggle() {
-  return screen.getByRole("button", { name: /chat — AI Chat/ });
+  return screen.getByRole("button", { name: /^(Open|Close) chat$/ });
 }
 
 test("the document has focus after the page loads", async () => {

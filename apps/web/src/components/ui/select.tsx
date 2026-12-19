@@ -11,8 +11,17 @@ type SelectOption<Value extends string> = {
   label: string;
 };
 
+type SelectVariant = "field" | "ghost";
+
+const variantStyles: Record<SelectVariant, string> = {
+  field: cn(fieldStyles, "w-auto justify-between font-normal"),
+  ghost: "h-8 gap-1.5 px-3 font-normal text-fg",
+};
+
 type SelectProps<Value extends string> = {
   label: string;
+  variant?: SelectVariant;
+  prefix?: string;
   options: readonly SelectOption<Value>[];
   value: Value;
   onChange: (value: Value) => void;
@@ -22,6 +31,8 @@ type SelectProps<Value extends string> = {
 
 export function Select<Value extends string>({
   label,
+  variant = "field",
+  prefix,
   options,
   value,
   onChange,
@@ -41,9 +52,11 @@ export function Select<Value extends string>({
       align="end"
       disabled={disabled}
       triggerLabel={`${label}: ${selectedOption?.label}`}
-      className={cn(fieldStyles, "w-auto justify-between font-normal", className)}
+      size="md"
+      className={cn(variantStyles[variant], className)}
       trigger={
         <>
+          {prefix && <span className="font-mono text-fg-muted">{prefix}</span>}
           <span>{selectedOption?.label}</span>
           <ChevronDown className="text-fg-muted" />
         </>

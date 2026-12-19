@@ -40,7 +40,7 @@ function renderWorkspace(document: DocumentMetadata) {
 test("shows the index status in the header", async () => {
   renderWorkspace(makeDocument());
 
-  const status = await screen.findByText("Index ready");
+  const status = await screen.findByText("indexed");
 
   expect(screen.getByRole("banner")).toContainElement(status);
 });
@@ -48,11 +48,11 @@ test("shows the index status in the header", async () => {
 test("offers to retry failed indexing from the header", async () => {
   renderWorkspace(makeDocument({ index_status: "failed", index_error: "No text could be found in this file." }));
 
-  await screen.findByText("Indexing failed");
+  await screen.findByText("index failed");
 
   const header = within(screen.getByRole("banner"));
   expect(header.getByText("No text could be found in this file.")).toBeInTheDocument();
-  expect(header.getByRole("button", { name: "Retry indexing" })).toBeInTheDocument();
+  expect(header.getByRole("button", { name: "retry indexing" })).toBeInTheDocument();
 });
 
 const conversations = [
@@ -121,7 +121,7 @@ test("on a small screen, opens a cited passage with the chat closed", async () =
     <ReaderWorkspace documentId="doc-1" initialLocation={{ kind: "pdf", page: 3 }} initialConversationId="conv-old" />,
   );
 
-  const toggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+  const toggle = await screen.findByRole("button", { name: "Open chat" });
   expect(toggle).toHaveAttribute("aria-expanded", "false");
   await userEvent.click(toggle);
   expect(await screen.findByText("Question in conv-old")).toBeVisible();
@@ -137,7 +137,7 @@ test("on a small screen, Escape closes the chat", async () => {
   await userEvent.click(screen.getByRole("complementary", { name: "Document chat" }));
   await userEvent.keyboard("{Escape}");
 
-  expect(screen.getByRole("button", { name: "Open chat — AI Chat" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Open chat" })).toHaveFocus();
   stubScreen(false);
 });
 
@@ -145,7 +145,7 @@ test("opens the most recently active conversation by default", async () => {
   useChatHandlers();
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open chat — AI Chat" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open chat" }));
 
   expect(await screen.findByText("Question in conv-new")).toBeInTheDocument();
 });
@@ -160,7 +160,7 @@ test("sends the open document with each question", async () => {
     }),
   );
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open chat — AI Chat" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open chat" }));
   await screen.findByText("Question in conv-new");
 
   await userEvent.type(screen.getByPlaceholderText("Ask about this document…"), "What is this?");
@@ -187,47 +187,47 @@ function useShelfHandlers() {
 
 afterEach(() => window.sessionStorage.clear());
 
-test("puts the Shelf button directly before AI Chat", async () => {
+test("puts the Shelf button directly before chat", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  const chatToggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+  const chatToggle = await screen.findByRole("button", { name: "Open chat" });
 
-  expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf — Shelf");
+  expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf");
 });
 
-test("puts the profile menu directly after AI Chat", async () => {
+test("puts the profile menu directly after the panel toggles", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  const chatToggle = await screen.findByRole("button", { name: "Open chat — AI Chat" });
+  const chatToggle = await screen.findByRole("button", { name: "Open chat" });
 
-  await vi.waitFor(() => expect(chatToggle.nextElementSibling).toHaveAccessibleName("Profile, ada"));
-  expect(chatToggle.nextElementSibling).toHaveAttribute("aria-haspopup", "menu");
+  await vi.waitFor(() => expect(chatToggle.parentElement?.nextElementSibling).toHaveAccessibleName("Profile, ada"));
+  expect(chatToggle.parentElement?.nextElementSibling).toHaveAttribute("aria-haspopup", "menu");
 });
 
 test("opens the shelf with the document's courses", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  const toggle = await screen.findByRole("button", { name: "Open shelf — Shelf" });
+  const toggle = await screen.findByRole("button", { name: "Open shelf" });
   await userEvent.click(toggle);
 
   const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
   expect(await shelf.findByText("MAT2141")).toBeInTheDocument();
   expect(shelf.getByRole("link", { name: "Notes 8" })).toHaveAttribute("href", "/documents/doc-2");
-  expect(screen.getByRole("button", { name: "Close shelf — Shelf" })).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: "Close shelf" })).toHaveAttribute("aria-expanded", "true");
 });
 
 test("on a large screen, keeps the shelf open on the next document", async () => {
   useShelfHandlers();
   const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf" }));
   first.unmount();
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  expect(await screen.findByRole("button", { name: "Close shelf — Shelf" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Close shelf" })).toBeInTheDocument();
 });
 
 test("keeps the shelf's scroll position on the next document", async () => {
@@ -250,11 +250,11 @@ test("on a small screen, the shelf and the chat replace each other", async () =>
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
 
-  await userEvent.click(screen.getByRole("button", { name: "Open shelf — Shelf" }));
-  expect(screen.getByRole("button", { name: "Open chat — AI Chat" })).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(screen.getByRole("button", { name: "Open shelf" }));
+  expect(screen.getByRole("button", { name: "Open chat" })).toHaveAttribute("aria-expanded", "false");
 
-  await userEvent.click(screen.getByRole("button", { name: "Open chat — AI Chat" }));
-  expect(screen.getByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(screen.getByRole("button", { name: "Open chat" }));
+  expect(screen.getByRole("button", { name: "Open shelf" })).toHaveAttribute("aria-expanded", "false");
   stubScreen(false);
 });
 
@@ -265,7 +265,7 @@ test("on a small screen, closes the shelf when opening another document", async 
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  expect(await screen.findByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  expect(await screen.findByRole("button", { name: "Open shelf" })).toHaveAttribute("aria-expanded", "false");
   stubScreen(false);
 });
 
@@ -293,14 +293,14 @@ test("when the shelf covers the chat, the chat button shows it closed and brings
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
-  await userEvent.click(screen.getByRole("button", { name: "Open shelf — Shelf" }));
+  await userEvent.click(screen.getByRole("button", { name: "Open shelf" }));
 
   stubScreen(true);
 
-  const chatToggle = screen.getByRole("button", { name: "Open chat — AI Chat" });
+  const chatToggle = screen.getByRole("button", { name: "Open chat" });
   expect(chatToggle).toHaveAttribute("aria-expanded", "false");
   await userEvent.click(chatToggle);
-  expect(screen.getByRole("button", { name: "Open shelf — Shelf" })).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("button", { name: "Open shelf" })).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByText("Question in conv-old")).toBeVisible();
   stubScreen(false);
 });
@@ -326,7 +326,7 @@ test("pinning a course saves it and shows it pinned", async () => {
     }),
   );
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf" }));
   const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
 
   await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));
@@ -341,7 +341,7 @@ test("a failed pin save puts the pin back and says so", async () => {
     http.put(`${API_URL}/documents/doc-1/current-course`, () => HttpResponse.json({ detail: "Nope." }, { status: 500 })),
   );
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open shelf — Shelf" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Open shelf" }));
   const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
 
   await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));

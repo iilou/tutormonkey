@@ -2,6 +2,8 @@ import { ArrowLeft, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ButtonLink } from "@/components/ui/button";
+import { chipStyles } from "@/components/ui/chip";
+import { ControlTray } from "@/components/ui/control-tray";
 import { paths } from "@/config/paths";
 import { signOut } from "@/features/auth/actions";
 import { CreditRow } from "@/features/credits/components/credit-row";
@@ -14,12 +16,12 @@ export function ReaderHeader({ title, fileType, status, children }: {
   status?: ReactNode;
   children?: ReactNode;
 }) {
-  let fileTypeLabel = "Text";
+  let fileTypeLabel = "text";
   if (fileType === "pdf") {
-    fileTypeLabel = "PDF";
+    fileTypeLabel = "pdf";
   }
   if (fileType === "slides") {
-    fileTypeLabel = "Slides";
+    fileTypeLabel = "slides";
   }
 
   return (
@@ -28,27 +30,30 @@ export function ReaderHeader({ title, fileType, status, children }: {
         href={paths.library.getHref()}
         prefetch={false}
         variant="ghost"
-        size="lg"
+        size="md"
+        isMono
         aria-label="Back to library"
         title="Back to library"
         className="max-sm:aspect-square max-sm:px-0"
       >
         <ArrowLeft />
-        <span className="hidden sm:inline">Library</span>
+        <span className="hidden sm:inline">library</span>
       </ButtonLink>
-      <div className="flex min-w-0 flex-1 items-center gap-2 border-s border-line ps-3">
-        {fileType && <FileText aria-hidden="true" className="hidden size-4 shrink-0 text-fg-muted sm:block" />}
-        <h1 className="truncate text-sm font-medium tracking-[-0.01em] text-fg sm:text-base" title={title}>
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 border-s border-line ps-3">
+        <h1 className="truncate text-sm font-semibold tracking-[-0.02em] text-fg sm:text-base" title={title}>
           {title}
         </h1>
         {fileType && (
-          <span className="hidden shrink-0 text-2xs tracking-[0.04em] text-fg-muted uppercase sm:inline">
+          <span className={chipStyles({ tone: "label", size: "xs", className: "hidden sm:inline-flex" })}>
+            <FileText aria-hidden="true" />
             {fileTypeLabel}
           </span>
         )}
         {status}
       </div>
-      {children}
+      <ControlTray role="group" aria-label="Panels">
+        {children}
+      </ControlTray>
       <ProfileMenu signOutAction={signOut} creditRow={<CreditRow />} />
     </header>
   );

@@ -12,8 +12,6 @@ const ZOOM_STEP = 25;
 const MIN_ZOOM = 50;
 const MAX_ZOOM = 200;
 
-const floatingPanel = "pointer-events-auto max-w-full rounded-floating border border-line-strong bg-surface-elevated shadow-floating";
-
 type ReaderControlsProps = {
   unit: "page" | "slide";
   page: number;
@@ -125,7 +123,6 @@ export function ReaderControls({
         {renderSearch(searchInput)}
       </div>
       <ReaderToolbar
-        className={floatingPanel}
         unit={unit}
         page={page}
         numPages={numPages}

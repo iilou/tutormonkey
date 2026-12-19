@@ -1,10 +1,7 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useRef } from "react";
-
-import { IconButton } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ControlTray, ControlTrayDivider } from "@/components/ui/control-tray";
+import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -18,8 +15,6 @@ const viewTabs: { id: LibraryViewName; label: string }[] = [
   { id: "shelf", label: "shelf" },
   { id: "stacks", label: "stacks" },
 ];
-
-const toolbarSelectStyles = "rounded-full bg-transparent px-4";
 
 type LibraryToolbarProps = {
   search: string;
@@ -42,46 +37,27 @@ export function LibraryToolbar({
   view,
   onViewChange,
 }: LibraryToolbarProps) {
-  const searchRef = useRef<HTMLInputElement>(null);
-  const hasSearch = search !== "";
-
-  function clearSearch() {
-    onSearchChange("");
-    searchRef.current?.focus();
-  }
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative min-w-48 flex-1">
-        <Input
-          ref={searchRef}
-          type="search"
-          aria-label="Search documents"
-          placeholder="Search documents"
-          className="rounded-full bg-transparent pr-9 pl-4 focus-visible:border-line [&::-webkit-search-cancel-button]:appearance-none"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-        />
-        {hasSearch && (
-          <IconButton label="Clear search" size="sm" className="absolute top-0.5 right-0.5" onClick={clearSearch}>
-            <X />
-          </IconButton>
-        )}
-      </div>
+    <ControlTray className="flex-wrap">
+      <SearchField label="Search documents" value={search} onChange={onSearchChange} className="min-w-48 flex-1" />
+      <ControlTrayDivider className="max-sm:hidden" />
       <Select
         label="Sort documents"
+        variant="ghost"
+        prefix="sort"
         options={sortOptions}
         value={sortOrder}
         onChange={onSortOrderChange}
-        className={toolbarSelectStyles}
       />
       <Select
         label="File type"
+        variant="ghost"
+        prefix="type"
         options={fileTypeOptions}
         value={fileType}
         onChange={onFileTypeChange}
-        className={toolbarSelectStyles}
       />
+      <ControlTrayDivider className="max-sm:hidden" />
       <Tabs
         variant="pill"
         label="Library view"
@@ -89,8 +65,8 @@ export function LibraryToolbar({
         tabs={viewTabs}
         activeTab={view}
         onChange={onViewChange}
-        className="ml-auto"
+        className="ml-auto sm:ml-0"
       />
-    </div>
+    </ControlTray>
   );
 }

@@ -120,7 +120,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
       >
         <PanelToggle
           ref={shelfToggleRef}
-          label="Shelf"
+          label="shelf"
           panelName="shelf"
           icon={<Library />}
           isOpen={shelf.isOpen}
@@ -129,7 +129,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
         />
         <PanelToggle
           ref={chatToggleRef}
-          label="AI Chat"
+          label="chat"
           panelName="chat"
           icon={<PanelRight />}
           isOpen={isChatShown}
