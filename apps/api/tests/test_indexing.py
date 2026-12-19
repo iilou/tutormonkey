@@ -1,15 +1,21 @@
-from uuid import UUID
+from datetime import timedelta
+from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
+from app.core import storage
 from app.core.models import AiUsage, Chunk, Document
 from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, chunk_text_file
 from app.features.indexing.service import (
+    claim_document,
     claim_next_document,
     index_document,
     mark_failed,
+    mark_failed_if_stale,
+    requeue_document,
     requeue_interrupted_documents,
+    seconds_until_stale,
 )
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
@@ -52,7 +58,15 @@ def test_empty_file_cannot_be_indexed():
         chunk_file(b"   \n  ", "text")
 
 
-def add_document(session, user_id: UUID, storage_key: str, size: int, index_status: str = "queued") -> Document:
+def add_document(
+    session,
+    user_id: UUID,
+    storage_key: str,
+    size: int,
+    index_status: str = "queued",
+    attempts: int = 0,
+    updated_minutes_ago: int | None = None,
+) -> Document:
     document = Document(
         user_id=user_id,
         title="notes.txt",
@@ -62,9 +76,14 @@ def add_document(session, user_id: UUID, storage_key: str, size: int, index_stat
         storage_key=storage_key,
         upload_status="available",
         index_status=index_status,
+        index_attempts=attempts,
     )
     session.add(document)
     session.commit()
+    if updated_minutes_ago is not None:
+        moved_to = func.now() - timedelta(minutes=updated_minutes_ago)
+        session.execute(update(Document).where(Document.id == document.id).values(index_updated_at=moved_to))
+        session.commit()
     return document
 
 
@@ -123,6 +142,100 @@ def test_claim_takes_only_queued_documents(session, create_user):
     add_document(session, user_id, "ready-key", size=1, index_status="ready")
 
     assert claim_next_document(session) is None
+
+
+def test_claim_takes_a_queued_document_and_counts_the_attempt(session, create_user):
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "key", size=1)
+
+    claimed = claim_document(session, document.id)
+
+    assert claimed.index_status == "processing"
+    assert claimed.index_attempts == 1
+
+
+def test_claim_takes_a_stale_processing_document(session, create_user):
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "key", size=1, index_status="processing", updated_minutes_ago=6)
+
+    assert claim_document(session, document.id) is not None
+
+
+def test_claim_does_not_count_a_busy_document(session, create_user):
+    user_id, _ = create_user()
+    document = add_document(
+        session,
+        user_id,
+        "key",
+        size=1,
+        index_status="processing",
+        attempts=1,
+        updated_minutes_ago=1,
+    )
+
+    assert claim_document(session, document.id) is None
+    session.refresh(document)
+    assert document.index_attempts == 1
+    assert 230 <= seconds_until_stale(session, document.id) <= 240
+
+
+@pytest.mark.parametrize("status", ["ready", "failed"])
+def test_claim_skips_finished_documents(session, create_user, status):
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "key", size=1, index_status=status)
+
+    assert claim_document(session, document.id) is None
+    assert seconds_until_stale(session, document.id) is None
+
+
+def test_claim_of_a_missing_document_returns_none(session):
+    assert claim_document(session, uuid4()) is None
+    assert seconds_until_stale(session, uuid4()) is None
+
+
+def test_requeue_puts_a_processing_document_back(session, create_user):
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "key", size=1, index_status="processing")
+
+    requeue_document(session, document.id)
+
+    session.refresh(document)
+    assert document.index_status == "queued"
+
+
+def test_mark_failed_if_stale_leaves_fresh_documents_alone(session, create_user):
+    user_id, _ = create_user()
+    fresh = add_document(session, user_id, "fresh", size=1, index_status="processing", updated_minutes_ago=1)
+    stale = add_document(session, user_id, "stale", size=1, index_status="queued", updated_minutes_ago=6)
+
+    mark_failed_if_stale(session, fresh.id, "Gave up.")
+    mark_failed_if_stale(session, stale.id, "Gave up.")
+
+    session.refresh(fresh)
+    session.refresh(stale)
+    assert fresh.index_status == "processing"
+    assert stale.index_status == "failed"
+    assert stale.index_error == "Gave up."
+
+
+def test_missing_file_is_an_indexing_error(session, create_user, fake_storage):
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "missing-key", size=1)
+
+    with pytest.raises(IndexingError, match="The stored file is missing. Upload the file again."):
+        index_document(session, document, FakeEmbedder())
+
+
+def test_other_storage_errors_are_not_indexing_errors(session, create_user, monkeypatch):
+    def broken_read(key: str, max_bytes: int) -> bytes:
+        raise storage.StorageError()
+
+    monkeypatch.setattr(storage, "read_file", broken_read)
+    user_id, _ = create_user()
+    document = add_document(session, user_id, "key", size=1)
+
+    with pytest.raises(storage.StorageError):
+        index_document(session, document, FakeEmbedder())
 
 
 def test_mark_failed_keeps_the_error_message(session, create_user):
