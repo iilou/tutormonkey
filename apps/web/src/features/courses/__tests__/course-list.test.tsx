@@ -8,6 +8,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Course, CourseDocument } from "@/types/api";
 
 import { CourseList } from "../components/course-list";
+import { CoursesBadge } from "../components/courses-badge";
 
 function serveCourses(courses: Course[]) {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json(courses)));
@@ -114,4 +115,21 @@ test("offers a retry when courses fail to load", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText("Linear Algebra")).toBeInTheDocument();
+});
+
+test("the badge counts courses and the distinct documents in them", async () => {
+  const shared = { id: "doc-1", display_name: "Biology notes.pdf", file_type: "pdf" as const };
+  const other = { id: "doc-2", display_name: "Essay.txt", file_type: "text" as const };
+  server.use(
+    http.get(`${API_URL}/courses`, () =>
+      HttpResponse.json([
+        makeCourse({ id: "a", name: "Algebra", documents: [shared] }),
+        makeCourse({ id: "b", name: "Biology", documents: [shared, other] }),
+      ]),
+    ),
+  );
+
+  renderWithQueryClient(<CoursesBadge />);
+
+  expect(await screen.findByText("2 courses · 2 documents")).toBeInTheDocument();
 });

@@ -44,8 +44,8 @@ export function CourseList() {
       {courses.length === 0 && <EmptyCourses />}
       {courses.length > 0 && (
         <div role="list" aria-label="Courses" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
-          {courses.map((course) => (
-            <CourseCell key={course.id} course={course} />
+          {courses.map((course, index) => (
+            <CourseCell key={course.id} course={course} index={index} />
           ))}
         </div>
       )}
@@ -56,7 +56,7 @@ export function CourseList() {
 function EmptyCourses() {
   return (
     <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
-      <h2 className="text-lg font-medium">Make your first course</h2>
+      <h2 className="font-display text-xl font-light tracking-[-0.02em]">Make your first course</h2>
       <p className="text-fg-muted">Group documents so chat can answer across them.</p>
     </Surface>
   );

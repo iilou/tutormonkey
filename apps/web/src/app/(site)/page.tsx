@@ -1,3 +1,4 @@
+import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import { getSignedInUserId } from "@/lib/auth";
@@ -12,11 +13,12 @@ export default async function HomePage() {
   }
 
   return (
-    <section className="flex max-w-3xl flex-col items-start gap-6 pt-8 lg:pt-16">
-      <h1 className="text-4xl leading-none font-bold tracking-[-0.05em] text-fg lg:text-5xl">
+    <section className="flex max-w-4xl flex-col items-start gap-6 pt-8 lg:pt-16">
+      <Badge>Private library · answers cite the page</Badge>
+      <h1 className="headline-fill text-[2.75rem] md:text-[4rem] lg:text-[5rem]">
         Read your course files. Ask them anything.
       </h1>
-      <p className="max-w-[40ch] text-base text-fg-secondary">
+      <p className="max-w-[40ch] text-sm text-fg-secondary">
         TutorMonkey keeps your PDFs and slides in one private library, and answers with the page it found.
       </p>
       <ButtonLink href={href} prefetch={false} variant="primary" size="xl" className="mt-2">
