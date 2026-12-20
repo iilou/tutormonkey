@@ -9,7 +9,7 @@ from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk
 from app.features.chat import rerank, retrieval, search
 from app.features.chat.keyword_search import keyword_search
-from app.features.chat.retrieval import fuse, retrieve
+from app.features.chat.retrieval import DENSE_CANDIDATES, FINAL_LIMIT, KEYWORD_CANDIDATES, fuse, retrieve
 from app.features.chat.schemas import LibraryPassage
 from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
 
@@ -210,8 +210,8 @@ def test_hybrid_rerank_follows_the_reranker(session, library):
     assert len(reranker.calls[0][1]) == 2
 
 
-def test_hybrid_rerank_reranks_25_from_each_retriever_and_returns_5(session, library):
-    for number in range(30):
+def test_hybrid_rerank_reranks_the_candidates_from_each_retriever_and_returns_the_final_limit(session, library):
+    for number in range(max(KEYWORD_CANDIDATES, DENSE_CANDIDATES) + 5):
         library["add"](f"Zygomorphic orchid note {number}.", position=5)
         library["add"](f"Cell biology note {number}.", position=3)
     reranker = FakeReranker()
@@ -222,9 +222,9 @@ def test_hybrid_rerank_reranks_25_from_each_retriever_and_returns_5(session, lib
     reranked_texts = reranker.calls[0][1]
     keyword_hits = [text for text in reranked_texts if text.startswith("Zygomorphic")]
     dense_hits = [text for text in reranked_texts if text.startswith("Cell")]
-    assert len(keyword_hits) == 25
-    assert len(dense_hits) == 25
-    assert len(passages) == 5
+    assert len(keyword_hits) == KEYWORD_CANDIDATES
+    assert len(dense_hits) == DENSE_CANDIDATES
+    assert len(passages) == FINAL_LIMIT
     assert notice is None
 
 

@@ -12,6 +12,7 @@ from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import Document
 from app.features.indexing import lambda_handler
 from app.features.indexing.lambda_handler import DocumentBusy, handle_dead_letters, handle_index_jobs
+from app.features.indexing.service import MAX_ATTEMPTS
 from tests.fakes import FakeEmbedder
 
 REPEATED_FAILURE = "Indexing failed repeatedly. Retry indexing."
@@ -143,8 +144,8 @@ def test_busy_document_is_delayed_until_stale(stored_document, use_embedder, fak
     assert 230 <= seconds <= 240
 
 
-def test_fourth_attempt_fails_the_document(session, stored_document, use_embedder, fake_queue):
-    document = stored_document(attempts=3)
+def test_last_attempt_fails_the_document(session, stored_document, use_embedder, fake_queue):
+    document = stored_document(attempts=MAX_ATTEMPTS)
 
     handle_index_jobs(job_for(document.id), None)
 

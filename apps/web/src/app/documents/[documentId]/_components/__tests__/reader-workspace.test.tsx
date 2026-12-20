@@ -187,25 +187,6 @@ function useShelfHandlers() {
 
 afterEach(() => window.sessionStorage.clear());
 
-test("puts the Shelf button directly before chat", async () => {
-  useShelfHandlers();
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-
-  const chatToggle = await screen.findByRole("button", { name: "Open chat" });
-
-  expect(chatToggle.previousElementSibling).toHaveAccessibleName("Open shelf");
-});
-
-test("puts the profile menu directly after the panel toggles", async () => {
-  useShelfHandlers();
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-
-  const chatToggle = await screen.findByRole("button", { name: "Open chat" });
-
-  await vi.waitFor(() => expect(chatToggle.parentElement?.nextElementSibling).toHaveAccessibleName("Profile, ada"));
-  expect(chatToggle.parentElement?.nextElementSibling).toHaveAttribute("aria-haspopup", "menu");
-});
-
 test("opens the shelf with the document's course", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);

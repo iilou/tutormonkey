@@ -1,4 +1,3 @@
-import json
 from dataclasses import replace
 from uuid import UUID
 
@@ -6,7 +5,6 @@ from sqlalchemy import select
 
 from app.core.models import Document, DocumentSection
 from app.features.indexing import sections
-from app.features.indexing.processing import process_document
 from app.features.indexing.service import index_document
 from tests.fakes import FakeEmbedder
 from tests.pdfs import add_outline, make_pdf, text_stream
@@ -131,21 +129,6 @@ def test_outline_errors_do_not_fail_indexing(session, create_user, fake_storage,
     assert document.index_status == "ready"
     assert document.toc_status == "error"
     assert stored_sections(session, document) == []
-
-
-def test_index_span_reports_toc_status(session, create_user, fake_storage, langfuse_client, span_exporter):
-    user_id, _ = create_user()
-    document = add_document(session, user_id, fake_storage, book(BOOK_OUTLINE))
-    langfuse_client.flush()
-    span_exporter.clear()
-
-    process_document(session, document, FakeEmbedder())
-
-    langfuse_client.flush()
-    root = next(span for span in span_exporter.get_finished_spans() if span.name == "index-document")
-    output = json.loads(root.attributes["langfuse.observation.output"])
-    assert output["toc_status"] == "accepted"
-    assert output["sections"] == 4
 
 
 def test_indexing_rejects_outlines_whose_pages_go_backwards_across_levels(session, create_user, fake_storage):

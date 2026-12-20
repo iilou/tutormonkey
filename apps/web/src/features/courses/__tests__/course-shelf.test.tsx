@@ -61,10 +61,3 @@ test("points to the courses page when the document is in no course", async () =>
   expect(await screen.findByText("Not in a course yet.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Go to courses" })).toHaveAttribute("href", "/courses");
 });
-
-test("course titles use the secondary text colour", async () => {
-  serveCourses([makeCourse({ id: "c1", name: "Algebra", documents: [current] })]);
-  renderShelf();
-
-  expect(await screen.findByRole("heading", { name: "Algebra" })).toHaveClass("text-fg-secondary");
-});

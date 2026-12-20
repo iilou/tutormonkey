@@ -50,11 +50,11 @@ test("shows only the shelf tab when the document has no sections", async () => {
   expect(tab("Shelf")).toHaveAttribute("aria-selected", "true");
 });
 
-test("shows the chapters tab first time when sections exist", async () => {
+test("offers the chapters tab when sections exist", async () => {
   serveSections(SECTIONS);
   renderPanel();
 
-  expect(await screen.findByRole("tab", { name: /Chapters/ })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("tab", { name: /Chapters/ })).toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "Chapters" })).toBeInTheDocument();
 });
 

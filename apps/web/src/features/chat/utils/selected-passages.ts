@@ -1,7 +1,7 @@
 import type { ReaderPassage } from "@/types/api";
 
-const selectionLengthLimit = 8_000;
-const selectionCountLimit = 24;
+export const selectionLengthLimit = 8_000;
+export const selectionCountLimit = 24;
 
 export function appendSelectedPassage(selections: ReaderPassage[], passage: ReaderPassage) {
   if (passage.text.length > selectionLengthLimit) {

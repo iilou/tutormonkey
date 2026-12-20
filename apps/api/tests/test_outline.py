@@ -1,6 +1,15 @@
 import pypdfium2 as pdfium
 
-from app.features.indexing.outline import OutlineEntry, check_entry, judge_outline, read_outline, title_words
+from app.features.indexing.outline import (
+    ACCEPTED_PERCENT,
+    HEADING_LINES,
+    TITLE_MATCH_PERCENT,
+    OutlineEntry,
+    check_entry,
+    judge_outline,
+    read_outline,
+    title_words,
+)
 from tests.pdfs import add_outline, make_pdf, text_stream
 
 NESTED_OUTLINE = [(1, "Vectors", 1), (2, "Dot product", 2), (3, "Angles", 2), (1, "Matrices", 3)]
@@ -71,9 +80,10 @@ def test_title_words_unpacks_ligatures_and_keeps_accents():
     assert title_words("ﬁnite Café") == ["finite", "café"]
 
 
-def test_check_entry_matches_within_first_ten_lines():
-    filler = "\n".join(f"filler line {number}" for number in range(11))
-    pages = {5: "Running head\n\n2\nLinear Maps\nbody", 6: f"{filler}\nInner Products"}
+def test_check_entry_matches_only_within_the_heading_lines():
+    inside = "\n".join(f"filler line {number}" for number in range(HEADING_LINES - 1))
+    outside = "\n".join(f"filler line {number}" for number in range(HEADING_LINES))
+    pages = {5: f"{inside}\nLinear Maps\nbody", 6: f"{outside}\nInner Products"}
     read_page = pages_reader(pages)
 
     assert check_entry(OutlineEntry(1, "Linear Maps", 5), read_page, 9) is True
@@ -104,11 +114,14 @@ def test_check_entry_cannot_check_titles_without_words():
     assert check_entry(OutlineEntry(1, "Chapter 3", 5), pages_reader(pages), 9) is None
 
 
-def test_check_entry_needs_seventy_percent_of_words():
-    entry = OutlineEntry(1, "alpha beta gamma delta", 1)
+def test_check_entry_needs_enough_of_the_title_words():
+    words = [f"word{number}" for number in range(100)]
+    entry = OutlineEntry(1, " ".join(words), 1)
+    enough = " ".join(words[:TITLE_MATCH_PERCENT])
+    too_few = " ".join(words[: TITLE_MATCH_PERCENT - 1])
 
-    assert check_entry(entry, pages_reader({1: "alpha beta gamma"}), 1) is True
-    assert check_entry(entry, pages_reader({1: "alpha beta"}), 1) is False
+    assert check_entry(entry, pages_reader({1: enough}), 1) is True
+    assert check_entry(entry, pages_reader({1: too_few}), 1) is False
 
 
 def test_judge_outline_accepts_well_made_book():
@@ -126,16 +139,18 @@ def test_judge_outline_rejects_offset_bookmarks():
     assert judge_outline(entries, pages_reader(pages), 9) == "rejected"
 
 
-def test_judge_outline_needs_eighty_percent_of_top_level_entries():
-    titles = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"]
-    entries = [OutlineEntry(1, title, number) for number, title in enumerate(titles, start=1)]
-    four_match = {number: title for number, title in enumerate(titles[:4], start=1)}
-    four_match[5] = "unrelated"
-    three_match = {number: title for number, title in enumerate(titles[:3], start=1)}
-    three_match.update({4: "unrelated", 5: "unrelated"})
+def test_judge_outline_needs_enough_matching_top_level_entries():
+    count = 100
+    entries = [OutlineEntry(1, f"Topic{number}", number) for number in range(1, count + 1)]
 
-    assert judge_outline(entries, pages_reader(four_match), 5) == "accepted"
-    assert judge_outline(entries, pages_reader(three_match), 5) == "rejected"
+    def pages_with(matching: int) -> dict[int, str]:
+        return {number: f"Topic{number}" if number <= matching else "unrelated" for number in range(1, count + 2)}
+
+    enough = pages_with(ACCEPTED_PERCENT)
+    too_few = pages_with(ACCEPTED_PERCENT - 1)
+
+    assert judge_outline(entries, pages_reader(enough), count + 1) == "accepted"
+    assert judge_outline(entries, pages_reader(too_few), count + 1) == "rejected"
 
 
 def test_judge_outline_needs_two_entries():

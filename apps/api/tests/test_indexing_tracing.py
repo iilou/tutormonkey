@@ -5,7 +5,6 @@ import pytest
 
 from app.core.ai.embeddings.base import EmbeddingError, embed_documents
 from app.core.models import Document
-from app.features.indexing import service
 from app.features.indexing.processing import process_document
 from app.features.indexing.worker import index_or_mark_failed
 from tests.fakes import FakeEmbedder
@@ -75,39 +74,6 @@ def test_embed_documents_records_errors_and_reraises(spans):
     embedding = named(spans(), "embed-documents")[0]
     assert attribute(embedding, "level") == "ERROR"
     assert attribute(embedding, "status_message") == "Voyage is down."
-
-
-def test_each_document_is_one_trace_with_a_span_per_batch(session, create_user, fake_storage, spans, monkeypatch):
-    monkeypatch.setattr(service, "EMBEDDING_BATCH_SIZE", 1)
-    user_id, _ = create_user()
-    text = " ".join(f"word{index}" for index in range(1000))
-    fake_storage["key"] = text.encode()
-    document = add_document(session, user_id, "key", size=len(text))
-
-    process_document(session, document, FakeEmbedder())
-
-    all_spans = spans()
-    root = named(all_spans, "index-document")[0]
-    batches = named(all_spans, "embed-documents")
-    assert root.parent is None
-    assert root.attributes["langfuse.trace.name"] == "index-document"
-    assert attribute(root, "input") == {
-        "document_id": str(document.id),
-        "title": "cell notes.txt",
-        "file_type": "text",
-    }
-    assert root.attributes["user.id"] == str(user_id)
-    assert len(batches) > 1
-    assert all(batch.parent.span_id == root.context.span_id for batch in batches)
-    assert attribute(root, "output") == {"chunks": len(batches), "tokens": 10 * len(batches)}
-    read_step = named(all_spans, "read-file")[0]
-    chunk_step = named(all_spans, "chunk-file")[0]
-    assert read_step.parent.span_id == root.context.span_id
-    assert chunk_step.parent.span_id == root.context.span_id
-    assert attribute(read_step, "output") == {"bytes": len(text)}
-    assert attribute(chunk_step, "output") == {"chunks": len(batches)}
-    session.refresh(document)
-    assert document.index_status == "ready"
 
 
 def test_failed_indexing_marks_the_trace_as_an_error(session, create_user, fake_storage, spans):

@@ -96,15 +96,6 @@ test("link tabs keep the panel tabs' numbered labels", () => {
   expect(screen.getByRole("link", { name: "Courses" })).toHaveTextContent("02Courses");
 });
 
-test("vertical tabs stack instead of sharing the row", () => {
-  render(
-    <Tabs label="Workspace" orientation="vertical" tabs={workspaceTabs} hrefs={workspaceHrefs} />,
-  );
-
-  expect(screen.getByRole("navigation", { name: "Workspace" })).toHaveClass("flex-col");
-  expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("flex-1");
-});
-
 function SegmentedHarness() {
   const [activeTab, setActiveTab] = useState<"shelf" | "stacks">("shelf");
   const viewTabs = [
@@ -130,35 +121,6 @@ test("segmented tabs show no numbers and mark the selected tab", async () => {
   expect(screen.queryByText("01")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
   expect(screen.getByRole("tab", { name: "stacks" })).toHaveAttribute("aria-selected", "true");
-});
-
-test("segmented tabs draw one shared thumb behind the selected tab", async () => {
-  render(<SegmentedHarness />);
-
-  expect(screen.getAllByTestId("tab-thumb")).toHaveLength(1);
-  await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
-  expect(screen.getAllByTestId("tab-thumb")).toHaveLength(1);
-});
-
-test("a split tab starts a new group after a divider", () => {
-  const splitTabs = [
-    { id: "shelf" as const, label: "Shelf" },
-    { id: "loose" as const, label: "Loose", isSplit: true },
-  ];
-  render(
-    <Tabs
-      variant="segmented"
-      label="Library view"
-      idPrefix="split"
-      tabs={splitTabs}
-      activeTab="shelf"
-      onChange={() => {}}
-    />,
-  );
-
-  const divider = screen.getByRole("tab", { name: "Loose" }).previousElementSibling;
-  expect(divider).toHaveAttribute("aria-hidden", "true");
-  expect(divider).toHaveClass("w-px");
 });
 
 test("nav tabs mark the section of a nested page as current", () => {

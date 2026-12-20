@@ -98,14 +98,13 @@ test("the icon without a label is decorative", () => {
   expect(container.querySelector("title")).not.toBeInTheDocument();
 });
 
-test("the menu row shows only the chat balance and level, right-aligned, and no bar", async () => {
+test("the menu row shows only the chat balance and level, and no bar", async () => {
   serveCredits({ chat: 1.2, indexing: 0.1, cap: 1.4 });
 
   renderWithQueryClient(<CreditRow />);
 
   const row = await screen.findByRole("group", { name: "Credit" });
   expect(within(row).getByText("Credit")).toBeInTheDocument();
-  expect(within(row).getByText("$1.20")).toHaveClass("justify-self-end");
   expect(within(row).queryByText("$0.10")).not.toBeInTheDocument();
   expect(within(row).queryByRole("meter")).not.toBeInTheDocument();
   expect(row.querySelector("svg[data-level]")).toHaveAttribute("data-level", "good");

@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+from app.features.courses.schemas import MAX_COURSE_DOCUMENTS
+
 
 def create_course(client, headers, name="Linear Algebra"):
     response = client.post("/courses", json={"name": name}, headers=headers)
@@ -212,13 +214,15 @@ def test_other_users_documents_and_courses_are_refused(client, create_user, uplo
     assert document_names_of_first_course(client, owner_headers) == []
 
 
-def test_more_than_1000_ids_are_refused(client, create_user):
+def test_too_many_ids_are_refused(client, create_user):
     _, headers = create_user()
     course = create_course(client, headers)
 
-    response = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(1001)])
+    at_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS)])
+    over_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS + 1)])
 
-    assert response.status_code == 422
+    assert at_limit.status_code != 422
+    assert over_limit.status_code == 422
 
 
 def course_of(client, headers, document_id):

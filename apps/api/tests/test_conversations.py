@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from app.core.models import Citation, Message
+from app.features.conversations.service import MESSAGE_PAGE_SIZE
 
 
 def test_create_list_rename_and_delete(client, create_user):
@@ -157,17 +158,18 @@ def add_messages(session, conversation_id, count) -> None:
     session.commit()
 
 
-def test_messages_load_ten_at_a_time_from_the_newest(client, session, create_user):
+def test_messages_load_a_page_at_a_time_from_the_newest(client, session, create_user):
     _, headers = create_user()
     conversation_id = make_conversation(client, headers)
-    add_messages(session, conversation_id, 13)
+    total = MESSAGE_PAGE_SIZE + 3
+    add_messages(session, conversation_id, total)
     messages_url = f"/conversations/{conversation_id}/messages"
 
     newest = client.get(messages_url, headers=headers).json()
     older = client.get(messages_url, params={"before": newest[0]["id"]}, headers=headers).json()
     oldest = client.get(messages_url, params={"before": older[0]["id"]}, headers=headers).json()
 
-    assert [message["content"] for message in newest] == [f"Q{number}" for number in range(3, 13)]
+    assert [message["content"] for message in newest] == [f"Q{number}" for number in range(3, total)]
     assert [message["content"] for message in older] == ["Q0", "Q1", "Q2"]
     assert oldest == []
 
@@ -175,7 +177,7 @@ def test_messages_load_ten_at_a_time_from_the_newest(client, session, create_use
 def test_messages_with_the_same_time_are_never_skipped(client, session, create_user):
     _, headers = create_user()
     conversation_id = make_conversation(client, headers)
-    add_messages(session, conversation_id, 13)
+    add_messages(session, conversation_id, MESSAGE_PAGE_SIZE + 3)
     session.execute(text("update messages set created_at = now()"))
     session.commit()
     messages_url = f"/conversations/{conversation_id}/messages"
@@ -184,7 +186,7 @@ def test_messages_with_the_same_time_are_never_skipped(client, session, create_u
     older = client.get(messages_url, params={"before": newest[0]["id"]}, headers=headers).json()
 
     contents = {message["content"] for message in newest + older}
-    assert contents == {f"Q{number}" for number in range(13)}
+    assert contents == {f"Q{number}" for number in range(MESSAGE_PAGE_SIZE + 3)}
 
 
 def test_messages_cannot_start_before_a_message_from_another_conversation(client, session, create_user):

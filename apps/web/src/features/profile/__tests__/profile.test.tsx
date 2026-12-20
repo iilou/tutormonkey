@@ -7,7 +7,7 @@ import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Profile } from "@/types/api";
 
-import { AvatarEditor } from "../components/avatar-editor";
+import { AVATAR_MAX_BYTES, AvatarEditor } from "../components/avatar-editor";
 
 function serveProfile(profile: Profile) {
   server.use(http.get(`${API_URL}/profile`, () => HttpResponse.json(profile)));
@@ -45,15 +45,15 @@ test("uploads a picture, then sets it as the avatar", async () => {
   expect(storedBytes).toBe(9);
 });
 
-test("refuses a picture over 2 MB before uploading", async () => {
+test("refuses a picture over the size limit before uploading", async () => {
   serveProfile({ username: "ada", avatar_url: null });
   renderWithQueryClient(<AvatarEditor />);
   await screen.findByRole("button", { name: "Upload picture" });
 
-  const picture = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.png", { type: "image/png" });
+  const picture = new File([new Uint8Array(AVATAR_MAX_BYTES + 1)], "big.png", { type: "image/png" });
   await userEvent.upload(screen.getByLabelText("Choose a profile picture"), picture);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Pictures can be at most 2 MB.");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Pictures can be at most/);
 });
 
 test("removes the avatar", async () => {

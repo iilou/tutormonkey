@@ -6,10 +6,10 @@ import { API_URL, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 
-import { UploadForm } from "../components/upload-form";
+import { MAX_FILE_BYTES, MAX_FILE_MEGABYTES, MAX_FILES, UploadForm } from "../components/upload-form";
 
 const STORAGE_URL = "http://storage.test/upload";
-const INPUT_LABEL = "Choose up to 10 PDF, text or PowerPoint files";
+const INPUT_LABEL = `Choose up to ${MAX_FILES} PDF, text or PowerPoint files`;
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "PUT",
@@ -71,28 +71,39 @@ test("uploads every chosen file one after another", async () => {
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("rejects more than 10 files without uploading any", async () => {
+test("accepts exactly the most files allowed at once", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
-  const files = Array.from({ length: 11 }, (_, index) => makeFile(`Lecture ${index + 1}.txt`));
+  const files = Array.from({ length: MAX_FILES }, (_, index) => makeFile(`Lecture ${index + 1}.txt`));
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Choose at most 10 files at a time.");
+  await vi.waitFor(() => expect(uploads.completedCount()).toBe(MAX_FILES));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("rejects one file more than allowed without uploading any", async () => {
+  const uploads = mockUploadEndpoints(200);
+  renderWithQueryClient(<UploadForm />);
+  const files = Array.from({ length: MAX_FILES + 1 }, (_, index) => makeFile(`Lecture ${index + 1}.txt`));
+
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(`Choose at most ${MAX_FILES} files at a time.`);
   expect(uploads.startedTitles).toEqual([]);
 });
 
 test("skips a file over the size limit and uploads the rest", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
-  const tooLarge = makeFileOfSize("Huge.pdf", 25 * 1024 * 1024 + 1);
+  const tooLarge = makeFileOfSize("Huge.pdf", MAX_FILE_BYTES + 1);
   const files = [makeFile("Lecture 1.txt"), tooLarge, makeFile("Lecture 2.txt")];
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(2));
   expect(uploads.startedTitles).toEqual(["Lecture 1.txt", "Lecture 2.txt"]);
-  expect(screen.getByRole("alert")).toHaveTextContent("Huge.pdf: Files can be at most 25 MB.");
+  expect(screen.getByRole("alert")).toHaveTextContent(`Huge.pdf: Files can be at most ${MAX_FILE_MEGABYTES} MB.`);
 });
 
 test("shows an error when the upload fails", async () => {

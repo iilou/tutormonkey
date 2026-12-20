@@ -12,7 +12,7 @@ import { CourseDocumentsButton } from "./course-documents-button";
 import { DeleteCourseButton } from "./delete-course-button";
 import { RenameCourseButton } from "./rename-course-button";
 
-const PREVIEW_COUNT = 4;
+export const PREVIEW_COUNT = 4;
 const STAGGER_MS = 40;
 const MAX_STAGGERED = 12;
 

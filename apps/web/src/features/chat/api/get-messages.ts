@@ -3,7 +3,7 @@ import { type InfiniteData, infiniteQueryOptions, useInfiniteQuery } from "@tans
 import { api } from "@/lib/api-client";
 import type { Message } from "@/types/api";
 
-const MESSAGE_PAGE_SIZE = 10;
+export const MESSAGE_PAGE_SIZE = 10;
 
 export function getMessages(conversationId: string, before: string | null): Promise<Message[]> {
   const messagesPath = `/conversations/${conversationId}/messages`;

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 
-import { ReaderControls } from "../components/reader-controls";
+import { MAX_ZOOM, MIN_ZOOM, ReaderControls, ZOOM_STEP } from "../components/reader-controls";
 
 beforeAll(() => {
   vi.stubGlobal(
@@ -68,17 +68,17 @@ test("period on the last page does nothing", () => {
   expect(goToPage).not.toHaveBeenCalled();
 });
 
-test("minus and equals zoom by 25 within 50 to 200", () => {
+test("minus and equals zoom by one step", () => {
   const middle = renderControls(1, 100);
   fireEvent.keyDown(middle.pages, { key: "-" });
   fireEvent.keyDown(middle.pages, { key: "=" });
-  expect(middle.setZoom.mock.calls).toEqual([[75], [125]]);
+  expect(middle.setZoom.mock.calls).toEqual([[100 - ZOOM_STEP], [100 + ZOOM_STEP]]);
 });
 
 test.each([
-  [50, "-"],
-  [200, "="],
-])("zoom stays put at %i%% on %s", (zoom, key) => {
+  [MIN_ZOOM, "-"],
+  [MAX_ZOOM, "="],
+])("zoom stays put at the limit %i%% on %s", (zoom, key) => {
   const { setZoom, pages } = renderControls(1, zoom);
 
   fireEvent.keyDown(pages, { key });

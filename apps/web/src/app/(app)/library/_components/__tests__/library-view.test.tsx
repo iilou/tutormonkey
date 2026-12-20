@@ -150,28 +150,19 @@ test("searches and sorts by display name", async () => {
   expect(screen.queryByText("Algebra essay")).not.toBeInTheDocument();
 });
 
-test("filters documents by file type", async () => {
-  const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
-  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+test.each([
+  { fileType: "text", displayName: "History essay.txt", shown: "History essay", chip: "Text 1" },
+  { fileType: "slides", displayName: "Lecture 9", shown: "Lecture 9", chip: "Slides 1" },
+] as const)("filters documents to $fileType", async ({ fileType, displayName, shown, chip }) => {
+  const other = makeDocument({ id: "doc-2", display_name: displayName, file_type: fileType });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), other])));
   renderWithQueryClient(<LibraryView />);
-  await screen.findByText("History essay");
+  await screen.findByText(shown);
 
-  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
+  await userEvent.click(screen.getByRole("button", { name: chip }));
 
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
-  expect(screen.getByText("History essay")).toBeInTheDocument();
-});
-
-test("filters documents to slides", async () => {
-  const deck = makeDocument({ id: "doc-2", display_name: "Lecture 9", file_type: "slides" });
-  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), deck])));
-  renderWithQueryClient(<LibraryView />);
-  await screen.findByText("Lecture 9");
-
-  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
-
-  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
-  expect(screen.getByText("Lecture 9")).toBeInTheDocument();
+  expect(screen.getByText(shown)).toBeInTheDocument();
 });
 
 test("pressing a file type chip again shows every type", async () => {

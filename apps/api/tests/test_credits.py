@@ -4,6 +4,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text, update
 
+from app.core.credits import CREDIT_CAP_USD, DAILY_CREDIT_USD
 from app.core.models import Chunk, Profile
 from app.features.indexing.chunking import IndexingError
 from app.features.indexing.service import index_document
@@ -13,6 +14,7 @@ from tests.test_indexing import add_document
 
 LUNA = "gpt-6-luna"
 LUNA_CALL_COST = Decimal("0.00002")
+FULL = CREDIT_CAP_USD
 
 
 class PaidEmbedder(FakeEmbedder):
@@ -31,7 +33,7 @@ def credits_of(session, user_id: UUID) -> tuple[Decimal, Decimal]:
     return profile.llm_credit, profile.embedding_credit
 
 
-def set_credits(session, user_id: UUID, llm: str = "1.40", embedding: str = "1.40") -> None:
+def set_credits(session, user_id: UUID, llm: str = str(FULL), embedding: str = str(FULL)) -> None:
     session.execute(
         update(Profile)
         .where(Profile.user_id == user_id)
@@ -54,13 +56,13 @@ def add_chunk(session, conversation) -> None:
     session.commit()
 
 
-def test_new_user_starts_with_seven_days_of_credit(client, create_user):
+def test_new_user_starts_with_full_credit(client, create_user):
     _, headers = create_user()
 
     response = client.get("/credits", headers=headers)
 
     assert response.status_code == 200
-    assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
+    assert response.json() == {"chat": float(FULL), "indexing": float(FULL), "cap": float(FULL)}
 
 
 def test_google_user_without_profile_gets_full_credit(client, create_user, session):
@@ -69,8 +71,8 @@ def test_google_user_without_profile_gets_full_credit(client, create_user, sessi
 
     response = client.get("/credits", headers=headers)
 
-    assert response.json() == {"chat": 1.4, "indexing": 1.4, "cap": 1.4}
-    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))
+    assert response.json() == {"chat": float(FULL), "indexing": float(FULL), "cap": float(FULL)}
+    assert credits_of(session, user_id) == (FULL, FULL)
 
 
 def test_paid_question_without_profile_is_answered_and_charged(client, conversation, fake_ai, paid_models, session):
@@ -80,7 +82,7 @@ def test_paid_question_without_profile_is_answered_and_charged(client, conversat
     ask(client, conversation, model=LUNA)
 
     llm_credit, _ = credits_of(session, conversation["user_id"])
-    assert llm_credit == Decimal("1.40") - 2 * LUNA_CALL_COST
+    assert llm_credit == FULL - 2 * LUNA_CALL_COST
 
 
 def delete_profile(session, user_id: UUID) -> None:
@@ -99,8 +101,8 @@ def test_credits_show_only_the_signed_in_user(client, create_user, session):
 
     response = client.get("/credits", headers=headers)
 
-    assert response.json()["chat"] == 1.4
-    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))
+    assert response.json()["chat"] == float(FULL)
+    assert credits_of(session, user_id) == (FULL, FULL)
 
 
 def test_chat_and_rewrite_are_charged_to_chat_credit(client, conversation, fake_ai, paid_models, session):
@@ -109,8 +111,8 @@ def test_chat_and_rewrite_are_charged_to_chat_credit(client, conversation, fake_
     ask(client, conversation, model=LUNA)
 
     llm_credit, embedding_credit = credits_of(session, conversation["user_id"])
-    assert llm_credit == Decimal("1.40") - 2 * LUNA_CALL_COST
-    assert embedding_credit == Decimal("1.40")
+    assert llm_credit == FULL - 2 * LUNA_CALL_COST
+    assert embedding_credit == FULL
 
 
 def test_reranking_is_charged_to_chat_credit(client, conversation, fake_ai, paid_models, session):
@@ -122,7 +124,7 @@ def test_reranking_is_charged_to_chat_credit(client, conversation, fake_ai, paid
 
     llm_credit, _ = credits_of(session, conversation["user_id"])
     assert reranker.calls
-    assert llm_credit < Decimal("1.40")
+    assert llm_credit < FULL
 
 
 def test_query_embedding_is_charged_to_indexing_credit(client, conversation, fake_ai, paid_models, session):
@@ -132,7 +134,7 @@ def test_query_embedding_is_charged_to_indexing_credit(client, conversation, fak
     ask(client, conversation)
 
     _, embedding_credit = credits_of(session, conversation["user_id"])
-    assert embedding_credit < Decimal("1.40")
+    assert embedding_credit < FULL
 
 
 def test_reply_that_crosses_zero_finishes_and_the_next_question_is_refused(
@@ -202,7 +204,7 @@ def test_indexing_charges_the_document_owner(session, create_user, fake_storage,
 
     index_document(session, document, PaidEmbedder())
 
-    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40") - Decimal("0.01"))
+    assert credits_of(session, user_id) == (FULL, FULL - Decimal("0.01"))
 
 
 def test_disabled_personal_credits_still_count_toward_the_global_limit(
@@ -223,15 +225,20 @@ def test_disabled_personal_credits_still_count_toward_the_global_limit(
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    [("1.00", "1.20"), ("1.30", "1.40"), ("1.40", "1.40"), ("-0.05", "0.15")],
+    [
+        (FULL - 2 * DAILY_CREDIT_USD, FULL - DAILY_CREDIT_USD),
+        (FULL - DAILY_CREDIT_USD / 2, FULL),
+        (FULL, FULL),
+        (-DAILY_CREDIT_USD / 4, DAILY_CREDIT_USD * 3 / 4),
+    ],
 )
-def test_nightly_refill_adds_one_day_up_to_seven(session, create_user, before, after):
+def test_nightly_refill_adds_one_day_up_to_the_cap(session, create_user, before, after):
     user_id, _ = create_user()
-    set_credits(session, user_id, llm=before, embedding=before)
+    set_credits(session, user_id, llm=str(before), embedding=str(before))
 
     session.execute(text("select public.refill_credits()"))
 
-    assert credits_of(session, user_id) == (Decimal(after), Decimal(after))
+    assert credits_of(session, user_id) == (after, after)
 
 
 def test_refill_function_is_private(session):
@@ -243,4 +250,4 @@ def test_refill_function_is_private(session):
 def test_new_profile_starts_with_full_credit(session, create_user):
     user_id, _ = create_user()
 
-    assert credits_of(session, user_id) == (Decimal("1.40"), Decimal("1.40"))
+    assert credits_of(session, user_id) == (FULL, FULL)

@@ -6,7 +6,8 @@ from sqlalchemy import func, update
 
 from app.core.models import Document
 from app.features.indexing.lambda_handler import handle_sweep
-from app.features.indexing.sweeper import sweep_stuck_documents
+from app.features.indexing.service import MAX_ATTEMPTS
+from app.features.indexing.sweeper import SWEEP_LIMIT, sweep_stuck_documents
 
 
 @pytest.fixture
@@ -80,7 +81,7 @@ def test_fresh_processing_is_left_alone(session, add_document):
 
 
 def test_stale_processing_at_the_cap_is_failed(session, add_document):
-    document = add_document("processing", updated_minutes_ago=6, attempts=3)
+    document = add_document("processing", updated_minutes_ago=6, attempts=MAX_ATTEMPTS)
 
     ids = sweep_stuck_documents(session)
 
@@ -98,11 +99,11 @@ def test_finished_documents_are_left_alone(session, add_document, status):
     assert reloaded(session, document.id).index_status == status
 
 
-def test_one_sweep_handles_at_most_100_documents(session, add_document):
-    for _ in range(101):
+def test_one_sweep_handles_a_limited_number_of_documents(session, add_document):
+    for _ in range(SWEEP_LIMIT + 1):
         add_document("queued", updated_minutes_ago=3)
 
-    assert len(sweep_stuck_documents(session)) == 100
+    assert len(sweep_stuck_documents(session)) == SWEEP_LIMIT
 
 
 def test_handle_sweep_sends_each_document(session, add_document, fake_queue):

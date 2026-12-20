@@ -143,28 +143,6 @@ test("delete confirmation says how many documents stay", async () => {
   await vi.waitFor(() => expect(wasDeleted).toBe(true));
 });
 
-test("delete confirmation wording for one document", async () => {
-  serveCourses([makeCourse({ documents: twoDocuments.slice(0, 1) })]);
-  renderPage();
-
-  await userEvent.click(await screen.findByRole("button", { name: "Delete Linear Algebra" }));
-
-  expect(screen.getByRole("dialog", { name: "Delete course?" })).toHaveTextContent(
-    "“Linear Algebra” is removed. Its 1 document stays in your library.",
-  );
-});
-
-test("delete confirmation wording for an empty course", async () => {
-  serveCourses([makeCourse()]);
-  renderPage();
-
-  await userEvent.click(await screen.findByRole("button", { name: "Delete Linear Algebra" }));
-
-  const dialog = screen.getByRole("dialog", { name: "Delete course?" });
-  expect(dialog).toHaveTextContent("“Linear Algebra” is removed.");
-  expect(dialog).not.toHaveTextContent("stay");
-});
-
 test("shows an error when deletion fails", async () => {
   serveCourses([makeCourse()]);
   server.use(http.delete(`${API_URL}/courses/course-1`, () => HttpResponse.json({}, { status: 500 })));

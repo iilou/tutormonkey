@@ -9,7 +9,7 @@ import { useRemoveAvatar } from "../api/remove-avatar";
 import { useUploadAvatar } from "../api/upload-avatar";
 import { Avatar } from "./avatar";
 
-const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 export function AvatarEditor() {
