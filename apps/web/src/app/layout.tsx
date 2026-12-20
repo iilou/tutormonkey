@@ -7,10 +7,16 @@ import { cn } from "@/utils/cn";
 
 import "./globals.css";
 
-const geist = localFont({
-  src: "./fonts/geist.woff2",
+const onest = localFont({
+  src: "./fonts/onest.woff2",
   weight: "100 900",
-  variable: "--font-geist",
+  variable: "--font-onest",
+});
+
+const hankenGrotesk = localFont({
+  src: "./fonts/hanken-grotesk.woff2",
+  weight: "100 900",
+  variable: "--font-hanken-grotesk",
 });
 
 const geistMono = localFont({
@@ -25,12 +31,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={cn(geist.variable, geistMono.variable)} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={cn(onest.variable, hankenGrotesk.variable, geistMono.variable)}
+      suppressHydrationWarning
+    >
       <body>
         <AppProvider>
           <a
             href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-10 focus:rounded-control focus:bg-button-primary focus:px-3 focus:py-2 focus:text-button-primary-fg"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-button-primary focus:px-3 focus:py-2 focus:text-button-primary-fg"
           >
             Skip to content
           </a>

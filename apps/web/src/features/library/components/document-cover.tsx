@@ -80,7 +80,7 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
           prefetch={false}
           aria-label={document.display_name}
           className={cn(
-            "block rounded-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+            "block rounded-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
             liftStyles,
           )}
         >

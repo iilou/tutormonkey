@@ -3,24 +3,24 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 
 export const fieldStyles = cn(
-  "h-8 w-full rounded-control border border-line px-3 text-sm text-fg",
+  "h-8 w-full rounded-control hairline border-line bg-surface px-3 text-sm text-fg",
   "placeholder:text-fg-muted transition-colors duration-150 ease-out",
   "focus-visible:border-line-strong disabled:cursor-not-allowed disabled:text-fg-disabled",
 );
 
 const pillFieldStyles = cn(
   fieldStyles,
-  "h-10 rounded-full bg-canvas px-4 focus-visible:ring-2 focus-visible:ring-accent",
+  "h-10 rounded-full px-4 focus-visible:ring-2 focus-visible:ring-focus",
 );
 
 const formFieldStyles = cn(
   fieldStyles,
-  "h-10 bg-surface focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent",
+  "h-10 bg-surface focus-visible:border-line-strong focus-visible:ring-1 focus-visible:ring-focus",
 );
 
 const bareFieldStyles = cn(
   "h-8 min-w-0 rounded-control bg-transparent px-3 text-sm text-fg placeholder:text-fg-muted",
-  "hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent",
+  "hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-focus",
   "disabled:text-fg-disabled",
 );
 

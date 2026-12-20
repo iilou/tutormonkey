@@ -74,7 +74,7 @@ export function useMenu(align: MenuAlign) {
     className: surfaceStyles({
       variant: "floating",
       padding: "xs",
-      className: "m-0 max-w-80 min-w-44 text-fg-secondary open:animate-rise-in",
+      className: "m-0 max-w-80 min-w-44 text-fg-secondary open:animate-pop-in",
     }),
   };
 

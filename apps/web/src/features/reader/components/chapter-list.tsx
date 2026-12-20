@@ -15,7 +15,7 @@ const ROW_STYLES =
   "relative flex min-w-0 flex-1 items-center gap-2 rounded-control p-1.5 text-left text-sm text-fg-secondary";
 const ROW_HOVER = "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg";
 const CURRENT_BAR =
-  "bg-active text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent";
+  "bg-active text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-fg";
 
 type ChapterListProps = {
   sections: DocumentSection[];

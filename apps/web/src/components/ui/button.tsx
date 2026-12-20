@@ -6,12 +6,12 @@ import { cn } from "@/utils/cn";
 const variants = {
   primary: "rounded-full bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
   solid: "bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
-  secondary: "bg-button-secondary text-button-secondary-fg inset-ring inset-ring-line-faint hover:bg-hover",
-  outline: "bg-transparent text-fg inset-ring inset-ring-line-strong hover:bg-hover",
+  secondary: "bg-surface text-fg hairline border-line inset-shadow-lit hover:bg-hover",
+  outline: "bg-transparent text-fg hairline border-line-strong hover:bg-hover",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
-  raised: "bg-active text-fg-secondary hover:bg-raised hover:text-fg",
-  tray: "rounded-bar bg-surface text-fg-secondary ring-1 ring-line-faint hover:bg-hover hover:text-fg",
-  danger: "bg-danger-surface text-danger hover:bg-danger/15",
+  raised: "bg-hover text-fg-secondary inset-shadow-lit hover:bg-active hover:text-fg",
+  tray: "rounded-bar bg-surface text-fg-secondary hairline border-line hover:bg-hover hover:text-fg",
+  danger: "bg-danger-surface text-danger hover:bg-raised",
   selected: "bg-active text-fg hover:bg-raised",
   link: "rounded-none font-normal underline underline-offset-2 hover:text-fg",
 };

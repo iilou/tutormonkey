@@ -69,7 +69,7 @@ function CourseName({ course, hasDocuments }: { course: Course; hasDocuments: bo
       prefetch={false}
       title={course.name}
       data-course-name
-      className={`${nameStyles} after:absolute after:inset-0 after:rounded-tray focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent`}
+      className={`${nameStyles} after:absolute after:inset-0 after:rounded-tray focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus`}
     >
       {course.name}
     </Link>

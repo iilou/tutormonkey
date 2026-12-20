@@ -217,10 +217,10 @@ test("an open menu follows its trigger on scroll and resize, and stops once clos
 test("the trigger uses the given button variant", () => {
   render(<Menu trigger="Model" variant="raised" items={[]} />);
 
-  expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-active");
+  expect(screen.getByRole("button", { name: "Model" })).toHaveClass("bg-hover");
 });
 
-test("marks the checked item as current with an accent checkmark", async () => {
+test("marks the checked item as current with a checkmark", async () => {
   render(
     <Menu
       trigger="Conversation"
@@ -236,7 +236,7 @@ test("marks the checked item as current with an accent checkmark", async () => {
   const first = screen.getByRole("menuitem", { name: "First" });
   expect(first).toHaveAttribute("aria-current", "true");
   expect(first).toHaveClass("text-fg");
-  expect(first.querySelector("svg.text-accent")).not.toBeNull();
+  expect(first.querySelector("svg.text-fg")).not.toBeNull();
   expect(screen.getByRole("menuitem", { name: "Second" }).querySelector("svg")).toBeNull();
   expect(screen.getByRole("menuitem", { name: "Second" })).not.toHaveAttribute("aria-current");
   expect(screen.queryByLabelText("Selected")).not.toBeInTheDocument();

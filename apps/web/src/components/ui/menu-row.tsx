@@ -40,7 +40,7 @@ function RowEnd({ item }: { item: MenuItem }) {
     return <span className="text-xs text-fg-muted/70">{item.detail}</span>;
   }
   if (item.checked) {
-    return <Check aria-hidden="true" className="text-accent" />;
+    return <Check aria-hidden="true" className="text-fg" />;
   }
   return <span />;
 }

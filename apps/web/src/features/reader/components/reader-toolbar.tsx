@@ -87,7 +87,7 @@ export function ReaderToolbar({
         <IconButton
           ref={searchToggle} label={words.find} size="sm"
           aria-controls={words.search} aria-expanded={searchOpen}
-          className={cn(searchOpen && "bg-active text-fg [&_svg]:text-accent")}
+          className={cn(searchOpen && "bg-active text-fg [&_svg]:text-fg")}
           onClick={toggleSearch}
         >
           <Search />

@@ -82,7 +82,7 @@ function ShelfCourse({ course, documentId }: { course: Course; documentId: strin
 
 const ROW_STYLES = "relative flex min-w-0 items-center gap-3 rounded-control p-1.5 text-sm text-fg-secondary";
 const CURRENT_BAR =
-  "bg-active text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent";
+  "bg-active text-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-fg";
 const LINK_HOVER = "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg";
 
 function ShelfDocument({ document, isCurrent }: { document: CourseDocument; isCurrent: boolean }) {

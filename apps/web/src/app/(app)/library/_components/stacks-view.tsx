@@ -13,7 +13,7 @@ const trayStyles = surfaceStyles({
   className: cn(
     "flex min-h-48 flex-col gap-4 text-left",
     "transition-colors duration-150 ease-out hover:bg-hover",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
   ),
 });
 

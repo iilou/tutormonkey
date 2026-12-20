@@ -3,9 +3,9 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/utils/cn";
 
 const variants = {
-  resting: "bg-surface ring-1 ring-line-faint",
-  floating: "bg-surface ring-1 ring-line-faint inset-shadow-lit",
-  paper: "bg-surface edge-lit",
+  resting: "bg-surface hairline border-line",
+  floating: "glass hairline border-line shadow-floating inset-shadow-lit",
+  paper: "bg-surface hairline border-line inset-shadow-lit",
   inset: "bg-canvas",
 };
 
