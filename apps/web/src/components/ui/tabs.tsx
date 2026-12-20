@@ -4,15 +4,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentProps, ReactNode } from "react";
 
+import { TabSlot, TabThumb } from "@/components/ui/tab-thumb";
+import { useSlidingThumb } from "@/components/ui/use-sliding-thumb";
 import { cn } from "@/utils/cn";
 
 export type TabItem<Id extends string> = {
   id: Id;
   label: string;
   badge?: ReactNode;
+  icon?: ReactNode;
+  isSplit?: boolean;
 };
 
-type TabsVariant = "underline" | "pill";
+export type TabsVariant = "underline" | "segmented" | "nav";
 
 type TabsLayout = {
   orientation?: "horizontal" | "vertical";
@@ -43,21 +47,31 @@ export function Tabs<Id extends string>(props: PanelTabsProps<Id> | LinkTabsProp
 }
 
 function PanelTabs<Id extends string>({ label, idPrefix, tabs, activeTab, onChange, className, ...layout }: PanelTabsProps<Id>) {
+  const { listRef, thumb } = useSlidingThumb<HTMLDivElement>(activeTab);
+
   return (
-    <div role="tablist" aria-label={label} aria-orientation={layout.orientation} className={listStyles(layout, className)}>
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label={label}
+      aria-orientation={layout.orientation}
+      className={listStyles(layout, className)}
+    >
+      <TabThumb variant={layout.variant} box={thumb} />
       {tabs.map((tab, index) => (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          id={tabId(idPrefix, tab.id)}
-          aria-controls={panelId(idPrefix, tab.id)}
-          aria-selected={tab.id === activeTab}
-          onClick={() => onChange(tab.id)}
-          className={tabStyles(layout)}
-        >
-          <TabContent tab={tab} index={index} variant={layout.variant} />
-        </button>
+        <TabSlot key={tab.id} tab={tab} variant={layout.variant}>
+          <button
+            type="button"
+            role="tab"
+            id={tabId(idPrefix, tab.id)}
+            aria-controls={panelId(idPrefix, tab.id)}
+            aria-selected={tab.id === activeTab}
+            onClick={() => onChange(tab.id)}
+            className={tabStyles(layout)}
+          >
+            <TabContent tab={tab} index={index} variant={layout.variant} />
+          </button>
+        </TabSlot>
       ))}
     </div>
   );
@@ -65,39 +79,54 @@ function PanelTabs<Id extends string>({ label, idPrefix, tabs, activeTab, onChan
 
 function LinkTabs<Id extends string>({ label, tabs, hrefs, className, ...layout }: LinkTabsProps<Id>) {
   const pathname = usePathname();
+  const currentTab = tabs.find((tab) => isCurrentPath(pathname, hrefs[tab.id], layout.variant));
+  const { listRef, thumb } = useSlidingThumb<HTMLElement>(currentTab?.id);
 
   return (
-    <nav aria-label={label} className={listStyles(layout, className)}>
+    <nav ref={listRef} aria-label={label} className={listStyles(layout, className)}>
+      <TabThumb variant={layout.variant} box={thumb} />
       {tabs.map((tab, index) => {
-        const href = hrefs[tab.id];
         let ariaCurrent: "page" | undefined;
-        if (pathname === href) {
+        if (tab === currentTab) {
           ariaCurrent = "page";
         }
         return (
-          <Link key={tab.id} href={href} prefetch={false} aria-current={ariaCurrent} className={tabStyles(layout)}>
-            <TabContent tab={tab} index={index} variant={layout.variant} />
-          </Link>
+          <TabSlot key={tab.id} tab={tab} variant={layout.variant}>
+            <Link href={hrefs[tab.id]} prefetch={false} aria-current={ariaCurrent} className={tabStyles(layout)}>
+              <TabContent tab={tab} index={index} variant={layout.variant} />
+            </Link>
+          </TabSlot>
         );
       })}
     </nav>
   );
 }
 
+function isCurrentPath(pathname: string, href: string, variant: TabsVariant | undefined) {
+  if (variant === "nav") {
+    return pathname === href || pathname.startsWith(`${href}/`);
+  }
+  return pathname === href;
+}
+
 function listStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout, className: string | undefined) {
   const isVertical = orientation === "vertical";
-  if (variant === "pill") {
-    return cn("flex gap-1", isVertical && "flex-col", className);
+  if (variant === "segmented") {
+    return cn("relative inline-flex max-w-full items-center rounded-control hairline border-line bg-surface p-[3px]", className);
+  }
+  if (variant === "nav") {
+    return cn("relative inline-flex items-center rounded-full hairline border-line bg-surface p-[3px] backdrop-blur-md", className);
   }
   return cn("flex w-full", isVertical && "flex-col", className);
 }
 
 function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout) {
-  if (variant === "pill") {
+  if (variant !== "underline") {
     return cn(
-      "flex h-8 min-w-0 items-center rounded-control px-3 text-sm text-fg-muted",
-      "transition-colors duration-150 ease-out hover:text-fg",
-      "aria-selected:bg-active aria-selected:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg",
+      "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:size-3.5 [&_svg]:shrink-0",
+      "transition-colors duration-200 ease-out hover:text-fg aria-selected:text-fg aria-[current=page]:text-fg",
+      variant === "segmented" && "h-[27px] rounded-tab px-2.5 text-xs",
+      variant === "nav" && "h-[30px] rounded-full px-3.5 text-sm",
     );
   }
   const isHorizontal = orientation === "horizontal";
@@ -116,11 +145,12 @@ type TabContentProps<Id extends string> = {
 };
 
 function TabContent<Id extends string>({ tab, index, variant = "underline" }: TabContentProps<Id>) {
-  if (variant === "pill") {
+  if (variant !== "underline") {
     return (
       <>
+        {tab.icon}
         <span className="truncate">{tab.label}</span>
-        {tab.badge !== undefined && <span className="ml-1.5 text-xs text-fg-muted tabular-nums">{tab.badge}</span>}
+        {tab.badge !== undefined && <span className="text-2xs text-fg-muted tabular-nums">{tab.badge}</span>}
       </>
     );
   }

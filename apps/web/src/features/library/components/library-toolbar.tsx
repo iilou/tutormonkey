@@ -59,7 +59,7 @@ export function LibraryToolbar({
       />
       <SurfaceDivider className="max-sm:hidden" />
       <Tabs
-        variant="pill"
+        variant="segmented"
         label="Library view"
         idPrefix={LIBRARY_VIEW_ID}
         tabs={viewTabs}
