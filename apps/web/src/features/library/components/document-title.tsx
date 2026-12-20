@@ -15,12 +15,7 @@ import {
   useRenameDocument,
 } from "../api/rename-document";
 
-type TitleTone = "default" | "paper";
-
-const toneStyles: Record<TitleTone, string> = {
-  default: "border-transparent font-medium hover:border-line [&_input]:text-ellipsis",
-  paper: "border-document-fg/30 font-bold [&_input]:text-document-fg",
-};
+const titleStyles = "border-transparent font-medium hover:border-line [&_input]:text-ellipsis";
 
 export function DocumentTitle({
   document,
@@ -28,14 +23,12 @@ export function DocumentTitle({
   previousName = null,
   onRenamed,
   onClose,
-  tone = "default",
 }: {
   document: DocumentMetadata;
   inputRef: RefObject<HTMLInputElement | null>;
   previousName?: string | null;
   onRenamed: (previousName: string | null) => void;
   onClose?: () => void;
-  tone?: TitleTone;
 }) {
   const isCancelling = useRef(false);
   const form = useForm<DocumentNameInput>({
@@ -104,7 +97,7 @@ export function DocumentTitle({
           aria-invalid={Boolean(errorMessage)}
           title={document.display_name}
           disabled={renameDocument.isPending}
-          className={toneStyles[tone]}
+          className={titleStyles}
           {...registration}
           ref={(element) => {
             registration.ref(element);

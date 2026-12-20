@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { ChromeGallery } from "./_components/chrome-gallery";
 import { InteractiveGallery } from "./_components/interactive-gallery";
 import { StaticGallery } from "./_components/static-gallery";
 
@@ -17,6 +18,7 @@ export default function PrimitivesPage() {
       </header>
       <StaticGallery />
       <InteractiveGallery />
+      <ChromeGallery />
     </main>
   );
 }

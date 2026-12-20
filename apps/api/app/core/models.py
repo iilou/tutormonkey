@@ -24,12 +24,14 @@ class Document(Base):
     file_type: Mapped[str]
     file_size: Mapped[int]
     storage_key: Mapped[str]
+    cover_key: Mapped[str | None]
     upload_status: Mapped[str]
     index_status: Mapped[str | None]
     index_error: Mapped[str | None]
     index_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     index_attempts: Mapped[int] = mapped_column(server_default="0")
-    current_course_id: Mapped[UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
+    toc_status: Mapped[str | None]
+    course_id: Mapped[UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -39,14 +41,6 @@ class Course(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID]
     name: Mapped[str]
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class CourseDocument(Base):
-    __tablename__ = "course_documents"
-
-    course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True)
-    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -65,6 +59,19 @@ class Chunk(Base):
         Computed("to_tsvector('english', text)", persisted=True),
         deferred=True,
     )
+
+
+class DocumentSection(Base):
+    __tablename__ = "document_sections"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("document_sections.id", ondelete="CASCADE"))
+    level: Mapped[int]
+    title: Mapped[str]
+    start_page: Mapped[int]
+    end_page: Mapped[int]
+    position: Mapped[int]
 
 
 class Conversation(Base):

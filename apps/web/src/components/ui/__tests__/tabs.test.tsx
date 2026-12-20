@@ -4,9 +4,15 @@ import { useState } from "react";
 
 import { TabPanel, Tabs } from "../tabs";
 
+const navigation = vi.hoisted(() => ({ pathname: "/library" }));
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/library",
+  usePathname: () => navigation.pathname,
 }));
+
+afterEach(() => {
+  navigation.pathname = "/library";
+});
 
 const tabs = [
   { id: "chat", label: "Chat" },
@@ -90,16 +96,7 @@ test("link tabs keep the panel tabs' numbered labels", () => {
   expect(screen.getByRole("link", { name: "Courses" })).toHaveTextContent("02Courses");
 });
 
-test("vertical tabs stack instead of sharing the row", () => {
-  render(
-    <Tabs label="Workspace" orientation="vertical" tabs={workspaceTabs} hrefs={workspaceHrefs} />,
-  );
-
-  expect(screen.getByRole("navigation", { name: "Workspace" })).toHaveClass("flex-col");
-  expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("flex-1");
-});
-
-function PillHarness() {
+function SegmentedHarness() {
   const [activeTab, setActiveTab] = useState<"shelf" | "stacks">("shelf");
   const viewTabs = [
     { id: "shelf" as const, label: "shelf" },
@@ -107,7 +104,7 @@ function PillHarness() {
   ];
   return (
     <Tabs
-      variant="pill"
+      variant="segmented"
       label="Library view"
       idPrefix="view"
       tabs={viewTabs}
@@ -117,11 +114,26 @@ function PillHarness() {
   );
 }
 
-test("pill tabs show no numbers and mark the selected tab", async () => {
-  render(<PillHarness />);
+test("segmented tabs show no numbers and mark the selected tab", async () => {
+  render(<SegmentedHarness />);
 
   expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
   expect(screen.queryByText("01")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
   expect(screen.getByRole("tab", { name: "stacks" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("nav tabs mark the section of a nested page as current", () => {
+  navigation.pathname = "/courses/42";
+  render(<Tabs variant="nav" label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
+
+  expect(screen.getByRole("link", { name: "Courses" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: "Library" })).not.toHaveAttribute("aria-current");
+});
+
+test("panel-style link tabs only mark an exact page match", () => {
+  navigation.pathname = "/courses/42";
+  render(<Tabs label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
+
+  expect(screen.getByRole("link", { name: "Courses" })).not.toHaveAttribute("aria-current");
 });

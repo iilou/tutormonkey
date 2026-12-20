@@ -30,26 +30,12 @@ test("filters by file type", () => {
   expect(names(filterAndSort(all, "", "slides", "newest"))).toEqual(["Lecture 10"]);
 });
 
-test("sorts newest first", () => {
-  expect(names(filterAndSort(all, "", "all", "newest"))).toEqual([
-    "history essay",
-    "Lecture 10",
-    "Biology notes.pdf",
-    "Lecture 9",
-  ]);
-});
-
-test("sorts oldest first", () => {
-  expect(names(filterAndSort(all, "", "all", "oldest"))[0]).toBe("Lecture 9");
-});
-
-test("sorts by name with numbers in order", () => {
-  expect(names(filterAndSort(all, "", "all", "name"))).toEqual([
-    "Biology notes.pdf",
-    "history essay",
-    "Lecture 9",
-    "Lecture 10",
-  ]);
+test.each([
+  ["newest", ["history essay", "Lecture 10", "Biology notes.pdf", "Lecture 9"]],
+  ["oldest", ["Lecture 9", "Biology notes.pdf", "Lecture 10", "history essay"]],
+  ["name", ["Biology notes.pdf", "history essay", "Lecture 9", "Lecture 10"]],
+] as const)("sorts by %s with numbers in order", (sort, expected) => {
+  expect(names(filterAndSort(all, "", "all", sort))).toEqual(expected);
 });
 
 test("does not change the list it was given", () => {

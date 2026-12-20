@@ -2,6 +2,7 @@
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 
 import { useCourses } from "../api/get-courses";
 import { sortByName } from "@/utils/sort-by-name";
@@ -43,8 +44,8 @@ export function CourseList() {
       {courses.length === 0 && <EmptyCourses />}
       {courses.length > 0 && (
         <div role="list" aria-label="Courses" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
-          {courses.map((course) => (
-            <CourseCell key={course.id} course={course} />
+          {courses.map((course, index) => (
+            <CourseCell key={course.id} course={course} index={index} />
           ))}
         </div>
       )}
@@ -54,9 +55,9 @@ export function CourseList() {
 
 function EmptyCourses() {
   return (
-    <section className="flex flex-col items-start gap-2 rounded-tray bg-surface p-8 surface-grain edge-lit">
-      <h2 className="text-lg font-semibold tracking-[-0.02em]">Make your first course</h2>
+    <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
+      <h2 className="font-display text-xl font-light tracking-[-0.02em]">Make your first course</h2>
       <p className="text-fg-muted">Group documents so chat can answer across them.</p>
-    </section>
+    </Surface>
   );
 }

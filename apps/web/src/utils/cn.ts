@@ -5,7 +5,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: ["2xs"],
-      radius: ["chip", "control", "floating"],
+      radius: ["chip", "control", "bar", "floating", "cover", "tray"],
     },
   },
 });

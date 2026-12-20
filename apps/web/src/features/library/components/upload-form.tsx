@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
 
-const MAX_FILES = 10;
-const MAX_FILE_MEGABYTES = 25;
-const MAX_FILE_BYTES = MAX_FILE_MEGABYTES * 1024 * 1024;
+export const MAX_FILES = 10;
+export const MAX_FILE_MEGABYTES = 25;
+export const MAX_FILE_BYTES = MAX_FILE_MEGABYTES * 1024 * 1024;
 
 const stageLabels: Record<UploadStage, string> = {
   preparing: "Preparing upload…",

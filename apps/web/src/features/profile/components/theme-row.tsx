@@ -16,7 +16,7 @@ export function ThemeRow() {
         <SunMoon aria-hidden="true" />
       </span>
       <span>Theme</span>
-      <span className="flex rounded-full p-0.5 inset-ring inset-ring-line-strong">
+      <span className="flex rounded-control p-0.5 inset-ring inset-ring-line-strong">
         <ThemeOption label="Light theme" isChosen={isLight} onChoose={() => setTheme("light")}>
           <Sun />
         </ThemeOption>
@@ -34,9 +34,9 @@ function ThemeOption({ label, isChosen, onChoose, children }: {
   onChoose: () => void;
   children: ReactNode;
 }) {
-  let variant: "raised" | "ghost" = "ghost";
+  let variant: "selected" | "ghost" = "ghost";
   if (isChosen) {
-    variant = "raised";
+    variant = "selected";
   }
 
   return (

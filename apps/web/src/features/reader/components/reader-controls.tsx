@@ -8,9 +8,9 @@ import { useReaderKeys } from "../hooks/use-reader-keys";
 import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
 
-const ZOOM_STEP = 25;
-const MIN_ZOOM = 50;
-const MAX_ZOOM = 200;
+export const ZOOM_STEP = 25;
+export const MIN_ZOOM = 50;
+export const MAX_ZOOM = 200;
 
 type ReaderControlsProps = {
   unit: "page" | "slide";

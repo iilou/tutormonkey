@@ -18,3 +18,9 @@ test("header actions take the place of the theme toggle", () => {
   expect(screen.getByRole("button", { name: "Profile, ada" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Switch to/ })).not.toBeInTheDocument();
 });
+
+test("the header shows the wordmark home link", () => {
+  render(<SiteHeader />);
+
+  expect(screen.getByRole("link", { name: "TutorMonkey home" })).toHaveAttribute("href", "/");
+});

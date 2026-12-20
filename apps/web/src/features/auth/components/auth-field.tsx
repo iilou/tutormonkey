@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 
 import { Input } from "@/components/ui/input";
@@ -5,6 +6,7 @@ import { Input } from "@/components/ui/input";
 export function AuthField({
   id,
   label,
+  labelAction,
   type = "text",
   autoComplete,
   error,
@@ -12,6 +14,7 @@ export function AuthField({
 }: {
   id: string;
   label: string;
+  labelAction?: ReactNode;
   type?: "text" | "email" | "password";
   autoComplete: string;
   error: string | undefined;
@@ -24,12 +27,15 @@ export function AuthField({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs font-medium text-fg-secondary">
-        {label}
-      </label>
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <label htmlFor={id} className="font-medium text-fg-secondary">
+          {label}
+        </label>
+        {labelAction}
+      </div>
       <Input
-        variant="pill"
+        variant="form"
         id={id}
         type={type}
         autoComplete={autoComplete}

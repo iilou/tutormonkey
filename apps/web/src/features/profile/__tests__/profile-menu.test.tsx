@@ -123,25 +123,3 @@ test("sign out runs the sign-out action", async () => {
   expect(signOutAction).toHaveBeenCalledOnce();
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
 });
-
-test("shows the credit row between view profile and theme, with dividers below view profile and theme", async () => {
-  serveProfile({ username: "ada", avatar_url: null });
-  renderWithQueryClient(
-    <ThemeProvider>
-      <ProfileMenu signOutAction={vi.fn(async () => {})} creditRow={<div role="group" aria-label="Credit" />} />
-    </ThemeProvider>,
-  );
-
-  await openMenu();
-
-  const viewProfile = screen.getByRole("menuitem", { name: "View profile" });
-  const creditRow = screen.getByRole("group", { name: "Credit" });
-  const theme = screen.getByRole("group", { name: "Theme" });
-  const signOut = screen.getByRole("menuitem", { name: "Sign out" });
-  const [firstDivider, secondDivider] = screen.getAllByRole("separator");
-  expect(viewProfile.nextElementSibling).toBe(firstDivider);
-  expect(firstDivider.nextElementSibling).toBe(creditRow);
-  expect(creditRow.nextElementSibling).toBe(theme);
-  expect(theme.nextElementSibling).toBe(secondDivider);
-  expect(secondDivider.nextElementSibling).toBe(signOut);
-});

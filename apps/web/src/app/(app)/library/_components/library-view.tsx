@@ -4,12 +4,15 @@ import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useDocuments } from "@/features/library/api/get-documents";
 import { LIBRARY_VIEW_ID, LibraryToolbar } from "@/features/library/components/library-toolbar";
 import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
 
+import { scopeToCourse } from "./course-scope";
+import { LibraryFilters } from "./library-filters";
 import { buildShelfRows, LOOSE_ROW_ID } from "./shelf-rows";
 import { shelfRowHeadingId, ShelfView } from "./shelf-view";
 import { buildStacks } from "./stack-rows";
@@ -23,12 +26,13 @@ export function LibraryView() {
   const [search, setSearch] = useState("");
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [fileType, setFileType] = useState<FileTypeFilter>("all");
+  const [courseFilter, setCourseFilter] = useState<string | null>(null);
 
   const isLoading = documentsQuery.isPending || coursesQuery.isPending;
   if (isLoading) {
     return (
-      <p role="status" className="font-mono text-fg-muted">
-        loading library…
+      <p role="status" className="text-fg-muted">
+        Loading library…
       </p>
     );
   }
@@ -50,9 +54,10 @@ export function LibraryView() {
   }
 
   const courses = coursesQuery.data ?? [];
-  const visibleDocuments = filterAndSort(allDocuments, search, fileType, sortOrder);
-  const rows = buildShelfRows(visibleDocuments, courses);
-  const stacks = buildStacks(allDocuments, courses, search, fileType, sortOrder);
+  const scope = scopeToCourse(allDocuments, courses, courseFilter);
+  const visibleDocuments = filterAndSort(scope.documents, search, fileType, sortOrder);
+  const rows = buildShelfRows(visibleDocuments, scope.courses);
+  const stacks = buildStacks(scope.documents, scope.courses, search, fileType, sortOrder);
   let count = countLabel(visibleDocuments.length, "document");
   let hasMatches = visibleDocuments.length > 0;
   if (view === "stacks") {
@@ -63,6 +68,7 @@ export function LibraryView() {
 
   function showUncategorised() {
     setView("shelf");
+    setCourseFilter(null);
     requestAnimationFrame(() => {
       const looseHeading = document.getElementById(shelfRowHeadingId(LOOSE_ROW_ID));
       looseHeading?.scrollIntoView({ block: "start" });
@@ -71,16 +77,22 @@ export function LibraryView() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <LibraryToolbar
         search={search}
         onSearchChange={setSearch}
         sortOrder={sortOrder}
         onSortOrderChange={setSortOrder}
-        fileType={fileType}
-        onFileTypeChange={setFileType}
         view={view}
         onViewChange={setView}
+      />
+      <LibraryFilters
+        documents={allDocuments}
+        courses={courses}
+        fileType={fileType}
+        onFileTypeChange={setFileType}
+        courseFilter={courseFilter}
+        onCourseFilterChange={setCourseFilter}
       />
       {coursesQuery.isError && (
         <Alert variant="destructive" className="flex flex-wrap items-center justify-between gap-2">
@@ -91,7 +103,7 @@ export function LibraryView() {
         </Alert>
       )}
       <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
-      {!hasMatches && <p className="border-t border-line pt-4 text-fg-muted">No matching documents.</p>}
+      {!hasMatches && <p className="text-fg-muted">No matching documents.</p>}
       {hasMatches && (
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
           {view === "shelf" && <ShelfView rows={rows} />}
@@ -104,10 +116,10 @@ export function LibraryView() {
 
 function EmptyLibrary() {
   return (
-    <section className="flex flex-col items-start gap-2 rounded-tray border border-line bg-surface p-8 surface-grain">
-      <h2 className="text-lg font-bold tracking-[-0.03em]">Upload your first document</h2>
+    <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
+      <h2 className="font-display text-xl font-light tracking-[-0.02em]">Upload your first document</h2>
       <p className="text-fg-muted">PDF, slides or text, up to 25 MB each.</p>
-    </section>
+    </Surface>
   );
 }
 

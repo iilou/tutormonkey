@@ -1,76 +1,76 @@
 import { FileText, TextQuote } from "lucide-react";
 
-import type { ReaderPassage } from "@/types/api";
+import type { FileType, ReaderPassage } from "@/types/api";
 import { locationLabel, shortLocationLabel } from "@/utils/locations";
 
 import { ContextPill } from "./context-pill";
 
+const PAGE_LABELS: Record<FileType, string> = {
+  pdf: "Current page",
+  slides: "Current slide",
+  text: "Current excerpt",
+};
+
 export function ChatContextPreview({
   selections,
   currentPassage,
+  fileType,
   isPageIncluded,
   onRemove,
   onTogglePage,
 }: {
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  fileType: FileType;
   isPageIncluded: boolean;
   onRemove: (passage: ReaderPassage) => void;
   onTogglePage: () => void;
 }) {
-  const isEmpty = selections.length === 0 && !currentPassage;
-
   return (
     <section aria-labelledby="chat-context-heading" className="min-w-0">
       <h2 id="chat-context-heading" className="sr-only">Context preview</h2>
-      {isEmpty && <p className="text-xs text-fg-muted">No reader text available for preview.</p>}
-      {!isEmpty && (
-        <ul className="flex gap-1.5 overflow-x-auto p-px [scrollbar-width:thin]">
-          {currentPassage && (
-            <li className="shrink-0">
-              <PagePill passage={currentPassage} isIncluded={isPageIncluded} onToggle={onTogglePage} />
-            </li>
-          )}
-          {selections.map((passage, index) => (
-            <li key={`${locationLabel(passage)}:${passage.text}`} className="shrink-0">
-              <ContextPill
-                label={shortLocationLabel(passage)}
-                icon={<TextQuote />}
-                text={passage.text}
-                isIncluded
-                actionLabel={`Remove selection ${index + 1} from ${locationLabel(passage)}`}
-                onAction={() => onRemove(passage)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="flex gap-1.5 overflow-x-auto p-px [scrollbar-width:thin]">
+        <li className="shrink-0">
+          <PagePill
+            label={PAGE_LABELS[fileType]}
+            text={currentPassage?.text ?? ""}
+            isIncluded={isPageIncluded}
+            onToggle={onTogglePage}
+          />
+        </li>
+        {selections.map((passage, index) => (
+          <li key={`${locationLabel(passage)}:${passage.text}`} className="shrink-0">
+            <ContextPill
+              label={shortLocationLabel(passage)}
+              icon={<TextQuote />}
+              text={passage.text}
+              isIncluded
+              actionLabel={`Remove selection ${index + 1} from ${locationLabel(passage)}`}
+              onAction={() => onRemove(passage)}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-function PagePill({ passage, isIncluded, onToggle }: {
-  passage: ReaderPassage;
+function PagePill({ label, text, isIncluded, onToggle }: {
+  label: string;
+  text: string;
   isIncluded: boolean;
   onToggle: () => void;
 }) {
-  let passageKind = "Current excerpt";
-  if (passage.kind === "pdf") {
-    passageKind = "Current page";
-  }
-  if (passage.kind === "slide") {
-    passageKind = "Current slide";
-  }
-  let actionLabel = `Remove ${passageKind.toLowerCase()} from context`;
+  let actionLabel = `Remove ${label.toLowerCase()} from context`;
   if (!isIncluded) {
-    actionLabel = `Add ${passageKind.toLowerCase()} to context`;
+    actionLabel = `Add ${label.toLowerCase()} to context`;
   }
 
   return (
     <ContextPill
-      label={passageKind}
+      label={label}
       icon={<FileText />}
-      text={null}
+      text={text}
       isIncluded={isIncluded}
       actionLabel={actionLabel}
       onAction={onToggle}

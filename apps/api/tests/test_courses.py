@@ -1,5 +1,7 @@
 from uuid import uuid4
 
+from app.features.courses.schemas import MAX_COURSE_DOCUMENTS
+
 
 def create_course(client, headers, name="Linear Algebra"):
     response = client.post("/courses", json={"name": name}, headers=headers)
@@ -127,7 +129,7 @@ def test_duplicate_ids_are_collapsed(client, create_user, upload_document):
     assert len(response.json()["documents"]) == 1
 
 
-def test_a_document_can_be_in_two_courses(client, create_user, upload_document):
+def test_adding_a_document_moves_it_from_its_old_course(client, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
     first = create_course(client, headers, "Linear Algebra")
@@ -137,7 +139,8 @@ def test_a_document_can_be_in_two_courses(client, create_user, upload_document):
     set_documents(client, headers, second["id"], [document["id"]])
 
     courses = client.get("/courses", headers=headers).json()
-    assert [course["documents"][0]["id"] for course in courses] == [document["id"], document["id"]]
+    assert [len(course["documents"]) for course in courses] == [0, 1]
+    assert course_of(client, headers, document["id"]) == second["id"]
 
 
 def test_pending_uploads_cannot_be_added(client, create_user):
@@ -211,118 +214,42 @@ def test_other_users_documents_and_courses_are_refused(client, create_user, uplo
     assert document_names_of_first_course(client, owner_headers) == []
 
 
-def test_more_than_1000_ids_are_refused(client, create_user):
+def test_too_many_ids_are_refused(client, create_user):
     _, headers = create_user()
     course = create_course(client, headers)
 
-    response = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(1001)])
+    at_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS)])
+    over_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS + 1)])
 
-    assert response.status_code == 422
-
-
-def set_current(client, headers, document_id, course_id):
-    return client.put(f"/documents/{document_id}/current-course", json={"course_id": course_id}, headers=headers)
+    assert at_limit.status_code != 422
+    assert over_limit.status_code == 422
 
 
-def current_course_of(client, headers, document_id):
-    return client.get(f"/documents/{document_id}", headers=headers).json()["current_course_id"]
+def course_of(client, headers, document_id):
+    return client.get(f"/documents/{document_id}", headers=headers).json()["course_id"]
 
 
-def test_current_course_starts_empty_and_can_be_set_and_cleared(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [document["id"]])
-
-    assert current_course_of(client, headers, document["id"]) is None
-
-    assert set_current(client, headers, document["id"], course["id"]).status_code == 204
-    assert current_course_of(client, headers, document["id"]) == course["id"]
-
-    assert set_current(client, headers, document["id"], None).status_code == 204
-    assert current_course_of(client, headers, document["id"]) is None
-
-
-def test_setting_a_new_current_course_replaces_the_old(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    first = create_course(client, headers, "Algebra")
-    second = create_course(client, headers, "Calculus")
-    set_documents(client, headers, first["id"], [document["id"]])
-    set_documents(client, headers, second["id"], [document["id"]])
-
-    set_current(client, headers, document["id"], first["id"])
-    set_current(client, headers, document["id"], second["id"])
-
-    assert current_course_of(client, headers, document["id"]) == second["id"]
-
-
-def test_current_course_must_contain_the_document(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-
-    response = set_current(client, headers, document["id"], course["id"])
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Course not found."
-    assert current_course_of(client, headers, document["id"]) is None
-
-
-def test_other_users_course_cannot_be_current(client, create_user, upload_document):
-    _, owner_headers = create_user()
-    _, other_headers = create_user()
-    owner_document = upload_document(owner_headers)
-    owner_course = create_course(client, owner_headers)
-    set_documents(client, owner_headers, owner_course["id"], [owner_document["id"]])
-    other_document = upload_document(other_headers)
-    other_course = create_course(client, other_headers)
-    set_documents(client, other_headers, other_course["id"], [other_document["id"]])
-
-    foreign_course = set_current(client, owner_headers, owner_document["id"], other_course["id"])
-    foreign_document = set_current(client, other_headers, owner_document["id"], owner_course["id"])
-
-    assert foreign_course.status_code == 404
-    assert foreign_course.json()["detail"] == "Course not found."
-    assert foreign_document.status_code == 404
-    assert foreign_document.json()["detail"] == "Document not found."
-    assert current_course_of(client, owner_headers, owner_document["id"]) is None
-
-
-def test_deleting_the_current_course_clears_it(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [document["id"]])
-    set_current(client, headers, document["id"], course["id"])
-
-    client.delete(f"/courses/{course['id']}", headers=headers)
-
-    assert current_course_of(client, headers, document["id"]) is None
-
-
-def test_removing_a_document_from_its_current_course_clears_it(client, create_user, upload_document):
+def test_document_course_follows_set_documents(client, create_user, upload_document):
     _, headers = create_user()
     removed = upload_document(headers, title="a.txt")
     kept = upload_document(headers, title="b.txt")
     course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [removed["id"], kept["id"]])
-    set_current(client, headers, removed["id"], course["id"])
-    set_current(client, headers, kept["id"], course["id"])
 
+    assert course_of(client, headers, kept["id"]) is None
+
+    set_documents(client, headers, course["id"], [removed["id"], kept["id"]])
     set_documents(client, headers, course["id"], [kept["id"]])
 
-    assert current_course_of(client, headers, removed["id"]) is None
-    assert current_course_of(client, headers, kept["id"]) == course["id"]
+    assert course_of(client, headers, removed["id"]) is None
+    assert course_of(client, headers, kept["id"]) == course["id"]
 
 
-def test_resaving_the_same_documents_keeps_the_current_course(client, create_user, upload_document):
+def test_deleting_a_course_clears_its_documents_course(client, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], [document["id"]])
-    set_current(client, headers, document["id"], course["id"])
 
-    set_documents(client, headers, course["id"], [document["id"]])
+    client.delete(f"/courses/{course['id']}", headers=headers)
 
-    assert current_course_of(client, headers, document["id"]) == course["id"]
+    assert course_of(client, headers, document["id"]) is None

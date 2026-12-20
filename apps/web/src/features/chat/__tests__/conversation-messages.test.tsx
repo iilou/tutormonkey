@@ -8,7 +8,7 @@ import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Message } from "@/types/api";
 
-import { useMessages } from "../api/get-messages";
+import { MESSAGE_PAGE_SIZE, useMessages } from "../api/get-messages";
 import { ConversationMessages } from "../components/conversation-messages";
 import type { LiveReply } from "../hooks/use-chat-stream";
 
@@ -35,7 +35,9 @@ beforeAll(() => vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver))
 afterEach(() => activeObservers.clear());
 afterAll(() => vi.unstubAllGlobals());
 
-const history = Array.from({ length: 13 }, (_, index) => makeMessage(index));
+const OLDER_COUNT = 3;
+const history = Array.from({ length: MESSAGE_PAGE_SIZE + OLDER_COUNT }, (_, index) => makeMessage(index));
+const newestQuestion = `Question ${history.length - 1}`;
 
 function makeMessage(index: number): Message {
   return {
@@ -60,7 +62,7 @@ function serveHistory() {
       if (before !== null) {
         end = history.findIndex((message) => message.id === before);
       }
-      return HttpResponse.json(history.slice(Math.max(0, end - 10), end));
+      return HttpResponse.json(history.slice(Math.max(0, end - MESSAGE_PAGE_SIZE), end));
     }),
   );
   return requests;
@@ -87,25 +89,25 @@ function shownQuestions() {
   return screen.getAllByText(/^Question \d+$/).map((question) => question.textContent);
 }
 
-test("loads the newest ten messages, then older ones at the top", async () => {
+test("loads the newest page of messages, then older ones at the top", async () => {
   const requests = serveHistory();
   renderWithQueryClient(<Conversation />);
 
-  await screen.findByText("Question 12");
-  expect(shownQuestions()).toEqual(history.slice(3).map((message) => message.content));
+  await screen.findByText(newestQuestion);
+  expect(shownQuestions()).toEqual(history.slice(OLDER_COUNT).map((message) => message.content));
 
   scrollToTop();
 
   await screen.findByText("Question 0");
   expect(shownQuestions()).toEqual(history.map((message) => message.content));
-  expect(requests).toEqual([null, "message-3"]);
+  expect(requests).toEqual([null, `message-${OLDER_COUNT}`]);
   expect(activeObservers.size).toBe(0);
 });
 
 test("keeps the loaded messages when older ones fail, and retries on request", async () => {
   serveHistory();
   renderWithQueryClient(<Conversation />);
-  await screen.findByText("Question 12");
+  await screen.findByText(newestQuestion);
   server.use(
     http.get(`${API_URL}/conversations/conv-1/messages`, () => HttpResponse.json({}, { status: 500 }), { once: true }),
   );
@@ -113,7 +115,7 @@ test("keeps the loaded messages when older ones fail, and retries on request", a
   scrollToTop();
   const retry = await screen.findByRole("button", { name: "Retry earlier messages" });
 
-  expect(screen.getByText("Question 12")).toBeInTheDocument();
+  expect(screen.getByText(newestQuestion)).toBeInTheDocument();
   expect(activeObservers.size).toBe(0);
   await userEvent.click(retry);
   expect(await screen.findByText("Question 0")).toBeInTheDocument();
@@ -122,7 +124,7 @@ test("keeps the loaded messages when older ones fail, and retries on request", a
 test("returns to the bottom when a question is sent", async () => {
   serveHistory();
   const { container, rerender } = renderConversation();
-  await screen.findByText("Question 12");
+  await screen.findByText(newestQuestion);
   const scrollArea = container.firstElementChild as HTMLElement;
   scrollArea.scrollTop = -400;
 

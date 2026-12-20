@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 
 import { PaperCover, type PaperCoverSize } from "@/components/ui/paper-cover";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
+import { coverTitle } from "@/utils/cover-title";
 import { formatDate } from "@/utils/format";
 
 import { CoverMenu } from "./cover-menu";
@@ -15,22 +16,31 @@ import { DocumentTitle } from "./document-title";
 
 export type CoverSize = PaperCoverSize;
 
-const liftStyles =
-  "transition-transform duration-[160ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] hover:-translate-y-0.5 active:translate-y-0";
+const STAGGER_MS = 40;
+const MAX_STAGGERED = 12;
+
+const frameStyles = cn(
+  "block overflow-hidden rounded-cover hairline border-line",
+  "transition-[transform,border-color] duration-300 ease-out-soft",
+  "group-hover/cover:-translate-y-0.5 group-hover/cover:border-line-strong",
+);
 
 type DocumentCoverProps = {
   document: DocumentMetadata;
   size?: CoverSize;
+  index?: number;
 };
 
-export function DocumentCover({ document, size = "md" }: DocumentCoverProps) {
+export function DocumentCover({ document, size = "md", index = 0 }: DocumentCoverProps) {
   if (size === "sm") {
-    return <CoverFace document={document} size="sm" />;
+    return (
+      <PaperCover name={document.display_name} fileType={document.file_type} size="sm" imageUrl={document.cover_url} />
+    );
   }
-  return <ShelfCover document={document} />;
+  return <ShelfCover document={document} index={index} />;
 }
 
-function ShelfCover({ document }: { document: DocumentMetadata }) {
+function ShelfCover({ document, index }: { document: DocumentMetadata; index: number }) {
   const coverRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -38,6 +48,8 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
   const [isRemoving, setIsRemoving] = useState(false);
   const isAvailable = document.upload_status === "available";
   const isLink = isAvailable && !isRenaming;
+  const uploadedOn = formatDate(document.created_at);
+  const staggerStyle: CSSProperties = { animationDelay: `${Math.min(index, MAX_STAGGERED) * STAGGER_MS}ms` };
 
   useEffect(() => {
     if (isRenaming) {
@@ -51,26 +63,22 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
     setIsRenaming(false);
   }
 
-  let renameField: ReactNode = null;
-  if (isRenaming) {
-    renameField = (
-      <DocumentTitle
-        document={document}
-        inputRef={titleRef}
-        tone="paper"
-        onRenamed={finishRename}
-        onClose={() => setIsRenaming(false)}
-      />
-    );
-  }
-  const face = <CoverFace document={document} size="md" renameField={renameField} />;
+  const thumbnail = (
+    <PaperCover
+      name={document.display_name}
+      fileType={document.file_type}
+      imageUrl={document.cover_url}
+      variant="thumbnail"
+    />
+  );
 
   return (
     <div
       ref={coverRef}
       role="listitem"
+      style={staggerStyle}
       className={cn(
-        "group/cover relative flex min-w-0 flex-col gap-2 transition-opacity duration-[120ms]",
+        "group/cover relative flex min-w-0 animate-card-in flex-col gap-2.5 transition-opacity duration-[120ms]",
         isRemoving && "opacity-0",
       )}
     >
@@ -79,20 +87,35 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
           href={paths.document.getHref(document.id)}
           prefetch={false}
           aria-label={document.display_name}
-          className={cn(
-            "block rounded-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-            liftStyles,
-          )}
+          className={cn(frameStyles, "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus")}
         >
-          {face}
+          {thumbnail}
         </Link>
       )}
-      {!isLink && <div className={cn(!isAvailable && "opacity-60")}>{face}</div>}
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <time dateTime={document.created_at} className="font-mono text-xs text-fg-muted tabular-nums">
-          {formatDate(document.created_at)}
-        </time>
+      {!isLink && <div className={cn(frameStyles, !isAvailable && "opacity-60")}>{thumbnail}</div>}
+      <div className="flex min-h-6 min-w-0 items-center gap-2">
+        {isRenaming && (
+          <DocumentTitle
+            document={document}
+            inputRef={titleRef}
+            onRenamed={finishRename}
+            onClose={() => setIsRenaming(false)}
+          />
+        )}
+        {!isRenaming && (
+          <span title={document.display_name} className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+            {coverTitle(document.display_name)}
+          </span>
+        )}
         <DocumentStatusPill document={document} />
+        <time
+          dateTime={document.created_at}
+          title={`Uploaded ${uploadedOn}`}
+          className="ml-auto shrink-0 font-mono text-2xs text-fg-muted"
+        >
+          <span className="sr-only">Uploaded {uploadedOn}, </span>
+          {document.file_type}
+        </time>
       </div>
       <CoverMenu
         document={document}
@@ -104,17 +127,5 @@ function ShelfCover({ document }: { document: DocumentMetadata }) {
         onRemovingChange={setIsRemoving}
       />
     </div>
-  );
-}
-
-type CoverFaceProps = {
-  document: DocumentMetadata;
-  size: CoverSize;
-  renameField?: ReactNode;
-};
-
-function CoverFace({ document, size, renameField }: CoverFaceProps) {
-  return (
-    <PaperCover name={document.display_name} fileType={document.file_type} size={size} renameField={renameField} />
   );
 }

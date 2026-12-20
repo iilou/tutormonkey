@@ -10,6 +10,7 @@ dependencies = [
     "langfuse>=5,<6",
     "ollama>=0.6.3,<1",
     "openai>=2,<3",
+    "pillow>=13,<14",
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.2,<4",
     "pydantic>=2.14.4,<3",

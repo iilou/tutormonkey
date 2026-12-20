@@ -1,65 +1,19 @@
 "use client";
 
-import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
 
-export type MenuAlign = "start" | "end";
+import { surfaceStyles } from "@/components/ui/surface";
+import { type PopoverAlign, type PopoverPoint, usePopover } from "@/components/ui/use-popover";
 
-export type MenuPoint = { x: number; y: number };
+export type MenuAlign = PopoverAlign;
+
+export type MenuPoint = PopoverPoint;
 
 const MENU_ITEM_SELECTOR = "[role=menuitem],[role=menuitemradio]";
 
 export function useMenu(align: MenuAlign) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [point, setPoint] = useState<MenuPoint | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    const menu = menuRef.current;
-    const triggerButton = triggerRef.current;
-    if (!isOpen || !menu || !triggerButton) {
-      return;
-    }
-    menu.showPopover();
-    let stopFollowing = () => {};
-    if (point) {
-      placeMenuAtPoint(menu, point);
-    } else {
-      stopFollowing = followTrigger(menu, triggerButton, align);
-    }
-    focusStartingItem(menu);
-
-    function closeOnOutsidePointer(event: PointerEvent) {
-      const target = event.target as Node;
-      const isInside = menu?.contains(target) || triggerButton?.contains(target);
-      if (!isInside) {
-        setIsOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", closeOnOutsidePointer);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePointer);
-      stopFollowing();
-      menu.hidePopover();
-    };
-  }, [isOpen, align, point]);
-
-  const openAt = useCallback((nextPoint: MenuPoint) => {
-    setPoint(nextPoint);
-    setIsOpen(true);
-  }, []);
-
-  function toggleFromTrigger() {
-    setPoint(null);
-    setIsOpen((wasOpen) => !wasOpen);
-  }
-
-  function closeAndRefocus() {
-    setIsOpen(false);
-    triggerRef.current?.focus();
-  }
+  const popover = usePopover({ align, onShown: focusStartingItem });
+  const { isOpen, panelId, triggerRef, panelRef, openAt, openFromTrigger, toggleFromTrigger, close, closeAndRefocus } = popover;
 
   function openWithArrows(event: KeyboardEvent<HTMLButtonElement>) {
     const isArrowKey = event.key === "ArrowDown" || event.key === "ArrowUp";
@@ -67,8 +21,7 @@ export function useMenu(align: MenuAlign) {
       return;
     }
     event.preventDefault();
-    setPoint(null);
-    setIsOpen(true);
+    openFromTrigger();
   }
 
   function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
@@ -89,7 +42,7 @@ export function useMenu(align: MenuAlign) {
       closeAndRefocus();
       return;
     } else if (event.key === "Tab") {
-      setIsOpen(false);
+      close();
       return;
     } else {
       const isTypedCharacter = event.key.length === 1;
@@ -108,76 +61,24 @@ export function useMenu(align: MenuAlign) {
     type: "button" as const,
     "aria-haspopup": "menu" as const,
     "aria-expanded": isOpen,
-    "aria-controls": menuId,
+    "aria-controls": panelId,
     onClick: toggleFromTrigger,
     onKeyDown: openWithArrows,
   };
   const menuProps = {
-    ref: menuRef,
-    id: menuId,
+    ref: panelRef,
+    id: panelId,
     popover: "manual" as const,
     role: "menu",
     onKeyDown: moveFocus,
-    className:
-      "m-0 max-w-80 min-w-44 rounded-tray bg-surface p-1.5 text-fg-secondary ring-1 ring-line-faint inset-shadow-lit shadow-floating open:animate-rise-in",
+    className: surfaceStyles({
+      variant: "floating",
+      padding: "xs",
+      className: "m-0 max-w-80 min-w-44 text-fg-secondary open:animate-pop-in",
+    }),
   };
 
   return { isOpen, openAt, closeAndRefocus, triggerProps, menuProps };
-}
-
-export function placeMenuAtPoint(menu: HTMLElement, point: MenuPoint) {
-  const menuHeight = menu.getBoundingClientRect().height;
-  const menuWidth = menu.getBoundingClientRect().width;
-  const spaceBelow = window.innerHeight - point.y;
-  const opensAbove = spaceBelow < menuHeight + 8 && point.y > spaceBelow;
-  if (opensAbove) {
-    menu.style.top = "auto";
-    menu.style.bottom = `${window.innerHeight - point.y + 4}px`;
-  } else {
-    menu.style.top = `${point.y + 4}px`;
-    menu.style.bottom = "auto";
-  }
-  const rightmostLeft = window.innerWidth - menuWidth - 8;
-  const left = Math.max(8, Math.min(point.x, rightmostLeft));
-  menu.style.left = `${left}px`;
-  menu.style.right = "auto";
-}
-
-export function followTrigger(menu: HTMLElement, trigger: HTMLElement, align: MenuAlign) {
-  function place() {
-    placeMenu(menu, trigger, align);
-  }
-
-  place();
-  window.addEventListener("resize", place);
-  window.addEventListener("scroll", place, { capture: true, passive: true });
-  return () => {
-    window.removeEventListener("resize", place);
-    window.removeEventListener("scroll", place, { capture: true });
-  };
-}
-
-export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: MenuAlign) {
-  const rect = trigger.getBoundingClientRect();
-  const menuHeight = menu.getBoundingClientRect().height;
-  const menuWidth = menu.getBoundingClientRect().width;
-  const spaceBelow = window.innerHeight - rect.bottom;
-  const opensAbove = spaceBelow < menuHeight + 8 && rect.top > spaceBelow;
-  if (opensAbove) {
-    menu.style.top = "auto";
-    menu.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-  } else {
-    menu.style.top = `${rect.bottom + 4}px`;
-    menu.style.bottom = "auto";
-  }
-  let wantedLeft = rect.left;
-  if (align === "end") {
-    wantedLeft = rect.right - menuWidth;
-  }
-  const rightmostLeft = window.innerWidth - menuWidth - 8;
-  const left = Math.max(8, Math.min(wantedLeft, rightmostLeft));
-  menu.style.left = `${left}px`;
-  menu.style.right = "auto";
 }
 
 function focusStartingItem(menu: HTMLElement) {

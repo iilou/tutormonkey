@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { surfaceStyles } from "@/components/ui/surface";
 import { cn } from "@/utils/cn";
 
 type ModalProps = {
@@ -76,11 +77,13 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       }}
       onKeyDown={closeOnEscape}
       onClick={closeOnBackdropClick}
-      className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-md rounded-tray bg-surface p-0 ring-1 ring-line-faint inset-shadow-lit",
-        "text-fg-secondary shadow-floating backdrop:bg-canvas/70 open:animate-rise-in",
-        className,
-      )}
+      className={surfaceStyles({
+        variant: "floating",
+        className: cn(
+          "m-auto w-[calc(100%-2rem)] max-w-md text-fg-secondary backdrop:bg-canvas/70 open:animate-rise-in",
+          className,
+        ),
+      })}
     >
       <div className="flex flex-col gap-4 p-6">
         <h2 id={titleId} className="text-base font-medium tracking-[-0.01em] text-fg">

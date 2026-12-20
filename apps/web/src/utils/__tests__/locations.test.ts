@@ -2,10 +2,8 @@ import { paths } from "@/config/paths";
 
 import {
   locationKindFor,
-  locationLabel,
   parseConversationId,
   parseSourceLocation,
-  shortLocationLabel,
 } from "../locations";
 
 test("reads a PDF page from the URL", () => {
@@ -42,20 +40,6 @@ test("builds document links that keep the conversation", () => {
 
   expect(href).toBe("/documents/doc-1?sourcePage=2&conversation=conv-1");
   expect(paths.document.getHref("doc-1")).toBe("/documents/doc-1");
-});
-
-test("labels locations", () => {
-  expect(locationLabel({ kind: "pdf", page: 2 })).toBe("Page 2");
-});
-
-test("shortens PDF pages and keeps text ranges whole", () => {
-  expect(shortLocationLabel({ kind: "pdf", page: 8 })).toBe("P8");
-  expect(shortLocationLabel({ kind: "text", start: 1, end: 5 })).toBe(locationLabel({ kind: "text", start: 1, end: 5 }));
-});
-
-test("labels slides", () => {
-  expect(locationLabel({ kind: "slide", slide: 4 })).toBe("Slide 4");
-  expect(shortLocationLabel({ kind: "slide", slide: 4 })).toBe("S4");
 });
 
 test("builds and reads slide links", () => {

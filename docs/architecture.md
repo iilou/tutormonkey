@@ -159,9 +159,7 @@ app/layout.tsx                         server  html, font, skip link
 ```mermaid
 erDiagram
     DOCUMENTS ||--o{ CHUNKS : "split into"
-    DOCUMENTS ||--o{ COURSE_DOCUMENTS : "in"
-    COURSES ||--o{ COURSE_DOCUMENTS : groups
-    COURSES |o--o{ DOCUMENTS : "current course of"
+    COURSES |o--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
     MESSAGES |o--o{ ANNOTATIONS : "saved as"
@@ -172,7 +170,7 @@ erDiagram
     DOCUMENTS {
         uuid id PK
         uuid user_id
-        uuid current_course_id FK
+        uuid course_id FK
         text title
         text display_name
         text file_type
@@ -193,10 +191,6 @@ erDiagram
         uuid id PK
         uuid user_id
         text name
-    }
-    COURSE_DOCUMENTS {
-        uuid course_id PK, FK
-        uuid document_id PK, FK
     }
     CONVERSATIONS {
         uuid id PK
@@ -249,7 +243,7 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
-- **courses:** a document can be in many courses. `documents.current_course_id` is the one it is currently read in. Deleting a course keeps its documents.
+- **courses:** a document is in at most one course, `documents.course_id`. Deleting a course keeps its documents.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
 - **annotations:** replies saved to a document, at most once per document.

@@ -1,28 +1,36 @@
 "use client";
 
-import { ControlTray, ControlTrayDivider } from "@/components/ui/control-tray";
+import { ArrowDownAZ, ArrowUpDown, CalendarArrowDown, CalendarArrowUp, Layers, LayoutGrid } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 
-import { type FileTypeFilter, fileTypeOptions, type SortOrder, sortOptions } from "../utils/filter-documents";
+import { type SortOrder, sortOptions } from "../utils/filter-documents";
 
 export type LibraryViewName = "shelf" | "stacks";
 
 export const LIBRARY_VIEW_ID = "library-view";
 
-const viewTabs: { id: LibraryViewName; label: string }[] = [
-  { id: "shelf", label: "shelf" },
-  { id: "stacks", label: "stacks" },
+const viewTabs: { id: LibraryViewName; label: string; icon: ReactNode }[] = [
+  { id: "shelf", label: "Shelf", icon: <LayoutGrid /> },
+  { id: "stacks", label: "Stacks", icon: <Layers /> },
 ];
+
+const sortIcons: Record<SortOrder, ReactNode> = {
+  newest: <CalendarArrowDown />,
+  oldest: <CalendarArrowUp />,
+  name: <ArrowDownAZ />,
+};
+
+const sortChoices = sortOptions.map((option) => ({ ...option, icon: sortIcons[option.value] }));
 
 type LibraryToolbarProps = {
   search: string;
   onSearchChange: (search: string) => void;
   sortOrder: SortOrder;
   onSortOrderChange: (sortOrder: SortOrder) => void;
-  fileType: FileTypeFilter;
-  onFileTypeChange: (fileType: FileTypeFilter) => void;
   view: LibraryViewName;
   onViewChange: (view: LibraryViewName) => void;
 };
@@ -32,41 +40,35 @@ export function LibraryToolbar({
   onSearchChange,
   sortOrder,
   onSortOrderChange,
-  fileType,
-  onFileTypeChange,
   view,
   onViewChange,
 }: LibraryToolbarProps) {
   return (
-    <ControlTray className="flex-wrap">
-      <SearchField label="Search documents" value={search} onChange={onSearchChange} className="min-w-48 flex-1" />
-      <ControlTrayDivider className="max-sm:hidden" />
-      <Select
-        label="Sort documents"
-        variant="ghost"
-        prefix="sort"
-        options={sortOptions}
-        value={sortOrder}
-        onChange={onSortOrderChange}
-      />
-      <Select
-        label="File type"
-        variant="ghost"
-        prefix="type"
-        options={fileTypeOptions}
-        value={fileType}
-        onChange={onFileTypeChange}
-      />
-      <ControlTrayDivider className="max-sm:hidden" />
+    <div className="flex flex-wrap items-center gap-2">
       <Tabs
-        variant="pill"
+        variant="segmented"
         label="Library view"
         idPrefix={LIBRARY_VIEW_ID}
         tabs={viewTabs}
         activeTab={view}
         onChange={onViewChange}
-        className="ml-auto sm:ml-0"
       />
-    </ControlTray>
+      <SearchField
+        label="Search documents"
+        variant="container"
+        value={search}
+        onChange={onSearchChange}
+        className="min-w-48 flex-1 sm:ml-auto sm:max-w-72"
+      />
+      <Select
+        label="Sort documents"
+        variant="container"
+        prefix="Sort"
+        icon={<ArrowUpDown />}
+        options={sortChoices}
+        value={sortOrder}
+        onChange={onSortOrderChange}
+      />
+    </div>
   );
 }

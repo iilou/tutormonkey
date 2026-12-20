@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
 
+MAX_COURSE_DOCUMENTS = 1000
+
 CourseName = Annotated[
     str,
     StringConstraints(
@@ -20,7 +22,7 @@ class CourseNameRequest(BaseModel):
 
 
 class CourseDocumentsRequest(BaseModel):
-    document_ids: list[UUID] = Field(max_length=1000)
+    document_ids: list[UUID] = Field(max_length=MAX_COURSE_DOCUMENTS)
 
 
 class CourseDocumentOut(BaseModel):

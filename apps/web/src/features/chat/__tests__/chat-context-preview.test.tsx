@@ -8,13 +8,14 @@ import { ChatContextPreview } from "../components/chat-context-preview";
 const page: ReaderPassage = { kind: "pdf", page: 1, text: "Text of the whole page" };
 const selection: ReaderPassage = { kind: "pdf", page: 4, text: "BLEU is computed as" };
 
-function renderPreview({ isPageIncluded = true } = {}) {
+function renderPreview({ isPageIncluded = true, currentPassage = page as ReaderPassage | null } = {}) {
   const onRemove = vi.fn();
   const onTogglePage = vi.fn();
   render(
     <ChatContextPreview
       selections={[selection]}
-      currentPassage={page}
+      currentPassage={currentPassage}
+      fileType="pdf"
       isPageIncluded={isPageIncluded}
       onRemove={onRemove}
       onTogglePage={onTogglePage}
@@ -31,10 +32,37 @@ test("shows the page first, then the selections", () => {
   expect(items.map((item) => item.textContent)).toEqual(["Current page", "P4"]);
 });
 
-test("does not preview the current page", () => {
+test("previews the current page", async () => {
   renderPreview();
 
-  expect(screen.queryByRole("button", { name: "Current page" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Current page" }));
+
+  expect(screen.getByRole("region", { name: "Current page" })).toHaveTextContent("Text of the whole page");
+});
+
+test("keeps the page pill while the page text loads", async () => {
+  renderPreview({ currentPassage: null });
+
+  await userEvent.click(screen.getByRole("button", { name: "Current page" }));
+
+  expect(screen.getByRole("region", { name: "Current page" })).toHaveTextContent("No text to preview yet.");
+});
+
+test("renders the preview as markdown", async () => {
+  render(
+    <ChatContextPreview
+      selections={[{ kind: "pdf", page: 2, text: "A **peak** element" }]}
+      currentPassage={null}
+      fileType="pdf"
+      isPageIncluded
+      onRemove={vi.fn()}
+      onTogglePage={vi.fn()}
+    />,
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "P2" }));
+
+  expect(screen.getByText("peak").tagName).toBe("STRONG");
 });
 
 test("opens a pill to show its text and closes on Escape", async () => {
@@ -91,6 +119,7 @@ test("names the current slide", () => {
     <ChatContextPreview
       selections={[]}
       currentPassage={{ kind: "slide", slide: 2, text: "Slide text" }}
+      fileType="slides"
       isPageIncluded
       onRemove={vi.fn()}
       onTogglePage={vi.fn()}

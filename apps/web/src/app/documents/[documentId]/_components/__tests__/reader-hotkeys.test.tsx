@@ -173,32 +173,18 @@ test("ctrl+shift+e closes the panels on small screens", async () => {
   expect(reader).toHaveFocus();
 });
 
-function captureCourseSaves() {
-  const saves: { documentId: string; body: unknown }[] = [];
-  server.use(
-    http.put(`${API_URL}/documents/:documentId/current-course`, async ({ params, request }) => {
-      saves.push({ documentId: String(params.documentId), body: await request.json() });
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  return saves;
-}
-
-test("ctrl+period saves the course on the next document and opens it", async () => {
-  serveWorkspace({ current_course_id: "c1" });
-  const saves = captureCourseSaves();
+test("ctrl+period opens the next document of the course", async () => {
+  serveWorkspace();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
   await userEvent.keyboard("{Control>}.{/Control}");
 
   await waitFor(() => expect(router.push).toHaveBeenCalledWith("/documents/doc-2"));
-  expect(saves).toEqual([{ documentId: "doc-2", body: { course_id: "c1" } }]);
 });
 
 test("ctrl+period twice quickly navigates once", async () => {
-  serveWorkspace({ current_course_id: "c1" });
-  captureCourseSaves();
+  serveWorkspace();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
@@ -209,44 +195,39 @@ test("ctrl+period twice quickly navigates once", async () => {
 });
 
 test("ctrl+comma on the first document of the course does nothing", async () => {
-  serveWorkspace({ current_course_id: "c1" });
-  const saves = captureCourseSaves();
+  serveWorkspace();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
   await userEvent.keyboard("{Control>},{/Control}");
 
-  expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
 });
 
-test("ctrl+arrows do nothing without a current course", async () => {
-  serveWorkspace({ current_course_id: null });
-  const saves = captureCourseSaves();
+test("ctrl+arrows do nothing when the document is in no course", async () => {
+  serveWorkspace();
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([])));
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
   await userEvent.keyboard("{Control>}.{/Control}");
 
-  expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
 });
 
 test("ctrl+arrows do nothing before the courses load", async () => {
-  serveWorkspace({ current_course_id: "c1" });
+  serveWorkspace();
   server.use(
     http.get(`${API_URL}/courses`, async () => {
       await delay("infinite");
       return HttpResponse.json([]);
     }),
   );
-  const saves = captureCourseSaves();
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
 
   await userEvent.keyboard("{Control>}.{/Control}");
 
-  expect(saves).toEqual([]);
   expect(router.push).not.toHaveBeenCalled();
 });
 
@@ -274,9 +255,9 @@ test("with no conversations, i still lets the user switch to Annotations", async
   await userEvent.keyboard("i");
   await screen.findByText("No conversations yet.");
 
-  await userEvent.click(screen.getByRole("tab", { name: /annotations/ }));
+  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 
-  expect(screen.getByRole("tab", { name: /annotations/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /annotations/i })).toHaveAttribute("aria-selected", "true");
 });
 
 test("clicking the reader column outside the page keeps hotkeys working", async () => {

@@ -10,9 +10,9 @@ export const metadata: Metadata = { title: "Reset password | TutorMonkey" };
 export default function ForgotPasswordPage() {
   return (
     <AuthCard title="Reset password">
-      <p className="text-sm text-fg-secondary">Enter your account’s email and we’ll send you a code to set a new password.</p>
+      <p className="text-center text-sm text-fg-secondary">Enter your account’s email and we’ll send you a code to set a new password.</p>
       <ForgotPasswordForm />
-      <p className="text-sm text-fg-muted">
+      <p className="text-center text-sm text-fg-muted">
         Remembered it? <AuthLink href={paths.signIn.getHref()}>Sign in</AuthLink>
       </p>
     </AuthCard>

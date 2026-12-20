@@ -25,7 +25,7 @@ export function SignUpForm() {
   }
 
   return (
-    <form noValidate onSubmit={form.handleSubmit(signUp.run)} className="flex w-full flex-col gap-6">
+    <form noValidate onSubmit={form.handleSubmit(signUp.run)} className="flex w-full flex-col gap-5">
       <div className="flex flex-col gap-4">
         <AuthField
           id="sign-up-username"
@@ -60,7 +60,7 @@ export function SignUpForm() {
         />
       </div>
       <AuthResultAlert result={signUp.result} />
-      <Button type="submit" variant="primary" size="lg" disabled={signUp.isPending} className="w-full">
+      <Button type="submit" variant="solid" size="lg" disabled={signUp.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

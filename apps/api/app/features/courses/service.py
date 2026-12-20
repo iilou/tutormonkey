@@ -2,11 +2,11 @@ from collections import defaultdict
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.models import Course, CourseDocument, Document
+from app.core.models import Course, Document
 from app.features.courses.schemas import CourseDocumentOut, CourseDocumentsRequest, CourseNameRequest, CourseOut
 
 
@@ -47,16 +47,10 @@ def set_course_documents(
     document_ids = list(dict.fromkeys(request.document_ids))
     check_available_documents(db, user_id, document_ids)
 
-    db.execute(delete(CourseDocument).where(CourseDocument.course_id == course.id))
-    for document_id in document_ids:
-        db.add(CourseDocument(course_id=course.id, document_id=document_id))
-    db.execute(
-        update(Document)
-        .where(Document.user_id == user_id)
-        .where(Document.current_course_id == course.id)
-        .where(Document.id.not_in(document_ids))
-        .values(current_course_id=None)
-    )
+    in_course = Document.course_id == course.id
+    chosen = Document.id.in_(document_ids)
+    db.execute(update(Document).where(Document.user_id == user_id, in_course).values(course_id=None))
+    db.execute(update(Document).where(Document.user_id == user_id, chosen).values(course_id=course.id))
     db.commit()
     return course_out(db, course)
 
@@ -97,9 +91,8 @@ def save_name(db: Session, name: str) -> None:
 
 def load_course_documents(db: Session, course_ids: list[UUID]) -> dict[UUID, list[CourseDocumentOut]]:
     query = (
-        select(CourseDocument.course_id, Document.id, Document.display_name, Document.file_type)
-        .join(Document, Document.id == CourseDocument.document_id)
-        .where(CourseDocument.course_id.in_(course_ids))
+        select(Document.course_id, Document.id, Document.display_name, Document.file_type)
+        .where(Document.course_id.in_(course_ids))
         .order_by(func.lower(Document.display_name))
     )
     documents_by_course = defaultdict(list)

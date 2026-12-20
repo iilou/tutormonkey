@@ -35,12 +35,13 @@ type ReaderViewProps = {
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  onPageChange?: (page: number) => void;
   target: ReaderTarget | null;
   applyJump: ApplyReaderJump;
 };
 
 export function ReaderView({
-  loaded, onRetry, onCapture, onContextChange, target, applyJump,
+  loaded, onRetry, onCapture, onContextChange, onPageChange, target, applyJump,
 }: ReaderViewProps) {
   if (loaded.kind === "pdf") {
     return (
@@ -49,6 +50,7 @@ export function ReaderView({
         onRetry={onRetry}
         onCapture={onCapture}
         onContextChange={onContextChange}
+        onPageChange={onPageChange}
         jump={target && "page" in target ? target : null}
         applyJump={applyJump}
       />

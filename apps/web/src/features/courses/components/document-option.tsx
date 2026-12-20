@@ -12,12 +12,11 @@ const fileTypeLabels: Record<FileType, string> = {
 type DocumentOptionProps = {
   document: DocumentMetadata;
   checked: boolean;
-  otherCourseNames: string[];
+  otherCourseName?: string;
   onToggle: () => void;
 };
 
-export function DocumentOption({ document, checked, otherCourseNames, onToggle }: DocumentOptionProps) {
-  const hasOtherCourses = otherCourseNames.length > 0;
+export function DocumentOption({ document, checked, otherCourseName, onToggle }: DocumentOptionProps) {
 
   return (
     <label className="flex cursor-pointer items-start gap-3 border-b border-line-faint py-3 last:border-b-0">
@@ -44,7 +43,7 @@ export function DocumentOption({ document, checked, otherCourseNames, onToggle }
           </span>
           <span className="shrink-0 text-xs text-fg-muted">{fileTypeLabels[document.file_type]}</span>
         </span>
-        {hasOtherCourses && <span className="text-xs text-fg-muted">Also in {otherCourseNames.join(", ")}</span>}
+        {otherCourseName && <span className="text-xs text-fg-muted">In {otherCourseName}</span>}
       </span>
     </label>
   );

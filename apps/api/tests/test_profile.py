@@ -1,5 +1,7 @@
 from sqlalchemy import text
 
+from app.features.profile.service import AVATAR_MAX_BYTES
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 32
 
@@ -138,10 +140,11 @@ def test_replacing_avatar_deletes_old_file(client, create_user, fake_storage):
 def test_too_large_avatar_is_refused_before_upload(client, create_user):
     _, headers = create_user()
 
-    response = client.post("/profile/avatar/uploads", json={"file_size": 2 * 1024 * 1024 + 1}, headers=headers)
+    at_limit = client.post("/profile/avatar/uploads", json={"file_size": AVATAR_MAX_BYTES}, headers=headers)
+    over_limit = client.post("/profile/avatar/uploads", json={"file_size": AVATAR_MAX_BYTES + 1}, headers=headers)
 
-    assert response.status_code == 413
-    assert response.json()["detail"] == "Pictures can be at most 2 MB."
+    assert at_limit.status_code == 201
+    assert over_limit.status_code == 413
 
 
 def test_non_image_avatar_is_refused_and_deleted(client, create_user, fake_storage):
