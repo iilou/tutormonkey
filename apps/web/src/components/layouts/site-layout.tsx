@@ -6,7 +6,7 @@ export function SiteLayout({ children, headerActions }: { children: ReactNode; h
   return (
     <div className="min-h-dvh">
       <SiteHeader actions={headerActions} />
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[80rem] px-5 pt-28 pb-16 sm:px-8 lg:px-12 lg:pt-32">
         {children}
       </main>
     </div>

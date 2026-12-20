@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 
@@ -8,7 +8,6 @@ import { buttonStyles } from "@/components/ui/button";
 import { MenuRow } from "@/components/ui/menu-row";
 import { useMenu } from "@/components/ui/use-menu";
 import { paths } from "@/config/paths";
-import { cn } from "@/utils/cn";
 
 import { useProfile } from "../api/get-profile";
 import { Avatar } from "./avatar";
@@ -17,10 +16,9 @@ import { ThemeRow } from "./theme-row";
 type ProfileMenuProps = {
   signOutAction: () => Promise<void>;
   creditRow?: ReactNode;
-  isWide?: boolean;
 };
 
-export function ProfileMenu({ signOutAction, creditRow, isWide = false }: ProfileMenuProps) {
+export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
   const router = useRouter();
   const [isSigningOut, startSignOut] = useTransition();
   const profileQuery = useProfile();
@@ -57,16 +55,15 @@ export function ProfileMenu({ signOutAction, creditRow, isWide = false }: Profil
         title={label}
         disabled={isSigningOut}
         className={buttonStyles({
-          variant: "tray",
+          variant: "pill",
           size: "lg",
-          className: cn("min-w-0 justify-start pr-4 pl-1 max-sm:pr-1", isWide && "lg:w-full"),
+          className: "min-w-0 justify-start pr-4 pl-1 font-normal max-sm:pr-1",
         })}
       >
         <Avatar url={profileQuery.data?.avatar_url} className="size-8" />
         <span className="hidden max-w-32 min-w-0 truncate sm:inline">
           {label}
         </span>
-        {isWide && <ChevronsUpDown aria-hidden="true" className="ml-auto hidden text-fg-muted lg:block" />}
       </button>
       <div {...menu.menuProps}>
         {menu.isOpen && (

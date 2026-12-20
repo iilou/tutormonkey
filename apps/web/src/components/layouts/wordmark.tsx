@@ -10,7 +10,7 @@ export function Wordmark() {
       className="inline-flex items-center gap-2 rounded-control font-display text-[15px] leading-none font-semibold tracking-[-0.04em]"
     >
       <WordmarkGlyph />
-      <span aria-hidden="true">
+      <span aria-hidden="true" className="max-sm:hidden">
         <span className="text-fg-secondary">tutor</span>
         <span className="text-fg">monkey</span>
       </span>

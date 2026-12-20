@@ -126,7 +126,7 @@ function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLa
       "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:size-3.5 [&_svg]:shrink-0",
       "transition-colors duration-200 ease-out hover:text-fg aria-selected:text-fg aria-[current=page]:text-fg",
       variant === "segmented" && "h-[27px] rounded-tab px-2.5 text-xs",
-      variant === "nav" && "h-[30px] rounded-full px-3.5 text-sm",
+      variant === "nav" && "h-8 rounded-full px-3.5 text-sm",
     );
   }
   const isHorizontal = orientation === "horizontal";

@@ -9,6 +9,7 @@ import type { Credits } from "@/types/api";
 import { CreditBar } from "../components/credit-bar";
 import { CreditIcon } from "../components/credit-icon";
 import { CreditLevelIcon } from "../components/credit-level-icon";
+import { CreditPill } from "../components/credit-pill";
 import { CreditRow } from "../components/credit-row";
 import { CreditsSection } from "../components/credits-section";
 import { creditLevel, formatCredit } from "../utils/credit-level";
@@ -108,4 +109,10 @@ test("the menu row shows only the chat balance and level, right-aligned, and no 
   expect(within(row).queryByText("$0.10")).not.toBeInTheDocument();
   expect(within(row).queryByRole("meter")).not.toBeInTheDocument();
   expect(row.querySelector("svg[data-level]")).toHaveAttribute("data-level", "good");
+});
+
+test("the header credit pill shows the chat balance", async () => {
+  renderWithQueryClient(<CreditPill />);
+
+  expect(await screen.findByTitle("Chat credit")).toHaveTextContent("$1.40");
 });

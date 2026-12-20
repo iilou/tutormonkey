@@ -33,28 +33,39 @@ type PaperCoverProps = {
   size?: PaperCoverSize;
   imageUrl?: string | null;
   renameField?: ReactNode;
+  variant?: "paper" | "thumbnail";
 };
 
-export function PaperCover({ name, fileType, size = "md", imageUrl, renameField }: PaperCoverProps) {
+const zoomOnCardHover = "transition-transform duration-300 ease-out-soft group-hover/cover:scale-[1.03]";
+
+export function PaperCover({ name, fileType, size = "md", imageUrl, renameField, variant = "paper" }: PaperCoverProps) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const isSmall = size === "sm";
   const hasImage = Boolean(imageUrl) && imageUrl !== failedImageUrl && !renameField;
+  const isThumbnail = variant === "thumbnail";
 
   if (hasImage) {
     return (
-      <span title={name} className="relative block aspect-[3/4] min-w-0 overflow-hidden rounded-cover bg-document ring-1 ring-line">
+      <span
+        title={name}
+        className={cn("relative block aspect-[3/4] min-w-0 overflow-hidden rounded-cover bg-document", !isThumbnail && "ring-1 ring-line")}
+      >
         <Image
           src={imageUrl ?? ""}
           alt=""
           fill
           unoptimized
-          sizes="10rem"
-          className="object-cover object-top"
+          sizes="12rem"
+          className={cn("object-cover object-top", isThumbnail && zoomOnCardHover)}
           onError={() => setFailedImageUrl(imageUrl ?? null)}
         />
         <Spine />
       </span>
     );
+  }
+
+  if (isThumbnail) {
+    return <PlaceholderThumbnail name={name} fileType={fileType} />;
   }
 
   return (
@@ -73,6 +84,24 @@ export function PaperCover({ name, fileType, size = "md", imageUrl, renameField 
           {coverTitle(name)}
         </span>
       )}
+    </span>
+  );
+}
+
+function PlaceholderThumbnail({ name, fileType }: { name: string; fileType: FileType }) {
+  const Glyph = glyphs[fileType];
+  return (
+    <span title={name} className="relative block aspect-[3/4] min-w-0 overflow-hidden rounded-cover bg-surface">
+      <span
+        className={cn(
+          "absolute inset-0 flex flex-col items-center justify-center gap-2 text-fg-muted",
+          "bg-[radial-gradient(120%_80%_at_50%_0%,var(--line-lit),transparent_70%)]",
+          zoomOnCardHover,
+        )}
+      >
+        <Glyph aria-hidden="true" className="size-6 stroke-[1.25]" />
+        <span className="font-mono text-2xs">{fileType}</span>
+      </span>
     </span>
   );
 }

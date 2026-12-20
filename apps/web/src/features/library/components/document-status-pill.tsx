@@ -1,3 +1,5 @@
+import { CircleAlert } from "lucide-react";
+
 import { chipStyles } from "@/components/ui/chip";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
@@ -20,13 +22,14 @@ export function DocumentStatusPill({ document }: { document: DocumentMetadata })
       title={state.title}
       className={chipStyles({
         tone: "context",
-        size: "sm",
+        size: "xs",
         className: cn(
-          "px-2 font-mono hover:bg-active",
-          state.isDanger && "bg-danger-surface text-danger hover:bg-danger-surface hover:text-danger",
+          "shrink-0 hairline border-line bg-transparent text-fg-secondary hover:bg-transparent hover:text-fg-secondary",
+          state.isDanger && "text-danger hover:text-danger [&>svg]:text-danger",
         ),
       })}
     >
+      {state.isDanger && <CircleAlert aria-hidden="true" />}
       {state.label}
     </span>
   );

@@ -5,11 +5,27 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 
 import { DocumentCover } from "../components/document-cover";
 
-test("links the cover to the document and shows its name and date", () => {
+test("links the cover to the document and shows its name, type and upload date", () => {
   renderWithQueryClient(<DocumentCover document={makeDocument()} />);
 
   expect(screen.getByRole("link", { name: "Biology notes.pdf" })).toHaveAttribute("href", "/documents/doc-1");
-  expect(screen.getByText("Nov 1, 2026")).toBeInTheDocument();
+  expect(screen.getByText("Biology notes")).toHaveClass("text-fg");
+  const typeLabel = screen.getByTitle("Uploaded Nov 1, 2026");
+  expect(typeLabel).toHaveTextContent("Uploaded Nov 1, 2026, pdf");
+});
+
+test("a cover without an image shows a file type placeholder, not a printed title", () => {
+  renderWithQueryClient(<DocumentCover document={makeDocument({ cover_url: null })} />);
+
+  const link = screen.getByRole("link", { name: "Biology notes.pdf" });
+  expect(link).not.toHaveTextContent("Biology notes");
+  expect(link).toHaveTextContent("pdf");
+});
+
+test("cards fade in one after another", () => {
+  renderWithQueryClient(<DocumentCover document={makeDocument()} index={3} />);
+
+  expect(screen.getByRole("listitem").getAttribute("style")).toContain("animation-delay: 120ms");
 });
 
 test.each([
@@ -44,12 +60,12 @@ test("an unavailable upload is not a link", () => {
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });
 
-test("a long file name becomes a clean title that wraps and clamps", () => {
+test("a long file name becomes a clean title that truncates with the full name on hover", () => {
   const longName = "Dive-Into-Deep-Learning-Basics-Pytorch-Second-Edition-Final.pdf";
   renderWithQueryClient(<DocumentCover document={makeDocument({ display_name: longName })} />);
 
   const name = screen.getByText("Dive Into Deep Learning Basics Pytorch Second Edition Final");
-  expect(name).toHaveClass("break-words", "line-clamp-5");
+  expect(name).toHaveClass("truncate");
   expect(name).toHaveAttribute("title", longName);
 });
 

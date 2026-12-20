@@ -156,8 +156,7 @@ test("filters documents by file type", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("History essay");
 
-  await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Text" }));
+  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
 
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
   expect(screen.getByText("History essay")).toBeInTheDocument();
@@ -169,11 +168,38 @@ test("filters documents to slides", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Lecture 9");
 
-  await userEvent.click(screen.getByRole("button", { name: "File type: All files" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Slides" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
 
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
   expect(screen.getByText("Lecture 9")).toBeInTheDocument();
+});
+
+test("pressing a file type chip again shows every type", async () => {
+  const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("History essay");
+
+  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
+
+  expect(screen.getByText("Biology notes")).toBeInTheDocument();
+});
+
+test("filters documents to one course, or to those in no course", async () => {
+  const loose = makeDocument({ id: "doc-2", display_name: "Loose page" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), loose])));
+  serveOneCourse();
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("Loose page");
+
+  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra 1" }));
+  expect(screen.queryByText("Loose page")).not.toBeInTheDocument();
+  expect(screen.getByText("Biology notes")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Not in a course 1" }));
+  expect(screen.getByText("Loose page")).toBeInTheDocument();
+  expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 });
 
 async function openStacks() {
@@ -244,4 +270,12 @@ test("shows an error when the library can't load", async () => {
   renderWithQueryClient(<LibraryView />);
 
   expect(await screen.findByText("Couldn’t load your library.")).toBeInTheDocument();
+});
+
+test("a course with no documents gets no filter chip", async () => {
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [] })])));
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("Biology notes");
+
+  expect(screen.queryByRole("group", { name: "Course" })).not.toBeInTheDocument();
 });
