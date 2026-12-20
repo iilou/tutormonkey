@@ -23,9 +23,12 @@ type DocumentReaderProps = {
   initialLocation: DocumentLocation | null;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  onPageChange?: (page: number) => void;
 };
 
-export function DocumentReader({ ref, document, initialLocation, onCapture, onContextChange }: DocumentReaderProps) {
+export function DocumentReader({
+  ref, document, initialLocation, onCapture, onContextChange, onPageChange,
+}: DocumentReaderProps) {
   const { id, file_type, file_size } = document;
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -124,6 +127,7 @@ export function DocumentReader({ ref, document, initialLocation, onCapture, onCo
         onRetry={retry}
         onCapture={onCapture}
         onContextChange={onContextChange}
+        onPageChange={onPageChange}
         target={jump}
         applyJump={applyJump}
       />

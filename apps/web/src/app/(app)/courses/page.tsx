@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Courses | TutorMonkey" };
 
 export default function CoursesPage() {
   return (
-    <div className="flex flex-col gap-8 surface-dots">
+    <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <h1 className="page-title">Courses</h1>
         <NewCourseButton />

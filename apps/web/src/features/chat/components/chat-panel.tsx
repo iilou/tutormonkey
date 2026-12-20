@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { Message, ReaderPassage } from "@/types/api";
+import { Surface } from "@/components/ui/surface";
+import type { FileType, Message, ReaderPassage } from "@/types/api";
 
 import { useConversations } from "../api/get-conversations";
 import { useModels } from "../api/get-models";
@@ -22,6 +23,7 @@ type ChatPanelProps = {
   scopeCourses: ScopeCourse[];
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  fileType: FileType;
   focusQuestion?: boolean;
   onQuestionFocused?: () => void;
   onRemoveSelection: (passage: ReaderPassage) => void;
@@ -36,6 +38,7 @@ export function ChatPanel({
   scopeCourses,
   selections,
   currentPassage,
+  fileType,
   focusQuestion = false,
   onQuestionFocused = () => {},
   onRemoveSelection,
@@ -55,7 +58,7 @@ export function ChatPanel({
   const activeConversation = conversations.find((item) => item.id === selectedConversationId) ?? conversations[0];
   const models = modelsQuery.data ?? [];
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
-  const isPageIncluded = currentPassage !== null && !isPageExcluded;
+  const isPageIncluded = !isPageExcluded;
   const context = chooseContext(selections, currentPassage, isPageIncluded);
   const scope = toChatScope(selectedScopeId, scopeCourses);
   const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
@@ -76,6 +79,7 @@ export function ChatPanel({
     <ChatContextPreview
       selections={selections}
       currentPassage={currentPassage}
+      fileType={fileType}
       isPageIncluded={isPageIncluded}
       onRemove={onRemoveSelection}
       onTogglePage={() => setIsPageExcluded(!isPageExcluded)}
@@ -104,9 +108,9 @@ export function ChatPanel({
       {conversationsQuery.isError && (
         <p role="alert" className="px-4 py-3 text-danger sm:px-6">
           Couldn’t load conversations.{" "}
-          <button type="button" className="underline underline-offset-2" onClick={() => conversationsQuery.refetch()}>
+          <Button variant="link" onClick={() => conversationsQuery.refetch()}>
             Retry conversations
-          </button>
+          </Button>
         </p>
       )}
       {conversationsQuery.isSuccess && (
@@ -162,10 +166,10 @@ export function ChatPanel({
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-auto mb-4 space-y-3 rounded-[18px] border border-line-strong bg-surface-elevated p-3 shadow-floating sm:mx-6">
+        <Surface variant="floating" padding="sm" className="mx-4 mt-auto mb-4 space-y-3 sm:mx-6">
           {contextPreview}
           {modelControl}
-        </div>
+        </Surface>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import { useCourses } from "../api/get-courses";
 import { useLibraryDocuments } from "../api/get-library-documents";
 import { useSetCourseDocuments } from "../api/set-course-documents";
 import { sortByName } from "@/utils/sort-by-name";
+import { courseOfDocument } from "../utils/course-of-document";
 import { DocumentOption } from "./document-option";
 
 type CourseDocumentsPickerProps = {
@@ -60,11 +61,12 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
     setCourseDocuments.mutate({ courseId: course.id, documentIds: selectedIds });
   }
 
-  function otherCourseNames(documentId: string) {
-    const otherCourses = (coursesQuery.data ?? []).filter(
-      (other) => other.id !== course.id && other.documents.some((document) => document.id === documentId),
-    );
-    return sortByName(otherCourses, (other) => other.name).map((other) => other.name);
+  function otherCourseName(documentId: string) {
+    const owner = courseOfDocument(coursesQuery.data ?? [], documentId);
+    if (owner?.id === course.id) {
+      return undefined;
+    }
+    return owner?.name;
   }
 
   return (
@@ -127,7 +129,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
                   key={document.id}
                   document={document}
                   checked={selected.has(document.id)}
-                  otherCourseNames={otherCourseNames(document.id)}
+                  otherCourseName={otherCourseName(document.id)}
                   onToggle={() => toggle(document.id)}
                 />
               ))}

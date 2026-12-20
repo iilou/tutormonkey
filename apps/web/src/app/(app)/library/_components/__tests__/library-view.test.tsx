@@ -32,7 +32,7 @@ test("opens on the shelf, grouping documents by course", async () => {
 
   expect(within(row).getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Linear Algebra" })).toHaveAttribute("href", "/courses/course-1");
-  expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Shelf" })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByRole("region", { name: "Documents" })).toBeInTheDocument();
 });
 
@@ -48,19 +48,19 @@ test("remembers the chosen view", async () => {
   const firstRender = renderWithQueryClient(<LibraryView />);
   await screen.findByRole("link", { name: "Biology notes.pdf" });
 
-  await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Stacks" }));
 
   expect(localStorage.getItem("library-view")).toBe("stacks");
   firstRender.unmount();
   renderWithQueryClient(<LibraryView />);
-  expect(await screen.findByRole("tab", { name: "stacks" })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("tab", { name: "Stacks" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("falls back to the shelf for an unknown saved view", async () => {
   localStorage.setItem("library-view", "grid");
   renderWithQueryClient(<LibraryView />);
 
-  expect(await screen.findByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("tab", { name: "Shelf" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("shows every document when courses fail to load", async () => {
@@ -178,7 +178,7 @@ test("filters documents to slides", async () => {
 
 async function openStacks() {
   renderWithQueryClient(<LibraryView />);
-  await userEvent.click(await screen.findByRole("tab", { name: "stacks" }));
+  await userEvent.click(await screen.findByRole("tab", { name: "Stacks" }));
 }
 
 test("stacks link each course to its page and show its count", async () => {
@@ -206,7 +206,7 @@ test("the Not in a course stack switches to the shelf and scrolls to its row", a
 
   await userEvent.click(screen.getByRole("button", { name: /Not in a course/ }));
 
-  expect(screen.getByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Shelf" })).toHaveAttribute("aria-selected", "true");
   const looseHeading = screen.getByRole("heading", { name: /Not in a course/ });
   await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(looseHeading));
   expect(looseHeading).toHaveFocus();
@@ -218,7 +218,7 @@ test("opens on the shelf when browser storage is unavailable", async () => {
   });
   renderWithQueryClient(<LibraryView />);
 
-  expect(await screen.findByRole("tab", { name: "shelf" })).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("tab", { name: "Shelf" })).toHaveAttribute("aria-selected", "true");
   getItem.mockRestore();
 });
 

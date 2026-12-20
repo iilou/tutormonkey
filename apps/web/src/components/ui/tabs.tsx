@@ -95,7 +95,7 @@ function listStyles({ orientation = "horizontal", variant = "underline" }: TabsL
 function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout) {
   if (variant === "pill") {
     return cn(
-      "flex h-8 min-w-0 items-center rounded-full px-3 font-mono text-sm text-fg-muted",
+      "flex h-8 min-w-0 items-center rounded-control px-3 text-sm text-fg-muted",
       "transition-colors duration-150 ease-out hover:text-fg",
       "aria-selected:bg-active aria-selected:text-fg aria-[current=page]:bg-active aria-[current=page]:text-fg",
     );

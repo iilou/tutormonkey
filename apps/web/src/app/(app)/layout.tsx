@@ -20,10 +20,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Workspace" className="flex gap-1 lg:flex-col">
           <NavLink href={paths.library.getHref()} icon={<Library />}>
-            library
+            Library
           </NavLink>
           <NavLink href={paths.courses.getHref()} icon={<GraduationCap />}>
-            courses
+            Courses
           </NavLink>
         </nav>
         <div className="ml-auto flex min-w-0 items-center lg:mt-auto lg:ml-0">

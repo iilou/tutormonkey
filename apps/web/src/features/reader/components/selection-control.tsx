@@ -65,7 +65,7 @@ export function SelectionControl({
       <Button
         variant="tray"
         size="md"
-        className="pointer-events-auto shadow-floating"
+        className="pointer-events-auto inset-shadow-lit"
         onMouseDown={(event) => event.preventDefault()}
         onClick={capture}
       >

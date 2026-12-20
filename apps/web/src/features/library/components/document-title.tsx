@@ -19,7 +19,7 @@ type TitleTone = "default" | "paper";
 
 const toneStyles: Record<TitleTone, string> = {
   default: "border-transparent font-medium hover:border-line [&_input]:text-ellipsis",
-  paper: "border-document-fg/30 font-bold [&_input]:text-document-fg",
+  paper: "border-document-fg/30 font-semibold [&_input]:text-document-fg",
 };
 
 export function DocumentTitle({

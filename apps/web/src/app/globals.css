@@ -2,29 +2,29 @@
 
 :root {
   --bg: #000000;
-  --surface: #0f0f0f;
+  --surface: #17181a;
 
-  --text-primary: #f5f5f5;
-  --text-secondary: #c6c6c6;
-  --text-muted: #8c8c8c;
-  --text-hover: #dcdcdc;
-  --text-disabled: #5e5e5e;
+  --text-primary: #f7f8f8;
+  --text-secondary: #d0d6e0;
+  --text-muted: #8a8f98;
+  --text-hover: #e2e4e7;
+  --text-disabled: #5e6066;
 
-  --button-primary-bg: #f5f5f5;
+  --button-primary-bg: #f7f8f8;
   --button-primary-text: #08090a;
-  --button-secondary-bg: #181818;
-  --button-secondary-text: #f5f5f5;
+  --button-secondary-bg: #17181a;
+  --button-secondary-text: #f7f8f8;
 
-  --hover-surface: #1c1c1c;
-  --active-surface: #242424;
-  --raised-surface: #2e2e2e;
+  --hover-surface: #1f2023;
+  --active-surface: #26282c;
+  --raised-surface: #303236;
 
-  --surface-elevated: #0a0a0a;
-  --surface-subtle: #1a1a1a;
+  --surface-elevated: #0f1011;
+  --surface-subtle: #1c1d20;
 
-  --border-default: #2c2e31;
-  --border-strong: #3a3c3f;
-  --border-faint: #1a1b1d;
+  --border-default: #23252a;
+  --border-strong: #34363b;
+  --border-faint: #1e2024;
 
   --danger: #ef4444;
   --danger-surface: #2b1111;
@@ -40,8 +40,6 @@
   --accent: #5b7cff;
   --accent-text: #08090a;
   --line-lit: #3a3a3a;
-  --dot-grid: rgb(255 255 255 / 0.07);
-  --grain: rgb(255 255 255 / 0.05);
 
   --shadow-floating: 0 4px 12px rgb(0 0 0 / 0.15);
 
@@ -85,8 +83,6 @@
   --accent: #3657e8;
   --accent-text: #ffffff;
   --line-lit: #ffffff;
-  --dot-grid: rgb(0 0 0 / 0.08);
-  --grain: rgb(0 0 0 / 0.04);
 }
 
 @theme inline {
@@ -136,7 +132,8 @@
   --color-line-lit: var(--line-lit);
 
   --radius-chip: 4px;
-  --radius-control: 6px;
+  --radius-control: 8px;
+  --radius-bar: 12px;
   --radius-floating: 2px;
   --radius-cover: 12px;
   --radius-tray: 18px;
@@ -164,18 +161,8 @@
 @utility page-title {
   font-size: 2rem;
   line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-@utility surface-dots {
-  background-image: radial-gradient(var(--dot-grid) 1px, transparent 1.2px);
-  background-size: 16px 16px;
-}
-
-@utility surface-grain {
-  background-image: radial-gradient(var(--grain) 0.6px, transparent 0.7px);
-  background-size: 3px 3px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
 @utility edge-lit {
@@ -227,6 +214,10 @@
 ::highlight(slide-match) {
   background-color: var(--document-highlight);
   color: var(--document-fg);
+}
+
+:root:not(.light) .document-page canvas {
+  filter: brightness(0.96);
 }
 
 .document-page ::selection {

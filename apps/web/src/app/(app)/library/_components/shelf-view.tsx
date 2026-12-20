@@ -30,7 +30,7 @@ function ShelfRowSection({ row }: { row: ShelfRow }) {
       <h2
         id={shelfRowHeadingId(row.id)}
         tabIndex={-1}
-        className="flex min-w-0 items-baseline gap-3 text-lg font-bold tracking-[-0.03em]"
+        className="flex min-w-0 items-baseline gap-3 text-lg font-medium"
       >
         <span className="min-w-0 truncate">{title}</span>
         <span className="font-mono text-xs font-normal tracking-normal text-fg-muted tabular-nums">

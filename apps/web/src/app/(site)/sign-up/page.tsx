@@ -17,11 +17,11 @@ export default async function SignUpPage() {
   }
 
   return (
-    <AuthCard title="Create account">
-      <SignUpForm />
-      <AuthDivider />
+    <AuthCard title="Create your account">
       <GoogleSignInButton />
-      <p className="text-sm text-fg-muted">
+      <AuthDivider />
+      <SignUpForm />
+      <p className="text-center text-sm text-fg-muted">
         Already have an account? <AuthLink href={paths.signIn.getHref()}>Sign in</AuthLink>
       </p>
     </AuthCard>

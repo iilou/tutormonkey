@@ -4,7 +4,8 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import type { FormEvent, RefObject } from "react";
 
 import { Button, IconButton } from "@/components/ui/button";
-import { ControlTray, ControlTrayDivider } from "@/components/ui/control-tray";
+import { Surface, SurfaceDivider } from "@/components/ui/surface";
+import { Input } from "@/components/ui/input";
 import { Keycap } from "@/components/ui/keycap";
 
 type FindBarProps = {
@@ -35,27 +36,28 @@ export function FindBar({
   currentKeycap,
 }: FindBarProps) {
   return (
-    <ControlTray isFloating className="max-w-full flex-wrap justify-center">
+    <Surface variant="floating" isRow padding="xs" className="max-w-full flex-wrap justify-center">
       <form onSubmit={onSubmit} className="flex min-w-0 items-center gap-1">
         <label htmlFor={inputId} className="sr-only">
           {label}
         </label>
-        <input
+        <Input
+          variant="bare"
           id={inputId}
           ref={inputRef}
           type="search"
           placeholder={label}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          className="h-8 w-44 min-w-0 rounded-full bg-transparent px-3 text-sm text-fg placeholder:text-fg-muted hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent"
+          className="w-44"
         />
-        <Button type="submit" variant="ghost" size="sm" isMono>
+        <Button type="submit" variant="ghost" size="sm">
           find
         </Button>
       </form>
       {hasMatches && (
         <>
-          <ControlTrayDivider />
+          <SurfaceDivider />
           <IconButton label="Previous match" size="sm" onClick={onPrevious}>
             <ChevronUp />
           </IconButton>
@@ -70,6 +72,6 @@ export function FindBar({
           {currentKeycap && <Keycap className="ml-1.5">{currentKeycap}</Keycap>}
         </p>
       )}
-    </ControlTray>
+    </Surface>
   );
 }

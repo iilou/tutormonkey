@@ -13,14 +13,31 @@ const pillFieldStyles = cn(
   "h-10 rounded-full bg-canvas px-4 focus-visible:ring-2 focus-visible:ring-accent",
 );
 
+const formFieldStyles = cn(
+  fieldStyles,
+  "h-10 bg-surface focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent",
+);
+
+const bareFieldStyles = cn(
+  "h-8 min-w-0 rounded-control bg-transparent px-3 text-sm text-fg placeholder:text-fg-muted",
+  "hover:bg-hover focus-visible:bg-hover focus-visible:ring-2 focus-visible:ring-accent",
+  "disabled:text-fg-disabled",
+);
+
 type InputProps = ComponentProps<"input"> & {
-  variant?: "box" | "underline" | "pill";
+  variant?: "box" | "underline" | "pill" | "bare" | "form";
   glyph?: ReactNode;
 };
 
 export function Input({ variant = "box", glyph, className, ...props }: InputProps) {
   if (variant === "pill") {
     return <input className={cn(pillFieldStyles, className)} {...props} />;
+  }
+  if (variant === "form") {
+    return <input className={cn(formFieldStyles, className)} {...props} />;
+  }
+  if (variant === "bare") {
+    return <input className={cn(bareFieldStyles, className)} {...props} />;
   }
   const isUnderline = variant === "underline";
   if (!isUnderline) {
@@ -47,7 +64,19 @@ export function Input({ variant = "box", glyph, className, ...props }: InputProp
   );
 }
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
+const bareTextareaStyles = cn(
+  "block min-h-12 w-full resize-none bg-transparent text-sm text-fg placeholder:text-fg-muted",
+  "focus-visible:outline-none disabled:text-fg-disabled",
+);
+
+type TextareaProps = ComponentProps<"textarea"> & {
+  variant?: "box" | "bare";
+};
+
+export function Textarea({ variant = "box", className, ...props }: TextareaProps) {
+  if (variant === "bare") {
+    return <textarea className={cn(bareTextareaStyles, className)} {...props} />;
+  }
   return <textarea className={cn(fieldStyles, "h-auto min-h-20 resize-y py-2", className)} {...props} />;
 }
 

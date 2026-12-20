@@ -59,7 +59,6 @@ export function ProfileMenu({ signOutAction, creditRow, isWide = false }: Profil
         className={buttonStyles({
           variant: "tray",
           size: "lg",
-          isMono: true,
           className: cn("min-w-0 justify-start pr-4 pl-1 max-sm:pr-1", isWide && "lg:w-full"),
         })}
       >

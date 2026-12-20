@@ -34,6 +34,12 @@ test("forgets the previous account's cached data before signing in", async () =>
   expect(queryClient.getQueryData(["documents"])).toBeUndefined();
 });
 
+test("links to password reset beside the password field", () => {
+  render(<SignInForm />);
+
+  expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/forgot-password");
+});
+
 async function submit(identifier: string, password: string) {
   const user = userEvent.setup();
   await user.type(screen.getByLabelText("Username or email"), identifier);

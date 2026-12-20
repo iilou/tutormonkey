@@ -3,60 +3,79 @@
 import { X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { CourseShelf } from "@/features/courses/components/course-shelf";
-import { useDocument } from "@/features/library/api/get-document";
-import { useSetCurrentCourse } from "@/features/library/api/set-current-course";
+import { useSections } from "@/features/reader/api/get-sections";
+import { ChapterList } from "@/features/reader/components/chapter-list";
+import type { FileType } from "@/types/api";
+
+import { type ShelfTab, useShelfTab } from "./use-shelf-tab";
 
 const TAB_PREFIX = "shelf";
-const TABS: TabItem<"Shelf">[] = [{ id: "Shelf", label: "shelf" }];
+const SHELF_TAB: TabItem<ShelfTab> = { id: "Shelf", label: "Shelf" };
+const CHAPTERS_TAB: TabItem<ShelfTab> = { id: "Chapters", label: "Chapters" };
 
-let lastScrollTop = 0;
+const lastScrollTops: Record<ShelfTab, number> = { Shelf: 0, Chapters: 0 };
 
-export function ShelfPanel({ documentId, onClose }: { documentId: string; onClose: () => void }) {
-  const documentQuery = useDocument({ documentId });
-  const setCurrentCourse = useSetCurrentCourse();
+type ShelfPanelProps = {
+  documentId: string;
+  fileType: FileType | null;
+  currentPage: number;
+  onGoToPage: (page: number) => void;
+  onClose: () => void;
+};
+
+export function ShelfPanel({ documentId, fileType, currentPage, onGoToPage, onClose }: ShelfPanelProps) {
+  const sectionsQuery = useSections(documentId, { enabled: fileType === "pdf" });
+  const sections = sectionsQuery.data ?? [];
+  const hasChapters = fileType === "pdf" && sections.length > 0;
+  const { activeTab, selectTab } = useShelfTab(hasChapters);
   const scrollArea = useRef<HTMLDivElement>(null);
-  const currentCourseId = documentQuery.data?.current_course_id ?? null;
+
+  let tabs = [SHELF_TAB];
+  if (hasChapters) {
+    tabs = [SHELF_TAB, CHAPTERS_TAB];
+  }
 
   useLayoutEffect(() => {
     if (scrollArea.current) {
-      scrollArea.current.scrollTop = lastScrollTop;
+      scrollArea.current.scrollTop = lastScrollTops[activeTab];
     }
-  }, []);
+  }, [activeTab]);
 
   function rememberScroll() {
-    lastScrollTop = scrollArea.current?.scrollTop ?? 0;
-  }
-
-  function pinCourse(courseId: string | null) {
-    setCurrentCourse.mutate({ documentId, courseId });
+    lastScrollTops[activeTab] = scrollArea.current?.scrollTop ?? 0;
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
-        <Tabs variant="pill" label="Shelf" idPrefix={TAB_PREFIX} tabs={TABS} activeTab="Shelf" onChange={() => {}} />
+        <Tabs
+          variant="pill"
+          label="Shelf tools"
+          idPrefix={TAB_PREFIX}
+          tabs={tabs}
+          activeTab={activeTab}
+          onChange={selectTab}
+        />
         <IconButton label="Close shelf panel" size="sm" onClick={onClose}>
           <X />
         </IconButton>
       </div>
       <TabPanel
+        key={activeTab}
         ref={scrollArea}
         idPrefix={TAB_PREFIX}
-        tab="Shelf"
-        activeTab="Shelf"
+        tab={activeTab}
+        activeTab={activeTab}
         onScroll={rememberScroll}
         className="min-h-0 flex-1 overflow-auto pb-6"
       >
-        {setCurrentCourse.isError && (
-          <Alert variant="destructive" className="mx-4 mt-3 sm:mx-6">
-            <AlertDescription>Couldn’t save the current course.</AlertDescription>
-          </Alert>
+        {activeTab === "Chapters" && (
+          <ChapterList key={documentId} sections={sections} currentPage={currentPage} onSelect={onGoToPage} />
         )}
-        <CourseShelf documentId={documentId} currentCourseId={currentCourseId} onPinCourse={pinCourse} />
+        {activeTab === "Shelf" && <CourseShelf documentId={documentId} />}
       </TabPanel>
     </div>
   );

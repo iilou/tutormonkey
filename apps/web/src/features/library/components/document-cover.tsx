@@ -115,6 +115,12 @@ type CoverFaceProps = {
 
 function CoverFace({ document, size, renameField }: CoverFaceProps) {
   return (
-    <PaperCover name={document.display_name} fileType={document.file_type} size={size} renameField={renameField} />
+    <PaperCover
+      name={document.display_name}
+      fileType={document.file_type}
+      size={size}
+      imageUrl={document.cover_url}
+      renameField={renameField}
+    />
   );
 }

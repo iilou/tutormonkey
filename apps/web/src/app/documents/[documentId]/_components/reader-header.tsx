@@ -1,9 +1,8 @@
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ButtonLink } from "@/components/ui/button";
-import { chipStyles } from "@/components/ui/chip";
-import { ControlTray } from "@/components/ui/control-tray";
+import { Surface } from "@/components/ui/surface";
 import { paths } from "@/config/paths";
 import { signOut } from "@/features/auth/actions";
 import { CreditRow } from "@/features/credits/components/credit-row";
@@ -31,29 +30,25 @@ export function ReaderHeader({ title, fileType, status, children }: {
         prefetch={false}
         variant="ghost"
         size="md"
-        isMono
         aria-label="Back to library"
         title="Back to library"
         className="max-sm:aspect-square max-sm:px-0"
       >
         <ArrowLeft />
-        <span className="hidden sm:inline">library</span>
+        <span className="hidden sm:inline">Library</span>
       </ButtonLink>
       <div className="flex min-w-0 flex-1 items-center gap-2.5 border-s border-line ps-3">
-        <h1 className="truncate text-sm font-semibold tracking-[-0.02em] text-fg sm:text-base" title={title}>
+        <h1 className="truncate text-sm font-medium text-fg sm:text-base" title={title}>
           {title}
         </h1>
         {fileType && (
-          <span className={chipStyles({ tone: "label", size: "xs", className: "hidden sm:inline-flex" })}>
-            <FileText aria-hidden="true" />
-            {fileTypeLabel}
-          </span>
+          <span className="hidden shrink-0 font-mono text-xs text-fg-muted sm:inline">{fileTypeLabel}</span>
         )}
         {status}
       </div>
-      <ControlTray role="group" aria-label="Panels">
+      <Surface isRow padding="xs" role="group" aria-label="Panels">
         {children}
-      </ControlTray>
+      </Surface>
       <ProfileMenu signOutAction={signOut} creditRow={<CreditRow />} />
     </header>
   );

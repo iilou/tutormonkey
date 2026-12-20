@@ -36,7 +36,7 @@ export function MessageList({
   }
 
   return (
-    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-base">
+    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-sm">
       {messages.map((message) => {
         if (message.role === "user") {
           return <QuestionBubble key={message.id} content={message.content} />;
@@ -55,7 +55,7 @@ export function MessageList({
               currentDocumentId={documentId}
               conversationId={conversationId}
             />
-            {canAct && <div className="border-t border-line-faint pt-2">{renderMessageAction(message)}</div>}
+            {canAct && renderMessageAction(message)}
           </li>
         );
       })}
@@ -93,7 +93,7 @@ function AssistantMeta({ model, scope = null, status }: AssistantMetaProps) {
     label = `${label} ${scopeTags[scope]}`;
   }
   return (
-    <p className="flex items-center justify-between gap-2 text-xs text-fg-muted">
+    <p className="flex items-center justify-between gap-2 font-mono text-xs text-fg-muted">
       <span className="truncate">
         <span className="sr-only">Assistant </span>
         {label}

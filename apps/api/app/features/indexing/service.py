@@ -11,6 +11,8 @@ from app.core.credits import has_credit, is_global_limit_reached
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage
 from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
+from app.features.indexing.cover import save_cover
+from app.features.indexing.sections import replace_sections
 
 EMBEDDING_BATCH_SIZE = 128
 STALE_AFTER = timedelta(minutes=5)
@@ -129,10 +131,17 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
         output_tokens=0,
         cost=embedding_cost(embedder, tokens),
     )
+    span_output = {"chunks": len(chunks), "tokens": tokens}
+    if document.file_type == "pdf":
+        span_output["sections"] = replace_sections(db, document, data)
+        span_output["toc_status"] = document.toc_status
+    cover_key = save_cover(document, data)
+    if cover_key is not None:
+        document.cover_key = cover_key
     document.index_status = "ready"
     document.index_error = None
     db.commit()
-    get_client().update_current_span(output={"chunks": len(chunks), "tokens": tokens})
+    get_client().update_current_span(output=span_output)
 
 
 @observe(name="read-file", capture_input=False, capture_output=False)

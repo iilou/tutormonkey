@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRef } from "react";
 
 import { Menu } from "../menu";
-import { placeMenu, placeMenuAtPoint } from "../use-menu";
+import { placeMenu, placeMenuAtPoint } from "../use-popover";
 
 function ContextHarness({ isContextMenuDisabled = false }: { isContextMenuDisabled?: boolean }) {
   const areaRef = useRef<HTMLDivElement>(null);

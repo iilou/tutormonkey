@@ -2,7 +2,11 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
+
+from app.core import storage
+
+COVER_URL_SECONDS = 3600
 
 Title = Annotated[
     str,
@@ -24,8 +28,13 @@ class RenameRequest(BaseModel):
     display_name: Title
 
 
-class CurrentCourseRequest(BaseModel):
-    course_id: UUID | None
+class SectionOut(BaseModel):
+    id: UUID
+    title: str
+    level: int
+    start_page: int
+    end_page: int
+    children: list["SectionOut"] = []
 
 
 class UploadResponse(BaseModel):
@@ -45,8 +54,16 @@ class DocumentOut(BaseModel):
     upload_status: Literal["pending", "available", "failed"]
     index_status: Literal["queued", "processing", "ready", "failed"] | None
     index_error: str | None
-    current_course_id: UUID | None
+    course_id: UUID | None
     created_at: datetime
+    cover_key: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def cover_url(self) -> str | None:
+        if self.cover_key is None:
+            return None
+        return storage.sign_download_url(self.cover_key, expires_in=COVER_URL_SECONDS)
 
 
 class ContentUrlOut(BaseModel):

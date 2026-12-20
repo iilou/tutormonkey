@@ -7,7 +7,7 @@ export function Wordmark() {
     <Link
       href={paths.home.getHref()}
       aria-label="TutorMonkey home"
-      className="text-lg leading-none font-bold tracking-[-0.05em] text-fg"
+      className="text-lg leading-none font-semibold tracking-[-0.03em] text-fg"
     >
       tutormonkey
     </Link>

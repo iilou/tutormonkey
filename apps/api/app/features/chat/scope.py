@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from app.core.models import Chunk, Course, CourseDocument, Document
+from app.core.models import Chunk, Course, Document
 from app.features.chat.schemas import ChatInput, Scope
 
 DOCUMENT_NOTICE = "This document isn't indexed yet. Answering from the reader context only."
@@ -43,9 +43,5 @@ def check_owned_course(db: Session, user_id: UUID, course_id: UUID) -> None:
 
 
 def list_course_document_ids(db: Session, user_id: UUID, course_id: UUID) -> list[UUID]:
-    query = (
-        select(CourseDocument.document_id)
-        .join(Document, Document.id == CourseDocument.document_id)
-        .where(CourseDocument.course_id == course_id, Document.user_id == user_id)
-    )
+    query = select(Document.id).where(Document.course_id == course_id, Document.user_id == user_id)
     return list(db.scalars(query))

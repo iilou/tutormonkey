@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 
-import { ControlTray } from "@/components/ui/control-tray";
+import { Surface } from "@/components/ui/surface";
 import { PaperCover } from "@/components/ui/paper-cover";
 import { paths } from "@/config/paths";
 import type { Course } from "@/types/api";
@@ -20,10 +20,7 @@ export function CourseCell({ course }: { course: Course }) {
   const hiddenCount = documentCount - previewDocuments.length;
 
   return (
-    <div
-      role="listitem"
-      className="group relative flex min-w-0 flex-col gap-4 rounded-tray bg-surface p-5 surface-grain edge-lit"
-    >
+    <Surface variant="paper" padding="lg" role="listitem" className="group relative flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 items-baseline gap-2">
         <CourseName course={course} hasDocuments={hasDocuments} />
         <p className="shrink-0 font-mono text-xs text-fg-muted tabular-nums">{documentCountLabel(documentCount)}</p>
@@ -47,18 +44,18 @@ export function CourseCell({ course }: { course: Course }) {
       )}
       <div className="relative z-10 mt-auto flex items-center justify-between gap-2">
         <span className="font-mono text-xs text-fg-muted">{hiddenCount > 0 && `+ ${hiddenCount} more`}</span>
-        <ControlTray>
+        <Surface isRow padding="xs">
           <CourseDocumentsButton course={course} />
           <RenameCourseButton course={course} />
           <DeleteCourseButton course={course} />
-        </ControlTray>
+        </Surface>
       </div>
-    </div>
+    </Surface>
   );
 }
 
 function CourseName({ course, hasDocuments }: { course: Course; hasDocuments: boolean }) {
-  const nameStyles = "min-w-0 truncate text-base font-semibold tracking-[-0.02em] text-fg";
+  const nameStyles = "min-w-0 truncate text-base font-medium text-fg";
   if (!hasDocuments) {
     return (
       <p title={course.name} data-course-name className={nameStyles}>

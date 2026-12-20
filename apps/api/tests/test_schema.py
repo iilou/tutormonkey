@@ -69,6 +69,51 @@ def test_a_reply_can_be_saved_once_per_document(session):
             insert_annotation(session, document_id, message_id)
 
 
+@pytest.mark.parametrize(
+    ("level", "start_page", "end_page", "position"),
+    [(4, 1, 1, 0), (0, 1, 1, 0), (1, 0, 1, 0), (1, 5, 4, 0), (1, 1, 1, -1)],
+)
+def test_invalid_section_is_rejected(session, level, start_page, end_page, position):
+    document_id = insert_document(session, insert_user(session))
+
+    with pytest.raises(IntegrityError):
+        with session.begin_nested():
+            insert_section(session, document_id, level, start_page, end_page, position)
+
+
+def test_section_position_is_unique_per_document(session):
+    user_id = insert_user(session)
+    document_id = insert_document(session, user_id)
+    other_document_id = insert_document(session, user_id)
+    insert_section(session, document_id, 1, 1, 3, 0)
+    insert_section(session, other_document_id, 1, 1, 3, 0)
+
+    with pytest.raises(IntegrityError):
+        with session.begin_nested():
+            insert_section(session, document_id, 1, 4, 5, 0)
+
+
+def test_deleting_a_document_deletes_its_sections(session):
+    document_id = insert_document(session, insert_user(session))
+    insert_section(session, document_id, 1, 1, 3, 0)
+
+    session.execute(text("delete from documents where id = :id"), {"id": document_id})
+
+    count = session.execute(text("select count(*) from document_sections")).scalar_one()
+    assert count == 0
+
+
+def test_toc_status_must_be_known(session):
+    document_id = insert_document(session, insert_user(session))
+
+    with pytest.raises(IntegrityError):
+        with session.begin_nested():
+            session.execute(
+                text("update documents set toc_status = 'maybe' where id = :id"),
+                {"id": document_id},
+            )
+
+
 def test_migrations_are_recorded_and_not_applied_twice(database_engine):
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as connection:
         applied_again = apply_migrations(connection)
@@ -110,4 +155,20 @@ def insert_annotation(session, document_id, message_id):
     session.execute(
         text("insert into annotations (document_id, message_id, content) values (:document_id, :message_id, 'Saved')"),
         {"document_id": document_id, "message_id": message_id},
+    )
+
+
+def insert_section(session, document_id, level, start_page, end_page, position):
+    session.execute(
+        text("""
+            insert into document_sections (document_id, level, title, start_page, end_page, position)
+            values (:document_id, :level, 'Vectors', :start_page, :end_page, :position)
+        """),
+        {
+            "document_id": document_id,
+            "level": level,
+            "start_page": start_page,
+            "end_page": end_page,
+            "position": position,
+        },
     )

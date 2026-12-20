@@ -1,52 +1,26 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { chipStyles } from "@/components/ui/chip";
-import { followTrigger } from "@/components/ui/use-menu";
+import { MarkdownContent } from "@/components/ui/markdown-content";
+import { surfaceStyles } from "@/components/ui/surface";
+import { usePopover } from "@/components/ui/use-popover";
 
 const labelStyles = "inline-flex h-full items-center gap-1.5 rounded-full pl-2 [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-fg-muted";
 
 type ContextPillProps = {
   label: string;
   icon: ReactNode;
-  text: string | null;
+  text: string;
   isIncluded: boolean;
   actionLabel: string;
   onAction: () => void;
 };
 
 export function ContextPill({ label, icon, text, isIncluded, actionLabel, onAction }: ContextPillProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
-
-  useEffect(() => {
-    const panel = panelRef.current;
-    const trigger = triggerRef.current;
-    if (!isOpen || !panel || !trigger) {
-      return;
-    }
-    panel.showPopover();
-    const stopFollowing = followTrigger(panel, trigger, "start");
-
-    function closeOnOutsidePointer(event: PointerEvent) {
-      const target = event.target as Node;
-      const isInside = panel?.contains(target) || trigger?.contains(target);
-      if (!isInside) {
-        setIsOpen(false);
-      }
-    }
-
-    document.addEventListener("pointerdown", closeOnOutsidePointer);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePointer);
-      stopFollowing();
-      panel.hidePopover();
-    };
-  }, [isOpen]);
+  const { isOpen, panelId, triggerRef, panelRef, toggleFromTrigger, closeAndRefocus } = usePopover({ align: "start" });
 
   function closeOnEscape(event: KeyboardEvent) {
     const isEscape = event.key === "Escape";
@@ -54,11 +28,9 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
       return;
     }
     event.preventDefault();
-    setIsOpen(false);
-    triggerRef.current?.focus();
+    closeAndRefocus();
   }
 
-  const hasPreview = text !== null;
   let tone: "context" | "dashed" = "context";
   let stateStyles = "has-[[data-pill-action]:hover]:bg-active has-[[data-pill-action]:hover]:text-fg-secondary";
   let ActionIcon = X;
@@ -70,26 +42,18 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
 
   return (
     <div className={chipStyles({ tone, size: "sm", className: `pr-0.5 ${stateStyles}` })}>
-      {hasPreview && (
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          onClick={() => setIsOpen((wasOpen) => !wasOpen)}
-          onKeyDown={closeOnEscape}
-          className={labelStyles}
-        >
-          {icon}
-          <span className="whitespace-nowrap">{label}</span>
-        </button>
-      )}
-      {!hasPreview && (
-        <span className={labelStyles}>
-          {icon}
-          <span className="whitespace-nowrap">{label}</span>
-        </span>
-      )}
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={panelId}
+        onClick={toggleFromTrigger}
+        onKeyDown={closeOnEscape}
+        className={labelStyles}
+      >
+        {icon}
+        <span className="whitespace-nowrap">{label}</span>
+      </button>
       <button
         type="button"
         data-pill-action
@@ -99,26 +63,29 @@ export function ContextPill({ label, icon, text, isIncluded, actionLabel, onActi
       >
         <ActionIcon className="size-3" />
       </button>
-      {hasPreview && (
-        <div
-          ref={panelRef}
-          id={panelId}
-          popover="manual"
-          role="region"
-          aria-label={label}
-          onKeyDown={closeOnEscape}
-          className="m-0 w-80 max-w-[calc(100vw-2rem)] rounded-floating border border-line-strong bg-surface-elevated p-1 shadow-floating"
-        >
-          {isOpen && (
-            <p
-              tabIndex={0}
-              className="max-h-48 overflow-auto px-2 py-1.5 text-xs wrap-anywhere whitespace-pre-wrap text-fg-muted focus-visible:outline-none"
-            >
-              {text}
-            </p>
-          )}
-        </div>
-      )}
+      <div
+        ref={panelRef}
+        id={panelId}
+        popover="manual"
+        role="region"
+        aria-label={label}
+        onKeyDown={closeOnEscape}
+        className={surfaceStyles({ variant: "floating", padding: "xs", className: "m-0 w-80 max-w-[calc(100vw-2rem)]" })}
+      >
+        {isOpen && (
+          <div tabIndex={0} className="max-h-48 overflow-auto px-2 py-1.5 text-xs focus-visible:outline-none">
+            <PreviewText text={text} />
+          </div>
+        )}
+      </div>
     </div>
   );
+}
+
+function PreviewText({ text }: { text: string }) {
+  const hasText = text.trim() !== "";
+  if (!hasText) {
+    return <p className="text-fg-muted">No text to preview yet.</p>;
+  }
+  return <MarkdownContent content={text} />;
 }

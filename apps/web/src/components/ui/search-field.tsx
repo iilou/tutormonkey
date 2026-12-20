@@ -25,7 +25,7 @@ export function SearchField({ label, value, onChange, className }: SearchFieldPr
   return (
     <span
       className={cn(
-        "flex h-8 min-w-0 items-center gap-2 rounded-full pr-0.5 pl-3 text-fg-muted",
+        "flex h-8 min-w-0 items-center gap-2 rounded-control pr-0.5 pl-3 text-fg-muted",
         "transition-colors duration-150 ease-out hover:bg-hover focus-within:bg-hover",
         "has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent",
         className,

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useDocuments } from "@/features/library/api/get-documents";
@@ -27,8 +28,8 @@ export function LibraryView() {
   const isLoading = documentsQuery.isPending || coursesQuery.isPending;
   if (isLoading) {
     return (
-      <p role="status" className="font-mono text-fg-muted">
-        loading library…
+      <p role="status" className="text-fg-muted">
+        Loading library…
       </p>
     );
   }
@@ -104,10 +105,10 @@ export function LibraryView() {
 
 function EmptyLibrary() {
   return (
-    <section className="flex flex-col items-start gap-2 rounded-tray border border-line bg-surface p-8 surface-grain">
-      <h2 className="text-lg font-bold tracking-[-0.03em]">Upload your first document</h2>
+    <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
+      <h2 className="text-lg font-medium">Upload your first document</h2>
       <p className="text-fg-muted">PDF, slides or text, up to 25 MB each.</p>
-    </section>
+    </Surface>
   );
 }
 

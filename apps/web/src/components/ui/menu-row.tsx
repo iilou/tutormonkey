@@ -19,7 +19,7 @@ export function MenuRow({ item, hasIcons, onSelect }: { item: MenuItem; hasIcons
       aria-current={currentMarker}
       onClick={onSelect}
       className={cn(
-        "col-span-full grid h-8 grid-cols-subgrid items-center rounded-full px-3 text-left text-sm",
+        "col-span-full grid h-8 grid-cols-subgrid items-center rounded-control px-3 text-left text-sm",
         "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
         "focus-visible:bg-hover focus-visible:text-fg focus-visible:outline-none [&_svg]:size-4",
         item.checked && "text-fg",

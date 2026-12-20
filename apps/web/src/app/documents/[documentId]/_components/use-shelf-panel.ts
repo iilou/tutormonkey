@@ -9,9 +9,11 @@ const MIN_WIDTH = 200;
 const MAX_WIDTH = 360;
 const OPEN_STORAGE_KEY = "tutormonkey:shelf-open";
 
+let rememberedWidth = DEFAULT_WIDTH;
+
 export function useShelfPanel() {
-  const [isOpen, setIsOpen] = useState(() => readStoredOpen() && !isSmallScreen());
-  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  const [isOpen, setIsOpen] = useState(() => readStoredShelfOpen() && !isSmallScreen());
+  const [width, setWidth] = useState(rememberedWidth);
   const panelRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -23,7 +25,7 @@ export function useShelfPanel() {
 
   function setOpen(nextIsOpen: boolean) {
     setIsOpen(nextIsOpen);
-    window.sessionStorage.setItem(OPEN_STORAGE_KEY, String(nextIsOpen));
+    storeShelfOpen(nextIsOpen);
   }
 
   function toggle() {
@@ -50,6 +52,7 @@ export function useShelfPanel() {
   function resize(nextWidth: number) {
     const clampedWidth = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(nextWidth)));
     setWidth(clampedWidth);
+    rememberedWidth = clampedWidth;
   }
 
   return {
@@ -67,6 +70,14 @@ export function useShelfPanel() {
   };
 }
 
-function readStoredOpen() {
+export function readStoredShelfOpen() {
   return window.sessionStorage.getItem(OPEN_STORAGE_KEY) === "true";
+}
+
+export function storeShelfOpen(isOpen: boolean) {
+  window.sessionStorage.setItem(OPEN_STORAGE_KEY, String(isOpen));
+}
+
+export function rememberedShelfWidth() {
+  return rememberedWidth;
 }

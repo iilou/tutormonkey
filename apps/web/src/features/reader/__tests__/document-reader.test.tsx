@@ -19,6 +19,17 @@ vi.mock("../components/slide-reader", () => ({
   SlideReader: FakeSlideReader,
 }));
 
+vi.mock("../components/pdf-reader", () => ({
+  PdfReader: FakePdfReader,
+}));
+
+function FakePdfReader({ onPageChange }: { onPageChange: (page: number) => void }) {
+  useEffect(() => {
+    onPageChange(2);
+  }, [onPageChange]);
+  return <p>Pdf reader</p>;
+}
+
 function FakeSlideReader({ jump, applyJump }: {
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
@@ -66,4 +77,22 @@ test("a page citation cannot open in a deck", async () => {
   renderReader({ kind: "pdf", page: 2 });
 
   expect(await screen.findByText("This source location is unavailable.")).toBeInTheDocument();
+});
+
+test("reports the current pdf page even when it has no text", async () => {
+  const onPageChange = vi.fn();
+  const document = makeDocument({ file_type: "pdf", file_size: 4 });
+  renderWithQueryClient(
+    <DocumentReader
+      ref={null}
+      document={document}
+      initialLocation={null}
+      onCapture={() => undefined}
+      onContextChange={() => {}}
+      onPageChange={onPageChange}
+    />,
+  );
+
+  expect(await screen.findByText("Pdf reader")).toBeInTheDocument();
+  expect(onPageChange).toHaveBeenCalledWith(2);
 });

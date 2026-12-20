@@ -17,7 +17,7 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
         <div className="flex items-center gap-4">
           <Wordmark />
           <nav aria-label="Main" className="border-s border-line ps-3">
-            <NavLink href={paths.library.getHref()}>library</NavLink>
+            <NavLink href={paths.library.getHref()}>Library</NavLink>
           </nav>
         </div>
         <div className="flex min-w-0 items-center gap-2">

@@ -38,7 +38,7 @@ export function ForgotPasswordForm() {
         registration={form.register("email")}
       />
       <AuthResultAlert result={sendCode.result} />
-      <Button type="submit" variant="primary" size="lg" disabled={sendCode.isPending} className="w-full">
+      <Button type="submit" variant="solid" size="lg" disabled={sendCode.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

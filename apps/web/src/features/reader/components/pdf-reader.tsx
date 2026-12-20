@@ -28,12 +28,13 @@ const options = {
 };
 
 export function PdfReader({
-  bytes, onRetry, onCapture, onContextChange, jump, applyJump,
+  bytes, onRetry, onCapture, onContextChange, onPageChange, jump, applyJump,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  onPageChange?: (page: number) => void;
   jump: { page: number } | null;
   applyJump: ApplyReaderJump;
 }) {
@@ -94,6 +95,10 @@ export function PdfReader({
     );
     return () => { current = false; };
   }, [pdf, page, failed, onContextChange]);
+
+  useEffect(() => {
+    onPageChange?.(page);
+  }, [onPageChange, page]);
 
   const showPage = useCallback((number: number) => {
     const isSamePage = number === pageRef.current;

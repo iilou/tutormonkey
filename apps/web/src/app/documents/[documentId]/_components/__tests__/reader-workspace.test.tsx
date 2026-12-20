@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import type { DocumentMetadata } from "@/types/api";
 import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
@@ -206,7 +206,7 @@ test("puts the profile menu directly after the panel toggles", async () => {
   expect(chatToggle.parentElement?.nextElementSibling).toHaveAttribute("aria-haspopup", "menu");
 });
 
-test("opens the shelf with the document's courses", async () => {
+test("opens the shelf with the document's course", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
@@ -230,18 +230,43 @@ test("on a large screen, keeps the shelf open on the next document", async () =>
   expect(await screen.findByRole("button", { name: "Close shelf" })).toBeInTheDocument();
 });
 
+test("on a large screen, keeps the chat open on the next document", async () => {
+  useShelfHandlers();
+  const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Open chat" }));
+  first.unmount();
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect(await screen.findByRole("button", { name: "Close chat" })).toBeInTheDocument();
+  expect(await screen.findByText("Question in conv-new")).toBeInTheDocument();
+});
+
+test("keeps the shelf showing while the next document loads", async () => {
+  useShelfHandlers();
+  server.use(http.get(`${API_URL}/documents/doc-1`, () => delay("infinite")));
+  window.sessionStorage.setItem("tutormonkey:shelf-open", "true");
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect(screen.getByText("Loading document…")).toBeInTheDocument();
+  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
+  expect(shelf.getByRole("button", { name: "Close shelf panel" })).toBeInTheDocument();
+  expect(await shelf.findByText("MAT2141")).toBeInTheDocument();
+});
+
 test("keeps the shelf's scroll position on the next document", async () => {
   useShelfHandlers();
   window.sessionStorage.setItem("tutormonkey:shelf-open", "true");
   const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  const shelf = await screen.findByRole("tabpanel", { name: /shelf/ });
+  const shelf = await screen.findByRole("tabpanel", { name: "Shelf" });
   shelf.scrollTop = 320;
   fireEvent.scroll(shelf);
   first.unmount();
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 
-  expect((await screen.findByRole("tabpanel", { name: /shelf/ })).scrollTop).toBe(320);
+  expect((await screen.findByRole("tabpanel", { name: "Shelf" })).scrollTop).toBe(320);
 });
 
 test("on a small screen, the shelf and the chat replace each other", async () => {
@@ -315,37 +340,3 @@ function stubScreen(matches: boolean) {
   }));
   act(() => screenListeners.forEach((listener) => listener()));
 }
-
-test("pinning a course saves it and shows it pinned", async () => {
-  useShelfHandlers();
-  const savedBodies: unknown[] = [];
-  server.use(
-    http.put(`${API_URL}/documents/doc-1/current-course`, async ({ request }) => {
-      savedBodies.push(await request.json());
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open shelf" }));
-  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
-
-  await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));
-
-  expect(await shelf.findByRole("button", { name: "Unset current course" })).toHaveAttribute("aria-pressed", "true");
-  expect(savedBodies).toEqual([{ course_id: shelfCourse.id }]);
-});
-
-test("a failed pin save puts the pin back and says so", async () => {
-  useShelfHandlers();
-  server.use(
-    http.put(`${API_URL}/documents/doc-1/current-course`, () => HttpResponse.json({ detail: "Nope." }, { status: 500 })),
-  );
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
-  await userEvent.click(await screen.findByRole("button", { name: "Open shelf" }));
-  const shelf = within(screen.getByRole("complementary", { name: "Shelf" }));
-
-  await userEvent.click(await shelf.findByRole("button", { name: "Set as current course" }));
-
-  expect(await shelf.findByText("Couldn’t save the current course.")).toBeInTheDocument();
-  expect(shelf.getByRole("button", { name: "Set as current course" })).toHaveAttribute("aria-pressed", "false");
-});

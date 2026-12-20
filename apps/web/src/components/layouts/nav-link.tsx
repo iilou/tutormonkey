@@ -28,8 +28,7 @@ export function NavLink({ href, icon, children }: NavLinkProps) {
       className={buttonStyles({
         variant: "ghost",
         size: "md",
-        isMono: true,
-        className: "justify-start aria-[current=page]:bg-active aria-[current=page]:text-fg aria-[current=page]:[&_svg]:text-accent",
+        className: "justify-start aria-[current=page]:bg-active aria-[current=page]:text-fg",
       })}
     >
       {icon}

@@ -57,11 +57,11 @@ test("lists documents by name with their file type", async () => {
   expect(rows[2]).toMatch(/^Week 1.*PDF/);
 });
 
-test("notes other courses a document is in", async () => {
+test("notes the other course a document is in", async () => {
   const dialog = await openPicker();
 
   const pagingRow = within(dialog).getByRole("checkbox", { name: /Paging notes/ }).closest("label");
-  expect(pagingRow).toHaveTextContent("Also in Operating Systems");
+  expect(pagingRow).toHaveTextContent("In Operating Systems");
 });
 
 test("saves exactly the ticked set", async () => {

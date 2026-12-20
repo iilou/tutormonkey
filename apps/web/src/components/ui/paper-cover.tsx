@@ -1,5 +1,8 @@
+"use client";
+
 import { FileText, Presentation, Type } from "lucide-react";
-import type { ReactNode } from "react";
+import Image from "next/image";
+import { type ReactNode, useState } from "react";
 
 import type { FileType } from "@/types/api";
 import { cn } from "@/utils/cn";
@@ -16,11 +19,11 @@ const glyphs = {
 const sizes = {
   md: {
     face: "py-3 pr-3 pl-[18px]",
-    title: "text-lg leading-[1.05] tracking-[-0.04em] line-clamp-5",
+    title: "text-lg leading-[1.05] tracking-[-0.03em] line-clamp-5",
   },
   sm: {
     face: "py-2 pr-2 pl-3.5",
-    title: "text-xs leading-tight tracking-[-0.02em] line-clamp-3",
+    title: "text-xs leading-tight line-clamp-3",
   },
 };
 
@@ -28,11 +31,31 @@ type PaperCoverProps = {
   name: string;
   fileType: FileType;
   size?: PaperCoverSize;
+  imageUrl?: string | null;
   renameField?: ReactNode;
 };
 
-export function PaperCover({ name, fileType, size = "md", renameField }: PaperCoverProps) {
+export function PaperCover({ name, fileType, size = "md", imageUrl, renameField }: PaperCoverProps) {
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const isSmall = size === "sm";
+  const hasImage = Boolean(imageUrl) && imageUrl !== failedImageUrl && !renameField;
+
+  if (hasImage) {
+    return (
+      <span title={name} className="relative block aspect-[3/4] min-w-0 overflow-hidden rounded-cover bg-document ring-1 ring-line">
+        <Image
+          src={imageUrl ?? ""}
+          alt=""
+          fill
+          unoptimized
+          sizes="10rem"
+          className="object-cover object-top"
+          onError={() => setFailedImageUrl(imageUrl ?? null)}
+        />
+        <Spine />
+      </span>
+    );
+  }
 
   return (
     <span
@@ -41,16 +64,22 @@ export function PaperCover({ name, fileType, size = "md", renameField }: PaperCo
         sizes[size].face,
       )}
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 border-r border-document-fg/20 bg-document-fg/14" />
+      <Spine />
       {isSmall && <span />}
       {!isSmall && <FileTypeChip fileType={fileType} />}
       {renameField}
       {!renameField && (
-        <span title={name} className={cn("font-bold break-words", sizes[size].title)}>
+        <span title={name} className={cn("font-semibold break-words", sizes[size].title)}>
           {coverTitle(name)}
         </span>
       )}
     </span>
+  );
+}
+
+function Spine() {
+  return (
+    <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5 border-r border-document-fg/20 bg-document-fg/14" />
   );
 }
 

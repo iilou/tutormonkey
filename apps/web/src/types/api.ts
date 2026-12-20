@@ -10,6 +10,15 @@ export type ReaderPassage = DocumentLocation & { text: string };
 
 export type FileType = "pdf" | "text" | "slides";
 
+export type DocumentSection = {
+  id: string;
+  title: string;
+  level: number;
+  start_page: number;
+  end_page: number;
+  children: DocumentSection[];
+};
+
 export type UploadStatus = "pending" | "available" | "failed";
 
 export type IndexStatus = "queued" | "processing" | "ready" | "failed";
@@ -23,8 +32,9 @@ export type DocumentMetadata = {
   upload_status: UploadStatus;
   index_status: IndexStatus | null;
   index_error: string | null;
-  current_course_id: string | null;
+  course_id: string | null;
   created_at: string;
+  cover_url: string | null;
 };
 
 export type CourseDocument = {

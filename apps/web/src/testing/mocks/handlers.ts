@@ -14,8 +14,9 @@ export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentM
     upload_status: "available",
     index_status: "ready",
     index_error: null,
-    current_course_id: null,
+    course_id: null,
     created_at: "2026-11-01T10:00:00Z",
+    cover_url: null,
     ...changes,
   };
 }
@@ -57,4 +58,5 @@ export const handlers = [
   http.get(`${API_URL}/profile`, () => HttpResponse.json({ username: "ada", avatar_url: null })),
   http.get(`${API_URL}/credits`, () => HttpResponse.json({ chat: 1.4, indexing: 1.4, cap: 1.4 })),
   http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
+  http.get(`${API_URL}/documents/:documentId/sections`, () => HttpResponse.json([])),
 ];

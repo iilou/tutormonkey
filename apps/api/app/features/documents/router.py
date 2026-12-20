@@ -8,9 +8,9 @@ from app.core.rate_limit import rate_limit
 from app.features.documents import service
 from app.features.documents.schemas import (
     ContentUrlOut,
-    CurrentCourseRequest,
     DocumentOut,
     RenameRequest,
+    SectionOut,
     UploadRequest,
     UploadResponse,
 )
@@ -61,11 +61,11 @@ def retry_indexing(document_id: UUID, user_id: CurrentUserId, db: Db) -> Documen
     return service.retry_indexing(db, user_id, document_id)
 
 
-@router.put("/{document_id}/current-course", status_code=204)
-def set_current_course(document_id: UUID, request: CurrentCourseRequest, user_id: CurrentUserId, db: Db) -> None:
-    service.set_current_course(db, user_id, document_id, request)
-
-
 @router.delete("/{document_id}", status_code=204)
 def delete_document(document_id: UUID, user_id: CurrentUserId, db: Db) -> None:
     service.delete_document(db, user_id, document_id)
+
+
+@router.get("/{document_id}/sections")
+def list_sections(document_id: UUID, user_id: CurrentUserId, db: Db) -> list[SectionOut]:
+    return service.list_sections(db, user_id, document_id)

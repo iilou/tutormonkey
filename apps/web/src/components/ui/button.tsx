@@ -4,23 +4,29 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/utils/cn";
 
 const variants = {
-  primary: "bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
+  primary: "rounded-full bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
+  solid: "bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
   secondary: "bg-button-secondary text-button-secondary-fg inset-ring inset-ring-line-faint hover:bg-hover",
   outline: "bg-transparent text-fg inset-ring inset-ring-line-strong hover:bg-hover",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
   raised: "bg-active text-fg-secondary hover:bg-raised hover:text-fg",
-  tray: "bg-surface text-fg-secondary ring-1 ring-line-faint inset-shadow-lit hover:bg-hover hover:text-fg",
+  tray: "rounded-bar bg-surface text-fg-secondary ring-1 ring-line-faint hover:bg-hover hover:text-fg",
   danger: "bg-danger-surface text-danger hover:bg-danger/15",
+  selected: "bg-active text-fg hover:bg-raised",
+  link: "rounded-none font-normal underline underline-offset-2 hover:text-fg",
 };
 
 const hintVariants = {
   primary: "bg-button-primary-fg/10 text-button-primary-fg/60",
+  solid: "bg-button-primary-fg/10 text-button-primary-fg/60",
   secondary: "bg-surface-subtle text-fg-muted",
   outline: "bg-surface-subtle text-fg-muted",
   ghost: "bg-surface-subtle text-fg-muted",
   raised: "bg-surface-subtle text-fg-muted",
   tray: "bg-surface-subtle text-fg-muted",
   danger: "bg-danger/15 text-danger/70",
+  selected: "bg-surface-subtle text-fg-muted",
+  link: "bg-surface-subtle text-fg-muted",
 };
 
 const sizes = {
@@ -28,6 +34,7 @@ const sizes = {
   md: "h-8 px-4",
   lg: "h-10 px-5",
   xl: "h-11 px-6 text-base",
+  inline: "h-auto px-0",
 };
 
 const iconSizes = {
@@ -35,6 +42,7 @@ const iconSizes = {
   md: "size-8",
   lg: "size-10",
   xl: "size-11",
+  inline: "size-4",
 };
 
 export type ButtonVariant = keyof typeof variants;
@@ -48,14 +56,20 @@ type StyleOptions = {
   className?: string;
 };
 
-export function buttonStyles({ variant = "secondary", size = "md", isMono = false, className }: StyleOptions) {
+export function buttonStyles({ variant = "secondary", size, isMono = false, className }: StyleOptions) {
+  let resolvedSize: Size = "md";
+  if (size) {
+    resolvedSize = size;
+  } else if (variant === "link") {
+    resolvedSize = "inline";
+  }
   return cn(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-medium whitespace-nowrap",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap",
     "transition-colors duration-150 ease-out disabled:pointer-events-none disabled:opacity-50",
     "[&_svg]:size-4 [&_svg]:shrink-0",
     isMono && "font-mono font-normal",
     variants[variant],
-    sizes[size],
+    sizes[resolvedSize],
     className,
   );
 }

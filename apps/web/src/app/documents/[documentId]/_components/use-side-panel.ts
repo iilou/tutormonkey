@@ -8,6 +8,9 @@ const DEFAULT_WIDTH = 440;
 const MIN_WIDTH = 380;
 const MAX_WIDTH = 640;
 const MIN_READER_WIDTH = 480;
+const OPEN_STORAGE_KEY = "tutormonkey:chat-open";
+
+let rememberedWidth = DEFAULT_WIDTH;
 
 type SidePanelOptions = {
   startsOpen: boolean;
@@ -18,7 +21,7 @@ type SidePanelOptions = {
 export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWidth }: SidePanelOptions) {
   const [isOpen, setIsOpen] = useState(() => startsOpen && !(startsClosedOnSmallScreen && isSmallScreen()));
   const [hasOpened, setHasOpened] = useState(startsOpen);
-  const [preferredWidth, setPreferredWidth] = useState(DEFAULT_WIDTH);
+  const [preferredWidth, setPreferredWidth] = useState(rememberedWidth);
   const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -49,9 +52,14 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWi
     }
   }, [isOpen]);
 
+  function setOpen(nextIsOpen: boolean) {
+    setIsOpen(nextIsOpen);
+    window.sessionStorage.setItem(OPEN_STORAGE_KEY, String(nextIsOpen));
+  }
+
   function toggle() {
     setHasOpened(true);
-    setIsOpen(!isOpen);
+    setOpen(!isOpen);
   }
 
   function hide() {
@@ -59,7 +67,7 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWi
   }
 
   function close() {
-    setIsOpen(false);
+    setOpen(false);
     toggleRef.current?.focus();
   }
 
@@ -74,6 +82,7 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWi
   function resize(nextWidth: number) {
     const clampedWidth = Math.min(maxWidth, Math.max(MIN_WIDTH, Math.round(nextWidth)));
     setPreferredWidth(clampedWidth);
+    rememberedWidth = clampedWidth;
   }
 
   return {
@@ -91,4 +100,12 @@ export function useSidePanel({ startsOpen, startsClosedOnSmallScreen, reservedWi
     closeOnEscape,
     resize,
   };
+}
+
+export function readStoredChatOpen() {
+  return window.sessionStorage.getItem(OPEN_STORAGE_KEY) === "true";
+}
+
+export function rememberedChatWidth() {
+  return rememberedWidth;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ControlTray, ControlTrayDivider } from "@/components/ui/control-tray";
+import { Surface, SurfaceDivider } from "@/components/ui/surface";
 import { SearchField } from "@/components/ui/search-field";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
@@ -12,8 +12,8 @@ export type LibraryViewName = "shelf" | "stacks";
 export const LIBRARY_VIEW_ID = "library-view";
 
 const viewTabs: { id: LibraryViewName; label: string }[] = [
-  { id: "shelf", label: "shelf" },
-  { id: "stacks", label: "stacks" },
+  { id: "shelf", label: "Shelf" },
+  { id: "stacks", label: "Stacks" },
 ];
 
 type LibraryToolbarProps = {
@@ -38,13 +38,13 @@ export function LibraryToolbar({
   onViewChange,
 }: LibraryToolbarProps) {
   return (
-    <ControlTray className="flex-wrap">
+    <Surface isRow padding="xs" className="flex-wrap">
       <SearchField label="Search documents" value={search} onChange={onSearchChange} className="min-w-48 flex-1" />
-      <ControlTrayDivider className="max-sm:hidden" />
+      <SurfaceDivider className="max-sm:hidden" />
       <Select
         label="Sort documents"
         variant="ghost"
-        prefix="sort"
+        prefix="Sort"
         options={sortOptions}
         value={sortOrder}
         onChange={onSortOrderChange}
@@ -52,12 +52,12 @@ export function LibraryToolbar({
       <Select
         label="File type"
         variant="ghost"
-        prefix="type"
+        prefix="Type"
         options={fileTypeOptions}
         value={fileType}
         onChange={onFileTypeChange}
       />
-      <ControlTrayDivider className="max-sm:hidden" />
+      <SurfaceDivider className="max-sm:hidden" />
       <Tabs
         variant="pill"
         label="Library view"
@@ -67,6 +67,6 @@ export function LibraryToolbar({
         onChange={onViewChange}
         className="ml-auto sm:ml-0"
       />
-    </ControlTray>
+    </Surface>
   );
 }

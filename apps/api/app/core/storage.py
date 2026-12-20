@@ -72,6 +72,13 @@ def read_file(key: str, max_bytes: int) -> bytes:
         raise StorageError() from None
 
 
+def write_file(key: str, data: bytes, content_type: str) -> None:
+    try:
+        client.put_object(Bucket=settings.r2_bucket_name, Key=key, Body=data, ContentType=content_type)
+    except (BotoCoreError, ClientError):
+        raise StorageError() from None
+
+
 def delete_file(key: str) -> None:
     try:
         client.delete_object(Bucket=settings.r2_bucket_name, Key=key)

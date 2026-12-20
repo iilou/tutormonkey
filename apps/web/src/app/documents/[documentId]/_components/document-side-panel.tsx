@@ -10,10 +10,10 @@ import { AnnotationsList } from "@/features/annotations/components/annotations-l
 import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
 import { ChatPanel } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
-import { coursesWithDocument } from "@/features/courses/utils/courses-with-document";
+import { courseOfDocument } from "@/features/courses/utils/course-of-document";
 import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
-import type { DocumentLocation, ReaderPassage } from "@/types/api";
+import type { DocumentLocation, FileType, ReaderPassage } from "@/types/api";
 
 type Tab = "Chat" | "Annotations";
 
@@ -24,6 +24,7 @@ type DocumentSidePanelProps = {
   initialConversationId: string | null;
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
+  fileType: FileType;
   focusQuestion: boolean;
   onQuestionFocused: () => void;
   onClose: () => void;
@@ -36,6 +37,7 @@ export function DocumentSidePanel({
   initialConversationId,
   selections,
   currentPassage,
+  fileType,
   focusQuestion,
   onQuestionFocused,
   onClose,
@@ -55,15 +57,16 @@ export function DocumentSidePanel({
   const savedMessageIds = new Set(annotations.map((annotation) => annotation.message_id));
   const coursesQuery = useCourses();
   const creditsQuery = useCredits();
-  const scopeCourses = coursesWithDocument(coursesQuery.data ?? [], documentId);
+  const course = courseOfDocument(coursesQuery.data ?? [], documentId);
+  const scopeCourses = course ? [course] : [];
 
   let annotationsBadge: number | undefined;
   if (annotations.length > 0) {
     annotationsBadge = annotations.length;
   }
   const tabs: TabItem<Tab>[] = [
-    { id: "Chat", label: "chat" },
-    { id: "Annotations", label: "annotations", badge: annotationsBadge },
+    { id: "Chat", label: "Chat" },
+    { id: "Annotations", label: "Annotations", badge: annotationsBadge },
   ];
 
   return (
@@ -88,6 +91,7 @@ export function DocumentSidePanel({
           scopeCourses={scopeCourses}
           selections={selections}
           currentPassage={currentPassage}
+          fileType={fileType}
           focusQuestion={focusQuestion}
           onQuestionFocused={onQuestionFocused}
           onRemoveSelection={onRemoveSelection}

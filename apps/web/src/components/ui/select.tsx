@@ -56,7 +56,7 @@ export function Select<Value extends string>({
       className={cn(variantStyles[variant], className)}
       trigger={
         <>
-          {prefix && <span className="font-mono text-fg-muted">{prefix}</span>}
+          {prefix && <span className="text-fg-muted">{prefix}</span>}
           <span>{selectedOption?.label}</span>
           <ChevronDown className="text-fg-muted" />
         </>

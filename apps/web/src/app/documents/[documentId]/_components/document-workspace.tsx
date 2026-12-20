@@ -11,17 +11,18 @@ import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/
 import { DocumentSidePanel } from "./document-side-panel";
 import { isSmallScreen, useIsSmallScreen } from "./is-small-screen";
 import { PanelResizeHandle } from "./panel-resize-handle";
+import { CHAT_ASIDE_STYLES } from "./panel-styles";
 import { PanelToggle } from "./panel-toggle";
 import { ReaderHeader } from "./reader-header";
+import { SHELF_ID, ShelfAside } from "./shelf-aside";
 import { ShelfPanel } from "./shelf-panel";
 import { useCourseNavigation } from "./use-course-navigation";
 import { useFocusReader } from "./use-focus-reader";
 import { useReaderHotkeys } from "./use-reader-hotkeys";
 import { useShelfPanel } from "./use-shelf-panel";
-import { useSidePanel } from "./use-side-panel";
+import { readStoredChatOpen, useSidePanel } from "./use-side-panel";
 
 const PANEL_ID = "reader-chat";
-const SHELF_ID = "reader-shelf";
 
 type DocumentWorkspaceProps = {
   document: DocumentMetadata;
@@ -36,12 +37,18 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
     reservedWidth = shelf.width;
   }
   const { containerRef, panelRef: chatPanelRef, toggleRef: chatToggleRef, ...chat } = useSidePanel({
-    startsOpen: initialConversationId !== null,
+    startsOpen: initialConversationId !== null || readStoredChatOpen(),
     startsClosedOnSmallScreen: initialLocation !== null,
     reservedWidth,
   });
   const [selections, setSelections] = useState<ReaderPassage[]>([]);
   const [currentPassage, setCurrentPassage] = useState<ReaderPassage | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageDocumentId, setPageDocumentId] = useState(document.id);
+  if (pageDocumentId !== document.id) {
+    setPageDocumentId(document.id);
+    setCurrentPage(1);
+  }
   const [isQuestionFocusPending, setIsQuestionFocusPending] = useState(false);
   const reader = useRef<DocumentReaderHandle>(null);
   const readerColumn = useRef<HTMLDivElement>(null);
@@ -53,10 +60,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
     focusOnLoadKey = null;
   }
   const focusReader = useFocusReader(readerColumn, focusOnLoadKey);
-  const { goToNeighbour } = useCourseNavigation({
-    documentId: document.id,
-    currentCourseId: document.current_course_id,
-  });
+  const { goToNeighbour } = useCourseNavigation(document.id);
   useReaderHotkeys(readerColumn, { toggleShelf, openChat, refocus, goToNeighbour });
 
   function toggleShelf() {
@@ -120,7 +124,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
       >
         <PanelToggle
           ref={shelfToggleRef}
-          label="shelf"
+          label="Shelf"
           panelName="shelf"
           icon={<Library />}
           isOpen={shelf.isOpen}
@@ -129,7 +133,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
         />
         <PanelToggle
           ref={chatToggleRef}
-          label="chat"
+          label="Chat"
           panelName="chat"
           icon={<PanelRight />}
           isOpen={isChatShown}
@@ -144,26 +148,15 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
         style={panelWidths}
         className="relative flex min-h-0 flex-1"
       >
-        <aside
-          ref={shelfPanelRef}
-          id={SHELF_ID}
-          aria-label="Shelf"
-          hidden={!shelf.isOpen}
-          tabIndex={-1}
-          onKeyDown={shelf.closeOnEscape}
-          className="absolute inset-0 z-20 min-w-0 bg-surface lg:relative lg:inset-auto lg:w-(--reader-shelf-width) lg:shrink-0"
-        >
-          <PanelResizeHandle
-            controls={SHELF_ID}
-            label="Resize shelf"
-            edge="right"
-            width={shelf.width}
-            min={shelf.minWidth}
-            max={shelf.maxWidth}
-            onResize={shelf.resize}
+        <ShelfAside panelRef={shelfPanelRef} shelf={shelf}>
+          <ShelfPanel
+            documentId={document.id}
+            fileType={document.file_type}
+            currentPage={currentPage}
+            onGoToPage={(page) => reader.current?.goToLocation({ kind: "pdf", page })}
+            onClose={shelf.close}
           />
-          {shelf.isOpen && <ShelfPanel documentId={document.id} onClose={shelf.close} />}
-        </aside>
+        </ShelfAside>
         <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
           <DocumentReader
             ref={reader}
@@ -171,6 +164,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
             initialLocation={initialLocation}
             onCapture={captureSelection}
             onContextChange={setCurrentPassage}
+            onPageChange={setCurrentPage}
           />
         </div>
         <aside
@@ -180,7 +174,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
           hidden={!isChatShown}
           tabIndex={-1}
           onKeyDown={chat.closeOnEscape}
-          className="absolute inset-0 z-10 min-w-0 bg-surface lg:relative lg:inset-auto lg:w-(--reader-panel-width) lg:shrink-0"
+          className={CHAT_ASIDE_STYLES}
         >
           <PanelResizeHandle
             controls={PANEL_ID}
@@ -196,6 +190,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
               initialConversationId={initialConversationId}
               selections={selections}
               currentPassage={currentPassage}
+              fileType={document.file_type}
               focusQuestion={isQuestionFocusPending}
               onQuestionFocused={() => setIsQuestionFocusPending(false)}
               onClose={chat.close}

@@ -4,6 +4,8 @@ import { ArrowUp, Square } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
+import { Surface } from "@/components/ui/surface";
 import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
@@ -107,14 +109,15 @@ export function ConversationChat({
             send();
           }}
         >
-          <div className="space-y-2 rounded-[18px] border border-line-strong bg-surface-elevated p-3 shadow-floating">
+          <Surface variant="floating" padding="sm" className="space-y-2">
             {contextPreview}
             {model && (
               <>
                 <label htmlFor="chat-question" className="sr-only">
                   Question
                 </label>
-                <textarea
+                <Textarea
+                  variant="bare"
                   ref={questionBox}
                   id="chat-question"
                   rows={2}
@@ -123,7 +126,7 @@ export function ConversationChat({
                   placeholder="Ask about this document…"
                   onChange={(event) => setQuestion(event.target.value)}
                   disabled={chat.isStreaming}
-                  className="block max-h-32 min-h-12 w-full resize-none bg-transparent text-sm text-fg placeholder:text-fg-muted focus-visible:outline-none disabled:text-fg-disabled"
+                  className="max-h-32"
                 />
               </>
             )}
@@ -140,7 +143,7 @@ export function ConversationChat({
                 </IconButton>
               )}
             </div>
-          </div>
+          </Surface>
         </form>
       </div>
     </div>

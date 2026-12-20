@@ -7,6 +7,7 @@ import type { DocumentLocation, DocumentMetadata } from "@/types/api";
 
 import { DocumentWorkspace } from "./document-workspace";
 import { ReaderHeader } from "./reader-header";
+import { WorkspaceLoading } from "./workspace-loading";
 
 type ReaderWorkspaceProps = {
   documentId: string;
@@ -18,14 +19,7 @@ export function ReaderWorkspace({ documentId, initialLocation, initialConversati
   const documentQuery = useDocument({ documentId });
 
   if (documentQuery.isPending) {
-    return (
-      <>
-        <ReaderHeader title="Document" />
-        <main id="main-content" tabIndex={-1} className="px-4 py-6 text-sm text-fg-muted">
-          <p role="status">Loading document…</p>
-        </main>
-      </>
-    );
+    return <WorkspaceLoading documentId={documentId} />;
   }
 
   const document = documentQuery.data;

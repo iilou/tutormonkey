@@ -28,20 +28,17 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
   }
 
   return (
-    <AuthCard title="Sign in">
+    <AuthCard title="Sign in to TutorMonkey">
       {errorMessage && (
         <Alert variant="destructive">
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       )}
-      <SignInForm />
-      <p className="text-sm text-fg-muted">
-        <AuthLink href={paths.forgotPassword.getHref()}>Forgot password?</AuthLink>
-      </p>
-      <AuthDivider />
       <GoogleSignInButton />
-      <p className="text-sm text-fg-muted">
-        No account yet? <AuthLink href={paths.signUp.getHref()}>Create one</AuthLink>
+      <AuthDivider />
+      <SignInForm />
+      <p className="text-center text-sm text-fg-muted">
+        Don’t have an account? <AuthLink href={paths.signUp.getHref()}>Sign up</AuthLink>
       </p>
     </AuthCard>
   );
