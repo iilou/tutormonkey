@@ -8,12 +8,12 @@ import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useAnnotations } from "@/features/annotations/api/get-annotations";
 import { AnnotationsList } from "@/features/annotations/components/annotations-list";
 import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
-import { ChatPanel } from "@/features/chat/components/chat-panel";
+import { ChatPanel, type ChatReader } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { courseOfDocument } from "@/features/courses/utils/course-of-document";
 import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
-import type { DocumentLocation, FileType, ReaderPassage } from "@/types/api";
+import type { DocumentLocation } from "@/types/api";
 
 type Tab = "Chat" | "Annotations";
 
@@ -22,35 +22,25 @@ const TAB_PREFIX = "reader";
 type DocumentSidePanelProps = {
   documentId: string;
   initialConversationId: string | null;
-  selections: ReaderPassage[];
-  currentPassage: ReaderPassage | null;
-  fileType: FileType;
-  focusQuestion: boolean;
-  onQuestionFocused: () => void;
+  reader: ChatReader;
+  questionFocusRequest: number;
   onClose: () => void;
-  onRemoveSelection: (passage: ReaderPassage) => void;
   onGoToLocation: (location: DocumentLocation) => void;
 };
 
 export function DocumentSidePanel({
   documentId,
   initialConversationId,
-  selections,
-  currentPassage,
-  fileType,
-  focusQuestion,
-  onQuestionFocused,
+  reader,
+  questionFocusRequest,
   onClose,
-  onRemoveSelection,
   onGoToLocation,
 }: DocumentSidePanelProps) {
   const [activeTab, setActiveTab] = useState<Tab>("Chat");
-  const [seenFocusQuestion, setSeenFocusQuestion] = useState(focusQuestion);
-  if (focusQuestion !== seenFocusQuestion) {
-    setSeenFocusQuestion(focusQuestion);
-    if (focusQuestion) {
-      setActiveTab("Chat");
-    }
+  const [seenFocusRequest, setSeenFocusRequest] = useState(questionFocusRequest);
+  if (questionFocusRequest !== seenFocusRequest) {
+    setSeenFocusRequest(questionFocusRequest);
+    setActiveTab("Chat");
   }
   const annotationsQuery = useAnnotations({ documentId });
   const annotations = annotationsQuery.data ?? [];
@@ -89,12 +79,8 @@ export function DocumentSidePanel({
           documentId={documentId}
           initialConversationId={initialConversationId}
           scopeCourses={scopeCourses}
-          selections={selections}
-          currentPassage={currentPassage}
-          fileType={fileType}
-          focusQuestion={focusQuestion}
-          onQuestionFocused={onQuestionFocused}
-          onRemoveSelection={onRemoveSelection}
+          reader={reader}
+          questionFocusRequest={questionFocusRequest}
           modelIcon={<CreditIcon />}
           onReplyFinished={() => creditsQuery.refetch()}
           renderMessageAction={(message) =>

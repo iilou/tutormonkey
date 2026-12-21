@@ -49,7 +49,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
     setPageDocumentId(document.id);
     setCurrentPage(1);
   }
-  const [isQuestionFocusPending, setIsQuestionFocusPending] = useState(false);
+  const [questionFocusRequest, setQuestionFocusRequest] = useState(0);
   const reader = useRef<DocumentReaderHandle>(null);
   const readerColumn = useRef<HTMLDivElement>(null);
   const isSmallViewport = useIsSmallScreen();
@@ -87,7 +87,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
     if (!isChatShown) {
       toggleChat();
     }
-    setIsQuestionFocusPending(true);
+    setQuestionFocusRequest((request) => request + 1);
   }
 
   function refocus() {
@@ -188,13 +188,9 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
             <DocumentSidePanel
               documentId={document.id}
               initialConversationId={initialConversationId}
-              selections={selections}
-              currentPassage={currentPassage}
-              fileType={document.file_type}
-              focusQuestion={isQuestionFocusPending}
-              onQuestionFocused={() => setIsQuestionFocusPending(false)}
+              reader={{ selections, currentPassage, fileType: document.file_type, onRemoveSelection: removeSelection }}
+              questionFocusRequest={questionFocusRequest}
               onClose={chat.close}
-              onRemoveSelection={removeSelection}
               onGoToLocation={(location) => reader.current?.goToLocation(location)}
             />
           )}
