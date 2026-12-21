@@ -8,11 +8,9 @@ from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
 from app.core import tracing
-from app.core.ai.embeddings.base import get_embedder
-from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
-from app.features.chat.retrieval import STRATEGIES
+from app.features.chat.retrieval import STRATEGIES, get_retrieval_models
 from evals.loaders.golden import GOLDEN_FILE, DatasetError, copy_golden_set, question_items, read_golden
 from evals.retrieval.experiment import EvalError, EvalRun, run_strategy
 from evals.retrieval.gate import BASELINE_FILE, RESULTS_DIRECTORY, read_json
@@ -81,8 +79,9 @@ def evaluate(
     dataset_items: dict[str, DatasetItem] | None = None,
     allow_free_models: bool = False,
 ) -> tuple[dict, list[dict]]:
-    embedder = get_embedder()
-    reranker = get_reranker()
+    models = get_retrieval_models()
+    embedder = models.embedder
+    reranker = models.reranker
     uses_free_model = embedder.usd_per_million_tokens <= 0 or reranker.usd_per_million_tokens <= 0
     if uses_free_model and not allow_free_models:
         raise EvalError(FREE_MODELS_ERROR)
@@ -102,8 +101,7 @@ def evaluate(
         id=result_name(run_at, golden_file, split),
         split=split,
         golden_file=golden_file,
-        embedding_model=embedder.model_name,
-        reranker_model=reranker.model_name,
+        models=models,
     )
     items = question_items(golden_file, answerable, dataset_items)
     results_by_strategy = {}

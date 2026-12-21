@@ -7,9 +7,16 @@ from sqlalchemy import select, text
 
 from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk
-from app.features.chat import rerank, retrieval, search
+from app.features.chat import retrieval
 from app.features.chat.keyword_search import keyword_search
-from app.features.chat.retrieval import DENSE_CANDIDATES, FINAL_LIMIT, KEYWORD_CANDIDATES, fuse, retrieve
+from app.features.chat.retrieval import (
+    DENSE_CANDIDATES,
+    FINAL_LIMIT,
+    KEYWORD_CANDIDATES,
+    RetrievalModels,
+    fuse,
+    retrieve,
+)
 from app.features.chat.schemas import LibraryPassage
 from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
 
@@ -41,11 +48,12 @@ def library(session, create_user, upload_document, monkeypatch):
         return chunk
 
     def use(embedder: FakeEmbedder | None = None, reranker: FakeReranker | None = None) -> None:
-        monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder(query_position=3))
-        monkeypatch.setattr(rerank, "get_reranker", lambda: reranker or FakeReranker())
+        library["models"] = RetrievalModels(
+            embedder=embedder or FakeEmbedder(query_position=3),
+            reranker=reranker or FakeReranker(),
+        )
 
-    use()
-    return {
+    library = {
         "user_id": user_id,
         "headers": headers,
         "document": document,
@@ -54,10 +62,12 @@ def library(session, create_user, upload_document, monkeypatch):
         "upload": upload_document,
         "create_user": create_user,
     }
+    use()
+    return library
 
 
 def run(session, library, query: str, strategy: str, limit: int = 6) -> tuple[list[str], str | None]:
-    passages, notice = retrieve(session, library["user_id"], query, strategy, limit)
+    passages, notice = retrieve(session, library["user_id"], library["models"], query, strategy, limit)
     return [passage.text for passage in passages], notice
 
 
@@ -79,7 +89,7 @@ def test_bm25_finds_exact_rare_words_that_dense_misses(session, library):
 def test_dense_breaks_distance_ties_by_chunk_id(session, library):
     chunks = [library["add"](f"Equally close chunk {number}.", position=3) for number in range(4)]
 
-    passages, _ = retrieve(session, library["user_id"], "anything", "dense", limit=4)
+    passages, _ = retrieve(session, library["user_id"], library["models"], "anything", "dense", limit=4)
 
     expected_ids = sorted(chunk.id for chunk in chunks)
     assert [passage.chunk_id for passage in passages] == expected_ids
@@ -148,7 +158,15 @@ def test_document_ids_limit_every_strategy_to_those_documents(session, library, 
     library["add"]("Garden notes mention zygomorphic orchids too.", position=3, owner_document=other_document)
     scope = [UUID(other_document["id"])]
 
-    passages, _ = retrieve(session, library["user_id"], "zygomorphic", strategy, 6, document_ids=scope)
+    passages, _ = retrieve(
+        session,
+        library["user_id"],
+        library["models"],
+        "zygomorphic",
+        strategy,
+        6,
+        document_ids=scope,
+    )
 
     assert [passage.text for passage in passages] == ["Garden notes mention zygomorphic orchids too."]
 
@@ -160,7 +178,15 @@ def test_another_users_document_ids_find_nothing(session, library, strategy):
     library["add"]("Theirs mentions zygomorphic orchids.", position=3, owner_document=other_document)
     scope = [UUID(other_document["id"])]
 
-    passages, _ = retrieve(session, library["user_id"], "zygomorphic", strategy, 6, document_ids=scope)
+    passages, _ = retrieve(
+        session,
+        library["user_id"],
+        library["models"],
+        "zygomorphic",
+        strategy,
+        6,
+        document_ids=scope,
+    )
 
     assert passages == []
 
@@ -217,7 +243,7 @@ def test_hybrid_rerank_reranks_the_candidates_from_each_retriever_and_returns_th
     reranker = FakeReranker()
     library["use"](reranker=reranker)
 
-    passages, notice = retrieve(session, library["user_id"], "zygomorphic", "hybrid_rerank")
+    passages, notice = retrieve(session, library["user_id"], library["models"], "zygomorphic", "hybrid_rerank")
 
     reranked_texts = reranker.calls[0][1]
     keyword_hits = [text for text in reranked_texts if text.startswith("Zygomorphic")]

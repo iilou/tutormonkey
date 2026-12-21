@@ -15,7 +15,6 @@ from app.core.ai.chat.models import find_available_chat_model
 from app.core.ai.embeddings.base import embed_query
 from app.core.ai.rerankers.base import rerank_documents
 from app.core.models import AiUsage, Chunk
-from app.features.chat import rerank, rewrite, search, service
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
 
 
@@ -110,10 +109,18 @@ def test_embedding_and_rerank_record_tokens_and_cost(traces):
     assert attribute(reranking, "output") == {"scores": [2.0, 1.0]}
 
 
-def test_chat_still_works_when_tracing_breaks(client, conversation, session, span_exporter, traces, monkeypatch):
+def test_chat_still_works_when_tracing_breaks(
+    client,
+    conversation,
+    session,
+    span_exporter,
+    traces,
+    monkeypatch,
+    fake_ai,
+):
     monkeypatch.setattr(span_exporter, "export", fail_export)
     add_chunk(session, conversation)
-    use_traced_fakes(monkeypatch)
+    use_traced_fakes(fake_ai, FakeReranker())
 
     response = ask(client, conversation)
     traces()
@@ -130,11 +137,11 @@ def test_chat_still_works_when_a_fallback_fires_and_tracing_breaks(
     span_exporter,
     traces,
     monkeypatch,
+    fake_ai,
 ):
     monkeypatch.setattr(span_exporter, "export", fail_export)
     add_chunk(session, conversation)
-    use_traced_fakes(monkeypatch)
-    monkeypatch.setattr(rerank, "get_reranker", lambda: FakeReranker(fail=True))
+    use_traced_fakes(fake_ai, FakeReranker(fail=True))
 
     response = ask(client, conversation)
     traces()
@@ -164,13 +171,13 @@ def add_chunk(session, conversation) -> Chunk:
     return chunk
 
 
-def use_traced_fakes(monkeypatch) -> None:
-    reply = FakeChatProvider(["It makes energy [[S1]]."])
-    rewriter = FakeChatProvider(["mitochondria energy"])
-    monkeypatch.setattr(service, "get_chat_provider", lambda model: reply)
-    monkeypatch.setattr(rewrite, "get_chat_provider", lambda model: rewriter)
-    monkeypatch.setattr(search, "get_embedder", lambda: FakeEmbedder(query_position=3))
-    monkeypatch.setattr(rerank, "get_reranker", lambda: FakeReranker())
+def use_traced_fakes(fake_ai, reranker: FakeReranker) -> None:
+    fake_ai(
+        FakeChatProvider(["It makes energy [[S1]]."]),
+        embedder=FakeEmbedder(query_position=3),
+        rewriter=FakeChatProvider(["mitochondria energy"]),
+        reranker=reranker,
+    )
 
 
 def ask(client, conversation):

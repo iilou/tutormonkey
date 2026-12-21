@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core import storage
 from app.core.ai.embeddings.base import Embedder, embed_documents, embedding_cost
-from app.core.credits import has_credit, is_global_limit_reached
+from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.index_status import READY
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage
@@ -13,6 +13,10 @@ from app.features.indexing.cover import save_cover
 from app.features.indexing.sections import replace_sections
 
 EMBEDDING_BATCH_SIZE = 128
+INDEXING_CREDIT_MESSAGES = CreditMessages(
+    global_limit="TutorMonkey reached today's indexing limit. Retry after midnight UTC.",
+    out_of_credit="You're out of indexing credit. It refills by $0.20 at midnight UTC.",
+)
 
 
 def index_document(db: Session, document: Document, embedder: Embedder) -> None:
@@ -20,10 +24,9 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     chunks = chunk_document(data, document.file_type)
 
     is_paid = embedder.usd_per_million_tokens > 0
-    if is_paid and is_global_limit_reached(db):
-        raise IndexingError("TutorMonkey reached today's indexing limit. Retry after midnight UTC.")
-    if is_paid and not has_credit(db, document.user_id, "embedding"):
-        raise IndexingError("You're out of indexing credit. It refills by $0.20 at midnight UTC.")
+    refusal = find_credit_refusal(db, document.user_id, "embedding", is_paid, INDEXING_CREDIT_MESSAGES)
+    if refusal:
+        raise IndexingError(refusal)
 
     vectors = []
     tokens = 0

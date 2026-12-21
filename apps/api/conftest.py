@@ -35,11 +35,18 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
-from app.features.chat import rerank, rewrite, search, service
+from app.features.chat.ai import get_chat_ai
 from app.main import app
 from evals.loaders import golden as dataset
 from migrate import apply_migrations
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeLangfuseDatasets, FakeQueue, FakeReranker
+from tests.fakes import (
+    FakeChatProvider,
+    FakeEmbedder,
+    FakeLangfuseDatasets,
+    FakeQueue,
+    FakeReranker,
+    fake_chat_ai,
+)
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
@@ -208,21 +215,19 @@ def upload_document(client, fake_storage):
 
 
 @pytest.fixture
-def fake_ai(monkeypatch):
+def fake_ai() -> Iterator:
     def use(
         provider: FakeChatProvider,
         embedder: FakeEmbedder | None = None,
         rewriter: FakeChatProvider | None = None,
         reranker: FakeReranker | None = None,
     ) -> FakeChatProvider:
-        rewrite_provider = rewriter or FakeChatProvider(["rewritten query"])
-        monkeypatch.setattr(service, "get_chat_provider", lambda model: provider)
-        monkeypatch.setattr(rewrite, "get_chat_provider", lambda model: rewrite_provider)
-        monkeypatch.setattr(search, "get_embedder", lambda: embedder or FakeEmbedder())
-        monkeypatch.setattr(rerank, "get_reranker", lambda: reranker or FakeReranker())
+        ai = fake_chat_ai(provider, rewriter=rewriter, embedder=embedder, reranker=reranker)
+        app.dependency_overrides[get_chat_ai] = lambda: ai
         return provider
 
-    return use
+    yield use
+    app.dependency_overrides.pop(get_chat_ai, None)
 
 
 @pytest.fixture

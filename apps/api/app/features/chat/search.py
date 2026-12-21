@@ -5,16 +5,16 @@ from langfuse import get_client, observe
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai.embeddings.base import EmbeddingError, embed_query, embedding_cost, get_embedder
-from app.core.credits import has_credit, is_global_limit_reached
+from app.core.ai.embeddings.base import Embedder, EmbeddingError, embed_query, embedding_cost
+from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.models import Chunk, Document
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage
 from app.features.chat.schemas import LibraryPassage
 
-SEARCH_PAUSED_NOTICE = "Library search is paused for today. Answering from the reader context only."
-OUT_OF_CREDIT_NOTICE = (
-    "You're out of search credit, so only keyword search is used. It refills by $0.20 at midnight UTC."
+SEARCH_CREDIT_MESSAGES = CreditMessages(
+    global_limit="Library search is paused for today. Answering from the reader context only.",
+    out_of_credit="You're out of search credit, so only keyword search is used. It refills by $0.20 at midnight UTC.",
 )
 SEARCH_UNAVAILABLE_NOTICE = "Library search is unavailable right now. Answering from the reader context only."
 
@@ -24,18 +24,16 @@ logger = logging.getLogger(__name__)
 def dense_search(
     db: Session,
     user_id: UUID,
+    embedder: Embedder,
     query: str,
     limit: int,
     document_ids: list[UUID] | None = None,
 ) -> tuple[list[LibraryPassage], str | None]:
-    embedder = get_embedder()
     is_paid = embedder.usd_per_million_tokens > 0
-    if is_paid and is_global_limit_reached(db):
-        record_fallback("dense-search", "TutorMonkey reached today's AI limit.")
-        return [], SEARCH_PAUSED_NOTICE
-    if is_paid and not has_credit(db, user_id, "embedding"):
-        record_fallback("dense-search", "The user's search credit is used up.")
-        return [], OUT_OF_CREDIT_NOTICE
+    refusal = find_credit_refusal(db, user_id, "embedding", is_paid, SEARCH_CREDIT_MESSAGES)
+    if refusal:
+        record_fallback("dense-search", refusal)
+        return [], refusal
 
     try:
         embeddings = embed_query(embedder, query)
