@@ -1,4 +1,5 @@
 import type { DocumentLocation } from "@/types/api";
+import { assertNever } from "@/utils/assert-never";
 
 export const paths = {
   home: {
@@ -29,15 +30,8 @@ export const paths = {
     getHref: (documentId: string, source?: DocumentLocation, conversationId?: string) => {
       const base = `/documents/${encodeURIComponent(documentId)}`;
       const params = new URLSearchParams();
-      if (source?.kind === "pdf") {
-        params.set("sourcePage", String(source.page));
-      }
-      if (source?.kind === "slide") {
-        params.set("sourceSlide", String(source.slide));
-      }
-      if (source?.kind === "text") {
-        params.set("sourceStart", String(source.start));
-        params.set("sourceEnd", String(source.end));
+      if (source) {
+        setSourceParams(params, source);
       }
       if (conversationId) {
         params.set("conversation", conversationId);
@@ -50,3 +44,20 @@ export const paths = {
     },
   },
 } as const;
+
+function setSourceParams(params: URLSearchParams, source: DocumentLocation) {
+  switch (source.kind) {
+    case "pdf":
+      params.set("sourcePage", String(source.page));
+      return;
+    case "slide":
+      params.set("sourceSlide", String(source.slide));
+      return;
+    case "text":
+      params.set("sourceStart", String(source.start));
+      params.set("sourceEnd", String(source.end));
+      return;
+    default:
+      assertNever(source);
+  }
+}

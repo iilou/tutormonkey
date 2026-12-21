@@ -4,7 +4,8 @@ import { TextSelect } from "lucide-react";
 import { type RefObject, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { ReaderPassage } from "@/types/api";
+import type { FileType, ReaderPassage } from "@/types/api";
+import { assertNever } from "@/utils/assert-never";
 
 import { pageOfNode } from "../utils/pdf-pages";
 import { slideOfNode } from "../utils/slide-pages";
@@ -15,7 +16,7 @@ export function SelectionControl({
   onCapture,
 }: {
   content: RefObject<HTMLElement | null>;
-  mode?: "text" | "pdf" | "slides";
+  mode?: FileType;
   onCapture: (passage: ReaderPassage) => string | undefined;
 }) {
   const [message, setMessage] = useState("");
@@ -34,30 +35,12 @@ export function SelectionControl({
       setMessage("Select text in the document first.");
       return;
     }
-    if (mode === "slides") {
-      const slide = slideOfNode(range.startContainer);
-      if (slide === null) {
-        setMessage("Select text in the document first.");
-        return;
-      }
-      setMessage(onCapture({ kind: "slide", slide, text }) ?? `Captured selection on slide ${slide}.`);
+    const captured = readSelection(mode, root, range, text);
+    if (captured === null) {
+      setMessage("Select text in the document first.");
       return;
     }
-    if (mode === "pdf") {
-      const page = pageOfNode(range.startContainer);
-      if (page === null) {
-        setMessage("Select text in the document first.");
-        return;
-      }
-      setMessage(onCapture({ kind: "pdf", page, text }) ?? `Captured selection on page ${page}.`);
-      return;
-    }
-    const prefix = range.cloneRange();
-    prefix.setStart(root, 0);
-    prefix.setEnd(range.startContainer, range.startOffset);
-    const start = prefix.toString().length;
-    const end = start + text.length;
-    setMessage(onCapture({ kind: "text", start, end, text }) ?? `Captured text at offsets ${start}–${end}.`);
+    setMessage(onCapture(captured.passage) ?? captured.confirmation);
   }
 
   return (
@@ -79,4 +62,35 @@ export function SelectionControl({
       )}
     </div>
   );
+}
+
+type CapturedSelection = { passage: ReaderPassage; confirmation: string };
+
+function readSelection(mode: FileType, root: HTMLElement, range: Range, text: string): CapturedSelection | null {
+  switch (mode) {
+    case "slides": {
+      const slide = slideOfNode(range.startContainer);
+      if (slide === null) {
+        return null;
+      }
+      return { passage: { kind: "slide", slide, text }, confirmation: `Captured selection on slide ${slide}.` };
+    }
+    case "pdf": {
+      const page = pageOfNode(range.startContainer);
+      if (page === null) {
+        return null;
+      }
+      return { passage: { kind: "pdf", page, text }, confirmation: `Captured selection on page ${page}.` };
+    }
+    case "text": {
+      const prefix = range.cloneRange();
+      prefix.setStart(root, 0);
+      prefix.setEnd(range.startContainer, range.startOffset);
+      const start = prefix.toString().length;
+      const end = start + text.length;
+      return { passage: { kind: "text", start, end, text }, confirmation: `Captured text at offsets ${start}–${end}.` };
+    }
+    default:
+      return assertNever(mode);
+  }
 }

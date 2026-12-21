@@ -1,4 +1,4 @@
-import type { DocumentMetadata } from "@/types/api";
+import type { DocumentMetadata, FileType } from "@/types/api";
 
 const nameOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
@@ -8,15 +8,8 @@ export const sortOptions = [
   { value: "name", label: "Name A–Z" },
 ] as const;
 
-export const fileTypeOptions = [
-  { value: "all", label: "All files" },
-  { value: "pdf", label: "PDF" },
-  { value: "text", label: "Text" },
-  { value: "slides", label: "Slides" },
-] as const;
-
 export type SortOrder = (typeof sortOptions)[number]["value"];
-export type FileTypeFilter = (typeof fileTypeOptions)[number]["value"];
+export type FileTypeFilter = "all" | FileType;
 
 export function filterAndSort(
   documents: DocumentMetadata[],
