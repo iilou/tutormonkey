@@ -1,13 +1,8 @@
 import { Check } from "lucide-react";
 
-import type { DocumentMetadata, FileType } from "@/types/api";
+import { fileTypes } from "@/config/file-types";
+import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
-
-const fileTypeLabels: Record<FileType, string> = {
-  pdf: "PDF",
-  text: "Text",
-  slides: "Slides",
-};
 
 type DocumentOptionProps = {
   document: DocumentMetadata;
@@ -41,7 +36,7 @@ export function DocumentOption({ document, checked, otherCourseName, onToggle }:
           <span title={document.display_name} className={cn("truncate", checked && "text-fg")}>
             {document.display_name}
           </span>
-          <span className="shrink-0 text-xs text-fg-muted">{fileTypeLabels[document.file_type]}</span>
+          <span className="shrink-0 text-xs text-fg-muted">{fileTypes[document.file_type].label}</span>
         </span>
         {otherCourseName && <span className="text-xs text-fg-muted">In {otherCourseName}</span>}
       </span>

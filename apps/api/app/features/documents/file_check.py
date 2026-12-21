@@ -1,10 +1,12 @@
 import re
 import zipfile
+from collections.abc import Callable
 from io import BytesIO
-from typing import Literal
 
 from pptx import Presentation
 from pypdf import PdfReader
+
+from app.core.file_types import FileType, guess_file_type
 
 BAD_TEXT_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]")
 MAX_SLIDES = 1000
@@ -14,7 +16,6 @@ MAX_ENTRY_BYTES = 32 * 1024 * 1024
 MAX_XML_BYTES = 50 * 1024 * 1024
 MEDIA_FOLDER = "ppt/media/"
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
-ZIP_SIGNATURE = b"PK\x03\x04"
 PRESENTATION_CONTENT_TYPE = b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
 UNREADABLE_SLIDES_MESSAGE = "The file is not a readable PowerPoint file."
 
@@ -23,20 +24,10 @@ class InvalidFile(Exception):
     pass
 
 
-def check_file(data: bytes, title: str) -> Literal["pdf", "slides", "text"]:
-    lower_title = title.lower()
-    looks_like_pdf = data.startswith(b"%PDF-") or lower_title.endswith(".pdf")
-    if looks_like_pdf:
-        check_pdf(data)
-        return "pdf"
-
-    looks_like_slides = data.startswith(ZIP_SIGNATURE) or lower_title.endswith(".pptx")
-    if looks_like_slides:
-        check_slides(data)
-        return "slides"
-
-    check_text(data)
-    return "text"
+def check_file(data: bytes, title: str) -> FileType:
+    file_type = guess_file_type(data, title)
+    FILE_CHECKS[file_type](data)
+    return file_type
 
 
 def check_pdf(data: bytes) -> None:
@@ -107,3 +98,10 @@ def check_text(data: bytes) -> None:
 
     if not text.strip() or BAD_TEXT_CHARACTERS.search(text):
         raise InvalidFile("Upload a PDF, a PowerPoint file or a UTF-8 text file.")
+
+
+FILE_CHECKS: dict[FileType, Callable[[bytes], None]] = {
+    "pdf": check_pdf,
+    "slides": check_slides,
+    "text": check_text,
+}

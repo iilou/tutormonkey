@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
+import { fileTypes } from "@/config/file-types";
 import { CourseShelf } from "@/features/courses/components/course-shelf";
 import { useSections } from "@/features/reader/api/get-sections";
 import { ChapterList } from "@/features/reader/components/chapter-list";
@@ -27,9 +28,10 @@ type ShelfPanelProps = {
 };
 
 export function ShelfPanel({ documentId, fileType, currentPage, onGoToPage, onClose }: ShelfPanelProps) {
-  const sectionsQuery = useSections(documentId, { enabled: fileType === "pdf" });
+  const canHaveChapters = fileType !== null && fileTypes[fileType].hasChapters;
+  const sectionsQuery = useSections(documentId, { enabled: canHaveChapters });
   const sections = sectionsQuery.data ?? [];
-  const hasChapters = fileType === "pdf" && sections.length > 0;
+  const hasChapters = canHaveChapters && sections.length > 0;
   const { activeTab, selectTab } = useShelfTab(hasChapters);
   const scrollArea = useRef<HTMLDivElement>(null);
 

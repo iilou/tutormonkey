@@ -1,10 +1,12 @@
 import logging
+from collections.abc import Callable
 from functools import cache
 
 import pypdfium2 as pdfium
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.core.file_types import FileType
 from app.core.models import Document, DocumentSection
 from app.features.indexing.chunking import read_page_text
 from app.features.indexing.outline import TocStatus, judge_outline, read_outline
@@ -66,3 +68,10 @@ def outline_sections(data: bytes) -> tuple[TocStatus, list[SectionDraft]]:
         return status, build_sections(entries, page_count)
     finally:
         pdf.close()
+
+
+SECTION_BUILDERS: dict[FileType, Callable[[Session, Document, bytes], int] | None] = {
+    "pdf": replace_sections,
+    "slides": None,
+    "text": None,
+}

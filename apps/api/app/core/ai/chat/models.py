@@ -2,9 +2,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from app.core.config import settings
+from app.core.ai.chat.providers import PROVIDERS, Provider, is_provider_available
 
-Provider = Literal["openai", "anthropic", "ollama"]
 CostLevel = Literal["free", "cheap", "pricey"]
 
 
@@ -23,7 +22,7 @@ class ChatModel:
 
     @property
     def is_local(self) -> bool:
-        return self.provider == "ollama"
+        return PROVIDERS[self.provider].is_local
 
     def cost(self, input_tokens: int, output_tokens: int) -> Decimal:
         input_cost = input_tokens * self.input_usd_per_million
@@ -94,7 +93,7 @@ CHAT_MODELS = [
 
 
 def available_chat_models() -> list[ChatModel]:
-    return [model for model in CHAT_MODELS if is_available(model)]
+    return [model for model in CHAT_MODELS if is_provider_available(model.provider)]
 
 
 def find_available_chat_model(model_id: str) -> ChatModel | None:
@@ -102,15 +101,3 @@ def find_available_chat_model(model_id: str) -> ChatModel | None:
         if model.id == model_id:
             return model
     return None
-
-
-def is_available(model: ChatModel) -> bool:
-    if model.is_local:
-        return not settings.is_production
-
-    has_spending_cap = settings.global_daily_limit_usd > 0
-    if model.provider == "openai":
-        return has_spending_cap and settings.openai_api_key is not None
-    if model.provider == "anthropic":
-        return has_spending_cap and settings.anthropic_api_key is not None
-    return False

@@ -7,16 +7,16 @@ from sqlalchemy import func, select, update
 from app.core import storage
 from app.core.models import AiUsage, Chunk, Document
 from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, chunk_text_file
-from app.features.indexing.service import (
+from app.features.indexing.claims import (
     claim_document,
     claim_next_document,
-    index_document,
     mark_failed,
     mark_failed_if_stale,
     requeue_document,
     requeue_interrupted_documents,
     seconds_until_stale,
 )
+from app.features.indexing.service import index_document
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 

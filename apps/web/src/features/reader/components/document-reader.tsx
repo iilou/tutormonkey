@@ -9,7 +9,7 @@ import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
 import { type ApplyReaderJump, type ReaderTarget, startingJump, toReaderTarget } from "../utils/reader-jump";
-import { type LoadedDocument, ReaderView } from "./reader-view";
+import { type LoadedDocument, ReaderView, toLoadedDocument } from "./reader-view";
 
 type ReaderState = { kind: "loading" } | LoadedDocument | { kind: "error" };
 
@@ -72,13 +72,7 @@ export function DocumentReader({
         if (controller.signal.aborted) {
           return;
         }
-        if (file_type === "pdf") {
-          setState({ kind: "pdf", bytes });
-        } else if (file_type === "slides") {
-          setState({ kind: "slides", bytes });
-        } else {
-          setState({ kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) });
-        }
+        setState(toLoadedDocument(file_type, bytes));
       },
       () => {
         if (!controller.signal.aborted) {

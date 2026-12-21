@@ -59,12 +59,14 @@ apps/api/app/
     storage.py         R2 signed URLs, read, delete
     rate_limit.py      per-user request limits
     usage.py           ai_usage rows; charges each cost to the user's credit
-    credits.py         per-user credit checks and the global daily limit
+    credits.py         per-user credit checks, the global daily limit, find_credit_refusal for paid calls
+    index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
+    file_types.py      every file type: extension, signature, location kind
     tracing.py         Langfuse client
-    ai/                adapters: chat/, embeddings/, rerankers/, judges/
+    ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking, the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete
@@ -86,6 +88,8 @@ Rules:
 - A feature can read any table. Duplicating a small query is fine.
 - Every private query is scoped to the signed-in user.
 - Every model call goes through `core/ai`.
+- The chat endpoint gets its chat provider, embedder and reranker from the `get_chat_ai` dependency (`chat/ai.py`) and passes them down; tests override that dependency.
+- Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `CHUNKERS`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
 
 Why vertical slices:
 

@@ -10,6 +10,8 @@ from app.core.ai.embeddings.base import Embeddings
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
+from app.features.chat.ai import ChatAi
+from app.features.chat.retrieval import RetrievalModels
 
 
 def vector_pointing_at(position: int) -> list[float]:
@@ -90,6 +92,29 @@ class FakeReranker:
         if self.reverse:
             scores.reverse()
         return Reranking(scores=scores, tokens=7 * len(documents))
+
+
+class FakePromptRouter:
+    def __init__(self, reply: FakeChatProvider, rewriter: FakeChatProvider) -> None:
+        self.reply = reply
+        self.rewriter = rewriter
+
+    def stream(self, request: ChatRequest):
+        is_rewrite = request.prompt_version.startswith("rewrite-")
+        if is_rewrite:
+            return self.rewriter.stream(request)
+        return self.reply.stream(request)
+
+
+def fake_chat_ai(
+    reply: FakeChatProvider,
+    rewriter: FakeChatProvider | None = None,
+    embedder: FakeEmbedder | None = None,
+    reranker: FakeReranker | None = None,
+) -> ChatAi:
+    router = FakePromptRouter(reply, rewriter or FakeChatProvider(["rewritten query"]))
+    retrieval = RetrievalModels(embedder=embedder or FakeEmbedder(), reranker=reranker or FakeReranker())
+    return ChatAi(provider_for=lambda model: router, retrieval=retrieval)
 
 
 class FakeJudge:

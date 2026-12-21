@@ -7,7 +7,7 @@ from langfuse import Evaluation, Langfuse
 from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
-from app.features.chat.retrieval import Strategy, retrieve
+from app.features.chat.retrieval import RetrievalModels, Strategy, retrieve
 from app.features.chat.schemas import LibraryPassage
 from evals.loaders.golden import read_item
 from evals.retrieval.metrics import K, score_question
@@ -22,8 +22,7 @@ class EvalRun:
     id: str
     split: str
     golden_file: str
-    embedding_model: str
-    reranker_model: str
+    models: RetrievalModels
 
 
 class WarningCollector(logging.Handler):
@@ -45,7 +44,14 @@ def run_strategy(
     grades: dict[str, dict],
 ) -> dict[str, dict]:
     def grade_item(question_id: str, question: str) -> dict:
-        return grade_question(db, user_id, question, strategy, grades[question_id])
+        return grade_question(
+            db,
+            user_id,
+            run.models,
+            question,
+            strategy,
+            grades[question_id],
+        )
 
     return run_items(
         langfuse,
@@ -60,8 +66,8 @@ def run_strategy(
             "strategy": strategy,
             "split": run.split,
             "golden_file": run.golden_file,
-            "embedding_model": run.embedding_model,
-            "reranker_model": run.reranker_model,
+            "embedding_model": run.models.embedder.model_name,
+            "reranker_model": run.models.reranker.model_name,
         },
     )
 
@@ -112,8 +118,15 @@ def send_scores(*, output: dict, **kwargs) -> list[Evaluation]:
     return [Evaluation(name=metric, value=value) for metric, value in output["scores"].items()]
 
 
-def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy, grades: dict) -> dict:
-    passages = retrieve_strictly(db, user_id, question, strategy)
+def grade_question(
+    db: Session,
+    user_id: UUID,
+    models: RetrievalModels,
+    question: str,
+    strategy: Strategy,
+    grades: dict,
+) -> dict:
+    passages = retrieve_strictly(db, user_id, models, question, strategy)
     ranked_ids = [passage.chunk_id for passage in passages]
     top_passages = []
     for passage in passages:
@@ -122,12 +135,18 @@ def grade_question(db: Session, user_id: UUID, question: str, strategy: Strategy
     return {"scores": score_question(ranked_ids, grades), "top_5": top_passages}
 
 
-def retrieve_strictly(db: Session, user_id: UUID, question: str, strategy: Strategy) -> list[LibraryPassage]:
+def retrieve_strictly(
+    db: Session,
+    user_id: UUID,
+    models: RetrievalModels,
+    question: str,
+    strategy: Strategy,
+) -> list[LibraryPassage]:
     collector = WarningCollector()
     app_logger = logging.getLogger("app")
     app_logger.addHandler(collector)
     try:
-        passages, notice = retrieve(db, user_id, question, strategy, K)
+        passages, notice = retrieve(db, user_id, models, question, strategy, K)
     finally:
         app_logger.removeHandler(collector)
 

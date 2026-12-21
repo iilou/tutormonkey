@@ -28,6 +28,21 @@ services:
     depends_on:
       - api
 
+  db:
+    image: pgvector/pgvector:pg17
+    profiles: ["localdb"]
+    container_name: tutormonkey-local-db
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tutormonkey
+    ports:
+      - "55432:5432"
+    volumes:
+      - local_db:/var/lib/postgresql/data
+
+volumes:
+  local_db:
+
 secrets:
   web_env:
     file: apps/web/.env

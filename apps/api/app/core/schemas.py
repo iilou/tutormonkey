@@ -28,8 +28,6 @@ class SlideLocation(BaseModel):
 
 Location = Annotated[PdfLocation | TextLocation | SlideLocation, Field(discriminator="kind")]
 
-LOCATION_KIND_FOR_FILE_TYPE = {"pdf": "pdf", "text": "text", "slides": "slide"}
-
 
 class CitationOut(BaseModel):
     source_id: str

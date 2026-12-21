@@ -4,6 +4,7 @@ import { FileText, FolderOpen, Inbox, Presentation, Type } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { FilterChips, type FilterGroup } from "@/components/ui/filter-chips";
+import { fileTypeIds, fileTypes as fileTypeConfigs } from "@/config/file-types";
 import type { FileTypeFilter } from "@/features/library/utils/filter-documents";
 import type { Course, DocumentMetadata, FileType } from "@/types/api";
 import { sortByName } from "@/utils/sort-by-name";
@@ -11,11 +12,13 @@ import { sortByName } from "@/utils/sort-by-name";
 import { countLoose } from "./course-scope";
 import { LOOSE_ROW_ID, NOT_IN_A_COURSE } from "./shelf-rows";
 
-const fileTypes: { id: FileType; label: string; icon: ReactNode }[] = [
-  { id: "pdf", label: "PDF", icon: <FileText /> },
-  { id: "slides", label: "Slides", icon: <Presentation /> },
-  { id: "text", label: "Text", icon: <Type /> },
-];
+const fileTypeIcons: Record<FileType, ReactNode> = {
+  pdf: <FileText />,
+  slides: <Presentation />,
+  text: <Type />,
+};
+
+const fileTypes = fileTypeIds.map((id) => ({ id, label: fileTypeConfigs[id].label, icon: fileTypeIcons[id] }));
 
 type LibraryFiltersProps = {
   documents: DocumentMetadata[];

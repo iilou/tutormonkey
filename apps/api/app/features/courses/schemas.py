@@ -1,8 +1,10 @@
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
+
+from app.core.file_types import FileType
 
 MAX_COURSE_DOCUMENTS = 1000
 
@@ -28,7 +30,7 @@ class CourseDocumentsRequest(BaseModel):
 class CourseDocumentOut(BaseModel):
     id: UUID
     display_name: str
-    file_type: Literal["pdf", "text", "slides"]
+    file_type: FileType
 
 
 class CourseOut(BaseModel):

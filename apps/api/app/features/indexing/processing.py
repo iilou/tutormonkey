@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.ai.embeddings.base import Embedder
 from app.core.models import Document
 from app.features.indexing.chunking import IndexingError
-from app.features.indexing.service import index_document, mark_failed
+from app.features.indexing.claims import mark_failed
+from app.features.indexing.service import index_document
 
 logger = logging.getLogger("indexing")
 

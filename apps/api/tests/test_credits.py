@@ -4,7 +4,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text, update
 
-from app.core.credits import CREDIT_CAP_USD, DAILY_CREDIT_USD
+from app.core.credits import CREDIT_CAP_USD, DAILY_CREDIT_USD, CreditMessages, find_credit_refusal
 from app.core.models import Chunk, Profile
 from app.features.indexing.chunking import IndexingError
 from app.features.indexing.service import index_document
@@ -125,6 +125,39 @@ def test_reranking_is_charged_to_chat_credit(client, conversation, fake_ai, paid
     llm_credit, _ = credits_of(session, conversation["user_id"])
     assert reranker.calls
     assert llm_credit < FULL
+
+
+def test_negative_chat_credit_skips_paid_reranking(client, conversation, fake_ai, paid_models, session):
+    add_chunk(session, conversation)
+    reranker = FakeReranker(usd_per_million_tokens=Decimal("1000"))
+    fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3), reranker=reranker)
+    set_credits(session, conversation["user_id"], llm="-0.01")
+
+    response = ask(client, conversation)
+
+    assert response.status_code == 200
+    assert reranker.calls == []
+
+
+def test_credit_refusal_ignores_free_calls_and_checks_the_global_limit_first(
+    session,
+    create_user,
+    paid_models,
+    test_settings,
+    monkeypatch,
+):
+    user_id, _ = create_user()
+    set_credits(session, user_id, llm="-0.01")
+    messages = CreditMessages(global_limit="Paused.", out_of_credit="Out.")
+
+    free_call = find_credit_refusal(session, user_id, "llm", False, messages)
+    paid_call = find_credit_refusal(session, user_id, "llm", True, messages)
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(0))
+    paid_call_over_limit = find_credit_refusal(session, user_id, "llm", True, messages)
+
+    assert free_call is None
+    assert paid_call == "Out."
+    assert paid_call_over_limit == "Paused."
 
 
 def test_query_embedding_is_charged_to_indexing_credit(client, conversation, fake_ai, paid_models, session):

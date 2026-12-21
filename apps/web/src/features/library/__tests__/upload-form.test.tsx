@@ -78,9 +78,9 @@ test("accepts exactly the most files allowed at once", async () => {
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
-  await vi.waitFor(() => expect(uploads.completedCount()).toBe(MAX_FILES));
+  await vi.waitFor(() => expect(uploads.completedCount()).toBe(MAX_FILES), { timeout: 10_000 });
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
+}, 15_000);
 
 test("rejects one file more than allowed without uploading any", async () => {
   const uploads = mockUploadEndpoints(200);

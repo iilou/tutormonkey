@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
@@ -19,6 +20,28 @@ CREDIT_COLUMNS = {
     "llm": Profile.llm_credit,
     "embedding": Profile.embedding_credit,
 }
+
+
+@dataclass(frozen=True)
+class CreditMessages:
+    global_limit: str
+    out_of_credit: str
+
+
+def find_credit_refusal(
+    db: Session,
+    user_id: UUID,
+    kind: CreditKind,
+    is_paid: bool,
+    messages: CreditMessages,
+) -> str | None:
+    if not is_paid:
+        return None
+    if is_global_limit_reached(db):
+        return messages.global_limit
+    if not has_credit(db, user_id, kind):
+        return messages.out_of_credit
+    return None
 
 
 def has_credit(db: Session, user_id: UUID, kind: CreditKind) -> bool:

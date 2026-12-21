@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
@@ -17,16 +17,19 @@ import { ConversationTitleForm } from "./conversation-title-form";
 import { ModelSelect } from "./model-select";
 import { DEFAULT_SCOPE_ID, type ScopeCourse, ScopeSelect } from "./scope-select";
 
+export type ChatReader = {
+  selections: ReaderPassage[];
+  currentPassage: ReaderPassage | null;
+  fileType: FileType;
+  onRemoveSelection: (passage: ReaderPassage) => void;
+};
+
 type ChatPanelProps = {
   documentId: string;
   initialConversationId?: string | null;
   scopeCourses: ScopeCourse[];
-  selections: ReaderPassage[];
-  currentPassage: ReaderPassage | null;
-  fileType: FileType;
-  focusQuestion?: boolean;
-  onQuestionFocused?: () => void;
-  onRemoveSelection: (passage: ReaderPassage) => void;
+  reader: ChatReader;
+  questionFocusRequest?: number;
   renderMessageAction: (message: Message) => ReactNode;
   modelIcon?: ReactNode;
   onReplyFinished?: () => void;
@@ -36,12 +39,8 @@ export function ChatPanel({
   documentId,
   initialConversationId = null,
   scopeCourses,
-  selections,
-  currentPassage,
-  fileType,
-  focusQuestion = false,
-  onQuestionFocused = () => {},
-  onRemoveSelection,
+  reader,
+  questionFocusRequest = 0,
   renderMessageAction,
   modelIcon,
   onReplyFinished,
@@ -53,22 +52,22 @@ export function ChatPanel({
   const [selectedScopeId, setSelectedScopeId] = useState(DEFAULT_SCOPE_ID);
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [isPageExcluded, setIsPageExcluded] = useState(false);
+  const [handledFocusRequest, setHandledFocusRequest] = useState(0);
+  const isFocusPending = questionFocusRequest !== handledFocusRequest;
 
   const conversations = conversationsQuery.data ?? [];
   const activeConversation = conversations.find((item) => item.id === selectedConversationId) ?? conversations[0];
   const models = modelsQuery.data ?? [];
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
   const isPageIncluded = !isPageExcluded;
-  const context = chooseContext(selections, currentPassage, isPageIncluded);
+  const context = chooseContext(reader.selections, reader.currentPassage, isPageIncluded);
   const scope = toChatScope(selectedScopeId, scopeCourses);
   const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
   const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
 
-  useEffect(() => {
-    if (focusQuestion && hasNoQuestionBox) {
-      onQuestionFocused();
-    }
-  }, [focusQuestion, hasNoQuestionBox, onQuestionFocused]);
+  if (isFocusPending && hasNoQuestionBox) {
+    setHandledFocusRequest(questionFocusRequest);
+  }
 
   let emptyModelLabel = "No models available";
   if (modelsQuery.isPending) {
@@ -77,11 +76,11 @@ export function ChatPanel({
 
   const contextPreview = (
     <ChatContextPreview
-      selections={selections}
-      currentPassage={currentPassage}
-      fileType={fileType}
+      selections={reader.selections}
+      currentPassage={reader.currentPassage}
+      fileType={reader.fileType}
       isPageIncluded={isPageIncluded}
-      onRemove={onRemoveSelection}
+      onRemove={reader.onRemoveSelection}
       onTogglePage={() => setIsPageExcluded(!isPageExcluded)}
     />
   );
@@ -160,8 +159,8 @@ export function ChatPanel({
           onSent={() => setIsPageExcluded(false)}
           onReplyFinished={onReplyFinished}
           modelControl={modelControl}
-          focusQuestion={focusQuestion}
-          onQuestionFocused={onQuestionFocused}
+          focusQuestion={isFocusPending}
+          onQuestionFocused={() => setHandledFocusRequest(questionFocusRequest)}
           renderMessageAction={renderMessageAction}
         />
       )}

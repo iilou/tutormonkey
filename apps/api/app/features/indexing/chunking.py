@@ -1,8 +1,10 @@
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pypdfium2 as pdfium
 
+from app.core.file_types import FileType
 from app.core.schemas import js_length
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.slide_text import read_slides
@@ -23,16 +25,17 @@ class TextChunk:
     location: dict
 
 
-def chunk_file(data: bytes, file_type: str) -> list[TextChunk]:
-    if file_type == "slides":
-        chunks = chunk_slides(data)
-    elif file_type == "pdf":
-        chunks = chunk_pdf(data)
-    else:
-        chunks = chunk_text_file(data.decode("utf-8-sig"))
+@dataclass(frozen=True)
+class FileChunker:
+    chunk: Callable[[bytes], list[TextChunk]]
+    can_be_empty: bool
 
-    can_be_empty = file_type == "slides"
-    if not chunks and not can_be_empty:
+
+def chunk_file(data: bytes, file_type: FileType) -> list[TextChunk]:
+    chunker = CHUNKERS[file_type]
+    chunks = chunker.chunk(data)
+
+    if not chunks and not chunker.can_be_empty:
         raise IndexingError("No text could be found in this file. Scanned PDFs are not supported yet.")
     if len(chunks) > MAX_CHUNKS:
         raise IndexingError("This file has too much text to index.")
@@ -139,3 +142,14 @@ def split_into_ranges(text: str) -> list[tuple[int, int]]:
         start = end - CHUNK_OVERLAP
 
     return ranges
+
+
+def chunk_text_bytes(data: bytes) -> list[TextChunk]:
+    return chunk_text_file(data.decode("utf-8-sig"))
+
+
+CHUNKERS: dict[FileType, FileChunker] = {
+    "pdf": FileChunker(chunk=chunk_pdf, can_be_empty=False),
+    "slides": FileChunker(chunk=chunk_slides, can_be_empty=True),
+    "text": FileChunker(chunk=chunk_text_bytes, can_be_empty=False),
+}

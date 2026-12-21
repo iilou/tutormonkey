@@ -7,8 +7,7 @@ from langfuse import Langfuse
 from langfuse._client.resource_manager import LangfuseResourceManager
 
 from app.core.models import Chunk
-from app.features.chat import rerank, search
-from app.features.chat.retrieval import STRATEGIES
+from app.features.chat.retrieval import STRATEGIES, RetrievalModels
 from evals.retrieval import library
 from evals.retrieval import run as retrieval
 from evals.retrieval.gate import BASELINE_FILE, LATEST_FILE, check_gate
@@ -55,12 +54,11 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
     monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)
 
     def use(reranker: FakeReranker | None = None) -> None:
-        chosen_reranker = reranker or FakeReranker(usd_per_million_tokens=1)
-        embedder = FakeEmbedder(query_position=3)
-        monkeypatch.setattr(search, "get_embedder", lambda: embedder)
-        monkeypatch.setattr(rerank, "get_reranker", lambda: chosen_reranker)
-        monkeypatch.setattr(retrieval, "get_embedder", lambda: embedder)
-        monkeypatch.setattr(retrieval, "get_reranker", lambda: chosen_reranker)
+        models = RetrievalModels(
+            embedder=FakeEmbedder(query_position=3),
+            reranker=reranker or FakeReranker(usd_per_million_tokens=1),
+        )
+        monkeypatch.setattr(retrieval, "get_retrieval_models", lambda: models)
 
     def run(*extra: str) -> None:
         retrieval.main(["--user", str(user_id), *extra])

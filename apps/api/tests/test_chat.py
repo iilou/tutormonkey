@@ -7,7 +7,7 @@ from app.core.ai.chat.models import CHAT_MODELS
 from app.core.models import AiUsage, Chunk, Citation, Message
 from app.features.chat import service
 from app.features.chat.schemas import ChatInput
-from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
+from tests.fakes import FakeChatProvider, FakeEmbedder, fake_chat_ai, vector_pointing_at
 
 LOCAL_MODEL = "qwen3:4b"
 
@@ -279,14 +279,20 @@ def test_models_list_shows_only_available_models(client, create_user, test_setti
     assert production_ids == []
 
 
-def test_stopping_early_saves_a_stopped_reply(client, conversation, fake_ai, session):
-    fake_ai(FakeChatProvider(["First part. ", "Second part."]))
+def test_stopping_early_saves_a_stopped_reply(client, conversation, session):
+    ai = fake_chat_ai(FakeChatProvider(["First part. ", "Second part."]))
     chat_input = ChatInput(
         question="Long answer please",
         model=LOCAL_MODEL,
         document_id=conversation["document"]["id"],
     )
-    chat = service.start_chat(session, conversation["user_id"], conversation["id"], chat_input)
+    chat = service.start_chat(
+        session,
+        conversation["user_id"],
+        conversation["id"],
+        chat_input,
+        ai,
+    )
 
     events = service.stream_reply(chat)
     first_event = next(events)

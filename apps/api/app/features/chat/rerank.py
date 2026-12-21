@@ -3,13 +3,16 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.ai.rerankers.base import RerankError, get_reranker, rerank_cost, rerank_documents
-from app.core.credits import is_global_limit_reached
+from app.core.ai.rerankers.base import Reranker, RerankError, rerank_cost, rerank_documents
+from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage
 from app.features.chat.schemas import LibraryPassage
 
-RERANK_PAUSED_ERROR = "Reranking is paused: TutorMonkey reached today's AI limit."
+RERANK_CREDIT_MESSAGES = CreditMessages(
+    global_limit="Reranking is paused: TutorMonkey reached today's AI limit.",
+    out_of_credit="Reranking is skipped: the user's chat credit is used up.",
+)
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +20,7 @@ logger = logging.getLogger(__name__)
 def rerank_passages(
     db: Session,
     user_id: UUID,
+    reranker: Reranker,
     query: str,
     passages: list[LibraryPassage],
     limit: int,
@@ -24,12 +28,11 @@ def rerank_passages(
     if not passages:
         return []
 
-    reranker = get_reranker()
-
     is_paid = reranker.usd_per_million_tokens > 0
-    if is_paid and is_global_limit_reached(db):
-        logger.warning(RERANK_PAUSED_ERROR)
-        record_fallback("rerank", RERANK_PAUSED_ERROR)
+    refusal = find_credit_refusal(db, user_id, "llm", is_paid, RERANK_CREDIT_MESSAGES)
+    if refusal:
+        logger.warning(refusal)
+        record_fallback("rerank", refusal)
         return passages[:limit]
 
     try:

@@ -4,9 +4,9 @@ from uuid import UUID
 import pytest
 from sqlalchemy import func, update
 
+from app.core.index_status import MAX_ATTEMPTS
 from app.core.models import Document
 from app.features.indexing.lambda_handler import handle_sweep
-from app.features.indexing.service import MAX_ATTEMPTS
 from app.features.indexing.sweeper import SWEEP_LIMIT, sweep_stuck_documents
 
 

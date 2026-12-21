@@ -4,8 +4,15 @@ from uuid import UUID
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.index_status import (
+    FAILED,
+    MAX_ATTEMPTS,
+    PROCESSING,
+    QUEUED,
+    REPEATED_FAILURE_MESSAGE,
+    is_older_than_stale,
+)
 from app.core.models import Document
-from app.features.indexing.service import MAX_ATTEMPTS, REPEATED_FAILURE_MESSAGE, STALE_AFTER
 
 QUEUED_RESEND_AFTER = timedelta(minutes=2)
 SWEEP_LIMIT = 100
@@ -23,13 +30,10 @@ def sweep_stuck_documents(db: Session) -> list[UUID]:
 
 def find_stuck_documents(db: Session) -> list[Document]:
     is_lost = and_(
-        Document.index_status == "queued",
+        Document.index_status == QUEUED,
         Document.index_updated_at < func.now() - QUEUED_RESEND_AFTER,
     )
-    is_stale = and_(
-        Document.index_status == "processing",
-        Document.index_updated_at < func.now() - STALE_AFTER,
-    )
+    is_stale = and_(Document.index_status == PROCESSING, is_older_than_stale())
     query = (
         select(Document)
         .where(or_(is_lost, is_stale))
@@ -41,15 +45,15 @@ def find_stuck_documents(db: Session) -> list[Document]:
 
 
 def sweep_document(document: Document) -> bool:
-    if document.index_status == "queued":
+    if document.index_status == QUEUED:
         document.index_updated_at = func.now()
         return True
 
     is_over_limit = document.index_attempts >= MAX_ATTEMPTS
     if is_over_limit:
-        document.index_status = "failed"
+        document.index_status = FAILED
         document.index_error = REPEATED_FAILURE_MESSAGE
         return False
 
-    document.index_status = "queued"
+    document.index_status = QUEUED
     return True

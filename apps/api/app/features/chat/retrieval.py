@@ -1,4 +1,5 @@
 import logging
+from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
 
@@ -6,6 +7,8 @@ from langfuse import get_client, observe
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.ai.embeddings.base import Embedder, get_embedder
+from app.core.ai.rerankers.base import Reranker, get_reranker
 from app.core.tracing import record_fallback
 from app.features.chat.keyword_search import keyword_search
 from app.features.chat.rerank import rerank_passages
@@ -23,10 +26,21 @@ FINAL_LIMIT = 5
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class RetrievalModels:
+    embedder: Embedder
+    reranker: Reranker
+
+
+def get_retrieval_models() -> RetrievalModels:
+    return RetrievalModels(embedder=get_embedder(), reranker=get_reranker())
+
+
 @observe(name="retrieve", as_type="retriever", capture_input=False, capture_output=False)
 def retrieve(
     db: Session,
     user_id: UUID,
+    models: RetrievalModels,
     query: str,
     strategy: Strategy,
     limit: int = FINAL_LIMIT,
@@ -41,7 +55,15 @@ def retrieve(
     }
     langfuse.update_current_span(input=step_input)
 
-    passages, notice = run_strategy(db, user_id, query, strategy, limit, document_ids)
+    passages, notice = run_strategy(
+        db,
+        user_id,
+        models,
+        query,
+        strategy,
+        limit,
+        document_ids,
+    )
 
     step_output = {"passages": [passage.model_dump(mode="json") for passage in passages], "notice": notice}
     langfuse.update_current_span(output=step_output)
@@ -51,6 +73,7 @@ def retrieve(
 def run_strategy(
     db: Session,
     user_id: UUID,
+    models: RetrievalModels,
     query: str,
     strategy: Strategy,
     limit: int,
@@ -59,16 +82,18 @@ def run_strategy(
     if strategy == "bm25":
         return keyword_search(db, user_id, query, limit, document_ids), None
     if strategy == "dense":
-        return dense_search(db, user_id, query, limit, document_ids)
+        return dense_search(db, user_id, models.embedder, query, limit, document_ids)
     if strategy == "hybrid":
-        return hybrid_search(db, user_id, query, limit, document_ids)
+        candidates, notice = hybrid_candidates(db, user_id, models.embedder, query, limit, document_ids)
+        return candidates[:limit], notice
 
     if strategy == "dense_rerank":
         dense_limit = max(DENSE_CANDIDATES, limit)
-        candidates, notice = dense_search(db, user_id, query, dense_limit, document_ids)
+        candidates, notice = dense_search(db, user_id, models.embedder, query, dense_limit, document_ids)
     else:
-        candidates, notice = hybrid_candidates(db, user_id, query, limit, document_ids)
-    return rerank_passages(db, user_id, query, candidates, limit), notice
+        candidates, notice = hybrid_candidates(db, user_id, models.embedder, query, limit, document_ids)
+    reranked = rerank_passages(db, user_id, models.reranker, query, candidates, limit)
+    return reranked, notice
 
 
 def describe_document_ids(document_ids: list[UUID] | None) -> list[str] | None:
@@ -77,20 +102,10 @@ def describe_document_ids(document_ids: list[UUID] | None) -> list[str] | None:
     return [str(document_id) for document_id in document_ids]
 
 
-def hybrid_search(
-    db: Session,
-    user_id: UUID,
-    query: str,
-    limit: int,
-    document_ids: list[UUID] | None,
-) -> tuple[list[LibraryPassage], str | None]:
-    candidates, notice = hybrid_candidates(db, user_id, query, limit, document_ids)
-    return candidates[:limit], notice
-
-
 def hybrid_candidates(
     db: Session,
     user_id: UUID,
+    embedder: Embedder,
     query: str,
     limit: int,
     document_ids: list[UUID] | None,
@@ -107,7 +122,7 @@ def hybrid_candidates(
         notice = record_retriever_failure(db, "keyword", error)
 
     try:
-        dense_passages, dense_notice = dense_search(db, user_id, query, dense_limit, document_ids)
+        dense_passages, dense_notice = dense_search(db, user_id, embedder, query, dense_limit, document_ids)
         notice = dense_notice or notice
     except SQLAlchemyError as error:
         notice = record_retriever_failure(db, "dense", error)

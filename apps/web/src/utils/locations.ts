@@ -1,39 +1,48 @@
+import { fileTypes } from "@/config/file-types";
 import type { DocumentLocation, FileType } from "@/types/api";
-
-const locationKinds: Record<FileType, DocumentLocation["kind"]> = { pdf: "pdf", text: "text", slides: "slide" };
+import { assertNever } from "@/utils/assert-never";
 
 export function locationKindFor(fileType: FileType) {
-  return locationKinds[fileType];
+  return fileTypes[fileType].locationKind;
 }
 
 export function locationLabel(location: DocumentLocation) {
-  if (location.kind === "pdf") {
-    return `Page ${location.page}`;
+  switch (location.kind) {
+    case "pdf":
+      return `Page ${location.page}`;
+    case "slide":
+      return `Slide ${location.slide}`;
+    case "text":
+      return `Text offsets ${location.start}–${location.end}`;
+    default:
+      return assertNever(location);
   }
-  if (location.kind === "slide") {
-    return `Slide ${location.slide}`;
-  }
-  return `Text offsets ${location.start}–${location.end}`;
 }
 
 export function shortLocationLabel(location: DocumentLocation) {
-  if (location.kind === "pdf") {
-    return `P${location.page}`;
+  switch (location.kind) {
+    case "pdf":
+      return `P${location.page}`;
+    case "slide":
+      return `S${location.slide}`;
+    case "text":
+      return locationLabel(location);
+    default:
+      return assertNever(location);
   }
-  if (location.kind === "slide") {
-    return `S${location.slide}`;
-  }
-  return locationLabel(location);
 }
 
 export function pageKeycapLabel(location: DocumentLocation) {
-  if (location.kind === "pdf") {
-    return `p ${location.page}`;
+  switch (location.kind) {
+    case "pdf":
+      return `p ${location.page}`;
+    case "slide":
+      return `s ${location.slide}`;
+    case "text":
+      return null;
+    default:
+      return assertNever(location);
   }
-  if (location.kind === "slide") {
-    return `s ${location.slide}`;
-  }
-  return null;
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;

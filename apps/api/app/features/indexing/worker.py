@@ -10,12 +10,12 @@ from app.core.ai.embeddings.base import Embedder, EmbeddingError, get_embedder
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.models import Document
-from app.features.indexing.processing import process_document
-from app.features.indexing.service import (
+from app.features.indexing.claims import (
     claim_next_document,
     mark_failed,
     requeue_interrupted_documents,
 )
+from app.features.indexing.processing import process_document
 
 SECONDS_BETWEEN_CHECKS = 2
 UNEXPECTED_ERROR_MESSAGE = "Indexing failed unexpectedly. Retry indexing."

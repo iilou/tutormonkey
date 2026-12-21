@@ -4,7 +4,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.base import ChatFinished, TextDelta, get_chat_provider, stream_chat
+from app.core.ai.chat.base import ChatFinished, ChatProvider, TextDelta, stream_chat
 from app.core.ai.chat.models import ChatModel
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage
@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 def rewrite_query(
     db: Session,
     user_id: UUID,
+    provider: ChatProvider,
     chat_model: ChatModel,
     question: str,
     context: list[dict],
@@ -29,7 +30,7 @@ def rewrite_query(
     parts: list[str] = []
     finished: ChatFinished | None = None
     try:
-        for event in stream_chat(get_chat_provider(model), request):
+        for event in stream_chat(provider, request):
             if isinstance(event, TextDelta):
                 parts.append(event.text)
             else:

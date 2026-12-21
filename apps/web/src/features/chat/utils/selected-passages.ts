@@ -1,4 +1,5 @@
 import type { ReaderPassage } from "@/types/api";
+import { assertNever } from "@/utils/assert-never";
 
 export const selectionLengthLimit = 8_000;
 export const selectionCountLimit = 24;
@@ -30,14 +31,14 @@ function samePassage(a: ReaderPassage, b: ReaderPassage) {
   if (a.text !== b.text) {
     return false;
   }
-  if (a.kind === "pdf" && b.kind === "pdf") {
-    return a.page === b.page;
+  switch (a.kind) {
+    case "pdf":
+      return b.kind === "pdf" && a.page === b.page;
+    case "slide":
+      return b.kind === "slide" && a.slide === b.slide;
+    case "text":
+      return b.kind === "text" && a.start === b.start && a.end === b.end;
+    default:
+      return assertNever(a);
   }
-  if (a.kind === "slide" && b.kind === "slide") {
-    return a.slide === b.slide;
-  }
-  if (a.kind === "text" && b.kind === "text") {
-    return a.start === b.start && a.end === b.end;
-  }
-  return false;
 }

@@ -6,7 +6,7 @@ from langfuse import Langfuse
 from pydantic import SecretStr
 
 from app.core.models import Chunk
-from app.features.chat import rerank, search
+from app.features.chat.retrieval import RetrievalModels
 from evals.generation import answer, judging, library
 from evals.generation import run as generation
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeJudge, FakeReranker, vector_pointing_at
@@ -62,12 +62,9 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
 
     def use(provider: FakeChatProvider, reranker: FakeReranker | None = None) -> None:
         providers["current"] = provider
-        chosen_reranker = reranker or FakeReranker()
+        models = RetrievalModels(embedder=FakeEmbedder(query_position=3), reranker=reranker or FakeReranker())
         monkeypatch.setattr(answer, "get_chat_provider", lambda model: providers["current"])
-        monkeypatch.setattr(search, "get_embedder", lambda: FakeEmbedder(query_position=3))
-        monkeypatch.setattr(rerank, "get_reranker", lambda: chosen_reranker)
-        monkeypatch.setattr(generation, "get_embedder", lambda: FakeEmbedder())
-        monkeypatch.setattr(generation, "get_reranker", lambda: chosen_reranker)
+        monkeypatch.setattr(generation, "get_retrieval_models", lambda: models)
 
     def run(*arguments: str) -> None:
         generation.main([*arguments, "--user", str(user_id)])

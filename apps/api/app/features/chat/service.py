@@ -12,15 +12,15 @@ from app.core.ai.chat.base import (
     ChatFinished,
     ChatProviderError,
     TextDelta,
-    get_chat_provider,
     stream_chat,
 )
 from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
-from app.core.credits import has_credit, is_global_limit_reached
+from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.db import open_session
+from app.core.file_types import FILE_TYPES
 from app.core.models import Message
-from app.core.schemas import LOCATION_KIND_FOR_FILE_TYPE
+from app.features.chat.ai import ChatAi
 from app.features.chat.conversation import (
     NewChat,
     describe_context,
@@ -37,27 +37,37 @@ from app.features.chat.schemas import ChatInput, LibraryPassage
 from app.features.chat.scope import has_indexed_chunks, resolve_scope
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
-GLOBAL_LIMIT_ERROR = "TutorMonkey reached today's AI limit. It resets at midnight UTC."
-OUT_OF_CREDIT_ERROR = "You're out of chat credit. It refills by $0.20 at midnight UTC."
+CHAT_CREDIT_MESSAGES = CreditMessages(
+    global_limit="TutorMonkey reached today's AI limit. It resets at midnight UTC.",
+    out_of_credit="You're out of chat credit. It refills by $0.20 at midnight UTC.",
+)
 
 logger = logging.getLogger(__name__)
 
 
-def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: ChatInput) -> NewChat:
+def start_chat(
+    db: Session,
+    user_id: UUID,
+    conversation_id: UUID,
+    chat_input: ChatInput,
+    ai: ChatAi,
+) -> NewChat:
     model = find_available_chat_model(chat_input.model)
     if model is None:
         raise HTTPException(status_code=422, detail="Choose an available model.")
 
     get_owned_conversation(db, user_id, conversation_id)
     document = get_owned_document(db, user_id, chat_input.document_id)
-    expected_kind = LOCATION_KIND_FOR_FILE_TYPE[document.file_type]
+    expected_kind = FILE_TYPES[document.file_type].location_kind
     for passage in chat_input.context:
         if passage.kind != expected_kind:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")
     scope = resolve_scope(db, user_id, chat_input, document)
 
-    if not model.is_local:
-        check_chat_credit(db, user_id)
+    is_paid = not model.is_local
+    refusal = find_credit_refusal(db, user_id, "llm", is_paid, CHAT_CREDIT_MESSAGES)
+    if refusal:
+        raise HTTPException(status_code=429, detail=refusal)
 
     context = describe_context(chat_input.context, document)
     stored_context = store_context(chat_input.context, document)
@@ -76,19 +86,14 @@ def start_chat(db: Session, user_id: UUID, conversation_id: UUID, chat_input: Ch
         user_id=user_id,
         conversation_id=conversation_id,
         model=model,
+        provider=ai.provider_for(model),
+        retrieval=ai.retrieval,
         question=chat_input.question,
         context=context,
         stored_context=stored_context,
         history=history,
         scope=scope,
     )
-
-
-def check_chat_credit(db: Session, user_id: UUID) -> None:
-    if is_global_limit_reached(db):
-        raise HTTPException(status_code=429, detail=GLOBAL_LIMIT_ERROR)
-    if not has_credit(db, user_id, "llm"):
-        raise HTTPException(status_code=429, detail=OUT_OF_CREDIT_ERROR)
 
 
 @observe(name="chat-reply", capture_input=False, capture_output=False)
@@ -116,7 +121,7 @@ def reply_events(chat: NewChat) -> Iterator[str]:
     error_message = None
 
     try:
-        for event in stream_chat(get_chat_provider(chat.model), request):
+        for event in stream_chat(chat.provider, request):
             if isinstance(event, TextDelta):
                 reply_parts.append(event.text)
                 yield server_sent_event("delta", {"text": event.text})
@@ -170,8 +175,23 @@ def find_evidence(db: Session, chat: NewChat) -> tuple[list[LibraryPassage], str
     if is_limited and not has_indexed_chunks(db, document_ids):
         return [], chat.scope.empty_notice
 
-    query = rewrite_query(db, chat.user_id, chat.model, chat.question, chat.context, chat.history)
-    return retrieve(db, chat.user_id, query, strategy="hybrid_rerank", document_ids=document_ids)
+    query = rewrite_query(
+        db,
+        chat.user_id,
+        chat.provider,
+        chat.model,
+        chat.question,
+        chat.context,
+        chat.history,
+    )
+    return retrieve(
+        db,
+        chat.user_id,
+        chat.retrieval,
+        query,
+        strategy="hybrid_rerank",
+        document_ids=document_ids,
+    )
 
 
 def server_sent_event(event: str, data: dict) -> str:

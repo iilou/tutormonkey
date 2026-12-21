@@ -66,3 +66,7 @@ infra/indexing/.aws-sam/
 /package-lock.json
 
 CLAUDE.local.md
+
+# Local snapshot of the hosted database (real user data)
+db/snapshot/
+apps/web/scripts/db-snapshot.mjs

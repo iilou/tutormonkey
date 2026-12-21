@@ -12,11 +12,10 @@ from sqlalchemy.orm import Session
 
 from app.core import tracing
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
-from app.core.ai.embeddings.base import get_embedder
 from app.core.ai.judges.base import Judge
-from app.core.ai.rerankers.base import get_reranker
 from app.core.config import settings
 from app.core.db import open_session
+from app.features.chat.retrieval import RetrievalModels, get_retrieval_models
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
 from evals.generation.evidence import EVIDENCE_STRATEGY, describe_sent, gather_evidence
 from evals.generation.experiment import EvalError
@@ -57,14 +56,25 @@ def main(arguments: list[str] | None = None) -> None:
 
     rows = read_golden(GOLDEN_FILE)
     progress = None
+    retrieval = get_retrieval_models()
     try:
-        model = choose_model(options.model, options.allow_free_models)
+        model = choose_model(options.model, retrieval, options.allow_free_models)
         judge = choose_judge()
         progress = open_progress(options)
         dataset_items = copy_golden_set(langfuse, GOLDEN_FILE.name, rows)
         with open_session() as db:
             check_library(db, options.user, choose_corpus(GOLDEN_FILE))
-            summary, answers = evaluate(db, langfuse, options, model, judge, progress, rows, dataset_items)
+            summary, answers = evaluate(
+                db,
+                langfuse,
+                options,
+                model,
+                retrieval,
+                judge,
+                progress,
+                rows,
+                dataset_items,
+            )
     except (DatasetError, EvalError) as error:
         message = str(error)
         if progress is not None:
@@ -85,6 +95,7 @@ def evaluate(
     langfuse: Langfuse,
     options: Namespace,
     model: ChatModel,
+    retrieval: RetrievalModels,
     judge: Judge,
     progress: Progress,
     rows: list[dict],
@@ -95,7 +106,7 @@ def evaluate(
         raise EvalError(f"The {options.split} split has no questions.")
 
     spent_before = spent_by_user(db, options.user)
-    evidence = gather_evidence(langfuse, db, options.user, in_split)
+    evidence = gather_evidence(langfuse, db, options.user, retrieval, in_split)
     sent_passages = {question_id: describe_sent(passages) for question_id, passages in evidence.items()}
 
     run_at = progress.run_at
@@ -133,8 +144,8 @@ def evaluate(
         "split": options.split,
         "generator": model.id,
         "evidence_strategy": EVIDENCE_STRATEGY,
-        "embedding_model": get_embedder().model_name,
-        "reranker_model": get_reranker().model_name,
+        "embedding_model": retrieval.embedder.model_name,
+        "reranker_model": retrieval.reranker.model_name,
         "answered": len(in_split),
         "unanswerable": sum(1 for row in in_split if not row["answerable"]),
         "spent_usd": float(spent_by_user(db, options.user) - spent_before),
@@ -158,7 +169,7 @@ def resumed_from(options: Namespace) -> str | None:
     return options.resume.name
 
 
-def choose_model(name: str, allow_free_models: bool) -> ChatModel:
+def choose_model(name: str, retrieval: RetrievalModels, allow_free_models: bool) -> ChatModel:
     model = find_available_chat_model(name)
     if model is None:
         raise EvalError(UNAVAILABLE_ERROR.format(model=name))
@@ -166,7 +177,7 @@ def choose_model(name: str, allow_free_models: bool) -> ChatModel:
     free_models = []
     if model.is_local:
         free_models.append(model.id)
-    for retrieval_model in (get_embedder(), get_reranker()):
+    for retrieval_model in (retrieval.embedder, retrieval.reranker):
         if retrieval_model.usd_per_million_tokens <= 0:
             free_models.append(retrieval_model.model_name)
     if free_models and not allow_free_models:
