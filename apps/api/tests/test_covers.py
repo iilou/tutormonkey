@@ -72,7 +72,7 @@ def test_a_cover_that_fails_does_not_fail_indexing(session, create_user, fake_st
     def broken_render(data: bytes) -> bytes:
         raise RuntimeError("render failed")
 
-    monkeypatch.setattr(cover, "render_first_page", broken_render)
+    monkeypatch.setitem(cover.COVER_RENDERERS, "pdf", broken_render)
     user_id, _ = create_user()
     add_document(session, user_id, "pdf", make_pdf([text_stream("Deep learning")]), fake_storage)
 

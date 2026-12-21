@@ -18,8 +18,8 @@ from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
 from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.db import open_session
+from app.core.file_types import FILE_TYPES
 from app.core.models import Message
-from app.core.schemas import LOCATION_KIND_FOR_FILE_TYPE
 from app.features.chat.ai import ChatAi
 from app.features.chat.conversation import (
     NewChat,
@@ -58,7 +58,7 @@ def start_chat(
 
     get_owned_conversation(db, user_id, conversation_id)
     document = get_owned_document(db, user_id, chat_input.document_id)
-    expected_kind = LOCATION_KIND_FOR_FILE_TYPE[document.file_type]
+    expected_kind = FILE_TYPES[document.file_type].location_kind
     for passage in chat_input.context:
         if passage.kind != expected_kind:
             raise HTTPException(status_code=422, detail="The selected text doesn't match this document.")

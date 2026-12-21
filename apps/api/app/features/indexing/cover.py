@@ -1,9 +1,11 @@
 import logging
+from collections.abc import Callable
 from io import BytesIO
 
 import pypdfium2 as pdfium
 
 from app.core import storage
+from app.core.file_types import FileType
 from app.core.models import Document
 
 COVER_WIDTH = 320
@@ -15,11 +17,12 @@ logger = logging.getLogger("indexing")
 
 
 def save_cover(document: Document, data: bytes) -> str | None:
-    if document.file_type != "pdf":
+    render_cover = COVER_RENDERERS[document.file_type]
+    if render_cover is None:
         return None
 
     try:
-        image = render_first_page(data)
+        image = render_cover(data)
         cover_key = f"covers/{document.user_id}/{document.id}.webp"
         storage.write_file(cover_key, image, COVER_CONTENT_TYPE)
     except Exception:
@@ -43,3 +46,10 @@ def render_first_page(data: bytes) -> bytes:
     output = BytesIO()
     image.convert("RGB").save(output, format="WEBP", quality=COVER_QUALITY)
     return output.getvalue()
+
+
+COVER_RENDERERS: dict[FileType, Callable[[bytes], bytes] | None] = {
+    "pdf": render_first_page,
+    "slides": None,
+    "text": None,
+}

@@ -10,7 +10,7 @@ from app.core.models import Chunk, Document
 from app.core.usage import record_usage
 from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
 from app.features.indexing.cover import save_cover
-from app.features.indexing.sections import replace_sections
+from app.features.indexing.sections import SECTION_BUILDERS
 
 EMBEDDING_BATCH_SIZE = 128
 INDEXING_CREDIT_MESSAGES = CreditMessages(
@@ -59,8 +59,9 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
         cost=embedding_cost(embedder, tokens),
     )
     span_output = {"chunks": len(chunks), "tokens": tokens}
-    if document.file_type == "pdf":
-        span_output["sections"] = replace_sections(db, document, data)
+    build_sections = SECTION_BUILDERS[document.file_type]
+    if build_sections is not None:
+        span_output["sections"] = build_sections(db, document, data)
         span_output["toc_status"] = document.toc_status
     cover_key = save_cover(document, data)
     if cover_key is not None:

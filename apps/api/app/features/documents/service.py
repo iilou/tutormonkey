@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import queue, storage
 from app.core.config import settings
+from app.core.file_types import FileType, file_type_for_title
 from app.core.index_status import can_reindex, queue_for_indexing
 from app.core.models import Document, DocumentSection
 from app.features.documents.file_check import InvalidFile, check_file
@@ -62,15 +63,11 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
     return UploadResponse(document_id=document_id, upload_url=upload_url, headers=storage.UPLOAD_HEADERS)
 
 
-def file_type_from_title(title: str) -> str:
-    lower_title = title.lower()
-    if lower_title.endswith(".ppt"):
+def file_type_from_title(title: str) -> FileType:
+    is_old_powerpoint = title.lower().endswith(".ppt")
+    if is_old_powerpoint:
         raise HTTPException(status_code=422, detail="Save it as .pptx and upload again.")
-    if lower_title.endswith(".pdf"):
-        return "pdf"
-    if lower_title.endswith(".pptx"):
-        return "slides"
-    return "text"
+    return file_type_for_title(title)
 
 
 def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
