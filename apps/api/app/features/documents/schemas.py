@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
 from app.core import storage
+from app.core.index_status import IndexStatus
 
 COVER_URL_SECONDS = 3600
 
@@ -52,7 +53,7 @@ class DocumentOut(BaseModel):
     file_type: Literal["pdf", "text", "slides"]
     file_size: int
     upload_status: Literal["pending", "available", "failed"]
-    index_status: Literal["queued", "processing", "ready", "failed"] | None
+    index_status: IndexStatus | None
     index_error: str | None
     course_id: UUID | None
     created_at: datetime

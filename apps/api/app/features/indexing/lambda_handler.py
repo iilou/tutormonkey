@@ -7,16 +7,15 @@ from sqlalchemy.orm import Session
 from app.core import queue, tracing
 from app.core.ai.embeddings.base import Embedder, get_embedder
 from app.core.db import open_session
-from app.features.indexing.processing import process_document
-from app.features.indexing.service import (
-    MAX_ATTEMPTS,
-    REPEATED_FAILURE_MESSAGE,
+from app.core.index_status import MAX_ATTEMPTS, REPEATED_FAILURE_MESSAGE
+from app.features.indexing.claims import (
     claim_document,
     mark_failed,
     mark_failed_if_stale,
     requeue_document,
     seconds_until_stale,
 )
+from app.features.indexing.processing import process_document
 from app.features.indexing.sweeper import sweep_stuck_documents
 
 RETRY_DELAY_SECONDS = 60

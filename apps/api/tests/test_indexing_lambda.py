@@ -9,10 +9,10 @@ from sqlalchemy.exc import OperationalError
 
 from app.core import queue
 from app.core.ai.embeddings.base import EmbeddingError
+from app.core.index_status import MAX_ATTEMPTS
 from app.core.models import Document
 from app.features.indexing import lambda_handler
 from app.features.indexing.lambda_handler import DocumentBusy, handle_dead_letters, handle_index_jobs
-from app.features.indexing.service import MAX_ATTEMPTS
 from tests.fakes import FakeEmbedder
 
 REPEATED_FAILURE = "Indexing failed repeatedly. Retry indexing."

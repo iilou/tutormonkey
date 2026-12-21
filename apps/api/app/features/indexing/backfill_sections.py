@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import open_session
+from app.core.index_status import READY
 from app.core.models import Document
 from app.features.indexing.sections import replace_sections
 from app.features.indexing.service import read_document_file
@@ -15,7 +16,7 @@ logger = logging.getLogger("indexing")
 def backfill_sections(db: Session) -> dict[str, int]:
     query = select(Document.id).where(
         Document.file_type == "pdf",
-        Document.index_status == "ready",
+        Document.index_status == READY,
         Document.toc_status.is_(None),
     )
     document_ids = list(db.scalars(query))

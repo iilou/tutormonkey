@@ -60,11 +60,12 @@ apps/api/app/
     rate_limit.py      per-user request limits
     usage.py           ai_usage rows; charges each cost to the user's credit
     credits.py         per-user credit checks and the global daily limit
+    index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
     tracing.py         Langfuse client
     ai/                adapters: chat/, embeddings/, rerankers/, judges/
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking, the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     annotations/       save a reply, list, delete

@@ -5,8 +5,9 @@ from sqlalchemy import text
 
 from app.core.models import Document
 from app.features.indexing import cover
+from app.features.indexing.claims import claim_next_document
 from app.features.indexing.cover import COVER_WIDTH, render_first_page
-from app.features.indexing.service import claim_next_document, index_document
+from app.features.indexing.service import index_document
 from tests.fakes import FakeEmbedder
 from tests.pdfs import make_pdf, text_stream
 
