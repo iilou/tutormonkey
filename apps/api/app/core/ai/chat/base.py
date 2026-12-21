@@ -6,6 +6,7 @@ from typing import Any, Literal, Protocol
 from langfuse import get_client, observe
 
 from app.core.ai.chat.models import ChatModel
+from app.core.ai.chat.providers import PROVIDERS
 
 TIMEOUT_SECONDS = 45
 
@@ -53,17 +54,7 @@ class ChatProvider(Protocol):
 
 
 def get_chat_provider(model: ChatModel) -> ChatProvider:
-    if model.provider == "openai":
-        from app.core.ai.chat.openai_chat import OpenAIChat
-
-        return OpenAIChat()
-    if model.provider == "anthropic":
-        from app.core.ai.chat.anthropic_chat import AnthropicChat
-
-        return AnthropicChat()
-    from app.core.ai.chat.ollama_chat import OllamaChat
-
-    return OllamaChat()
+    return PROVIDERS[model.provider].create()
 
 
 @observe(as_type="generation", capture_input=False, capture_output=False)
