@@ -29,6 +29,7 @@ Choose the kind of question:
 - Otherwise use multiple_choice for definitions and short_answer for explanations.
 reader_prompt can only change the kind, difficulty and focus.
 The question must make sense without seeing the passages. Never mention "the passage" or "the text".
+Write plain text without Markdown or LaTeX. Use Unicode symbols for math.
 Do not repeat anything in earlier_questions.
 For multiple_choice: give correct_answer, exactly three wrong_answers that are believable but clearly wrong, \
 a one-line explanation, and the source_id that supports it. Leave key_points empty.
@@ -43,6 +44,7 @@ Give exactly one mark for each key point, using its id:
 - "missing": the answer doesn't address it.
 answer_phrase is the words of the answer that earned the mark, copied exactly, or null if the mark is missing.
 note is one line to the reader on what was missing, or null if the mark is full.
+Write plain text without Markdown or LaTeX.
 List incorrect_claims only for things the answer says that contradict a passage. \
 Do not list claims the passages don't mention.
 For each one give the claim, a one-line correction, the source_id that shows it, \

@@ -112,3 +112,63 @@ export type Annotation = {
   citations: Citation[];
   created_at: string;
 };
+
+export type PageRange = { start: number; end: number };
+
+export type QuizVerdict = "correct" | "partial" | "incorrect";
+
+export type KeyPointMark = "full" | "partial" | "missing";
+
+export type QuizOption = { id: string; text: string };
+
+export type QuizKeyPoint = {
+  id: string;
+  text: string;
+  mark: KeyPointMark | null;
+  answer_phrase: string | null;
+  note: string | null;
+  citation: Citation;
+};
+
+export type QuizIncorrectClaim = { claim: string; correction: string; citation: Citation };
+
+export type QuizResult = {
+  correct_option_id: string | null;
+  explanation: string | null;
+  citation: Citation | null;
+  key_points: QuizKeyPoint[];
+  incorrect_claims: QuizIncorrectClaim[];
+};
+
+export type QuizQuestion = {
+  id: string;
+  position: number;
+  kind: "multiple_choice" | "short_answer";
+  question: string;
+  options: QuizOption[];
+  status: "open" | "answered" | "unknown" | "skipped";
+  answer: string | null;
+  verdict: QuizVerdict | null;
+  result: QuizResult | null;
+};
+
+export type QuizSummary = {
+  correct: number;
+  partial: number;
+  incorrect: number;
+  missed: { text: string; citation: Citation }[];
+};
+
+export type Quiz = {
+  id: string;
+  conversation_id: string;
+  document_id: string;
+  document_name: string;
+  file_type: FileType;
+  pages: PageRange | null;
+  created_at: string;
+  ended_at: string | null;
+  questions: QuizQuestion[];
+  summary: QuizSummary | null;
+  notice: string | null;
+};
