@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
-      <SiteHeader links={["library", "courses"]} actions={headerActions} />
+      <SiteHeader actions={headerActions} />
       <main
         id="main-content"
         tabIndex={-1}

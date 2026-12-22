@@ -7,7 +7,7 @@ export function Wordmark() {
     <Link
       href={paths.home.getHref()}
       aria-label="TutorMonkey home"
-      className="inline-flex items-center gap-2 rounded-control font-display text-[15px] leading-none font-semibold tracking-[-0.04em]"
+      className="inline-flex items-center gap-2 rounded-control font-display text-lg leading-none font-semibold tracking-[-0.04em]"
     >
       <WordmarkGlyph />
       <span aria-hidden="true" className="max-sm:hidden">
@@ -20,7 +20,7 @@ export function Wordmark() {
 
 function WordmarkGlyph() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 shrink-0">
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-6 shrink-0">
       <defs>
         <linearGradient id="wordmark-glyph-fill" x1="0" y1="1" x2="1" y2="0">
           <stop offset="0%" style={{ stopColor: "var(--headline-to)" }} />
