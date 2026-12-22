@@ -75,7 +75,7 @@ const partialAnswer: QuizQuestion = {
       },
     ],
     incorrect_claims: [
-      { claim: "leaves can differ in depth", correction: "All leaves are at the same depth.", citation: citation(414) },
+      { claim: "leaves can differ in depth.", correction: "All leaves are at the same depth.", citation: citation(414) },
     ],
   },
 };
@@ -154,8 +154,8 @@ test("a short answer shows each mark, quote, note and correction", async () => {
   expect(second).toHaveTextContent("Missing");
   expect(second).toHaveTextContent("You didn't say which key moves.");
   expect(within(second).getByRole("link", { name: /P413/ })).toBeInTheDocument();
-  expect(screen.getByText(/leaves can differ in depth/)).toBeInTheDocument();
-  expect(screen.getByText(/All leaves are at the same depth/)).toBeInTheDocument();
+  expect(screen.getByText("Incorrect: “leaves can differ in depth.”")).toBeInTheDocument();
+  expect(screen.getByText(/^All leaves are at the same depth/)).toBeInTheDocument();
 });
 
 test("a typed answer is trimmed and sent", async () => {
