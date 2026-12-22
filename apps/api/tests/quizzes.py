@@ -60,3 +60,32 @@ def slide_chunks(slides: int, characters: int = 100) -> list[tuple[dict, str]]:
     return [
         ({"kind": "slide", "slide": slide}, f"Slide {slide}. ".ljust(characters, "x")) for slide in range(1, slides + 1)
     ]
+
+
+SHORT_QUESTION = {
+    "decision": "ask",
+    "kind": "short_answer",
+    "question": "Why does a split keep a B-tree balanced?",
+    "correct_answer": None,
+    "wrong_answers": [],
+    "explanation": None,
+    "source_id": None,
+    "key_points": [
+        {"text": "Splits keep it even", "source_id": "S1"},
+        {"text": "The middle key moves up", "source_id": "S1"},
+    ],
+}
+CHOICE_QUESTION = {
+    "decision": "ask",
+    "kind": "multiple_choice",
+    "question": "Where does the middle key go in a split?",
+    "correct_answer": "It moves up",
+    "wrong_answers": ["It is deleted", "It stays", "It moves to the root"],
+    "explanation": "The middle key goes to the parent node.",
+    "source_id": "S1",
+    "key_points": [],
+}
+
+
+def decide(decision: str) -> dict:
+    return {**SHORT_QUESTION, "decision": decision, "kind": None, "question": None, "key_points": []}

@@ -5,10 +5,38 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.models import Chunk
+from app.core.ai.chat.models import ChatModel
+from app.core.models import Chunk, Document
+from app.features.quizzes.ai import QuizAi
+from app.features.quizzes.model_calls import ask_model
 from app.features.quizzes.passages import PageRange
+from app.features.quizzes.prompt import build_scope_request
+from app.features.quizzes.replies import ScopeReply
+
+UNSUPPORTED_SCOPE_MESSAGE = "I can quiz the whole document or a page range, like pages 400–520."
 
 BARE_REQUEST = re.compile(r"\s*quiz me\s*[.!]*\s*", re.IGNORECASE)
+
+
+def resolve_pages(
+    db: Session,
+    ai: QuizAi,
+    user_id: UUID,
+    model: ChatModel,
+    document: Document,
+    prompt: str | None,
+) -> PageRange | None:
+    if is_bare_request(prompt):
+        return None
+    request = build_scope_request(model, prompt)
+    reply = ask_model(db, ai, user_id, request, ScopeReply)
+    if reply is not None and reply.kind == "whole_document":
+        return None
+    is_range = reply is not None and reply.kind == "page_range"
+    if not is_range or reply.start_page is None or reply.end_page is None:
+        raise HTTPException(status_code=422, detail=UNSUPPORTED_SCOPE_MESSAGE)
+    last_page = find_last_page(db, document.id)
+    return check_pages(document.file_type, last_page, reply.start_page, reply.end_page)
 
 
 def is_bare_request(prompt: str | None) -> bool:

@@ -1,3 +1,5 @@
+import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
@@ -184,3 +186,34 @@ def hosted_item(dataset_name: str, fields: dict, status: DatasetStatus = Dataset
         updated_at=now,
         media_references=[],
     )
+
+
+class FakeQuizProvider:
+    def __init__(
+        self,
+        replies: list[dict | str],
+        cut_off_first: int = 0,
+        fail_with: str | None = None,
+        on_call: Callable[[ChatRequest], None] | None = None,
+    ) -> None:
+        self.replies = replies
+        self.cut_off_first = cut_off_first
+        self.fail_with = fail_with
+        self.on_call = on_call
+        self.requests: list[ChatRequest] = []
+
+    def stream(self, request: ChatRequest):
+        self.requests.append(request)
+        call_number = len(self.requests)
+        if self.on_call is not None:
+            self.on_call(request)
+        if self.fail_with is not None:
+            raise ChatProviderError(self.fail_with)
+        reply = self.replies[min(call_number, len(self.replies)) - 1]
+        if isinstance(reply, dict):
+            reply = json.dumps(reply)
+        yield TextDelta(reply)
+        yield ChatFinished(input_tokens=100, output_tokens=20, hit_output_limit=call_number <= self.cut_off_first)
+
+    def sent(self, call: int) -> dict:
+        return json.loads(self.requests[call].messages[0].content)
