@@ -4,15 +4,13 @@ import { Ellipsis } from "lucide-react";
 import { type RefObject, useState } from "react";
 
 import { Menu, type MenuItem } from "@/components/ui/menu";
-import { ConfirmModal } from "@/components/ui/modal";
 import type { DocumentMetadata } from "@/types/api";
 
 import { useCompleteUpload } from "../api/complete-upload";
-import { useDeleteDocument } from "../api/delete-document";
+import { DELETE_FAILED, useDeleteDocument } from "../api/delete-document";
 import { useRenameDocument } from "../api/rename-document";
 import { useRetryIndexing } from "../api/retry-indexing";
-
-const DELETE_FAILED = "Deletion didn’t finish. Try again.";
+import { DeleteDocumentModal } from "./delete-document-modal";
 
 type CoverMenuProps = {
   document: DocumentMetadata;
@@ -87,11 +85,9 @@ export function CoverMenu({
           className="aspect-square px-0 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
         />
       </div>
-      <ConfirmModal
+      <DeleteDocumentModal
+        document={document}
         open={isConfirmOpen}
-        title="Delete document?"
-        message={`“${name}”, its chats and its annotations are removed permanently.`}
-        confirmLabel="Delete"
         onCancel={() => setIsConfirmOpen(false)}
         onConfirm={deleteConfirmed}
       />

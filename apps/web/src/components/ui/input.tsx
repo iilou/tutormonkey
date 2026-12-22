@@ -6,6 +6,8 @@ export const fieldStyles = cn(
   "h-8 w-full rounded-control hairline border-line bg-surface px-3 text-sm text-fg",
   "placeholder:text-fg-muted transition-colors duration-150 ease-out",
   "focus-visible:border-line-strong disabled:cursor-not-allowed disabled:text-fg-disabled",
+  "[&[readonly]]:cursor-default [&[readonly]]:border-line-faint [&[readonly]]:bg-transparent",
+  "[&[readonly]]:text-fg-muted [&[readonly]]:caret-transparent",
 );
 
 const pillFieldStyles = cn(

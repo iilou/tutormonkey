@@ -34,7 +34,7 @@ beforeEach(() => {
 
 async function renderCourse() {
   renderWithQueryClient(<CourseView courseId="course-1" />);
-  await screen.findByRole("heading", { name: "Documents, in reading order" });
+  await screen.findByRole("heading", { name: "Documents" });
 }
 
 function shownNames() {
@@ -202,7 +202,7 @@ test("flashcards and quizzes are placeholders", async () => {
   await userEvent.click(screen.getByRole("tab", { name: /Quizzes/ }));
   expect(screen.getByRole("heading", { name: "Quizzes are coming" })).toBeVisible();
   await userEvent.click(screen.getByRole("tab", { name: /Documents/ }));
-  expect(screen.getByRole("heading", { name: "Documents, in reading order" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Documents" })).toBeVisible();
 });
 
 test("an empty course offers ways to add documents and no reader links", async () => {
@@ -228,5 +228,5 @@ test("offers a retry when the course fails to load", async () => {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([course])));
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("heading", { name: "Documents, in reading order" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Documents" })).toBeInTheDocument();
 });

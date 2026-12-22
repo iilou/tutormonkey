@@ -20,7 +20,7 @@ import { useId, useState } from "react";
 
 import type { DocumentMetadata } from "@/types/api";
 
-import { DocumentRow } from "./document-row";
+import { SortableDocumentRow } from "./sortable-document-row";
 
 const DRAG_START_DISTANCE = 4;
 
@@ -67,13 +67,13 @@ export function DocumentList({ documents, isRemoving, onReorder, onRemove }: Doc
       <SortableContext items={documentIds} strategy={verticalListSortingStrategy}>
         <ol className="flex flex-col gap-2">
           {documents.map((document, index) => (
-            <DocumentRow
+            <SortableDocumentRow
               key={document.id}
               document={document}
               position={index + 1}
               isOpen={document.id === openDocumentId}
               isRemoving={isRemoving}
-              onToggle={() => toggle(document.id)}
+              onOpenChange={() => toggle(document.id)}
               onRemove={() => onRemove(document.id)}
             />
           ))}

@@ -103,6 +103,7 @@ test("email is shown but can't be changed", async () => {
 
   expect(email).toHaveValue("ada@example.com");
   expect(email).toHaveAttribute("readonly");
+  expect(email).toHaveAccessibleDescription("Your email can’t be changed.");
 });
 
 test("google-only accounts have no password section", async () => {

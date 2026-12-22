@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownAZ, ArrowUpDown, CalendarArrowDown, CalendarArrowUp, Layers, LayoutGrid } from "lucide-react";
+import { ArrowDownAZ, ArrowUpDown, CalendarArrowDown, CalendarArrowUp, Layers, LayoutGrid, List } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { SearchField } from "@/components/ui/search-field";
@@ -9,12 +9,13 @@ import { Tabs } from "@/components/ui/tabs";
 
 import { type SortOrder, sortOptions } from "../utils/filter-documents";
 
-export type LibraryViewName = "shelf" | "stacks";
+export type LibraryViewName = "shelf" | "list" | "stacks";
 
 export const LIBRARY_VIEW_ID = "library-view";
 
 const viewTabs: { id: LibraryViewName; label: string; icon: ReactNode }[] = [
   { id: "shelf", label: "Shelf", icon: <LayoutGrid /> },
+  { id: "list", label: "List", icon: <List /> },
   { id: "stacks", label: "Stacks", icon: <Layers /> },
 ];
 

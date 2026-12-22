@@ -34,8 +34,8 @@ function subscribe(listener: () => void) {
 
 function readSavedView(): LibraryViewName {
   const saved = readStorage();
-  if (saved === "stacks") {
-    return "stacks";
+  if (saved === "list" || saved === "stacks") {
+    return saved;
   }
   return "shelf";
 }

@@ -13,6 +13,7 @@ import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/l
 
 import { scopeToCourse } from "./course-scope";
 import { LibraryFilters } from "./library-filters";
+import { ListView } from "./list-view";
 import { buildShelfRows, LOOSE_ROW_ID } from "./shelf-rows";
 import { shelfRowHeadingId, ShelfView } from "./shelf-view";
 import { buildStacks } from "./stack-rows";
@@ -107,6 +108,7 @@ export function LibraryView() {
       {hasMatches && (
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
           {view === "shelf" && <ShelfView rows={rows} />}
+          {view === "list" && <ListView documents={visibleDocuments} />}
           {view === "stacks" && <StacksView stacks={stacks} onShowUncategorised={showUncategorised} />}
         </TabPanel>
       )}

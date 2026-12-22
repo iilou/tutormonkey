@@ -5,6 +5,8 @@ import type { MutationConfig } from "@/lib/react-query";
 
 import { getDocumentsQueryOptions } from "./get-documents";
 
+export const DELETE_FAILED = "Deletion didn’t finish. Try again.";
+
 export function deleteDocument(documentId: string): Promise<void> {
   return api.delete(`/documents/${documentId}`);
 }

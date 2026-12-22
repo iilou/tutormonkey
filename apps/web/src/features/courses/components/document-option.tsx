@@ -12,7 +12,6 @@ type DocumentOptionProps = {
 };
 
 export function DocumentOption({ document, checked, otherCourseName, onToggle }: DocumentOptionProps) {
-
   return (
     <label className="flex cursor-pointer items-start gap-3 border-b border-line-faint py-3 last:border-b-0">
       <span className="relative mt-0.5 flex size-4 shrink-0">
