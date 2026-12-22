@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.core.models import Citation, Conversation, Document, Message
+from app.core.models import Citation, Conversation, Document, Message, QuizQuestion
 from app.core.schemas import CitationOut
 from app.features.conversations.schemas import ConversationOut, MessageOut
 
@@ -19,7 +19,13 @@ def list_conversations(db: Session, user_id: UUID) -> list[ConversationOut]:
         .correlate(Conversation)
         .scalar_subquery()
     )
-    last_activity_at = func.coalesce(last_message_at, Conversation.created_at)
+    last_question_at = (
+        select(func.max(QuizQuestion.created_at))
+        .where(QuizQuestion.conversation_id == Conversation.id)
+        .correlate(Conversation)
+        .scalar_subquery()
+    )
+    last_activity_at = func.greatest(last_message_at, last_question_at, Conversation.created_at)
     query = (
         select(Conversation, last_activity_at)
         .where(Conversation.user_id == user_id)
@@ -109,11 +115,12 @@ def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) ->
 
 
 def find_last_activity(db: Session, conversation: Conversation) -> datetime:
-    query = select(func.max(Message.created_at)).where(Message.conversation_id == conversation.id)
-    last_message_at = db.scalar(query)
-    if last_message_at is None:
-        return conversation.created_at
-    return last_message_at
+    last_message_at = db.scalar(select(func.max(Message.created_at)).where(Message.conversation_id == conversation.id))
+    last_question_at = db.scalar(
+        select(func.max(QuizQuestion.created_at)).where(QuizQuestion.conversation_id == conversation.id)
+    )
+    times = [conversation.created_at, last_message_at, last_question_at]
+    return max(time for time in times if time is not None)
 
 
 def to_conversation_out(conversation: Conversation, last_activity_at: datetime) -> ConversationOut:

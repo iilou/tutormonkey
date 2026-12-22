@@ -7,7 +7,7 @@ create table public.quizzes (
     start_page integer check (start_page >= 1),
     end_page integer,
     used_chunk_indexes integer[] not null default '{}',
-    created_at timestamptz not null default now(),
+    created_at timestamptz not null default clock_timestamp(),
     ended_at timestamptz,
     constraint quizzes_pages_check check (
         num_nonnulls(start_page, end_page) = 0

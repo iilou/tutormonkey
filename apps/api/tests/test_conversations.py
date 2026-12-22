@@ -4,6 +4,8 @@ from sqlalchemy import text
 
 from app.core.models import Citation, Message
 from app.features.conversations.service import MESSAGE_PAGE_SIZE
+from tests.fakes import FakeQuizProvider
+from tests.quizzes import CHOICE_QUESTION, add_document, book_chunks
 
 
 def test_create_list_rename_and_delete(client, create_user):
@@ -203,3 +205,20 @@ def test_messages_cannot_start_before_a_message_from_another_conversation(client
     )
 
     assert response.status_code == 404
+
+
+def test_a_quiz_question_counts_as_activity(client, create_user, session, fake_quiz_ai):
+    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    user_id, headers = create_user()
+    document_id = add_document(session, user_id, book_chunks(3))
+    quizzed = client.post("/conversations", json={"title": "Quizzed"}, headers=headers).json()
+    client.post("/conversations", json={"title": "Newer"}, headers=headers)
+    body = {"model": "qwen3:4b", "conversation_id": quizzed["id"]}
+    assert client.post(f"/documents/{document_id}/quizzes", json=body, headers=headers).status_code == 201
+
+    listed = client.get("/conversations", headers=headers).json()
+    renamed = client.patch(f"/conversations/{quizzed['id']}", json={"title": "Still"}, headers=headers).json()
+
+    assert listed[0]["id"] == quizzed["id"]
+    assert listed[0]["last_activity_at"] > quizzed["last_activity_at"]
+    assert renamed["last_activity_at"] == listed[0]["last_activity_at"]

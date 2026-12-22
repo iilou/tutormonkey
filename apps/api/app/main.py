@@ -16,6 +16,7 @@ from app.features.courses.router import router as courses_router
 from app.features.credits.router import router as credits_router
 from app.features.documents.router import router as documents_router
 from app.features.profile.router import router as profile_router
+from app.features.quizzes.router import router as quizzes_router
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,7 @@ app.include_router(annotations_router)
 app.include_router(courses_router)
 app.include_router(profile_router)
 app.include_router(credits_router)
+app.include_router(quizzes_router)
 
 
 @app.middleware("http")

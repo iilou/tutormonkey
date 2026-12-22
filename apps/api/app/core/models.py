@@ -134,7 +134,7 @@ class Quiz(Base):
     start_page: Mapped[int | None]
     end_page: Mapped[int | None]
     used_chunk_indexes: Mapped[list[int]] = mapped_column(ARRAY(Integer))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
