@@ -3,8 +3,8 @@ from decimal import Decimal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Computed, DateTime, ForeignKey, Numeric, func
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy import Computed, DateTime, ForeignKey, Integer, Numeric, func
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 EMBEDDING_DIMENSIONS = 1024
@@ -121,6 +121,46 @@ class Citation(Base):
     position: Mapped[int]
     source_id: Mapped[str]
     location: Mapped[dict] = mapped_column(JSONB)
+
+
+class Quiz(Base):
+    __tablename__ = "quizzes"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID]
+    conversation_id: Mapped[UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    prompt: Mapped[str | None]
+    start_page: Mapped[int | None]
+    end_page: Mapped[int | None]
+    used_chunk_indexes: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class QuizQuestion(Base):
+    __tablename__ = "quiz_questions"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    quiz_id: Mapped[UUID] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID]
+    conversation_id: Mapped[UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    kind: Mapped[str]
+    question: Mapped[str]
+    answer_key: Mapped[dict] = mapped_column(JSONB)
+    passages: Mapped[list] = mapped_column(JSONB)
+    model: Mapped[str]
+    prompt_version: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="open")
+    answer: Mapped[str | None]
+    feedback: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    verdict: Mapped[str | None]
+    grading_model: Mapped[str | None]
+    grading_prompt_version: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AiUsage(Base):

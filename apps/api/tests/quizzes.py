@@ -1,0 +1,62 @@
+from uuid import UUID, uuid4
+
+from app.core.models import Chunk, Document
+from tests.fakes import FakeEmbedder, vector_pointing_at
+
+
+def add_document(
+    session,
+    user_id: UUID,
+    chunks: list[tuple[dict, str]],
+    title: str = "Biology notes.pdf",
+    file_type: str = "pdf",
+    index_status: str | None = "ready",
+) -> UUID:
+    document_id = uuid4()
+    session.add(
+        Document(
+            id=document_id,
+            user_id=user_id,
+            title=title,
+            display_name=title,
+            file_type=file_type,
+            file_size=10,
+            storage_key=str(document_id),
+            upload_status="available",
+            index_status=index_status,
+        )
+    )
+    session.flush()
+    replace_chunks(session, document_id, chunks)
+    return document_id
+
+
+def replace_chunks(session, document_id: UUID, chunks: list[tuple[dict, str]]) -> None:
+    session.query(Chunk).where(Chunk.document_id == document_id).delete()
+    for index, (location, text) in enumerate(chunks):
+        session.add(
+            Chunk(
+                document_id=document_id,
+                chunk_index=index,
+                text=text,
+                embedding=vector_pointing_at(0),
+                embedding_model=FakeEmbedder.model_name,
+                location=location,
+            )
+        )
+    session.commit()
+
+
+def book_chunks(pages: int, chunks_per_page: int = 2, characters: int = 1_200) -> list[tuple[dict, str]]:
+    chunks = []
+    for page in range(1, pages + 1):
+        for number in range(chunks_per_page):
+            text = f"Page {page} part {number}. ".ljust(characters, "x")
+            chunks.append(({"kind": "pdf", "page": page}, text))
+    return chunks
+
+
+def slide_chunks(slides: int, characters: int = 100) -> list[tuple[dict, str]]:
+    return [
+        ({"kind": "slide", "slide": slide}, f"Slide {slide}. ".ljust(characters, "x")) for slide in range(1, slides + 1)
+    ]
