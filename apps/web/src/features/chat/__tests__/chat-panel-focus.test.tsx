@@ -7,6 +7,21 @@ import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 
 import { ChatPanel, type ChatReader } from "../components/chat-panel";
+import { useActiveConversation } from "../hooks/use-active-conversation";
+
+function Panel({ request }: { request: number }) {
+  const conversation = useActiveConversation(null);
+  return (
+    <ChatPanel
+      documentId="doc-1"
+      conversation={conversation}
+      scopeCourses={[]}
+      reader={reader}
+      questionFocusRequest={request}
+      renderMessageAction={() => null}
+    />
+  );
+}
 
 const reader: ChatReader = { selections: [], currentPassage: null, fileType: "pdf", onRemoveSelection: () => {} };
 
@@ -27,9 +42,7 @@ function renderPanel(questionFocusRequest: number) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  const panel = (request: number) => (
-    <ChatPanel documentId="doc-1" scopeCourses={[]} reader={reader} questionFocusRequest={request} renderMessageAction={() => null} />
-  );
+  const panel = (request: number) => <Panel request={request} />;
   const result = render(panel(questionFocusRequest), { wrapper });
   return { rerenderWith: (request: number) => result.rerender(panel(request)) };
 }

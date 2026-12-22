@@ -9,12 +9,14 @@ import { cn } from "@/utils/cn";
 import type { useMessages } from "../api/get-messages";
 import type { LiveReply } from "../hooks/use-chat-stream";
 import { useLoadOlderMessages } from "../hooks/use-load-older-messages";
+import type { TranscriptCard } from "../utils/transcript";
 import { MessageList } from "./message-list";
 
 const BOTTOM_TOLERANCE = 8;
 
 type ConversationMessagesProps = {
   messagesQuery: ReturnType<typeof useMessages>;
+  cards?: TranscriptCard[];
   liveReply: LiveReply | null;
   documentId: string;
   conversationId: string;
@@ -23,6 +25,7 @@ type ConversationMessagesProps = {
 
 export function ConversationMessages({
   messagesQuery,
+  cards,
   liveReply,
   documentId,
   conversationId,
@@ -94,6 +97,8 @@ export function ConversationMessages({
         {messages && !hasLoadFailed && (
           <MessageList
             messages={messages}
+            cards={cards}
+            hasOlderMessages={hasNextPage}
             liveReply={liveReply}
             documentId={documentId}
             conversationId={conversationId}
