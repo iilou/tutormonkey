@@ -6,7 +6,7 @@ from langfuse import observe
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.models import ChatModel, find_available_chat_model
+from app.core.ai.chat.models import ChatModel
 from app.core.models import Conversation, Document, Quiz
 from app.features.quizzes.ai import QuizAi
 from app.features.quizzes.output import to_quiz_out
@@ -16,6 +16,7 @@ from app.features.quizzes.rows import (
     add_question,
     end_active_quiz,
     find_active_quiz_id,
+    get_model,
     get_owned_conversation,
     get_owned_document,
     get_owned_quiz,
@@ -161,10 +162,3 @@ def find_pages(
 def describe_quiz(db: Session, quiz: Quiz, notice: str | None = None) -> QuizOut:
     document = get_owned_document(db, quiz.user_id, quiz.document_id)
     return to_quiz_out(quiz, document, load_questions(db, quiz.id), notice)
-
-
-def get_model(model_id: str) -> ChatModel:
-    model = find_available_chat_model(model_id)
-    if model is None:
-        raise HTTPException(status_code=422, detail="Choose an available model.")
-    return model

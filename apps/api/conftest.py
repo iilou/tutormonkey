@@ -50,6 +50,7 @@ from tests.fakes import (
     FakeReranker,
     fake_chat_ai,
 )
+from tests.quizzes import Reader
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
@@ -242,6 +243,12 @@ def fake_quiz_ai() -> Iterator:
 
     yield use
     app.dependency_overrides.pop(get_quiz_ai, None)
+
+
+@pytest.fixture
+def reader(client, session, create_user, fake_storage) -> Reader:
+    user_id, headers = create_user()
+    return Reader(client, session, user_id, headers)
 
 
 @pytest.fixture

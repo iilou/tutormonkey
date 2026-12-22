@@ -7,12 +7,19 @@ from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.models import ChatModel
+from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.models import Conversation, Document, Quiz, QuizQuestion
 from app.features.quizzes.passages import PageRange
 from app.features.quizzes.writing import WritingResult
 
 RACED_START = "A quiz just started in this conversation. Reload to see it."
+
+
+def get_model(model_id: str) -> ChatModel:
+    model = find_available_chat_model(model_id)
+    if model is None:
+        raise HTTPException(status_code=422, detail="Choose an available model.")
+    return model
 
 
 def get_owned_document(db: Session, user_id: UUID, document_id: UUID) -> Document:
@@ -57,6 +64,16 @@ def get_running_quiz(db: Session, user_id: UUID, quiz_id: UUID, lock: bool = Fal
     if quiz.ended_at is not None:
         raise HTTPException(status_code=409, detail="This quiz has ended.")
     return quiz
+
+
+def get_open_question(db: Session, quiz_id: UUID, question_id: UUID) -> QuizQuestion:
+    query = select(QuizQuestion).where(QuizQuestion.id == question_id, QuizQuestion.quiz_id == quiz_id)
+    question = db.scalar(query)
+    if question is None:
+        raise HTTPException(status_code=404, detail="Question not found.")
+    if question.status != "open":
+        raise HTTPException(status_code=409, detail="This question is already closed.")
+    return question
 
 
 def get_page_range(quiz: Quiz) -> PageRange | None:

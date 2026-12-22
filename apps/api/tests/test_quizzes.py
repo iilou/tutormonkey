@@ -1,61 +1,13 @@
 import json
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
 
 from app.core.models import Conversation, Quiz, QuizQuestion
 from tests.fakes import FakeQuizProvider
 from tests.quizzes import CHOICE_QUESTION, SHORT_QUESTION, add_document, book_chunks, decide, slide_chunks
 
-LOCAL_MODEL = "qwen3:4b"
 NOT_ENOUGH = "I don't have enough info to make a quiz."
-
-
-class Reader:
-    def __init__(self, client, session, user_id, headers) -> None:
-        self.client = client
-        self.session = session
-        self.user_id = user_id
-        self.headers = headers
-        self.document_id = add_document(session, user_id, book_chunks(20, chunks_per_page=1))
-
-    def start(self, headers=None, **body):
-        return self.client.post(
-            f"/documents/{self.document_id}/quizzes",
-            json={"model": LOCAL_MODEL, **body},
-            headers=headers or self.headers,
-        )
-
-    def post(self, path: str, headers=None, **body):
-        return self.client.post(path, json=body, headers=headers or self.headers)
-
-    def next(self, quiz_id: str, headers=None):
-        return self.post(f"/quizzes/{quiz_id}/questions", headers=headers, model=LOCAL_MODEL)
-
-    def add_conversation(self, title: str = "Chat") -> str:
-        conversation = Conversation(user_id=self.user_id, title=title)
-        self.session.add(conversation)
-        self.session.commit()
-        return str(conversation.id)
-
-    def close_question(self, quiz_id: str) -> None:
-        question = self.session.scalar(
-            select(QuizQuestion).where(QuizQuestion.quiz_id == UUID(quiz_id), QuizQuestion.status == "open")
-        )
-        question.status = "skipped"
-        question.closed_at = datetime.now(UTC)
-        self.session.commit()
-
-    def count(self, model) -> int:
-        return self.session.scalar(select(func.count()).select_from(model))
-
-
-@pytest.fixture
-def reader(client, session, create_user, fake_storage) -> Reader:
-    user_id, headers = create_user()
-    return Reader(client, session, user_id, headers)
 
 
 def test_starting_returns_the_first_question(reader, fake_quiz_ai):
@@ -175,9 +127,10 @@ def test_an_unavailable_model_is_refused(reader, fake_quiz_ai):
     ],
 )
 def test_bad_input_is_refused(reader, fake_quiz_ai, body):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
 
     assert reader.start(**body).status_code == 422
+    assert provider.requests == []
 
 
 def test_pages_are_used_as_the_scope(reader, fake_quiz_ai):

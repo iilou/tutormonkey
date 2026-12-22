@@ -1,6 +1,9 @@
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from app.core.models import Chunk, Document
+from sqlalchemy import func, select
+
+from app.core.models import Chunk, Conversation, Document, QuizQuestion
 from tests.fakes import FakeEmbedder, vector_pointing_at
 
 
@@ -89,3 +92,45 @@ CHOICE_QUESTION = {
 
 def decide(decision: str) -> dict:
     return {**SHORT_QUESTION, "decision": decision, "kind": None, "question": None, "key_points": []}
+
+
+LOCAL_MODEL = "qwen3:4b"
+
+
+class Reader:
+    def __init__(self, client, session, user_id, headers) -> None:
+        self.client = client
+        self.session = session
+        self.user_id = user_id
+        self.headers = headers
+        self.document_id = add_document(session, user_id, book_chunks(20, chunks_per_page=1))
+
+    def start(self, headers=None, **body):
+        return self.client.post(
+            f"/documents/{self.document_id}/quizzes",
+            json={"model": LOCAL_MODEL, **body},
+            headers=headers or self.headers,
+        )
+
+    def post(self, path: str, headers=None, **body):
+        return self.client.post(path, json=body, headers=headers or self.headers)
+
+    def next(self, quiz_id: str, headers=None):
+        return self.post(f"/quizzes/{quiz_id}/questions", headers=headers, model=LOCAL_MODEL)
+
+    def add_conversation(self, title: str = "Chat") -> str:
+        conversation = Conversation(user_id=self.user_id, title=title)
+        self.session.add(conversation)
+        self.session.commit()
+        return str(conversation.id)
+
+    def close_question(self, quiz_id: str) -> None:
+        question = self.session.scalar(
+            select(QuizQuestion).where(QuizQuestion.quiz_id == UUID(quiz_id), QuizQuestion.status == "open")
+        )
+        question.status = "skipped"
+        question.closed_at = datetime.now(UTC)
+        self.session.commit()
+
+    def count(self, model) -> int:
+        return self.session.scalar(select(func.count()).select_from(model))

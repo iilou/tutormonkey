@@ -23,17 +23,21 @@ def describe_writing(quiz_id: UUID, question_id: UUID, pages: PageRange | None, 
     kind = None
     if result.draft is not None:
         kind = result.draft.kind
-    describe_call(quiz_id, question_id, pages, kind=kind, decisions=result.decisions)
+    describe_call(
+        quiz_id,
+        question_id,
+        scope=describe_scope(pages),
+        kind=kind,
+        decisions=result.decisions,
+    )
 
 
-def describe_call(quiz_id: UUID, question_id: UUID, pages: PageRange | None, **details) -> None:
-    scope = "whole document"
-    if pages is not None:
-        scope = f"pages {pages.start}-{pages.end}"
-    metadata = {
-        "quiz_id": str(quiz_id),
-        "question_id": str(question_id),
-        "scope": scope,
-        **details,
-    }
+def describe_scope(pages: PageRange | None) -> str:
+    if pages is None:
+        return "whole document"
+    return f"pages {pages.start}-{pages.end}"
+
+
+def describe_call(quiz_id: UUID, question_id: UUID, **details) -> None:
+    metadata = {"quiz_id": str(quiz_id), "question_id": str(question_id), **details}
     get_client().update_current_span(metadata=metadata)

@@ -1,5 +1,14 @@
 from app.core.models import Document, Quiz, QuizQuestion
-from app.features.quizzes.schemas import OptionOut, Pages, QuizOut, QuizQuestionOut
+from app.features.quizzes.citations import cite
+from app.features.quizzes.schemas import (
+    IncorrectClaimOut,
+    KeyPointOut,
+    OptionOut,
+    Pages,
+    QuizOut,
+    QuizQuestionOut,
+    QuizResultOut,
+)
 from app.features.quizzes.summary import summarize
 
 
@@ -41,5 +50,56 @@ def to_question_out(question: QuizQuestion, document: Document) -> QuizQuestionO
         status=question.status,
         answer=question.answer,
         verdict=question.verdict,
-        result=None,
+        result=build_result(question, document),
     )
+
+
+def build_result(question: QuizQuestion, document: Document) -> QuizResultOut | None:
+    if question.status not in ("answered", "unknown"):
+        return None
+    answer_key = question.answer_key
+    if question.kind == "multiple_choice":
+        return QuizResultOut(
+            correct_option_id=answer_key["correct_option_id"],
+            explanation=answer_key["explanation"],
+            citation=cite(question, document, answer_key["source_id"]),
+            key_points=[],
+            incorrect_claims=[],
+        )
+    return QuizResultOut(
+        correct_option_id=None,
+        explanation=None,
+        citation=None,
+        key_points=build_key_points(question, document),
+        incorrect_claims=build_incorrect_claims(question, document),
+    )
+
+
+def build_key_points(question: QuizQuestion, document: Document) -> list[KeyPointOut]:
+    marks = {}
+    if question.feedback is not None:
+        marks = {mark["key_point_id"]: mark for mark in question.feedback["marks"]}
+    key_points = []
+    for key_point in question.answer_key["key_points"]:
+        mark = marks.get(key_point["id"], {})
+        key_points.append(
+            KeyPointOut(
+                id=key_point["id"],
+                text=key_point["text"],
+                mark=mark.get("mark"),
+                answer_phrase=mark.get("answer_phrase"),
+                note=mark.get("note"),
+                citation=cite(question, document, key_point["source_id"]),
+            )
+        )
+    return key_points
+
+
+def build_incorrect_claims(question: QuizQuestion, document: Document) -> list[IncorrectClaimOut]:
+    if question.feedback is None:
+        return []
+    claims = []
+    for claim in question.feedback["incorrect_claims"]:
+        citation = cite(question, document, claim["source_id"])
+        claims.append(IncorrectClaimOut(claim=claim["claim"], correction=claim["correction"], citation=citation))
+    return claims

@@ -5,9 +5,9 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.core.rate_limit import rate_limit
-from app.features.quizzes import service
+from app.features.quizzes import answering, service
 from app.features.quizzes.ai import QuizAiDependency
-from app.features.quizzes.schemas import NextQuestionInput, QuizInput, QuizOut
+from app.features.quizzes.schemas import AnswerInput, NextQuestionInput, QuizInput, QuizOut, QuizQuestionOut
 
 router = APIRouter(tags=["quizzes"])
 
@@ -34,6 +34,23 @@ def next_question(
     ai: QuizAiDependency,
 ) -> QuizOut:
     return service.next_question(db, ai, user_id, quiz_id, body.model)
+
+
+@router.post("/quizzes/{quiz_id}/questions/{question_id}/answer", dependencies=[limit_model_calls])
+def answer_question(
+    quiz_id: UUID,
+    question_id: UUID,
+    body: AnswerInput,
+    user_id: CurrentUserId,
+    db: Db,
+    ai: QuizAiDependency,
+) -> QuizQuestionOut:
+    return answering.answer_question(db, ai, user_id, quiz_id, question_id, body)
+
+
+@router.post("/quizzes/{quiz_id}/questions/{question_id}/skip", status_code=204)
+def skip_question(quiz_id: UUID, question_id: UUID, user_id: CurrentUserId, db: Db) -> None:
+    answering.skip_question(db, user_id, quiz_id, question_id)
 
 
 @router.post("/quizzes/{quiz_id}/end")

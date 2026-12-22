@@ -20,8 +20,8 @@ def remove_null_characters(value: object) -> object:
 
 ReaderText = Annotated[
     str,
-    BeforeValidator(remove_null_characters),
     StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT_CHARACTERS),
+    BeforeValidator(remove_null_characters),
 ]
 
 
@@ -45,6 +45,11 @@ class QuizInput(BaseModel):
 
 class NextQuestionInput(BaseModel):
     model: str
+
+
+class AnswerInput(BaseModel):
+    model: str
+    answer: ReaderText | None
 
 
 class OptionOut(BaseModel):
