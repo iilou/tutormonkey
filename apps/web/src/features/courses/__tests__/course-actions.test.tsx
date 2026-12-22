@@ -141,3 +141,58 @@ test("shows an error when deletion fails", async () => {
 
   expect(await screen.findByText("Deletion didn’t finish. Try again.")).toBeInTheDocument();
 });
+
+test("creates a course with the chosen documents", async () => {
+  serveCourses([]);
+  let sentBody: unknown = null;
+  server.use(
+    http.post(`${API_URL}/courses`, () => HttpResponse.json(makeCourse(), { status: 201 })),
+    http.put(`${API_URL}/courses/course-1/documents`, async ({ request }) => {
+      sentBody = await request.json();
+      return HttpResponse.json(makeCourse());
+    }),
+  );
+  renderPage();
+
+  await userEvent.click(screen.getByRole("button", { name: "New course" }));
+  const dialog = screen.getByRole("dialog", { name: "New course" });
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "Linear Algebra");
+  await userEvent.click(await within(dialog).findByRole("checkbox", { name: /Biology notes/ }));
+  expect(within(dialog).getByText("1 selected")).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(sentBody).toEqual({ document_ids: ["doc-1"] });
+});
+
+test("retries only the documents when the course was already created", async () => {
+  serveCourses([]);
+  let createCount = 0;
+  let saveCount = 0;
+  server.use(
+    http.post(`${API_URL}/courses`, () => {
+      createCount += 1;
+      return HttpResponse.json(makeCourse(), { status: 201 });
+    }),
+    http.put(`${API_URL}/courses/course-1/documents`, () => {
+      saveCount += 1;
+      if (saveCount === 1) {
+        return HttpResponse.json({ detail: "Down" }, { status: 503 });
+      }
+      return HttpResponse.json(makeCourse());
+    }),
+  );
+  renderPage();
+
+  await userEvent.click(screen.getByRole("button", { name: "New course" }));
+  const dialog = screen.getByRole("dialog", { name: "New course" });
+  await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "Linear Algebra");
+  await userEvent.click(await within(dialog).findByRole("checkbox", { name: /Biology notes/ }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(await within(dialog).findByText(/its documents weren’t added/)).toBeInTheDocument();
+  await userEvent.click(within(dialog).getByRole("button", { name: "Add documents" }));
+
+  await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(createCount).toBe(1);
+  expect(saveCount).toBe(2);
+});

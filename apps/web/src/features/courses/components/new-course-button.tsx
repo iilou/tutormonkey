@@ -5,36 +5,18 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { type CourseNameInput, useCreateCourse } from "../api/create-course";
-import { CourseNameModal } from "./course-name-modal";
+import { NewCourseModal } from "./new-course-modal";
 
 export function NewCourseButton() {
   const [isOpen, setIsOpen] = useState(false);
-  const createCourse = useCreateCourse({ mutationConfig: { onSuccess: () => setIsOpen(false) } });
-
-  function openDialog() {
-    createCourse.reset();
-    setIsOpen(true);
-  }
-
-  function create(data: CourseNameInput) {
-    createCourse.mutate(data);
-  }
 
   return (
     <>
-      <Button variant="primary" size="lg" onClick={openDialog}>
+      <Button variant="primary" size="lg" onClick={() => setIsOpen(true)}>
         <Plus aria-hidden="true" />
         New course
       </Button>
-      {isOpen && (
-        <CourseNameModal
-          isPending={createCourse.isPending}
-          errorMessage={createCourse.error?.message}
-          onSubmit={create}
-          onClose={() => setIsOpen(false)}
-        />
-      )}
+      {isOpen && <NewCourseModal onClose={() => setIsOpen(false)} />}
     </>
   );
 }
