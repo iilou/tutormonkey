@@ -63,12 +63,13 @@ apps/api/app/
     index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
     file_types.py      every file type: extension, signature, location kind
     tracing.py         Langfuse client
-    ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/
+    ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
     indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
+    quizzes/           pick passages, write a question, check the answer, summary
     annotations/       save a reply, list, delete
     courses/           group documents into courses
     profile/           username and profile picture
@@ -89,6 +90,7 @@ Rules:
 - Every private query is scoped to the signed-in user.
 - Every model call goes through `core/ai`.
 - The chat endpoint gets its chat provider, embedder and reranker from the `get_chat_ai` dependency (`chat/ai.py`) and passes them down; tests override that dependency.
+- The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
 - Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `CHUNKERS`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
 
 Why vertical slices:
@@ -100,10 +102,10 @@ Why vertical slices:
 
 ```
 apps/web/src/
-  app/                 routes; documents/[documentId]/_components composes reader + chat + annotations
+  app/                 routes; documents/[documentId]/_components composes reader + chat + quiz + annotations
   components/          shared UI, layouts, error fallback
   config/              env.ts, paths.ts
-  features/            annotations, auth, chat, courses, library, profile, reader
+  features/            annotations, auth, chat, courses, credits, library, profile, quiz, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
   lib/                 api-client.ts, react-query.ts, neon-auth, auth-client, database, auth
   types/api.ts         API shapes
@@ -154,7 +156,8 @@ app/layout.tsx                         server  html, font, skip link
     │       └── DocumentWorkspace
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
-    │           └── DocumentSidePanel  ChatPanel, SaveAnnotationButton, AnnotationsList
+    │           └── DocumentSidePanel  DocumentChat, SaveAnnotationButton, AnnotationsList
+    │               └── DocumentChat   ChatPanel; QuizComposer replaces the question box during a quiz, QuizSummaryCard shows ended ones
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
 ƒ /api/auth/[...path]                  route handler: Neon Auth proxy
@@ -168,6 +171,9 @@ erDiagram
     COURSES |o--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
+    CONVERSATIONS ||--o{ QUIZZES : contains
+    DOCUMENTS ||--o{ QUIZZES : "quizzed on"
+    QUIZZES ||--o{ QUIZ_QUESTIONS : asks
     MESSAGES |o--o{ ANNOTATIONS : "saved as"
     MESSAGES |o--o{ CITATIONS : cites
     ANNOTATIONS |o--o{ CITATIONS : cites
@@ -231,6 +237,27 @@ erDiagram
         text source_id
         jsonb location
     }
+    QUIZZES {
+        uuid id PK
+        uuid user_id
+        uuid conversation_id FK
+        uuid document_id FK
+        int start_page
+        int end_page
+        timestamptz ended_at
+    }
+    QUIZ_QUESTIONS {
+        uuid id PK
+        uuid quiz_id FK
+        int position
+        text kind
+        text question
+        jsonb answer_key
+        jsonb passages
+        text status
+        text answer
+        text verdict
+    }
     AI_USAGE {
         uuid id PK
         uuid user_id
@@ -256,6 +283,8 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
 - **annotations:** replies saved to a document, at most once per document.
 - **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
+- **quizzes:** one document, optionally a page range, inside a conversation. A conversation has at most one quiz that has not ended. Deleting the document or the conversation deletes its quizzes.
+- **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages, so chat cannot see them.
 - **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`). Today's total across all users is checked against `GLOBAL_DAILY_LIMIT_USD`.
 - **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one. `llm_credit` (chat, rewrite, rerank) and `embedding_credit` (indexing, query embedding) start at $1.40; a pg_cron job runs `refill_credits()` at midnight UTC to add $0.20 each, up to $1.40. A paid call may push a balance negative once; while negative, new paid questions, vector search and indexing are refused.
 
@@ -283,6 +312,18 @@ chat-reply
 ```
 
 The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, rewrite and retrieve are skipped. Each reply stores its scope in `messages.scope`.
+
+**Quiz**, one trace per question written and one per short answer checked, grouped by user and conversation. Multiple choice, "I don't know" and Skip make no model call, so they have no trace.
+
+```
+quiz-question
+├── quiz-scope           typed prompts only: finds the page range
+└── quiz-write           one per decision: ask, look around or give up
+quiz-grade
+└── quiz-grade           a mark per key point, and incorrect claims
+```
+
+Both carry the quiz and question ids. `quiz-question` also records the page scope, the question kind and each decision; `quiz-grade` records the verdict.
 
 **Indexing**, one trace per document:
 
@@ -324,4 +365,6 @@ experiment-item-run
 | Replies saved once, when the stream ends | No database connection is held while the model streams | If the API crashes mid-reply, the partial text is lost |
 | Rate limits in API memory | No extra infrastructure | Counts reset on restart and aren't shared between API instances |
 | Credit and global caps checked before each call | Balances on `profiles`, global total from `ai_usage` | Parallel requests can go slightly over |
+| The quiz model returns its decision as structured output, not tool calls | Three possible decisions and at most a few steps; the same code works for every provider, and code checks each decision | A new kind of decision means changing the schema and the code that carries it out |
+| The model the reader picked also checks short answers | One choice, one cost level | How strict the marking is varies by model |
 | Citations in their own table | Old replies keep their citations after a document is deleted | Saving an annotation copies its message's citation rows |

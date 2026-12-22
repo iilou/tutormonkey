@@ -4,7 +4,7 @@
 
 ## The problem
 
-University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers only from those files. Every claim links to the page or slide it came from, and when the files don't cover a question, it says so instead of guessing.
+University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers only from those files. Every claim links to the page or slide it came from, and when the files don't cover a question, it says so instead of guessing. It can also quiz you on a document or a page range, and check your answers against the same pages.
 
 ## Demo
 
@@ -145,7 +145,7 @@ For development with hot reload, see the commands in each app: `uv run uvicorn a
 ## What I'd do next
 
 1. **A human-written golden set (v3).** All 136 dev questions were written by an LLM from the corpus, so they tend to reuse the documents' own wording, which flatters keyword and dense search alike. Next I'd collect real questions students ask about their course material, re-run both evals and the judge calibration on them, and see whether 0.98 Hit@5 holds.
-2. **An agentic quiz for each course.** An agent reads a course's documents, writes questions with cited answers, grades the student's replies, and quizzes the weak topics again. I'd build it on top of v3, so the eval can be trusted before the agent is.
+2. **Evals for the quiz, then a quiz for each course.** The quiz works on one document today and has no evals yet: nothing measures whether its answers are supported by the pages they cite, or whether its marking agrees with a person's. After that I'd extend it to a whole course and have it return to weak topics.
 
 Known limitations:
 
