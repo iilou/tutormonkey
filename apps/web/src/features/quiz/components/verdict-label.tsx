@@ -24,6 +24,10 @@ export function VerdictLabel({ verdict }: { verdict: Verdict }) {
   );
 }
 
+export function verdictText(verdict: Verdict) {
+  return verdicts[verdict].label;
+}
+
 export function questionVerdict({ status, verdict }: QuizQuestion): Verdict {
   if (verdict) {
     return verdict;

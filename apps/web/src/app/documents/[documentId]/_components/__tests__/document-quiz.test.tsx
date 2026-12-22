@@ -91,6 +91,63 @@ test("quiz me replaces the question box, and End quiz brings it back with a card
   expect(screen.getByRole("region", { name: "Finished quiz" })).toBeInTheDocument();
 });
 
+test("a failed quiz load says so and does not offer a new quiz", async () => {
+  serve();
+  quizzes = [makeQuiz()];
+  let isBroken = true;
+  server.use(
+    http.get(`${API_URL}/conversations/:id/quizzes`, () => {
+      if (isBroken) {
+        return HttpResponse.json({ detail: "Something went wrong. Try again." }, { status: 500 });
+      }
+      return HttpResponse.json(quizzes);
+    }),
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your quizzes.");
+  expect(screen.getByRole("button", { name: "Quiz me" })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText("Question"), "quiz me");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(starts).toEqual([]);
+  expect(screen.getByLabelText("Question")).toHaveValue("quiz me");
+
+  isBroken = false;
+  await userEvent.click(screen.getByRole("button", { name: "Retry quizzes" }));
+
+  expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a quiz that finishes starting does not pull the reader out of another conversation", async () => {
+  serve();
+  const other = { ...conversation, id: "conv-2", title: "Trees" };
+  conversations = [conversation, other];
+  let finishStart = () => {};
+  const isStarted = new Promise<void>((resolve) => {
+    finishStart = resolve;
+  });
+  server.use(
+    http.get(`${API_URL}/conversations/conv-2/quizzes`, () => HttpResponse.json([])),
+    http.post(`${API_URL}/documents/doc-1/quizzes`, async () => {
+      await isStarted;
+      quizzes = [makeQuiz()];
+      return HttpResponse.json(quizzes[0], { status: 201 });
+    }),
+  );
+  await clickQuizMe();
+  await userEvent.click(screen.getByRole("button", { name: "Conversation: Cells" }));
+  await userEvent.click(await screen.findByText("Trees"));
+  await userEvent.type(await screen.findByLabelText("Question"), "my draft");
+
+  finishStart();
+
+  await waitFor(() => expect(screen.queryByText("Writing a question…")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Quiz me" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Conversation: Trees" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Question")).toHaveValue("my draft");
+});
+
 test("a quiz can start before there is any conversation", async () => {
   serve({ hasConversation: false });
 

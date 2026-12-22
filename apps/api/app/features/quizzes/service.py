@@ -60,10 +60,10 @@ def start_quiz(
         task = WritingTask(document_id, pages, data.prompt, used=frozenset(), earlier=[])
         result = write_question(db, ai, user_id, model, task)
         describe_writing(quiz_id, question_id, pages, result)
+    document = get_owned_document(db, user_id, document_id)
     if result.draft is None:
         raise HTTPException(status_code=409, detail=NOT_ENOUGH_FOR_QUIZ)
 
-    document = get_owned_document(db, user_id, document_id)
     if data.conversation_id is None:
         title = f"Quiz: {document.display_name}"[:MAX_TITLE_CHARACTERS]
         db.add(Conversation(id=conversation_id, user_id=user_id, title=title))

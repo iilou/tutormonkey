@@ -195,6 +195,27 @@ def test_unusable_replies_are_charged_and_tried_again(session, writer, reply):
     assert result.decisions == ["invalid", "ask"]
 
 
+def test_two_unusable_replies_in_a_row_move_to_other_text(writer):
+    provider = FakeQuizProvider(["I can't help with that.", "Still no.", SHORT_QUESTION])
+
+    result = writer.write(provider)
+
+    first, second, third = (set(pages_sent(provider, call)) for call in range(3))
+    assert first == second
+    assert not first & third
+    assert result.draft is not None
+    assert result.used == {page - 1 for page in first | third}
+
+
+def test_unusable_replies_keep_trying_the_only_text_there_is(writer):
+    provider = FakeQuizProvider(["No.", "No.", "No.", SHORT_QUESTION])
+
+    result = writer.write(provider, pages=PageRange(5, 7))
+
+    assert result.draft is not None
+    assert pages_sent(provider, 3) == [5, 6, 7]
+
+
 def test_a_cut_off_reply_is_not_used(writer):
     provider = FakeQuizProvider([SHORT_QUESTION], cut_off_first=1)
 

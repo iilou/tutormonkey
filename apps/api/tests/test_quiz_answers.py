@@ -153,6 +153,18 @@ def test_deleting_the_document_removes_the_quiz(quizzed):
     assert asked.answer(ANSWER).status_code == 404
 
 
+def test_deleting_the_document_while_an_answer_is_checked_is_a_404(quizzed):
+    asked = quizzed(SHORT_QUESTION, FULL_GRADE)
+    reader = asked.reader
+
+    def delete_document(request):
+        reader.client.delete(f"/documents/{reader.document_id}", headers=reader.headers)
+
+    asked.provider.on_call = delete_document
+
+    assert asked.answer(ANSWER).status_code == 404
+
+
 def test_a_bad_grade_is_tried_once_more(quizzed):
     asked = quizzed(SHORT_QUESTION, {"marks": [], "incorrect_claims": []}, FULL_GRADE)
 

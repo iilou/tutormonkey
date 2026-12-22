@@ -154,8 +154,20 @@ test("a short answer shows each mark, quote, note and correction", async () => {
   expect(second).toHaveTextContent("Missing");
   expect(second).toHaveTextContent("You didn't say which key moves.");
   expect(within(second).getByRole("link", { name: /P413/ })).toBeInTheDocument();
-  expect(screen.getByText("Incorrect: “leaves can differ in depth.”")).toBeInTheDocument();
+  expect(screen.getByText("Incorrect: leaves can differ in depth.")).toBeInTheDocument();
   expect(screen.getByText(/^All leaves are at the same depth/)).toBeInTheDocument();
+});
+
+test("the result is announced, and the answer box is described by its question", async () => {
+  renderQuiz(shortQuestion, () => [partialAnswer]);
+  const answerBox = await screen.findByLabelText("Your answer");
+  expect(answerBox).toHaveAccessibleDescription(shortQuestion.question);
+
+  await userEvent.type(answerBox, "Because");
+  await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+  await screen.findByRole("button", { name: "Next question" });
+  expect(screen.getByRole("status")).toHaveTextContent("Result: Partial");
 });
 
 test("a typed answer is trimmed and sent", async () => {

@@ -23,6 +23,7 @@ from app.features.quizzes.replies import WriterReply
 
 MAX_CALLS = 6
 MAX_LOOKS = 2
+MAX_INVALID_IN_A_ROW = 2
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ def write_question(
     used = set(task.used)
     chosen = pick_chunks(spots, used, ai.random)
     looks = 0
+    invalid_in_a_row = 0
     decisions: list[str] = []
 
     while len(decisions) < MAX_CALLS:
@@ -71,8 +73,16 @@ def write_question(
             is_usable = draft is not None
         if not is_usable:
             decisions.append("invalid")
+            invalid_in_a_row += 1
+            elsewhere = pick_chunks(spots, used | set(chosen), ai.random)
+            if invalid_in_a_row == MAX_INVALID_IN_A_ROW and elsewhere:
+                used |= set(chosen)
+                chosen = elsewhere
+                looks = 0
+                invalid_in_a_row = 0
             continue
 
+        invalid_in_a_row = 0
         decisions.append(reply.decision)
         if draft is not None:
             return WritingResult(draft, passages, used | set(chosen), decisions)

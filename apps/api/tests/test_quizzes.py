@@ -2,8 +2,11 @@ import json
 from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from app.core.models import Conversation, Quiz, QuizQuestion
+from app.features.quizzes.rows import get_owned_conversation
 from tests.fakes import FakeQuizProvider
 from tests.quizzes import CHOICE_QUESTION, SHORT_QUESTION, add_document, book_chunks, decide, slide_chunks
 
@@ -223,6 +226,38 @@ def test_deleting_things_while_a_question_is_written_is_a_404(reader, fake_quiz_
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION], on_call=delete))
 
     assert reader.start(conversation_id=conversation_id).status_code == 404
+
+
+def test_deleting_the_document_while_the_pages_are_read_is_a_404(reader, fake_quiz_ai):
+    def delete(request):
+        reader.client.delete(f"/documents/{reader.document_id}", headers=reader.headers)
+
+    scope = {"kind": "page_range", "start_page": 1, "end_page": 3}
+    provider = fake_quiz_ai(FakeQuizProvider([scope, CHOICE_QUESTION], on_call=delete))
+
+    response = reader.start(prompt="quiz me on pages 1-3")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Document not found."
+    assert len(provider.requests) == 1
+
+
+def test_locking_a_conversation_does_not_block_new_questions(database_engine):
+    user_id = uuid4()
+    with Session(database_engine) as starting, Session(database_engine) as asking:
+        conversation = Conversation(user_id=user_id, title="Chat")
+        starting.add(conversation)
+        starting.commit()
+        conversation_id = conversation.id
+        try:
+            get_owned_conversation(starting, user_id, conversation_id, lock=True)
+            reference = select(Conversation.id).where(Conversation.id == conversation_id)
+            assert asking.scalar(reference.with_for_update(read=True, key_share=True, nowait=True)) == conversation_id
+        finally:
+            asking.rollback()
+            starting.rollback()
+            starting.execute(delete(Conversation).where(Conversation.id == conversation_id))
+            starting.commit()
 
 
 def test_next_returns_the_open_question_without_a_model_call(reader, fake_quiz_ai):

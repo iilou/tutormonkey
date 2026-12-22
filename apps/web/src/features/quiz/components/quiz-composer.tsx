@@ -1,10 +1,11 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import type { ChatModel, Quiz } from "@/types/api";
+import { cn } from "@/utils/cn";
 
 import { useAnswerQuestion } from "../api/answer-question";
 import { useEndQuiz } from "../api/end-quiz";
@@ -13,7 +14,7 @@ import { useSkipQuestion } from "../api/skip-question";
 import { scopeLabel } from "../utils/scope-label";
 import { AnswerForm } from "./answer-form";
 import { QuestionResult } from "./question-result";
-import { questionVerdict, VerdictLabel } from "./verdict-label";
+import { questionVerdict, VerdictLabel, verdictText } from "./verdict-label";
 
 type QuizComposerProps = {
   quiz: Quiz;
@@ -25,6 +26,7 @@ type QuizComposerProps = {
 };
 
 export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onSpent, onNotice }: QuizComposerProps) {
+  const questionTextId = useId();
   const [hasActed, setHasActed] = useState(false);
   const answer = useAnswerQuestion();
   const skip = useSkipQuestion();
@@ -48,6 +50,11 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
     progress = "Checking your answer…";
   } else if (skip.isPending || next.isPending) {
     progress = "Writing a question…";
+  }
+
+  let announcement = progress;
+  if (!progress && hasActed && question && question.status !== "open") {
+    announcement = `Result: ${verdictText(questionVerdict(question))}`;
   }
 
   function forgetErrors() {
@@ -101,12 +108,15 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
         <div className="max-h-[45dvh] space-y-3 overflow-auto">
           <div className="space-y-1">
             <p className="text-xs text-fg-muted">Question {question.position + 1}</p>
-            <p className="text-sm wrap-anywhere whitespace-pre-wrap text-fg">{question.question}</p>
+            <p id={questionTextId} className="text-sm wrap-anywhere whitespace-pre-wrap text-fg">
+              {question.question}
+            </p>
           </div>
           {question.status === "open" && (
             <AnswerForm
               key={question.id}
               question={question}
+              questionTextId={questionTextId}
               isDisabled={isDisabled}
               autoFocus={hasActed}
               onAnswer={(text) => sendAnswer(question.id, text)}
@@ -134,8 +144,8 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
           </Button>
         </div>
       )}
-      <p role="status" className="text-xs text-fg-muted empty:hidden">
-        {progress}
+      <p role="status" className={cn("text-xs text-fg-muted", !progress && "sr-only")}>
+        {announcement}
       </p>
       {error && !isBusy && (
         <p role="alert" className="text-xs text-danger">

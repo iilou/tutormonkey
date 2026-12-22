@@ -37,7 +37,7 @@ def get_owned_conversation(
 ) -> Conversation:
     query = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update(key_share=True)
     conversation = db.scalar(query)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")

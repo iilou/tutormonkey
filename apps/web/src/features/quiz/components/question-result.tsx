@@ -48,7 +48,7 @@ export function QuestionResult({ question, currentDocumentId, conversationId }: 
       )}
       {result.incorrect_claims.map((claim) => (
         <div key={claim.claim} className="space-y-0.5 wrap-anywhere">
-          <p className="font-medium text-fg">Incorrect: “{claim.claim}”</p>
+          <p className="font-medium text-fg">Incorrect: {claim.claim}</p>
           <p>
             {claim.correction} {link(claim.citation)}
           </p>

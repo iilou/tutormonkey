@@ -129,7 +129,8 @@ It works when:
    - `look_back` or `look_ahead`: add about 1,200 characters from that side and ask again. That is one more chunk of dense text, or several slides.
    - `give_up`: mark these chunks as used and pick another place.
 3. Looking around stops at the edge of the page range, at chunks already used, at the 6,000-character budget, or after 2 looks. The model is told which directions are left, and must then ask or give up.
-4. One question gets at most 6 model calls, including rejected ones. Credit is checked before each.
+4. A rejected reply is tried again on the same text. After two in a row, the chunks are marked used and another place is picked, if there is one.
+5. One question gets at most 6 model calls, including rejected ones. Credit is checked before each.
 
 ### When there isn't enough
 

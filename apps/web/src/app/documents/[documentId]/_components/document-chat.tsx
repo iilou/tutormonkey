@@ -1,8 +1,9 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { getConversationsQueryOptions } from "@/features/chat/api/get-conversations";
 import { ChatPanel, type ComposerControls } from "@/features/chat/components/chat-panel";
 import { useActiveConversation } from "@/features/chat/hooks/use-active-conversation";
@@ -34,10 +35,15 @@ export function DocumentChat({ initialConversationId, ...panelProps }: DocumentC
   const quizzesQuery = useQuizzes({ conversationId });
   const startQuiz = useStartQuiz();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const openConversationId = useRef(conversationId);
+  useEffect(() => {
+    openConversationId.current = conversationId;
+  }, [conversationId]);
 
   const quizzes = quizzesQuery.data ?? [];
   const activeQuiz = quizzes.find((quiz) => quiz.ended_at === null);
   const finishedQuizzes = quizzes.filter((quiz) => quiz.ended_at !== null);
+  const areQuizzesKnown = conversationId === undefined || quizzesQuery.isSuccess;
   const isIndexed = documentQuery.data?.index_status === "ready";
 
   let composerNotice = "";
@@ -48,15 +54,17 @@ export function DocumentChat({ initialConversationId, ...panelProps }: DocumentC
   }
 
   async function start({ prompt, model }: QuizRequest) {
-    if (startQuiz.isPending) {
+    if (startQuiz.isPending || !areQuizzesKnown) {
       return false;
     }
     setNotice(null);
     try {
       const data = { model, conversation_id: conversationId ?? null, prompt };
       const quiz = await startQuiz.mutateAsync({ documentId, data });
+      if (openConversationId.current === conversationId) {
+        conversation.selectConversation(quiz.conversation_id);
+      }
       await queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
-      conversation.selectConversation(quiz.conversation_id);
       return true;
     } catch (error) {
       setNotice({ text: (error as Error).message, conversationId });
@@ -86,18 +94,30 @@ export function DocumentChat({ initialConversationId, ...panelProps }: DocumentC
   }
 
   return (
-    <ChatPanel
-      {...panelProps}
-      conversation={conversation}
-      cards={finishedQuizzes.map((quiz) => ({
-        id: quiz.id,
-        createdAt: quiz.created_at,
-        node: <QuizSummaryCard quiz={quiz} currentDocumentId={documentId} />,
-      }))}
-      canStartQuiz={isIndexed && !activeQuiz && !startQuiz.isPending}
-      onStartQuiz={start}
-      composerNotice={composerNotice}
-      renderComposer={renderComposer}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      {quizzesQuery.isError && (
+        <p role="alert" className="px-4 py-3 text-danger sm:px-6">
+          Couldn’t load your quizzes.{" "}
+          <Button variant="link" onClick={() => quizzesQuery.refetch()}>
+            Retry quizzes
+          </Button>
+        </p>
+      )}
+      <div className="min-h-0 flex-1">
+        <ChatPanel
+          {...panelProps}
+          conversation={conversation}
+          cards={finishedQuizzes.map((quiz) => ({
+            id: quiz.id,
+            createdAt: quiz.created_at,
+            node: <QuizSummaryCard quiz={quiz} currentDocumentId={documentId} />,
+          }))}
+          canStartQuiz={isIndexed && areQuizzesKnown && !activeQuiz && !startQuiz.isPending}
+          onStartQuiz={start}
+          composerNotice={composerNotice}
+          renderComposer={renderComposer}
+        />
+      </div>
+    </div>
   );
 }

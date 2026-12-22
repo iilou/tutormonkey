@@ -11,6 +11,7 @@ const MAX_ANSWER_LENGTH = 2_000;
 
 type AnswerFormProps = {
   question: QuizQuestion;
+  questionTextId: string;
   isDisabled: boolean;
   autoFocus: boolean;
   onAnswer: (answer: string | null) => void;
@@ -18,7 +19,15 @@ type AnswerFormProps = {
   modelControl: ReactNode;
 };
 
-export function AnswerForm({ question, isDisabled, autoFocus, onAnswer, onSkip, modelControl }: AnswerFormProps) {
+export function AnswerForm({
+  question,
+  questionTextId,
+  isDisabled,
+  autoFocus,
+  onAnswer,
+  onSkip,
+  modelControl,
+}: AnswerFormProps) {
   const [answer, setAnswer] = useState("");
   const trimmedAnswer = answer.trim();
   const isMultipleChoice = question.kind === "multiple_choice";
@@ -44,6 +53,7 @@ export function AnswerForm({ question, isDisabled, autoFocus, onAnswer, onSkip, 
       {!isMultipleChoice && (
         <Textarea
           aria-label="Your answer"
+          aria-describedby={questionTextId}
           placeholder="Type your answer…"
           rows={3}
           maxLength={MAX_ANSWER_LENGTH}

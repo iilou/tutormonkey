@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from langfuse import observe
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.ai.chat.models import ChatModel
@@ -76,8 +76,12 @@ def close_question(db: Session, question_id: UUID, changes: dict) -> None:
     )
     was_open = db.execute(query).rowcount == 1
     db.commit()
-    if not was_open:
-        raise HTTPException(status_code=409, detail="This question is already closed.")
+    if was_open:
+        return
+    still_exists = db.scalar(select(QuizQuestion.id).where(QuizQuestion.id == question_id)) is not None
+    if not still_exists:
+        raise HTTPException(status_code=404, detail="Question not found.")
+    raise HTTPException(status_code=409, detail="This question is already closed.")
 
 
 def check_choice(answer_key: dict, option_id: str) -> str:

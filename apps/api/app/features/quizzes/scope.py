@@ -28,6 +28,7 @@ def resolve_pages(
 ) -> PageRange | None:
     if is_bare_request(prompt):
         return None
+    document_id, file_type = document.id, document.file_type
     request = build_scope_request(model, prompt)
     reply = ask_model(db, ai, user_id, request, ScopeReply)
     if reply is not None and reply.kind == "whole_document":
@@ -35,8 +36,8 @@ def resolve_pages(
     is_range = reply is not None and reply.kind == "page_range"
     if not is_range or reply.start_page is None or reply.end_page is None:
         raise HTTPException(status_code=422, detail=UNSUPPORTED_SCOPE_MESSAGE)
-    last_page = find_last_page(db, document.id)
-    return check_pages(document.file_type, last_page, reply.start_page, reply.end_page)
+    last_page = find_last_page(db, document_id)
+    return check_pages(file_type, last_page, reply.start_page, reply.end_page)
 
 
 def is_bare_request(prompt: str | None) -> bool:
