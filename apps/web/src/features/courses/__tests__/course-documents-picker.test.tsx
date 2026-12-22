@@ -1,13 +1,15 @@
-import { screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
-import type { DocumentMetadata } from "@/types/api";
+import type { Course, DocumentMetadata } from "@/types/api";
 
-import { CourseList } from "../components/course-list";
+import { AddDocumentsButton } from "../components/add-documents-button";
+import { CourseDocumentsPicker } from "../components/course-documents-picker";
 
 const week = makeDocument({ id: "week", display_name: "Week 1", file_type: "pdf" });
 const paging = makeDocument({ id: "paging", display_name: "Paging notes", file_type: "text" });
@@ -29,8 +31,8 @@ function serveLibrary(documents: DocumentMetadata[]) {
 }
 
 async function openPicker() {
-  renderWithQueryClient(<CourseList />);
-  await userEvent.click(await screen.findByRole("button", { name: "Edit documents in Linear Algebra" }));
+  renderWithQueryClient(<AddDocumentsButton course={algebra} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Add from library" }));
   const dialog = screen.getByRole("dialog", { name: "Linear Algebra documents" });
   await within(dialog).findByRole("checkbox", { name: /Week 1/ });
   return dialog;
@@ -135,8 +137,8 @@ test("filters rows by search", async () => {
 
 test("asks for uploads when the library is empty", async () => {
   serveLibrary([draft]);
-  renderWithQueryClient(<CourseList />);
-  await userEvent.click(await screen.findByRole("button", { name: "Edit documents in Linear Algebra" }));
+  renderWithQueryClient(<AddDocumentsButton course={algebra} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Add from library" }));
   const dialog = screen.getByRole("dialog", { name: "Linear Algebra documents" });
 
   await vi.waitFor(() => expect(dialog).toHaveTextContent("Upload documents in the Library first."));
@@ -215,10 +217,35 @@ test("a failed save refreshes the library so the retry can succeed", async () =>
 
 test("offers a retry when the library fails to load", async () => {
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json({}, { status: 500 })));
-  renderWithQueryClient(<CourseList />);
-  await userEvent.click(await screen.findByRole("button", { name: "Edit documents in Linear Algebra" }));
+  renderWithQueryClient(<AddDocumentsButton course={algebra} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Add from library" }));
   const dialog = screen.getByRole("dialog", { name: "Linear Algebra documents" });
 
   expect(await within(dialog).findByText("Couldn’t load your documents.")).toBeInTheDocument();
   expect(within(dialog).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+});
+
+test("keeps a document that joined the course while the picker was open", async () => {
+  let sentBody: unknown = null;
+  server.use(
+    http.put(`${API_URL}/courses/course-1/documents`, async ({ request }) => {
+      sentBody = await request.json();
+      return HttpResponse.json(algebra);
+    }),
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const showPicker = (course: Course) => (
+    <QueryClientProvider client={queryClient}>
+      <CourseDocumentsPicker course={course} onClose={() => {}} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(showPicker(algebra));
+  await userEvent.click(await screen.findByRole("checkbox", { name: /Paging notes/ }));
+
+  const uploaded = { id: "lecture", display_name: "Lecture 2", file_type: "slides" as const };
+  rerender(showPicker({ ...algebra, documents: [...algebra.documents, uploaded] }));
+  expect(screen.getByRole("checkbox", { name: /Lecture 2/ })).toBeChecked();
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(sentBody).toEqual({ document_ids: ["week", "lecture", "paging"] }));
 });

@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import { Menu, type MenuItem } from "@/components/ui/menu";
 
+import { courseScopeId } from "../utils/chat-scope";
+
 export type ScopeCourse = {
   id: string;
   name: string;
@@ -33,7 +35,7 @@ type ScopeSelectProps = {
 
 export function ScopeSelect({ courses, selectedScopeId, onSelect }: ScopeSelectProps) {
   const courseScopes: ScopeOption[] = courses.map((course) => ({
-    id: `course:${course.id}`,
+    id: courseScopeId(course.id),
     label: course.name,
     icon: <Library />,
   }));

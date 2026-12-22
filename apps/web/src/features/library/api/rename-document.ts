@@ -9,12 +9,14 @@ import { getDocumentsQueryOptions } from "./get-documents";
 
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
+export const MAX_DOCUMENT_NAME_LENGTH = 255;
+
 export const documentNameSchema = z.object({
   display_name: z
     .string()
     .trim()
     .min(1, "Enter a name.")
-    .max(255, "Use at most 255 characters.")
+    .max(MAX_DOCUMENT_NAME_LENGTH, `Use at most ${MAX_DOCUMENT_NAME_LENGTH} characters.`)
     .refine((name) => !CONTROL_CHARACTERS.test(name), "Remove line breaks and tabs."),
 });
 

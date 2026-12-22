@@ -46,6 +46,7 @@ export type CourseDocument = {
 export type Course = {
   id: string;
   name: string;
+  description: string;
   created_at: string;
   documents: CourseDocument[];
 };

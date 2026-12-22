@@ -133,3 +133,22 @@ test("keeps uploading the other files when one fails", async () => {
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(1));
   expect(screen.getByRole("alert")).toHaveTextContent("Broken.txt: The upload was interrupted. Try again.");
 });
+
+test("uploads into a course and reports each finished file", async () => {
+  mockUploadEndpoints(200);
+  let courseId: unknown = null;
+  server.use(
+    http.post(`${API_URL}/documents/uploads`, async ({ request }) => {
+      courseId = ((await request.json()) as { course_id: string }).course_id;
+      return HttpResponse.json({ document_id: "doc-1", upload_url: STORAGE_URL, headers: {} });
+    }),
+  );
+  const onUploaded = vi.fn();
+  renderWithQueryClient(<UploadForm label="Upload" courseId="course-1" onUploaded={onUploaded} />);
+
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), [makeFile("One.txt"), makeFile("Two.txt")]);
+
+  await vi.waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
+  expect(courseId).toBe("course-1");
+  expect(await screen.findByRole("button", { name: "Upload" })).toBeEnabled();
+});

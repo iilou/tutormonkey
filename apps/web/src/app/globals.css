@@ -282,6 +282,10 @@
   }
 }
 
+:root:has(.keeps-scrollbar-space) {
+  scrollbar-gutter: stable;
+}
+
 ::highlight(pdf-match),
 ::highlight(slide-match) {
   background-color: var(--document-highlight);

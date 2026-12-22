@@ -29,9 +29,6 @@ export function NewCourseButton() {
       </Button>
       {isOpen && (
         <CourseNameModal
-          title="New course"
-          submitLabel="Create"
-          defaultName=""
           isPending={createCourse.isPending}
           errorMessage={createCourse.error?.message}
           onSubmit={create}

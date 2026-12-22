@@ -102,26 +102,14 @@ test("disables Create while the course is being created", async () => {
   expect(await screen.findByRole("button", { name: "Create" })).toBeDisabled();
 });
 
-test("renames a course", async () => {
+test("a course card only offers to delete the course", async () => {
   serveCourses([makeCourse()]);
-  let sentBody: unknown = null;
-  server.use(
-    http.patch(`${API_URL}/courses/course-1`, async ({ request }) => {
-      sentBody = await request.json();
-      return HttpResponse.json(makeCourse({ name: "Linear Algebra II" }));
-    }),
-  );
   renderPage();
 
-  await userEvent.click(await screen.findByRole("button", { name: "Rename Linear Algebra" }));
-  const dialog = screen.getByRole("dialog", { name: "Rename course" });
-  const field = within(dialog).getByPlaceholderText("Course name");
-  expect(field).toHaveValue("Linear Algebra");
-  await userEvent.clear(field);
-  await userEvent.type(field, "Linear Algebra II");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  const card = await screen.findByRole("listitem");
 
-  await vi.waitFor(() => expect(sentBody).toEqual({ name: "Linear Algebra II" }));
+  expect(within(card).getAllByRole("button")).toHaveLength(1);
+  expect(within(card).getByRole("button", { name: "Delete Linear Algebra" })).toBeInTheDocument();
 });
 
 test("delete confirmation says how many documents stay", async () => {

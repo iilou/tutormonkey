@@ -142,11 +142,13 @@ app/layout.tsx                         server  html, font, skip link
     │   │   ├── NewCourseButton        client
     │   │   └── CourseList             client
     │   ├── ƒ /courses/[courseId]      server  reads the course ID
-    │   │   └── OpenFirstDocument      client
+    │   │   └── CourseView             client  _components compose courses, library and reader sections
+    │   │       ├── CourseDocuments    DocumentList (drag to reorder), DocumentRow, UploadForm
+    │   │       └── CourseAside        CourseName, CourseDescription, CourseSectionTabs
     │   └── ƒ /profile                 server  reads the signed-in email and whether the account has a password
     │       ├── AvatarEditor           client  saves on its own
     │       └── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
-    ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location and conversation from the URL
+    ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and chat course from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
     │       └── DocumentWorkspace
@@ -175,6 +177,7 @@ erDiagram
         uuid id PK
         uuid user_id
         uuid course_id FK
+        int course_position
         text title
         text display_name
         text file_type
@@ -195,6 +198,7 @@ erDiagram
         uuid id PK
         uuid user_id
         text name
+        text description
     }
     CONVERSATIONS {
         uuid id PK
@@ -247,7 +251,7 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
-- **courses:** a document is in at most one course, `documents.course_id`. Deleting a course keeps its documents.
+- **courses:** a document is in at most one course, `documents.course_id`. `documents.course_position` is its reading order; documents uploaded straight into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name. Deleting a course keeps its documents.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
 - **annotations:** replies saved to a document, at most once per document.

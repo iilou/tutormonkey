@@ -8,7 +8,7 @@ from app.core import queue, storage
 from app.core.config import settings
 from app.core.file_types import FileType, file_type_for_title
 from app.core.index_status import can_reindex, queue_for_indexing
-from app.core.models import Document, DocumentSection
+from app.core.models import Course, Document, DocumentSection
 from app.features.documents.file_check import InvalidFile, check_file
 from app.features.documents.schemas import (
     RenameRequest,
@@ -42,6 +42,9 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
         limit_mb = settings.upload_max_bytes // (1024 * 1024)
         raise HTTPException(status_code=413, detail=f"Files can be at most {limit_mb} MB.")
 
+    if upload.course_id is not None:
+        check_owned_course(db, user_id, upload.course_id)
+
     file_type = file_type_from_title(upload.title)
     document_id = uuid4()
     storage_key = f"documents/{user_id}/{document_id}"
@@ -56,11 +59,18 @@ def start_upload(db: Session, user_id: UUID, upload: UploadRequest) -> UploadRes
         file_size=upload.file_size,
         storage_key=storage_key,
         upload_status="pending",
+        course_id=upload.course_id,
     )
     db.add(document)
     db.commit()
 
     return UploadResponse(document_id=document_id, upload_url=upload_url, headers=storage.UPLOAD_HEADERS)
+
+
+def check_owned_course(db: Session, user_id: UUID, course_id: UUID) -> None:
+    course = db.get(Course, course_id)
+    if course is None or course.user_id != user_id:
+        raise HTTPException(status_code=404, detail="Course not found.")
 
 
 def file_type_from_title(title: str) -> FileType:

@@ -3,7 +3,7 @@
 import { Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
 
@@ -22,7 +22,21 @@ type BatchPosition = {
   total: number;
 };
 
-export function UploadForm() {
+type UploadFormProps = {
+  label?: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  courseId?: string;
+  onUploaded?: () => void;
+};
+
+export function UploadForm({
+  label = "Upload documents",
+  variant = "primary",
+  size = "lg",
+  courseId,
+  onUploaded,
+}: UploadFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [stage, setStage] = useState<UploadStage | null>(null);
@@ -60,14 +74,18 @@ export function UploadForm() {
 
   async function uploadOneFile(file: File) {
     try {
-      await uploadDocument.mutateAsync({ file, onStageChange: setStage, onProgress: setProgress });
+      await uploadDocument.mutateAsync({ file, courseId, onStageChange: setStage, onProgress: setProgress });
+      onUploaded?.();
     } catch (error) {
       const message = describeError(error);
       setErrors((previous) => [...previous, `${file.name}: ${message}`]);
     }
   }
 
-  const buttonLabel = describeButton(stage, progress, position);
+  let buttonLabel = label;
+  if (stage) {
+    buttonLabel = describeProgress(stage, progress, position);
+  }
 
   return (
     <div className="flex flex-col items-end gap-2">
@@ -79,7 +97,7 @@ export function UploadForm() {
         className="hidden"
         onChange={uploadChosenFiles}
       />
-      <Button variant="primary" size="lg" disabled={isBusy} onClick={() => inputRef.current?.click()}>
+      <Button variant={variant} size={size} disabled={isBusy} onClick={() => inputRef.current?.click()}>
         <Upload />
         <span aria-live="polite" className="tabular-nums">
           {buttonLabel}
@@ -96,11 +114,7 @@ export function UploadForm() {
   );
 }
 
-function describeButton(stage: UploadStage | null, progress: number, position: BatchPosition) {
-  if (!stage) {
-    return "Upload documents";
-  }
-
+function describeProgress(stage: UploadStage, progress: number, position: BatchPosition) {
   let label = stageLabels[stage];
   if (stage === "uploading") {
     label = `Uploading ${progress}%`;

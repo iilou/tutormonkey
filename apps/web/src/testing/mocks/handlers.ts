@@ -46,6 +46,7 @@ export function makeCourse(changes: Partial<Course> = {}): Course {
   return {
     id: "course-1",
     name: "Linear Algebra",
+    description: "",
     created_at: "2026-12-01T10:00:00Z",
     documents: [],
     ...changes,

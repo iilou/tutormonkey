@@ -19,8 +19,23 @@ CourseName = Annotated[
 ]
 
 
+CourseDescription = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        max_length=500,
+        pattern=r"^[^\x00-\x1f\x7f]*$",
+    ),
+]
+
+
 class CourseNameRequest(BaseModel):
     name: CourseName
+
+
+class CourseUpdateRequest(BaseModel):
+    name: CourseName | None = None
+    description: CourseDescription | None = None
 
 
 class CourseDocumentsRequest(BaseModel):
@@ -36,5 +51,6 @@ class CourseDocumentOut(BaseModel):
 class CourseOut(BaseModel):
     id: UUID
     name: str
+    description: str
     created_at: datetime
     documents: list[CourseDocumentOut]

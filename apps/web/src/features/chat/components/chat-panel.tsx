@@ -9,7 +9,7 @@ import type { FileType, Message, ReaderPassage } from "@/types/api";
 
 import { useConversations } from "../api/get-conversations";
 import { useModels } from "../api/get-models";
-import { toChatScope } from "../utils/chat-scope";
+import { courseScopeId, toChatScope } from "../utils/chat-scope";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
 import { ConversationMenu } from "./conversation-menu";
@@ -27,6 +27,7 @@ export type ChatReader = {
 type ChatPanelProps = {
   documentId: string;
   initialConversationId?: string | null;
+  initialCourseId?: string | null;
   scopeCourses: ScopeCourse[];
   reader: ChatReader;
   questionFocusRequest?: number;
@@ -38,6 +39,7 @@ type ChatPanelProps = {
 export function ChatPanel({
   documentId,
   initialConversationId = null,
+  initialCourseId = null,
   scopeCourses,
   reader,
   questionFocusRequest = 0,
@@ -49,7 +51,7 @@ export function ChatPanel({
   const modelsQuery = useModels();
   const [selectedConversationId, setSelectedConversationId] = useState(initialConversationId ?? "");
   const [selectedModelId, setSelectedModelId] = useState("");
-  const [selectedScopeId, setSelectedScopeId] = useState(DEFAULT_SCOPE_ID);
+  const [selectedScopeId, setSelectedScopeId] = useState(() => startingScopeId(initialCourseId));
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const [isPageExcluded, setIsPageExcluded] = useState(false);
   const [handledFocusRequest, setHandledFocusRequest] = useState(0);
@@ -172,6 +174,13 @@ export function ChatPanel({
       )}
     </div>
   );
+}
+
+function startingScopeId(courseId: string | null) {
+  if (courseId === null) {
+    return DEFAULT_SCOPE_ID;
+  }
+  return courseScopeId(courseId);
 }
 
 function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null, isPageIncluded: boolean) {

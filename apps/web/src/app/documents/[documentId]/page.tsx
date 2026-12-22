@@ -1,5 +1,5 @@
 import { requireSignedIn } from "@/lib/auth";
-import { locationLabel, parseConversationId, parseSourceLocation } from "@/utils/locations";
+import { locationLabel, parseChatCourseId, parseConversationId, parseSourceLocation } from "@/utils/locations";
 
 import { ReaderWorkspace } from "./_components/reader-workspace";
 
@@ -9,6 +9,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   const query = await searchParams;
   const source = parseSourceLocation(query);
   const conversationId = parseConversationId(query);
+  const chatCourseId = parseChatCourseId(query);
 
   const keyParts = [documentId];
   if (source) {
@@ -17,6 +18,9 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
   if (conversationId) {
     keyParts.push(conversationId);
   }
+  if (chatCourseId) {
+    keyParts.push(chatCourseId);
+  }
 
   return (
     <ReaderWorkspace
@@ -24,6 +28,7 @@ export default async function DocumentPage({ params, searchParams }: PageProps<"
       documentId={documentId}
       initialLocation={source}
       initialConversationId={conversationId}
+      initialChatCourseId={chatCourseId}
     />
   );
 }

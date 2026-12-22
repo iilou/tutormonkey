@@ -11,9 +11,6 @@ import { Modal } from "@/components/ui/modal";
 import { type CourseNameInput, courseNameSchema } from "../api/create-course";
 
 type CourseNameModalProps = {
-  title: string;
-  submitLabel: string;
-  defaultName: string;
   isPending: boolean;
   errorMessage: string | undefined;
   onSubmit: (data: CourseNameInput) => void;
@@ -21,9 +18,6 @@ type CourseNameModalProps = {
 };
 
 export function CourseNameModal({
-  title,
-  submitLabel,
-  defaultName,
   isPending,
   errorMessage,
   onSubmit,
@@ -33,7 +27,7 @@ export function CourseNameModal({
   const inputId = useId();
   const form = useForm<CourseNameInput>({
     resolver: zodResolver(courseNameSchema),
-    defaultValues: { name: defaultName },
+    defaultValues: { name: "" },
   });
   const nameError = form.formState.errors.name?.message;
 
@@ -41,14 +35,14 @@ export function CourseNameModal({
     <Modal
       open
       onClose={onClose}
-      title={title}
+      title="New course"
       footer={
         <>
           <Button variant="secondary" size="sm" disabled={isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form={formId} variant="primary" size="sm" disabled={isPending}>
-            {submitLabel}
+            Create
           </Button>
         </>
       }
@@ -63,7 +57,6 @@ export function CourseNameModal({
           glyph="#"
           placeholder="Course name"
           disabled={isPending}
-          onFocus={(event) => event.currentTarget.select()}
           {...form.register("name")}
         />
         {nameError && <p className="text-danger">{nameError}</p>}

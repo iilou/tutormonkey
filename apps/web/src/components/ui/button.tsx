@@ -136,6 +136,24 @@ export function IconButton({
   );
 }
 
+type IconButtonLinkProps = ComponentProps<typeof Link> & {
+  label: string;
+  variant?: ButtonVariant;
+  size?: Size;
+};
+
+export function IconButtonLink({ label, variant = "ghost", size = "md", className, ...props }: IconButtonLinkProps) {
+  const iconSizeClass = cn(iconSizes[size], "px-0");
+  return (
+    <Link
+      aria-label={label}
+      title={label}
+      className={buttonStyles({ variant, size, className: cn(iconSizeClass, className) })}
+      {...props}
+    />
+  );
+}
+
 function ButtonContent({
   variant = "secondary",
   hint,

@@ -16,7 +16,7 @@ export type TabItem<Id extends string> = {
   isSplit?: boolean;
 };
 
-export type TabsVariant = "underline" | "segmented" | "nav";
+export type TabsVariant = "underline" | "segmented" | "nav" | "tile";
 
 type TabsLayout = {
   orientation?: "horizontal" | "vertical";
@@ -117,10 +117,21 @@ function listStyles({ orientation = "horizontal", variant = "underline" }: TabsL
   if (variant === "nav") {
     return cn("relative inline-flex items-center rounded-full hairline border-line bg-surface p-[3px] backdrop-blur-md", className);
   }
+  if (variant === "tile") {
+    return cn("grid auto-cols-fr grid-flow-col gap-2", className);
+  }
   return cn("flex w-full", isVertical && "flex-col", className);
 }
 
 function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout) {
+  if (variant === "tile") {
+    return cn(
+      "relative flex h-21 min-w-0 flex-col-reverse items-start justify-between overflow-hidden rounded-tray p-3 text-xs font-semibold",
+      "bg-surface text-fg-secondary hairline border-line inset-shadow-lit transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
+      "aria-selected:border-line-strong aria-selected:bg-active aria-selected:text-fg",
+      "[&_svg]:absolute [&_svg]:top-1.5 [&_svg]:right-2 [&_svg]:size-12 [&_svg]:stroke-[1.3] [&_svg]:opacity-40 aria-selected:[&_svg]:opacity-70",
+    );
+  }
   if (variant !== "underline") {
     return cn(
       "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:size-3.5 [&_svg]:shrink-0",
@@ -149,8 +160,8 @@ function TabContent<Id extends string>({ tab, index, variant = "underline" }: Ta
     return (
       <>
         {tab.icon}
-        <span className="truncate">{tab.label}</span>
-        {tab.badge !== undefined && <span className="text-2xs text-fg-muted tabular-nums">{tab.badge}</span>}
+        <span className="relative max-w-full truncate">{tab.label}</span>
+        {tab.badge !== undefined && <span className="relative text-2xs font-normal text-fg-muted tabular-nums">{tab.badge}</span>}
       </>
     );
   }
