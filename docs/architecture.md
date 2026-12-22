@@ -2,6 +2,8 @@
 
 TutorMonkey is a private document reader. Users upload PDFs, PowerPoint decks and text files, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
 
+The frontend architecture is designed around [bulletproof-react](https://github.com/alan2207/bulletproof-react) (section 3), and the backend around vertical slices (section 2).
+
 ## 1. System overview
 
 ```mermaid
@@ -100,6 +102,8 @@ Why vertical slices:
 
 ## 3. Frontend
 
+The frontend follows bulletproof-react's `apps/nextjs-app`: code flows one way, shared → features → app, and pages compose the features.
+
 ```
 apps/web/src/
   app/                 routes; documents/[documentId]/_components composes reader + chat + quiz + annotations
@@ -122,8 +126,8 @@ ESLint stops features from importing each other, and stops shared code from impo
 proxy.ts                               refreshes the session cookie before every page route below
 app/layout.tsx                         server  html, font, skip link
 └── AppProvider                        client  error boundary, React Query, theme
-    ├── (site)/layout                  server  SiteHeader, ProfileLink when signed in
-    │   ├── NavLink, ThemeToggle       client
+    ├── (site)/layout                  server  SiteHeader; CreditPill and ProfileMenu when signed in
+    │   ├── MainNav, ThemeToggle       client
     │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
     │   │   ├── SignInForm             client
@@ -134,18 +138,18 @@ app/layout.tsx                         server  html, font, skip link
     │   └── ƒ /forgot-password         server
     │       └── ForgotPasswordForm     client  emails a code, then ResetCodeForm
     ├── (app)/layout                   server  requireSignedIn, sidebar
-    │   ├── NavLink, ThemeToggle       client
+    │   ├── MainNav                    client  adds a Profile tab on /profile
     │   ├── ProfileMenu                client  sign-out server action
     │   ├── ProfileLink                client
     │   ├── ƒ /library                 server  heading only
     │   │   ├── UploadForm             client
-    │   │   └── DocumentList           client
+    │   │   └── LibraryView            client  ShelfView, ListView (DocumentRow) or StacksView
     │   ├── ƒ /courses                 server  heading only
-    │   │   ├── NewCourseButton        client
+    │   │   ├── NewCourseButton        client  names the course and picks its documents
     │   │   └── CourseList             client
     │   ├── ƒ /courses/[courseId]      server  reads the course ID
     │   │   └── CourseView             client  _components compose courses, library and reader sections
-    │   │       ├── CourseDocuments    DocumentList (drag to reorder), DocumentRow, UploadForm
+    │   │       ├── CourseDocuments    DocumentList (drag to reorder), SortableDocumentRow, UploadForm
     │   │       └── CourseAside        CourseName, CourseDescription, CourseSectionTabs
     │   └── ƒ /profile                 server  reads the signed-in email and whether the account has a password
     │       ├── AvatarEditor           client  saves on its own

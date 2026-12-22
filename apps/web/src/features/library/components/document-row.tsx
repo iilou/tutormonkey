@@ -1,34 +1,37 @@
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, GripVertical } from "lucide-react";
-import Link from "next/link";
+"use client";
 
-import { IconButton } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+
 import { EditableText } from "@/components/ui/editable-text";
 import { PaperCover } from "@/components/ui/paper-cover";
 import { paths } from "@/config/paths";
-import { MAX_DOCUMENT_NAME_LENGTH, useRenameDocument } from "@/features/library/api/rename-document";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
-import { DocumentDetails } from "./document-details";
+import { MAX_DOCUMENT_NAME_LENGTH, useRenameDocument } from "../api/rename-document";
 import { DocumentRowStatus } from "./document-row-status";
 
-type DocumentRowProps = {
+type DocumentRowProps = ComponentProps<"li"> & {
   document: DocumentMetadata;
-  position: number;
   isOpen: boolean;
-  isRemoving: boolean;
-  onToggle: () => void;
-  onRemove: () => void;
+  onOpenChange: () => void;
+  leading?: ReactNode;
 };
 
-export function DocumentRow({ document, position, isOpen, isRemoving, onToggle, onRemove }: DocumentRowProps) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: document.id,
-  });
+export function DocumentRow({
+  document,
+  isOpen,
+  onOpenChange,
+  leading,
+  className,
+  children,
+  ...props
+}: DocumentRowProps) {
   const renameDocument = useRenameDocument();
   const name = document.display_name;
+  const isAvailable = document.upload_status === "available";
   const isReady = document.index_status === "ready";
 
   let toggleLabel = `Expand ${name}`;
@@ -42,34 +45,23 @@ export function DocumentRow({ document, position, isOpen, isRemoving, onToggle, 
 
   return (
     <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         "relative rounded-tray bg-surface hairline border-line-faint hover:bg-hover",
         isOpen && "border-line bg-hover",
-        isDragging && "z-20 border-line-strong bg-surface-elevated shadow-floating hover:bg-surface-elevated",
+        className,
       )}
+      {...props}
     >
       <button
         type="button"
         aria-expanded={isOpen}
         aria-label={toggleLabel}
-        onClick={onToggle}
+        onClick={onOpenChange}
         className={cn("absolute inset-0 cursor-pointer rounded-tray", isOpen && "bottom-auto h-17.5")}
       />
-      <div className="pointer-events-none absolute top-0 left-2 flex h-17.5 items-center gap-2">
-        <IconButton
-          {...attributes}
-          {...listeners}
-          ref={setActivatorNodeRef}
-          label={`Reorder ${name}`}
-          size="sm"
-          className="pointer-events-auto cursor-grab touch-none active:cursor-grabbing"
-        >
-          <GripVertical />
-        </IconButton>
-        <span className="font-mono text-xs text-fg-secondary tabular-nums">{String(position).padStart(2, "0")}</span>
-      </div>
+      {leading && (
+        <div className="pointer-events-none absolute top-0 left-2 flex h-17.5 items-center gap-2">{leading}</div>
+      )}
       <div className="pointer-events-none absolute top-0 right-4 flex h-17.5 items-center gap-3">
         <span className="max-sm:hidden">
           <DocumentRowStatus document={document} />
@@ -82,7 +74,8 @@ export function DocumentRow({ document, position, isOpen, isRemoving, onToggle, 
       </div>
       <div
         className={cn(
-          "pointer-events-none flex min-h-17.5 gap-x-4 py-[9px] pr-4 pl-19.5",
+          "pointer-events-none flex min-h-17.5 gap-x-4 py-[9px] pr-4 pl-4",
+          leading && "pl-19.5",
           isOpen && "gap-x-5 pb-4 max-sm:flex-col max-sm:pt-17.5 max-sm:pl-4",
         )}
       >
@@ -99,7 +92,7 @@ export function DocumentRow({ document, position, isOpen, isRemoving, onToggle, 
             size={coverSize}
             variant="thumbnail"
           />
-          {isOpen && (
+          {isOpen && isAvailable && (
             <Link
               href={paths.document.getHref(document.id)}
               prefetch={false}
@@ -138,7 +131,7 @@ export function DocumentRow({ document, position, isOpen, isRemoving, onToggle, 
               isOpen && "pointer-events-auto grid-rows-[1fr]",
             )}
           >
-            {isOpen && <DocumentDetails document={document} isRemoving={isRemoving} onRemove={onRemove} />}
+            {isOpen && children}
           </div>
         </div>
       </div>

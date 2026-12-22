@@ -270,3 +270,76 @@ test("a course with no documents gets no filter chip", async () => {
 
   expect(screen.queryByRole("group", { name: "Course" })).not.toBeInTheDocument();
 });
+
+async function openList() {
+  renderWithQueryClient(<LibraryView />);
+  await userEvent.click(await screen.findByRole("tab", { name: "List" }));
+  return screen.getByRole("list", { name: "Documents" });
+}
+
+test("the list shows sorted documents without numbers or reorder grips", async () => {
+  const essay = makeDocument({ id: "doc-2", display_name: "Algebra essay", created_at: "2026-10-01T10:00:00Z" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([essay, makeDocument()])));
+
+  const list = await openList();
+
+  const names = within(list).getAllByRole("textbox").map((field) => (field as HTMLTextAreaElement).value);
+  expect(names).toEqual(["Biology notes.pdf", "Algebra essay"]);
+  expect(within(list).queryByRole("button", { name: /Reorder/ })).not.toBeInTheDocument();
+  expect(within(list).queryByText("01")).not.toBeInTheDocument();
+  expect(localStorage.getItem("library-view")).toBe("list");
+});
+
+test("reopens on the list when it was the last view", async () => {
+  localStorage.setItem("library-view", "list");
+  renderWithQueryClient(<LibraryView />);
+
+  expect(await screen.findByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("opening a list row shows its contents and actions", async () => {
+  server.use(
+    http.get(`${API_URL}/documents/doc-1/sections`, () =>
+      HttpResponse.json([{ id: "s1", title: "Cells", level: 1, start_page: 3, end_page: 5, children: [] }]),
+    ),
+  );
+  const list = await openList();
+
+  await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
+
+  expect(await within(list).findByRole("link", { name: /Cells/ })).toHaveAttribute("href", "/documents/doc-1?sourcePage=3");
+  expect(within(list).getByRole("link", { name: "Open" })).toHaveAttribute("href", "/documents/doc-1");
+  expect(within(list).queryByRole("button", { name: "Remove from course" })).not.toBeInTheDocument();
+});
+
+test("deletes a document from the list after confirming", async () => {
+  let documents = [makeDocument(), makeDocument({ id: "doc-2", display_name: "Essay" })];
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json(documents)),
+    http.delete(`${API_URL}/documents/doc-1`, () => {
+      documents = documents.filter((document) => document.id !== "doc-1");
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const list = await openList();
+
+  await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
+  await userEvent.click(within(list).getByRole("button", { name: "Delete" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete document?" });
+  expect(documents).toHaveLength(2);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "Name of Biology notes.pdf" })).not.toBeInTheDocument());
+  expect(screen.getByRole("textbox", { name: "Name of Essay" })).toBeInTheDocument();
+});
+
+test("a list row with an unfinished upload can be checked but not opened", async () => {
+  const pending = makeDocument({ upload_status: "pending", index_status: null });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([pending])));
+  const list = await openList();
+
+  await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
+
+  expect(within(list).getByRole("button", { name: "Check upload" })).toBeInTheDocument();
+  expect(within(list).queryByRole("link")).not.toBeInTheDocument();
+});

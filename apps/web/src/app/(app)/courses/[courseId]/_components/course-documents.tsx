@@ -29,7 +29,7 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-[0.875rem] leading-8 font-semibold">Documents, in reading order</h2>
+        <h2 className="text-[0.875rem] leading-8 font-semibold">Documents</h2>
         <div className="flex flex-wrap items-start gap-2">
           <AddDocumentsButton course={course} />
           <UploadForm label="Upload" variant="pill" size="md" courseId={course.id} onUploaded={onUploaded} />
