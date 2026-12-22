@@ -18,7 +18,8 @@ export function TabSlot<Id extends string>({ tab, variant, children }: { tab: Ta
 }
 
 export function TabThumb({ variant = "underline", box }: { variant?: TabsVariant; box: ThumbBox | null }) {
-  if (variant === "underline" || !box) {
+  const hasThumb = variant === "segmented" || variant === "nav";
+  if (!hasThumb || !box) {
     return null;
   }
   return (

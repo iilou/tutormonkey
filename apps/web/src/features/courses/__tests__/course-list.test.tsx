@@ -64,13 +64,12 @@ test("links a course with documents to its course page", async () => {
   expect(screen.getByTestId("open-icon")).toBeInTheDocument();
 });
 
-test("an empty course is not a link", async () => {
+test("an empty course links to its page so documents can be added there", async () => {
   serveCourses([makeCourse()]);
   renderWithQueryClient(<CourseList />);
 
   expect(await screen.findByText("No documents yet")).toBeInTheDocument();
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  expect(screen.queryByTestId("open-icon")).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Linear Algebra" })).toHaveAttribute("href", "/courses/course-1");
 });
 
 test("shows the full name on hover for long names", async () => {

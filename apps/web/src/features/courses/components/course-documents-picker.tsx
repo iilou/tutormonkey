@@ -27,7 +27,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
   const coursesQuery = useCourses();
   const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState(() => new Set(course.documents.map((document) => document.id)));
+  const [choices, setChoices] = useState(() => new Map<string, boolean>());
   const setCourseDocuments = useSetCourseDocuments({ mutationConfig: { onSuccess: onClose } });
 
   const readableDocuments = sortByName(
@@ -36,20 +36,22 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
   );
   const visibleDocuments = filterByName(readableDocuments, search);
   const readableIds = new Set(readableDocuments.map((document) => document.id));
-  const selectedIds = Array.from(selected).filter((documentId) => readableIds.has(documentId));
   const originalIds = course.documents.map((document) => document.id).filter((documentId) => readableIds.has(documentId));
+  const candidateIds = new Set([...originalIds, ...choices.keys()]);
+  const selectedIds = Array.from(candidateIds).filter((documentId) => readableIds.has(documentId) && isSelected(documentId));
   const hasChanges = !isSameSelection(selectedIds, originalIds);
   const hasDocuments = readableDocuments.length > 0;
   const canSave = hasChanges && hasDocuments && !setCourseDocuments.isPending;
 
   function toggle(documentId: string) {
-    const next = new Set(selected);
-    if (next.has(documentId)) {
-      next.delete(documentId);
-    } else {
-      next.add(documentId);
-    }
-    setSelected(next);
+    const next = new Map(choices);
+    next.delete(documentId);
+    next.set(documentId, !isSelected(documentId));
+    setChoices(next);
+  }
+
+  function isSelected(documentId: string) {
+    return choices.get(documentId) ?? originalIds.includes(documentId);
   }
 
   function clearSearch() {
@@ -128,7 +130,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
                 <DocumentOption
                   key={document.id}
                   document={document}
-                  checked={selected.has(document.id)}
+                  checked={isSelected(document.id)}
                   otherCourseName={otherCourseName(document.id)}
                   onToggle={() => toggle(document.id)}
                 />

@@ -295,6 +295,14 @@ test("sends the chosen course as the chat scope", async () => {
   await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi", scope: "course", course_id: "course-1" }));
 });
 
+test("a course chat link opens the chat with that course as its scope", async () => {
+  useShelfHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialChatCourseId="course-1" />);
+
+  expect(await screen.findByRole("button", { name: "Close chat" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "Scope: MAT2141" })).toBeInTheDocument();
+});
+
 test("when the shelf covers the chat, the chat button shows it closed and brings it back", async () => {
   useShelfHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);

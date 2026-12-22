@@ -42,6 +42,10 @@ export const paths = {
       }
       return `${base}?${query}`;
     },
+    getCourseChatHref: (documentId: string, courseId: string) => {
+      const params = new URLSearchParams({ chatCourse: courseId });
+      return `/documents/${encodeURIComponent(documentId)}?${params}`;
+    },
   },
 } as const;
 

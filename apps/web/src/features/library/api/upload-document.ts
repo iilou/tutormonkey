@@ -19,12 +19,14 @@ export type UploadStage = "preparing" | "uploading" | "checking";
 
 type UploadDocumentInput = {
   file: File;
+  courseId?: string;
   onStageChange: (stage: UploadStage) => void;
   onProgress: (percent: number) => void;
 };
 
 export async function uploadDocument({
   file,
+  courseId,
   onStageChange,
   onProgress,
 }: UploadDocumentInput): Promise<DocumentMetadata> {
@@ -32,6 +34,7 @@ export async function uploadDocument({
   const authorization = await api.post<UploadAuthorization>("/documents/uploads", {
     title: file.name,
     file_size: file.size,
+    course_id: courseId,
   });
 
   onStageChange("uploading");

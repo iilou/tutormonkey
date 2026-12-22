@@ -22,6 +22,7 @@ const TAB_PREFIX = "reader";
 type DocumentSidePanelProps = {
   documentId: string;
   initialConversationId: string | null;
+  initialChatCourseId: string | null;
   reader: ChatReader;
   questionFocusRequest: number;
   onClose: () => void;
@@ -31,6 +32,7 @@ type DocumentSidePanelProps = {
 export function DocumentSidePanel({
   documentId,
   initialConversationId,
+  initialChatCourseId,
   reader,
   questionFocusRequest,
   onClose,
@@ -78,6 +80,7 @@ export function DocumentSidePanel({
         <ChatPanel
           documentId={documentId}
           initialConversationId={initialConversationId}
+          initialCourseId={initialChatCourseId}
           scopeCourses={scopeCourses}
           reader={reader}
           questionFocusRequest={questionFocusRequest}

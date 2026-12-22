@@ -32,6 +32,7 @@ class Document(Base):
     index_attempts: Mapped[int] = mapped_column(server_default="0")
     toc_status: Mapped[str | None]
     course_id: Mapped[UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
+    course_position: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -41,6 +42,7 @@ class Course(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID]
     name: Mapped[str]
+    description: Mapped[str] = mapped_column(server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

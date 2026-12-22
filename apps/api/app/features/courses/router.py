@@ -5,7 +5,12 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.features.courses import service
-from app.features.courses.schemas import CourseDocumentsRequest, CourseNameRequest, CourseOut
+from app.features.courses.schemas import (
+    CourseDocumentsRequest,
+    CourseNameRequest,
+    CourseOut,
+    CourseUpdateRequest,
+)
 
 router = APIRouter(prefix="/courses", tags=["courses"])
 
@@ -21,8 +26,8 @@ def create_course(request: CourseNameRequest, user_id: CurrentUserId, db: Db) ->
 
 
 @router.patch("/{course_id}")
-def rename_course(course_id: UUID, request: CourseNameRequest, user_id: CurrentUserId, db: Db) -> CourseOut:
-    return service.rename_course(db, user_id, course_id, request)
+def update_course(course_id: UUID, request: CourseUpdateRequest, user_id: CurrentUserId, db: Db) -> CourseOut:
+    return service.update_course(db, user_id, course_id, request)
 
 
 @router.delete("/{course_id}", status_code=204)
@@ -38,3 +43,18 @@ def set_course_documents(
     db: Db,
 ) -> CourseOut:
     return service.set_course_documents(db, user_id, course_id, request)
+
+
+@router.put("/{course_id}/documents/order")
+def reorder_course_documents(
+    course_id: UUID,
+    request: CourseDocumentsRequest,
+    user_id: CurrentUserId,
+    db: Db,
+) -> CourseOut:
+    return service.reorder_course_documents(db, user_id, course_id, request)
+
+
+@router.delete("/{course_id}/documents/{document_id}", status_code=204)
+def remove_course_document(course_id: UUID, document_id: UUID, user_id: CurrentUserId, db: Db) -> None:
+    service.remove_course_document(db, user_id, course_id, document_id)

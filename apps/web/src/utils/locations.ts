@@ -68,7 +68,14 @@ export function parseSourceLocation(params: SearchParams): DocumentLocation | nu
 }
 
 export function parseConversationId(params: SearchParams): string | null {
-  const value = params.conversation;
+  return readFirst(params.conversation);
+}
+
+export function parseChatCourseId(params: SearchParams): string | null {
+  return readFirst(params.chatCourse);
+}
+
+function readFirst(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) {
     return value[0] || null;
   }

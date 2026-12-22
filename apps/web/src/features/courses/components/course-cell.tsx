@@ -8,9 +8,7 @@ import type { Course } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { sortByName } from "@/utils/sort-by-name";
 
-import { CourseDocumentsButton } from "./course-documents-button";
 import { DeleteCourseButton } from "./delete-course-button";
-import { RenameCourseButton } from "./rename-course-button";
 
 export const PREVIEW_COUNT = 4;
 const STAGGER_MS = 40;
@@ -34,15 +32,21 @@ export function CourseCell({ course, index = 0 }: { course: Course; index?: numb
       )}
     >
       <div className="flex min-w-0 items-baseline gap-2">
-        <CourseName course={course} hasDocuments={hasDocuments} />
+        <Link
+          href={paths.course.getHref(course.id)}
+          prefetch={false}
+          title={course.name}
+          data-course-name
+          className="min-w-0 truncate text-sm font-semibold text-fg after:absolute after:inset-0 after:rounded-tray focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus"
+        >
+          {course.name}
+        </Link>
         <p className="shrink-0 font-mono text-2xs text-fg-muted tabular-nums">{documentCountLabel(documentCount)}</p>
-        {hasDocuments && (
-          <ArrowUpRight
-            aria-hidden="true"
-            data-testid="open-icon"
-            className="ml-auto size-4 shrink-0 self-center text-fg-muted transition-colors duration-150 ease-out group-focus-within:text-fg group-hover:text-fg"
-          />
-        )}
+        <ArrowUpRight
+          aria-hidden="true"
+          data-testid="open-icon"
+          className="ml-auto size-4 shrink-0 self-center text-fg-muted transition-colors duration-150 ease-out group-focus-within:text-fg group-hover:text-fg"
+        />
       </div>
       {!hasDocuments && <p className="text-fg-muted">No documents yet</p>}
       {hasDocuments && (
@@ -56,35 +60,9 @@ export function CourseCell({ course, index = 0 }: { course: Course; index?: numb
       )}
       <div className="relative z-10 mt-auto flex items-center justify-between gap-2">
         <span className="font-mono text-xs text-fg-muted">{hiddenCount > 0 && `+ ${hiddenCount} more`}</span>
-        <Surface isRow padding="xs">
-          <CourseDocumentsButton course={course} />
-          <RenameCourseButton course={course} />
-          <DeleteCourseButton course={course} />
-        </Surface>
+        <DeleteCourseButton course={course} />
       </div>
     </Surface>
-  );
-}
-
-function CourseName({ course, hasDocuments }: { course: Course; hasDocuments: boolean }) {
-  const nameStyles = "min-w-0 truncate text-sm font-semibold text-fg";
-  if (!hasDocuments) {
-    return (
-      <p title={course.name} data-course-name className={nameStyles}>
-        {course.name}
-      </p>
-    );
-  }
-  return (
-    <Link
-      href={paths.course.getHref(course.id)}
-      prefetch={false}
-      title={course.name}
-      data-course-name
-      className={`${nameStyles} after:absolute after:inset-0 after:rounded-tray focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-focus`}
-    >
-      {course.name}
-    </Link>
   );
 }
 

@@ -24,6 +24,7 @@ Title = Annotated[
 class UploadRequest(BaseModel):
     title: Title
     file_size: int = Field(ge=1)
+    course_id: UUID | None = None
 
 
 class RenameRequest(BaseModel):

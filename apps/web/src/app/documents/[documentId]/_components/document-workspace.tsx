@@ -28,16 +28,23 @@ type DocumentWorkspaceProps = {
   document: DocumentMetadata;
   initialLocation: DocumentLocation | null;
   initialConversationId: string | null;
+  initialChatCourseId: string | null;
 };
 
-export function DocumentWorkspace({ document, initialLocation, initialConversationId }: DocumentWorkspaceProps) {
+export function DocumentWorkspace({
+  document,
+  initialLocation,
+  initialConversationId,
+  initialChatCourseId,
+}: DocumentWorkspaceProps) {
   const { panelRef: shelfPanelRef, toggleRef: shelfToggleRef, ...shelf } = useShelfPanel();
   let reservedWidth = 0;
   if (shelf.isOpen) {
     reservedWidth = shelf.width;
   }
+  const isChatRequested = initialConversationId !== null || initialChatCourseId !== null;
   const { containerRef, panelRef: chatPanelRef, toggleRef: chatToggleRef, ...chat } = useSidePanel({
-    startsOpen: initialConversationId !== null || readStoredChatOpen(),
+    startsOpen: isChatRequested || readStoredChatOpen(),
     startsClosedOnSmallScreen: initialLocation !== null,
     reservedWidth,
   });
@@ -188,6 +195,7 @@ export function DocumentWorkspace({ document, initialLocation, initialConversati
             <DocumentSidePanel
               documentId={document.id}
               initialConversationId={initialConversationId}
+              initialChatCourseId={initialChatCourseId}
               reader={{ selections, currentPassage, fileType: document.file_type, onRemoveSelection: removeSelection }}
               questionFocusRequest={questionFocusRequest}
               onClose={chat.close}

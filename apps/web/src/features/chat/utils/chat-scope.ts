@@ -2,6 +2,10 @@ export type ChatScope = { scope: "global" | "document" | "none" } | { scope: "co
 
 const COURSE_PREFIX = "course:";
 
+export function courseScopeId(courseId: string) {
+  return `${COURSE_PREFIX}${courseId}`;
+}
+
 export function toChatScope(scopeId: string, courses: { id: string }[]): ChatScope {
   if (scopeId === "self") {
     return { scope: "document" };
