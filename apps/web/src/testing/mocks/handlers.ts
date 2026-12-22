@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 
-import type { Annotation, Course, DocumentMetadata } from "@/types/api";
+import type { Annotation, Course, DocumentMetadata, Quiz, QuizQuestion } from "@/types/api";
 
 export const API_URL = "http://api.test";
 
@@ -53,6 +53,43 @@ export function makeCourse(changes: Partial<Course> = {}): Course {
   };
 }
 
+export function makeQuizQuestion(changes: Partial<QuizQuestion> = {}): QuizQuestion {
+  return {
+    id: "question-1",
+    position: 0,
+    kind: "multiple_choice",
+    question: "Where does the middle key go in a split?",
+    options: [
+      { id: "A", text: "It is deleted" },
+      { id: "B", text: "It moves up" },
+      { id: "C", text: "It stays" },
+      { id: "D", text: "It moves to the root" },
+    ],
+    status: "open",
+    answer: null,
+    verdict: null,
+    result: null,
+    ...changes,
+  };
+}
+
+export function makeQuiz(changes: Partial<Quiz> = {}): Quiz {
+  return {
+    id: "quiz-1",
+    conversation_id: "conv-1",
+    document_id: "doc-1",
+    document_name: "Biology notes.pdf",
+    file_type: "pdf",
+    pages: null,
+    created_at: "2026-12-01T10:00:00Z",
+    ended_at: null,
+    questions: [makeQuizQuestion()],
+    summary: null,
+    notice: null,
+    ...changes,
+  };
+}
+
 export const handlers = [
   http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument()])),
   http.get(`${API_URL}/courses`, () => HttpResponse.json([])),
@@ -60,4 +97,5 @@ export const handlers = [
   http.get(`${API_URL}/credits`, () => HttpResponse.json({ chat: 1.4, indexing: 1.4, cap: 1.4 })),
   http.get(`${API_URL}/documents/:documentId/annotations`, () => HttpResponse.json([makeAnnotation()])),
   http.get(`${API_URL}/documents/:documentId/sections`, () => HttpResponse.json([])),
+  http.get(`${API_URL}/conversations/:conversationId/quizzes`, () => HttpResponse.json([])),
 ];

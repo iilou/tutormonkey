@@ -8,12 +8,14 @@ import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useAnnotations } from "@/features/annotations/api/get-annotations";
 import { AnnotationsList } from "@/features/annotations/components/annotations-list";
 import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
-import { ChatPanel, type ChatReader } from "@/features/chat/components/chat-panel";
+import type { ChatReader } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { courseOfDocument } from "@/features/courses/utils/course-of-document";
 import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
 import type { DocumentLocation } from "@/types/api";
+
+import { DocumentChat } from "./document-chat";
 
 type Tab = "Chat" | "Annotations";
 
@@ -77,7 +79,7 @@ export function DocumentSidePanel({
         </IconButton>
       </div>
       <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTab} className="min-h-0 flex-1 overflow-auto">
-        <ChatPanel
+        <DocumentChat
           documentId={documentId}
           initialConversationId={initialConversationId}
           initialCourseId={initialChatCourseId}

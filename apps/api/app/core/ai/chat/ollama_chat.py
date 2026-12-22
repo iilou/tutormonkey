@@ -34,6 +34,10 @@ class OllamaChat:
         if model.id in MODELS_WITH_THINK_SWITCH:
             think = False
 
+        output_options = {}
+        if request.output_schema is not None:
+            output_options["format"] = request.output_schema
+
         try:
             chunks = self.client.chat(
                 model=model.id,
@@ -44,6 +48,7 @@ class OllamaChat:
                     "num_ctx": model.max_input_tokens + model.max_output_tokens,
                 },
                 stream=True,
+                **output_options,
             )
             for chunk in chunks:
                 if chunk.message.content:

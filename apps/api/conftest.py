@@ -1,6 +1,7 @@
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from random import Random
 from uuid import UUID, uuid4
 
 TEST_DATABASE_URL = os.environ.get(
@@ -36,6 +37,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
 from app.features.chat.ai import get_chat_ai
+from app.features.quizzes.ai import QuizAi, get_quiz_ai
 from app.main import app
 from evals.loaders import golden as dataset
 from migrate import apply_migrations
@@ -44,9 +46,11 @@ from tests.fakes import (
     FakeEmbedder,
     FakeLangfuseDatasets,
     FakeQueue,
+    FakeQuizProvider,
     FakeReranker,
     fake_chat_ai,
 )
+from tests.quizzes import Reader
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
@@ -228,6 +232,23 @@ def fake_ai() -> Iterator:
 
     yield use
     app.dependency_overrides.pop(get_chat_ai, None)
+
+
+@pytest.fixture
+def fake_quiz_ai() -> Iterator:
+    def use(provider: FakeQuizProvider) -> FakeQuizProvider:
+        ai = QuizAi(provider_for=lambda model: provider, random=Random(0))
+        app.dependency_overrides[get_quiz_ai] = lambda: ai
+        return provider
+
+    yield use
+    app.dependency_overrides.pop(get_quiz_ai, None)
+
+
+@pytest.fixture
+def reader(client, session, create_user, fake_storage) -> Reader:
+    user_id, headers = create_user()
+    return Reader(client, session, user_id, headers)
 
 
 @pytest.fixture
