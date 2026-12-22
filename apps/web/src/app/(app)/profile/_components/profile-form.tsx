@@ -71,7 +71,16 @@ function ProfileFields({ savedValues, account }: { savedValues: ProfileValues; a
           <Label htmlFor="profile-email" className="text-xs font-medium">
             Email
           </Label>
-          <Input id="profile-email" type="email" value={account.email ?? ""} readOnly />
+          <Input
+            id="profile-email"
+            type="email"
+            value={account.email ?? ""}
+            aria-describedby="profile-email-message"
+            readOnly
+          />
+          <p id="profile-email-message" className="text-sm text-fg-muted">
+            Your email can’t be changed.
+          </p>
         </div>
       </ProfileSection>
       {account.hasPassword && (
