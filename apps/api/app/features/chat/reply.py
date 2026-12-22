@@ -1,12 +1,13 @@
 from langfuse import get_client, observe
 from sqlalchemy.orm import Session
 
+from app.core.ai.budget import estimate_tokens
 from app.core.ai.chat.base import ChatFinished, ChatRequest
 from app.core.models import Citation, Message
 from app.core.schemas import CitationOut
 from app.core.usage import record_usage
 from app.features.chat.conversation import NewChat
-from app.features.chat.prompt import estimate_tokens, find_cited_sources
+from app.features.chat.prompt import find_cited_sources
 
 
 @observe(name="save-reply", capture_input=False, capture_output=False)

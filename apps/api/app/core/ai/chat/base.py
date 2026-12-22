@@ -28,6 +28,7 @@ class ChatRequest:
     instructions: str
     messages: list[PromptMessage]
     prompt_version: str
+    output_schema: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

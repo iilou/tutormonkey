@@ -25,6 +25,9 @@ class AnthropicChat:
     def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
         messages = [{"role": message.role, "content": message.content} for message in request.messages]
         thinking_type = "between_tools" if request.model.thinking else "disabled"
+        output_options = {}
+        if request.output_schema is not None:
+            output_options["output_config"] = {"format": {"type": "json_schema", "schema": request.output_schema}}
 
         input_tokens = 0
         output_tokens = 0
@@ -38,6 +41,7 @@ class AnthropicChat:
                 max_tokens=request.model.max_output_tokens,
                 extra_body={"thinking": {"type": thinking_type}},
                 stream=True,
+                **output_options,
             )
             with stream:
                 for event in stream:

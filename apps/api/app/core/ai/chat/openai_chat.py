@@ -25,6 +25,11 @@ class OpenAIChat:
     def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
         messages = [{"role": message.role, "content": message.content} for message in request.messages]
         reasoning_effort = "low" if request.model.thinking else "none"
+        output_options = {}
+        if request.output_schema is not None:
+            output_options["text"] = {
+                "format": {"type": "json_schema", "name": "reply", "schema": request.output_schema, "strict": True}
+            }
 
         try:
             stream = self.client.responses.create(
@@ -38,6 +43,7 @@ class OpenAIChat:
                 service_tier="default",
                 prompt_cache_options={"mode": "explicit"},
                 stream=True,
+                **output_options,
             )
             with stream:
                 for event in stream:

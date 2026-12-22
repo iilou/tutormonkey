@@ -2,6 +2,7 @@ import json
 import re
 from dataclasses import dataclass
 
+from app.core.ai.budget import MAX_EVIDENCE_CHARACTERS, estimate_tokens
 from app.core.ai.chat.base import ChatRequest, PromptMessage
 from app.core.ai.chat.models import ChatModel
 from app.core.schemas import CitationOut
@@ -34,8 +35,6 @@ CHAT_PROMPT_VERSION = "chat-v3"
 REWRITE_PROMPT_VERSION = "rewrite-v2"
 MAX_HISTORY_TURNS = 6
 REWRITE_HISTORY_TURNS = 3
-MAX_EVIDENCE_CHARACTERS = 6_000
-CHARACTERS_PER_TOKEN = 3
 
 CITATION_MARKER = re.compile(r"\[\[(S\d+)\]\]")
 
@@ -138,7 +137,3 @@ def recent_history(history: list[HistoryTurn], tokens_left: int) -> list[PromptM
 def find_cited_sources(reply: str, sources: list[CitationOut]) -> list[CitationOut]:
     cited_ids = set(CITATION_MARKER.findall(reply))
     return [source for source in sources if source.source_id in cited_ids]
-
-
-def estimate_tokens(text: str) -> int:
-    return len(text) // CHARACTERS_PER_TOKEN + 1

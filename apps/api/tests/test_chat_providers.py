@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 from typing import get_args
 
 import pytest
@@ -6,7 +7,7 @@ from pydantic import SecretStr
 
 from app.core.ai.chat import anthropic_chat, openai_chat
 from app.core.ai.chat.anthropic_chat import AnthropicChat
-from app.core.ai.chat.base import get_chat_provider
+from app.core.ai.chat.base import ChatRequest, PromptMessage, get_chat_provider
 from app.core.ai.chat.models import CHAT_MODELS, available_chat_models
 from app.core.ai.chat.ollama_chat import OllamaChat
 from app.core.ai.chat.openai_chat import OpenAIChat
@@ -61,3 +62,112 @@ def test_local_models_are_hidden_in_production(test_settings, monkeypatch):
     providers = {model.provider for model in available_chat_models()}
 
     assert providers == {"openai"}
+
+
+SCHEMA = {"type": "object", "properties": {}, "required": [], "additionalProperties": False}
+
+
+class FakeStream(list):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *error):
+        return None
+
+
+def anthropic_events() -> FakeStream:
+    usage = SimpleNamespace(input_tokens=1, cache_creation_input_tokens=0, cache_read_input_tokens=0)
+    return FakeStream(
+        [
+            SimpleNamespace(type="message_start", message=SimpleNamespace(usage=usage)),
+            SimpleNamespace(
+                type="message_delta",
+                delta=SimpleNamespace(stop_reason="end_turn"),
+                usage=SimpleNamespace(output_tokens=1),
+            ),
+            SimpleNamespace(type="message_stop"),
+        ]
+    )
+
+
+def openai_events() -> FakeStream:
+    response = SimpleNamespace(usage=SimpleNamespace(input_tokens=1, output_tokens=1))
+    return FakeStream([SimpleNamespace(type="response.completed", response=response)])
+
+
+def ollama_events() -> FakeStream:
+    return FakeStream(
+        [
+            SimpleNamespace(
+                message=SimpleNamespace(content="{}"),
+                done=True,
+                done_reason="stop",
+                prompt_eval_count=1,
+                eval_count=1,
+            )
+        ]
+    )
+
+
+@pytest.fixture
+def send(test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("key"))
+    monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("key"))
+
+    def send_request(provider: str, output_schema: dict | None) -> dict:
+        sent = {}
+
+        def record(events):
+            def create(**arguments):
+                sent.update(arguments)
+                return events()
+
+            return create
+
+        clients = {
+            "anthropic": SimpleNamespace(messages=SimpleNamespace(create=record(anthropic_events))),
+            "openai": SimpleNamespace(responses=SimpleNamespace(create=record(openai_events))),
+            "ollama": SimpleNamespace(chat=record(ollama_events)),
+        }
+        model = next(model for model in CHAT_MODELS if model.provider == provider)
+        adapter = PROVIDERS[provider].create()
+        adapter.client = clients[provider]
+        request = ChatRequest(
+            model=model,
+            instructions="Reply.",
+            messages=[PromptMessage("user", "Hi")],
+            prompt_version="test-v1",
+            output_schema=output_schema,
+        )
+        list(adapter.stream(request))
+        return sent
+
+    yield send_request
+    openai_chat.get_client.cache_clear()
+    anthropic_chat.get_client.cache_clear()
+
+
+def test_anthropic_receives_the_output_schema(send):
+    sent = send("anthropic", SCHEMA)
+
+    assert sent["output_config"] == {"format": {"type": "json_schema", "schema": SCHEMA}}
+
+
+def test_openai_receives_the_output_schema(send):
+    sent = send("openai", SCHEMA)
+
+    assert sent["text"] == {"format": {"type": "json_schema", "name": "reply", "schema": SCHEMA, "strict": True}}
+
+
+def test_ollama_receives_the_output_schema(send):
+    sent = send("ollama", SCHEMA)
+
+    assert sent["format"] == SCHEMA
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "ollama"])
+def test_plain_requests_send_no_schema(send, provider):
+    sent = send(provider, None)
+
+    assert sent["model"]
+    assert not {"output_config", "text", "format"} & set(sent)
