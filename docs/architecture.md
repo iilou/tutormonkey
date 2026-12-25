@@ -93,6 +93,7 @@ Rules:
 - Every private query is scoped to the signed-in user.
 - Every model call goes through `core/ai`.
 - The chat endpoint gets its chat provider, embedder and reranker from the `get_chat_ai` dependency (`chat/ai.py`) and passes them down; tests override that dependency.
+- Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
 - Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `CHUNKERS`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
 
@@ -112,12 +113,14 @@ apps/web/src/
   config/              env.ts, paths.ts
   features/            annotations, auth, chat, courses, credits, library, profile, quiz, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
-  lib/                 api-client.ts, react-query.ts, neon-auth, auth-client, database, auth
+  lib/                 api-client.ts, react-query.ts, notifications.ts, neon-auth, auth-client, database, auth
   types/api.ts         API shapes
   testing/             Vitest + MSW setup
 ```
 
 ESLint stops features from importing each other, and stops shared code from importing features.
+
+`createQueryClient` in `lib/react-query.ts` sends every failed mutation to `lib/notifications.ts`, and `Notifications` in `AppProvider` shows it. A mutation whose form shows its own error sets `meta: { showsErrorInForm: true }`. Which error goes where: `docs/DESIGN.md`.
 
 ### Rendering: server, client, static
 
@@ -126,7 +129,7 @@ ESLint stops features from importing each other, and stops shared code from impo
 ```
 proxy.ts                               refreshes the session cookie before every page route below
 app/layout.tsx                         server  html, font, skip link
-└── AppProvider                        client  error boundary, React Query, theme
+└── AppProvider                        client  error boundary, React Query, theme, notifications
     ├── (site)/layout                  server  SiteHeader; CreditPill and ProfileMenu when signed in
     │   ├── MainNav, ThemeToggle       client
     │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"

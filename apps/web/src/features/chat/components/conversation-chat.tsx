@@ -122,7 +122,7 @@ export function ConversationChat({
         renderMessageAction={renderMessageAction}
       />
       <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6">
-        <ComposerMessages error={chat.error} contextError={contextError} notices={[chat.notice, notice]} />
+        <ComposerMessages contextError={contextError} notices={[chat.notice, notice]} />
         {customComposer}
         {!customComposer && (
           <form

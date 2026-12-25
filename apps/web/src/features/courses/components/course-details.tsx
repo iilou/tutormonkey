@@ -9,7 +9,7 @@ import { useUpdateCourse } from "../api/update-course";
 const MAX_DESCRIPTION_LENGTH = 500;
 
 export function CourseName({ course }: { course: Course }) {
-  const updateCourse = useUpdateCourse();
+  const updateCourse = useUpdateCourse({ mutationConfig: { meta: { showsErrorInForm: true } } });
 
   return (
     <>
@@ -27,7 +27,7 @@ export function CourseName({ course }: { course: Course }) {
 }
 
 export function CourseDescription({ course }: { course: Course }) {
-  const updateCourse = useUpdateCourse();
+  const updateCourse = useUpdateCourse({ mutationConfig: { meta: { showsErrorInForm: true } } });
 
   return (
     <EditableText

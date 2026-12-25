@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { getConversationsQueryOptions } from "@/features/chat/api/get-conversations";
 import { ChatPanel, type ComposerControls } from "@/features/chat/components/chat-panel";
 import { useActiveConversation } from "@/features/chat/hooks/use-active-conversation";
@@ -66,8 +66,7 @@ export function DocumentChat({ initialConversationId, ...panelProps }: DocumentC
       }
       await queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
       return true;
-    } catch (error) {
-      setNotice({ text: (error as Error).message, conversationId });
+    } catch {
       return false;
     } finally {
       onReplyFinished();
@@ -96,12 +95,11 @@ export function DocumentChat({ initialConversationId, ...panelProps }: DocumentC
   return (
     <div className="flex h-full min-h-0 flex-col">
       {quizzesQuery.isError && (
-        <p role="alert" className="px-4 py-3 text-danger sm:px-6">
-          Couldn’t load your quizzes.{" "}
-          <Button variant="link" onClick={() => quizzesQuery.refetch()}>
-            Retry quizzes
-          </Button>
-        </p>
+        <LoadError
+          message="Couldn’t load your quizzes."
+          onRetry={quizzesQuery.refetch}
+          className="mx-4 my-3 sm:mx-6"
+        />
       )}
       <div className="min-h-0 flex-1">
         <ChatPanel

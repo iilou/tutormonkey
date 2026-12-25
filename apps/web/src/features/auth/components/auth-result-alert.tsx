@@ -1,14 +1,11 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormError } from "@/components/ui/form-error";
 
 import type { AuthResult } from "../schemas";
 
 export function AuthResultAlert({ result }: { result: AuthResult }) {
   if (result.error) {
-    return (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>{result.error}</AlertDescription>
-      </Alert>
-    );
+    return <FormError message={result.error} />;
   }
   if (result.notice) {
     return (

@@ -2,7 +2,9 @@
 
 import { type KeyboardEvent, useRef, useState } from "react";
 
+import { FormError } from "@/components/ui/form-error";
 import { cn } from "@/utils/cn";
+import { errorMessage } from "@/utils/error-message";
 
 const sizes = {
   body: "text-sm leading-relaxed text-fg-secondary pointer-coarse:text-base",
@@ -56,7 +58,7 @@ export function EditableText({
       await onSave(nextValue);
       setDraft((current) => (current === nextValue ? null : current));
     } catch (saveError) {
-      setError(describeError(saveError));
+      setError(errorMessage(saveError));
     }
   }
 
@@ -106,18 +108,7 @@ export function EditableText({
           )}
         />
       </span>
-      {error && (
-        <span role="alert" className="text-xs text-danger">
-          {error}
-        </span>
-      )}
+      <FormError message={error} />
     </span>
   );
-}
-
-function describeError(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "Couldn’t save. Try again.";
 }

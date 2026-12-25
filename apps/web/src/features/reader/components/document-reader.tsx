@@ -2,14 +2,16 @@
 
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
+import { notifyError } from "@/lib/notifications";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/api";
 import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
 import { type ApplyReaderJump, type ReaderTarget, startingJump, toReaderTarget } from "../utils/reader-jump";
 import { type LoadedDocument, ReaderView, toLoadedDocument } from "./reader-view";
+
+const LOCATION_UNAVAILABLE = "This source location is unavailable.";
 
 type ReaderState = { kind: "loading" } | LoadedDocument | { kind: "error" };
 
@@ -33,17 +35,21 @@ export function DocumentReader({
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [jump, setJump] = useState<ReaderTarget | null>(() => startingJump(initialLocation, file_type));
-  const [jumpFailed, setJumpFailed] = useState(
-    initialLocation !== null && initialLocation.kind !== locationKindFor(file_type),
-  );
+  const startsAtWrongKind = initialLocation !== null && initialLocation.kind !== locationKindFor(file_type);
   const lastAppliedTarget = useRef<ReaderTarget | null>(null);
+
+  useEffect(() => {
+    if (startsAtWrongKind) {
+      notifyError(LOCATION_UNAVAILABLE);
+    }
+  }, [startsAtWrongKind]);
 
   useImperativeHandle(
     ref,
     () => ({
       goToLocation(location) {
         if (location.kind !== locationKindFor(file_type)) {
-          setJumpFailed(true);
+          notifyError(LOCATION_UNAVAILABLE);
           return;
         }
         setJump(toReaderTarget(location));
@@ -59,7 +65,9 @@ export function DocumentReader({
       }
       lastAppliedTarget.current = target;
       const hasMoved = move();
-      setJumpFailed(!hasMoved);
+      if (!hasMoved) {
+        notifyError(LOCATION_UNAVAILABLE);
+      }
       setJump((pending) => (pending === jump ? null : pending));
     },
     [jump],
@@ -85,7 +93,6 @@ export function DocumentReader({
 
   function retry() {
     onContextChange(null);
-    setJumpFailed(false);
     setState({ kind: "loading" });
     setAttempt((current) => current + 1);
   }
@@ -99,32 +106,18 @@ export function DocumentReader({
   }
 
   if (state.kind === "error") {
-    return (
-      <Alert variant="destructive" className="m-5">
-        <AlertDescription>Couldn’t open the file.</AlertDescription>
-        <Button variant="secondary" size="sm" className="mt-2" onClick={retry}>
-          Try again
-        </Button>
-      </Alert>
-    );
+    return <LoadError message="Couldn’t open the file." onRetry={retry} className="m-5" />;
   }
 
   return (
-    <>
-      {jumpFailed && (
-        <Alert variant="destructive" className="m-3 shrink-0">
-          <AlertDescription>This source location is unavailable.</AlertDescription>
-        </Alert>
-      )}
-      <ReaderView
-        loaded={state}
-        onRetry={retry}
-        onCapture={onCapture}
-        onContextChange={onContextChange}
-        onPageChange={onPageChange}
-        target={jump}
-        applyJump={applyJump}
-      />
-    </>
+    <ReaderView
+      loaded={state}
+      onRetry={retry}
+      onCapture={onCapture}
+      onContextChange={onContextChange}
+      onPageChange={onPageChange}
+      target={jump}
+      applyJump={applyJump}
+    />
   );
 }

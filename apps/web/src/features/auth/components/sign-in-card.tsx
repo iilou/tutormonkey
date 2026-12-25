@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { FormError } from "@/components/ui/form-error";
 import { paths } from "@/config/paths";
 
 import { useAuthAction } from "../hooks/use-auth-action";
@@ -22,11 +22,7 @@ export function SignInCard({ errorMessage }: { errorMessage: string | undefined 
 
   return (
     <AuthCard title="Sign in to TutorMonkey">
-      {errorMessage && (
-        <Alert variant="destructive">
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-      )}
+      <FormError message={errorMessage} />
       <GoogleSignInButton />
       <AuthDivider />
       <SignInForm signIn={signIn} />

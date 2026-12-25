@@ -19,11 +19,5 @@ export function useDocumentOrder(course: Course) {
       .finally(() => setPendingIds((current) => (current === nextIds ? null : current)));
   }
 
-  function clearError() {
-    if (reorderDocuments.isError) {
-      reorderDocuments.reset();
-    }
-  }
-
-  return { documentIds, reorder, clearError, error: reorderDocuments.error };
+  return { documentIds, reorder };
 }

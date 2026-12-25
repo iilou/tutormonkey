@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
 const MAX_TITLE_LENGTH = 120;
@@ -76,11 +77,7 @@ export function AnnotationForm({
           onChange={(event) => setContent(event.target.value)}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-danger">
-          {error.message}
-        </p>
-      )}
+      <FormError message={error?.message} />
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" disabled={isPending} onClick={onCancel}>
           Cancel

@@ -3,6 +3,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { notifyError } from "@/lib/notifications";
+import { errorMessage } from "@/utils/error-message";
+
 import { getConversationsQueryOptions } from "../api/get-conversations";
 import { getMessagesQueryOptions } from "../api/get-messages";
 import { type ChatEvent, type ChatInput, streamReply } from "../api/stream-reply";
@@ -19,7 +22,6 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
   const activeRequest = useRef<AbortController | null>(null);
   const [liveReply, setLiveReply] = useState<LiveReply | null>(null);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
 
   useEffect(() => {
     return () => activeRequest.current?.abort();
@@ -31,7 +33,7 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
     } else if (event.event === "notice") {
       setNotice(event.data.detail);
     } else if (event.event === "error") {
-      setError(event.data.detail);
+      notifyError(event.data.detail);
     }
   }
 
@@ -43,13 +45,12 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
     activeRequest.current = controller;
     setLiveReply({ question: data.question, content: "" });
     setNotice("");
-    setError("");
 
     try {
       await streamReply({ conversationId, data, signal: controller.signal, onEvent: handleEvent });
     } catch (failure) {
       if (!controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : "The reply didn't finish.");
+        notifyError(errorMessage(failure));
       }
     } finally {
       activeRequest.current = null;
@@ -71,5 +72,5 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
     activeRequest.current?.abort();
   }
 
-  return { send, stop, liveReply, isStreaming: liveReply !== null, notice, error };
+  return { send, stop, liveReply, isStreaming: liveReply !== null, notice };
 }

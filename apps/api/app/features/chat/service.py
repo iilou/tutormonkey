@@ -1,5 +1,4 @@
 import json
-import logging
 from collections.abc import Iterator
 from uuid import UUID
 
@@ -7,16 +6,11 @@ from fastapi import HTTPException
 from langfuse import get_client, observe, propagate_attributes
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.base import (
-    FAILED_MESSAGE,
-    ChatFinished,
-    ChatProviderError,
-    TextDelta,
-    stream_chat,
-)
+from app.core.ai.chat.base import ChatFinished, TextDelta, stream_chat
+from app.core.ai.chat.failures import describe_failure
 from app.core.ai.chat.models import find_available_chat_model
 from app.core.config import settings
-from app.core.credits import CreditMessages, find_credit_refusal
+from app.core.credits import CHAT_CREDIT_MESSAGES, find_credit_refusal
 from app.core.db import open_session
 from app.core.file_types import FILE_TYPES
 from app.core.models import Message
@@ -37,12 +31,6 @@ from app.features.chat.schemas import ChatInput, LibraryPassage
 from app.features.chat.scope import has_indexed_chunks, resolve_scope
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
-CHAT_CREDIT_MESSAGES = CreditMessages(
-    global_limit="TutorMonkey reached today's AI limit. It resets at midnight UTC.",
-    out_of_credit="You're out of chat credit. It refills by $0.20 at midnight UTC.",
-)
-
-logger = logging.getLogger(__name__)
 
 
 def start_chat(
@@ -132,13 +120,9 @@ def reply_events(chat: NewChat) -> Iterator[str]:
             else:
                 finished = event
         status = "completed"
-    except ChatProviderError as error:
+    except Exception as error:
         status = "failed"
-        error_message = str(error)
-    except Exception:
-        logger.exception("Chat reply failed.")
-        status = "failed"
-        error_message = FAILED_MESSAGE
+        error_message = describe_failure(error)
     finally:
         content = "".join(reply_parts)
         with open_session() as db:

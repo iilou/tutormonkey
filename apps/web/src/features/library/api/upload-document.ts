@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { MutationConfig } from "@/lib/react-query";
 import type { DocumentMetadata } from "@/types/api";
+import { errorMessage } from "@/utils/error-message";
 
 import { completeUpload } from "./complete-upload";
 import { getDocumentsQueryOptions } from "./get-documents";
@@ -24,7 +25,15 @@ type UploadDocumentInput = {
   onProgress: (percent: number) => void;
 };
 
-export async function uploadDocument({
+export async function uploadDocument(input: UploadDocumentInput): Promise<DocumentMetadata> {
+  try {
+    return await sendDocument(input);
+  } catch (error) {
+    throw new Error(`${input.file.name}: ${errorMessage(error)}`, { cause: error });
+  }
+}
+
+async function sendDocument({
   file,
   courseId,
   onStageChange,

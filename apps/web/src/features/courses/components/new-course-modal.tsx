@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { FieldError, FormError } from "@/components/ui/form-error";
 import { Input, Label } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { Course } from "@/types/api";
@@ -20,8 +21,9 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
   const { readableDocuments } = useReadableDocuments();
   const [chosenIds, setChosenIds] = useState<string[]>([]);
   const [createdCourse, setCreatedCourse] = useState<Course | null>(null);
-  const createCourse = useCreateCourse();
-  const setCourseDocuments = useSetCourseDocuments();
+  const mutationConfig = { meta: { showsErrorInForm: true } };
+  const createCourse = useCreateCourse({ mutationConfig });
+  const setCourseDocuments = useSetCourseDocuments({ mutationConfig });
   const form = useForm<CourseNameInput>({
     resolver: zodResolver(courseNameSchema),
     defaultValues: { name: "" },
@@ -31,6 +33,10 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
   const selectedIds = chosenIds.filter((documentId) => readableIds.has(documentId));
   const isPending = createCourse.isPending || setCourseDocuments.isPending;
   const nameError = form.formState.errors.name?.message;
+  let documentsError: string | null = null;
+  if (setCourseDocuments.isError) {
+    documentsError = "The course was created, but its documents weren’t added. Try again.";
+  }
   let submitLabel = "Create";
   if (createdCourse) {
     submitLabel = "Add documents";
@@ -84,22 +90,14 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
             readOnly={isPending || createdCourse !== null}
             {...form.register("name")}
           />
-          {nameError && <p className="text-danger">{nameError}</p>}
-          {createCourse.error && (
-            <p role="alert" className="text-danger">
-              {createCourse.error.message}
-            </p>
-          )}
+          <FieldError message={nameError} />
+          <FormError message={createCourse.error?.message} />
         </form>
         <fieldset disabled={isPending} className="min-w-0">
           <legend className="mb-2 text-sm text-fg-secondary">Documents (optional)</legend>
           <DocumentChoices isSelected={(documentId) => chosenIds.includes(documentId)} onToggle={toggle} />
         </fieldset>
-        {setCourseDocuments.isError && (
-          <p role="alert" className="text-danger">
-            The course was created, but its documents weren’t added. Try again.
-          </p>
-        )}
+        <FormError message={documentsError} />
       </div>
     </Modal>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { LoadError } from "@/components/ui/load-error";
 import { fileTypes } from "@/config/file-types";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
@@ -18,7 +19,7 @@ export function DocumentContents({ document }: { document: DocumentMetadata }) {
     return <ContentsNote>Loading contents…</ContentsNote>;
   }
   if (sectionsQuery.isError) {
-    return <ContentsNote>Couldn’t load the contents.</ContentsNote>;
+    return <LoadError message="Couldn’t load the contents." onRetry={sectionsQuery.refetch} />;
   }
   if (sections.length === 0) {
     return <ContentsNote>This document has no headings to list.</ContentsNote>;

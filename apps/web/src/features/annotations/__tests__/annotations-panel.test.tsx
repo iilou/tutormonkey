@@ -197,7 +197,7 @@ test("keeps the annotation when deleting is cancelled", async () => {
 test("offers a retry when loading fails", async () => {
   server.use(http.get(`${API_URL}/documents/doc-1/annotations`, () => new HttpResponse(null, { status: 500 })));
   renderWithQueryClient(panel());
-  const retry = await screen.findByRole("button", { name: "Retry annotations" });
+  const retry = await screen.findByRole("button", { name: "Try again" });
   serveAnnotations([makeAnnotation()]);
 
   await userEvent.click(retry);

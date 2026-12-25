@@ -38,7 +38,7 @@ export function AnnotationItem({
 }: AnnotationItemProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(startsExpanded);
-  const updateAnnotation = useUpdateAnnotation({ mutationConfig: { onSuccess: closeEditor } });
+  const updateAnnotation = useUpdateAnnotation({ mutationConfig: { onSuccess: closeEditor, meta: { showsErrorInForm: true } } });
   const deleteAnnotation = useDeleteAnnotation({ mutationConfig: { onSuccess: onDeleted } });
   const toggle = useFocusAfter<HTMLButtonElement>(isEditing);
   const bodyId = useId();
@@ -120,11 +120,6 @@ export function AnnotationItem({
           {formatDateTime(annotation.created_at)}
         </time>
       </div>
-      {deleteAnnotation.error && (
-        <p role="alert" className="text-danger">
-          {deleteAnnotation.error.message}
-        </p>
-      )}
       <ConfirmModal
         open={isConfirmOpen}
         title="Delete annotation?"

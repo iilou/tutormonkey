@@ -157,7 +157,7 @@ test("shows an error and keeps the dialog open when saving fails", async () => {
   await userEvent.click(within(dialog).getByRole("checkbox", { name: /Lecture 2/ }));
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-  expect(await within(dialog).findByText("Couldn’t save. Try again.")).toBeInTheDocument();
+  expect(await within(dialog).findByText("Document not found.")).toBeInTheDocument();
   expect(screen.getByRole("dialog", { name: "Linear Algebra documents" })).toBeInTheDocument();
 });
 
@@ -206,7 +206,7 @@ test("a failed save refreshes the library so the retry can succeed", async () =>
   await userEvent.click(within(dialog).getByRole("checkbox", { name: /Paging notes/ }));
   await userEvent.click(within(dialog).getByRole("checkbox", { name: /Lecture 2/ }));
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  await within(dialog).findByText("Couldn’t save. Try again.");
+  await within(dialog).findByText("Document not found.");
   await vi.waitFor(() => expect(within(dialog).queryByText("Paging notes")).not.toBeInTheDocument());
 
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));

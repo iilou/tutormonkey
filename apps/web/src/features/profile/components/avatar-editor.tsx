@@ -1,8 +1,9 @@
 "use client";
 
-import { type ChangeEvent, useRef, useState } from "react";
+import { type ChangeEvent, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
+import { notifyError } from "@/lib/notifications";
 
 import { useProfile } from "../api/get-profile";
 import { useRemoveAvatar } from "../api/remove-avatar";
@@ -14,10 +15,9 @@ const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp,image/gif";
 
 export function AvatarEditor() {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string | null>(null);
   const profileQuery = useProfile();
-  const upload = useUploadAvatar({ mutationConfig: { onError: (failure) => setError(failure.message) } });
-  const remove = useRemoveAvatar({ mutationConfig: { onError: (failure) => setError(failure.message) } });
+  const upload = useUploadAvatar();
+  const remove = useRemoveAvatar();
   const avatarUrl = profileQuery.data?.avatar_url;
   const isBusy = upload.isPending || remove.isPending;
 
@@ -35,18 +35,12 @@ export function AvatarEditor() {
     if (!file) {
       return;
     }
-    setError(null);
     const isTooLarge = file.size > AVATAR_MAX_BYTES;
     if (isTooLarge) {
-      setError("Pictures can be at most 2 MB.");
+      notifyError("Pictures can be at most 2 MB.");
       return;
     }
     upload.mutate(file);
-  }
-
-  function removePicture() {
-    setError(null);
-    remove.mutate();
   }
 
   return (
@@ -69,17 +63,12 @@ export function AvatarEditor() {
           {uploadLabel}
         </Button>
         {avatarUrl && (
-          <Button size="sm" variant="ghost" disabled={isBusy} onClick={removePicture}>
+          <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => remove.mutate()}>
             Remove
           </Button>
         )}
       </div>
       <p className="text-xs text-fg-muted">PNG, JPEG, WebP or GIF, up to 2 MB.</p>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
     </section>
   );
 }

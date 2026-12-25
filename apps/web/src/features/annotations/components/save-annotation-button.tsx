@@ -34,24 +34,17 @@ export function SaveAnnotationButton({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="max-w-full self-start disabled:opacity-100"
-        onClick={() => saveReply.mutate({ messageId, openDocumentId, openPage })}
-        disabled={isSaved || saveReply.isPending}
-      >
-        {isSaved && <BookmarkCheck className="text-fg" />}
-        {!isSaved && <Bookmark />}
-        <span className="truncate">{label}</span>
-      </Button>
-      {saveReply.error && !isSaved && (
-        <p role="alert" className="text-danger">
-          {saveReply.error.message}
-        </p>
-      )}
-    </div>
+    <Button
+      variant="ghost"
+      size="sm"
+      className="max-w-full self-start disabled:opacity-100"
+      onClick={() => saveReply.mutate({ messageId, openDocumentId, openPage })}
+      disabled={isSaved || saveReply.isPending}
+    >
+      {isSaved && <BookmarkCheck className="text-fg" />}
+      {!isSaved && <Bookmark />}
+      <span className="truncate">{label}</span>
+    </Button>
   );
 }
 

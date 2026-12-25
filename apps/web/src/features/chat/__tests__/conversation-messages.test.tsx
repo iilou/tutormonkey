@@ -114,7 +114,7 @@ test("keeps the loaded messages when older ones fail, and retries on request", a
   );
 
   scrollToTop();
-  const retry = await screen.findByRole("button", { name: "Retry earlier messages" });
+  const retry = await screen.findByRole("button", { name: "Try again" });
 
   expect(screen.getByText(newestQuestion)).toBeInTheDocument();
   expect(activeObservers.size).toBe(0);

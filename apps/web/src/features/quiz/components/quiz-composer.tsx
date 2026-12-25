@@ -42,7 +42,6 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
   });
   const question = quiz.questions.at(-1);
   const isBusy = answer.isPending || skip.isPending || next.isPending || end.isPending;
-  const error = answer.error ?? skip.error ?? next.error ?? end.error;
   const isDisabled = isBusy || model === undefined;
 
   let progress = "";
@@ -57,29 +56,22 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
     announcement = `Result: ${verdictText(questionVerdict(question))}`;
   }
 
-  function forgetErrors() {
-    setHasActed(true);
-    for (const action of [answer, skip, next, end]) {
-      action.reset();
-    }
-  }
-
   function sendAnswer(questionId: string, text: string | null) {
     if (model) {
-      forgetErrors();
+      setHasActed(true);
       answer.mutate({ quizId: quiz.id, questionId, data: { model: model.id, answer: text } }, { onSettled: onSpent });
     }
   }
 
   function askNext() {
     if (model) {
-      forgetErrors();
+      setHasActed(true);
       next.mutate({ quizId: quiz.id, model: model.id }, { onSettled: onSpent });
     }
   }
 
   function skipQuestion(questionId: string) {
-    forgetErrors();
+    setHasActed(true);
     skip.mutate({ quizId: quiz.id, questionId }, { onSuccess: askNext });
   }
 
@@ -97,7 +89,7 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
           size="sm"
           disabled={isBusy}
           onClick={() => {
-            forgetErrors();
+            setHasActed(true);
             end.mutate({ quizId: quiz.id });
           }}
         >
@@ -147,11 +139,6 @@ export function QuizComposer({ quiz, model, modelControl, currentDocumentId, onS
       <p role="status" className={cn("text-xs text-fg-muted", !progress && "sr-only")}>
         {announcement}
       </p>
-      {error && !isBusy && (
-        <p role="alert" className="text-xs text-danger">
-          {error.message}
-        </p>
-      )}
     </Surface>
   );
 }

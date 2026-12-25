@@ -1,5 +1,6 @@
 import type { UseFormRegisterReturn } from "react-hook-form";
 
+import { FieldError } from "@/components/ui/form-error";
 import { Input, Label } from "@/components/ui/input";
 
 export function ProfileField({
@@ -39,11 +40,7 @@ export function ProfileField({
         aria-describedby={describedBy}
         {...registration}
       />
-      {error && (
-        <p id={messageId} className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <FieldError id={messageId} message={error} />
       {!error && hint && (
         <p id={messageId} className="text-sm text-fg-muted">
           {hint}

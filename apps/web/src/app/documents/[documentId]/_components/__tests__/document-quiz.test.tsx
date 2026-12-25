@@ -113,7 +113,7 @@ test("a failed quiz load says so and does not offer a new quiz", async () => {
   expect(screen.getByLabelText("Question")).toHaveValue("quiz me");
 
   isBroken = false;
-  await userEvent.click(screen.getByRole("button", { name: "Retry quizzes" }));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -165,8 +165,32 @@ test("not enough info shows the message and keeps the prompt", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  expect(await screen.findByText(refusal)).toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
   expect(screen.getByLabelText("Question")).toHaveValue("quiz me on page 1");
+});
+
+test("a failed reply and a failed quiz show the same single error", async () => {
+  const message = "The model provider is unavailable. Try another model or try again later.";
+  serve({ refusal: message });
+  server.use(
+    http.post(`${API_URL}/conversations/:id/messages/stream`, () => {
+      const events = [
+        `event: error\ndata: ${JSON.stringify({ detail: message })}\n\n`,
+        'event: done\ndata: {"message_id":"m","status":"failed","citations":[]}\n\n',
+      ];
+      return new HttpResponse(events.join(""), { headers: { "Content-Type": "text/event-stream" } });
+    }),
+  );
+  await userEvent.type(await screen.findByLabelText("Question"), "What is a cell?");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+
+  await clickQuizMe();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(screen.getAllByText(message)).toHaveLength(1);
 });
 
 test("the quiz button is off until the document is indexed", async () => {

@@ -3,7 +3,8 @@
 import { NotebookText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import type { ReaderPassage } from "@/types/api";
 
 import { useShowNotes } from "../hooks/use-show-notes";
@@ -81,12 +82,7 @@ export function SlideReader({
   }, [deck, zoom]);
 
   if (failed) {
-    return (
-      <div role="alert" className="m-6 space-y-3">
-        <p className="text-danger">Couldn’t render these slides.</p>
-        <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
-      </div>
-    );
+    return <LoadError message="Couldn’t render these slides." onRetry={onRetry} className="m-5" />;
   }
 
   return (

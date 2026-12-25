@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import type { DocumentLocation, FileType } from "@/types/api";
 import { locationLabel, pageLocation } from "@/utils/locations";
@@ -43,6 +44,7 @@ export function AnnotationsPanel({
         setCreatedId(annotation.id);
         setEditor(null);
       },
+      meta: { showsErrorInForm: true },
     },
   });
   const addButton = useFocusAfter<HTMLButtonElement>(editor?.kind === "new");
@@ -52,14 +54,7 @@ export function AnnotationsPanel({
   }
 
   if (!annotationsQuery.data) {
-    return (
-      <p role="alert" className="text-danger">
-        Couldn’t load annotations.{" "}
-        <Button variant="link" onClick={() => annotationsQuery.refetch()}>
-          Retry annotations
-        </Button>
-      </p>
-    );
+    return <LoadError message="Couldn’t load annotations." onRetry={annotationsQuery.refetch} />;
   }
 
   const groups = groupByPage(annotationsQuery.data);

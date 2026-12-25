@@ -71,7 +71,7 @@ test("shows every document when courses fail to load", async () => {
 
   expect(within(row).getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(await screen.findByText("Couldn’t load your courses.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Retry courses" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
 test("counts documents on the shelf", async () => {

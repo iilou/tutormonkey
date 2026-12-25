@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadError } from "@/components/ui/load-error";
 
 import { useCredits } from "../api/get-credits";
 import { DAILY_REFILL_USD, formatCredit } from "../utils/credit-level";
@@ -19,9 +19,7 @@ export function CreditsSection() {
       </h2>
       {creditsQuery.isPending && <p className="text-sm text-fg-muted">Loading credits…</p>}
       {creditsQuery.isError && (
-        <Alert variant="destructive" role="alert">
-          <AlertDescription>{creditsQuery.error.message}</AlertDescription>
-        </Alert>
+        <LoadError message="Couldn’t load your credits." onRetry={creditsQuery.refetch} />
       )}
       {creditsQuery.isSuccess && (
         <>

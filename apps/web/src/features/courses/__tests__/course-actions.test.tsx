@@ -139,7 +139,7 @@ test("shows an error when deletion fails", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Delete Linear Algebra" }));
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByText("Deletion didn’t finish. Try again.")).toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
 });
 
 test("creates a course with the chosen documents", async () => {

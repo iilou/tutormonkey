@@ -1,7 +1,6 @@
 "use client";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 
 import { useCourses } from "../api/get-courses";
@@ -20,14 +19,7 @@ export function CourseList() {
   }
 
   if (coursesQuery.isError) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>Couldn’t load your courses.</AlertDescription>
-        <Button variant="secondary" size="sm" className="mt-2" onClick={() => coursesQuery.refetch()}>
-          Try again
-        </Button>
-      </Alert>
-    );
+    return <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />;
   }
 
   const courses = sortByName(coursesQuery.data, (course) => course.name);

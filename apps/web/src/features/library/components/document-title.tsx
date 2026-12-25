@@ -6,6 +6,7 @@ import { type KeyboardEvent, type RefObject, useRef } from "react";
 import { useForm } from "react-hook-form";
 
 import { IconButton } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import type { DocumentMetadata } from "@/types/api";
 
@@ -35,7 +36,7 @@ export function DocumentTitle({
     resolver: zodResolver(documentNameSchema),
     defaultValues: { display_name: document.display_name },
   });
-  const renameDocument = useRenameDocument();
+  const renameDocument = useRenameDocument({ mutationConfig: { meta: { showsErrorInForm: true } } });
   const registration = form.register("display_name");
   const nameError = form.formState.errors.display_name?.message;
   const errorMessage = nameError ?? renameDocument.error?.message;
@@ -121,11 +122,7 @@ export function DocumentTitle({
           </IconButton>
         )}
       </div>
-      {errorMessage && (
-        <p role="alert" className="text-xs text-danger">
-          {errorMessage}
-        </p>
-      )}
+      <FormError message={errorMessage} />
     </div>
   );
 }

@@ -1,20 +1,24 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
 import { MainErrorFallback } from "@/components/errors/main";
 import { ThemeProvider } from "@/components/layouts/theme-provider";
-import { queryConfig } from "@/lib/react-query";
+import { Notifications } from "@/components/ui/notifications";
+import { createQueryClient } from "@/lib/react-query";
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient({ defaultOptions: queryConfig }));
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <ErrorBoundary FallbackComponent={MainErrorFallback}>
       <QueryClientProvider client={queryClient}>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <Notifications />
+        </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>
   );

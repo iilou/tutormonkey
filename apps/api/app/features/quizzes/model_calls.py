@@ -6,23 +6,12 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.ai.budget import estimate_tokens
-from app.core.ai.chat.base import (
-    FAILED_MESSAGE,
-    ChatFinished,
-    ChatProviderError,
-    ChatRequest,
-    TextDelta,
-    stream_chat,
-)
-from app.core.credits import CreditMessages, find_credit_refusal
+from app.core.ai.chat.base import ChatFinished, ChatRequest, TextDelta, stream_chat
+from app.core.ai.chat.failures import describe_failure
+from app.core.credits import CHAT_CREDIT_MESSAGES, find_credit_refusal
 from app.core.usage import record_usage
 from app.features.quizzes.ai import QuizAi
 from app.features.quizzes.replies import ModelReply
-
-QUIZ_CREDIT_MESSAGES = CreditMessages(
-    global_limit="TutorMonkey reached today's AI limit. It resets at midnight UTC.",
-    out_of_credit="You're out of chat credit. It refills by $0.20 at midnight UTC.",
-)
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +24,7 @@ def ask_model[Reply: ModelReply](
     reply_type: type[Reply],
 ) -> Reply | None:
     is_paid = not request.model.is_local
-    refusal = find_credit_refusal(db, user_id, "llm", is_paid, QUIZ_CREDIT_MESSAGES)
+    refusal = find_credit_refusal(db, user_id, "llm", is_paid, CHAT_CREDIT_MESSAGES)
     db.commit()
     if refusal:
         raise HTTPException(status_code=429, detail=refusal)
@@ -49,11 +38,8 @@ def ask_model[Reply: ModelReply](
                 parts.append(event.text)
             else:
                 finished = event
-    except ChatProviderError as error:
-        error_message = str(error)
-    except Exception:
-        logger.exception("Quiz model call failed.")
-        error_message = FAILED_MESSAGE
+    except Exception as error:
+        error_message = describe_failure(error)
 
     content = "".join(parts)
     charge_call(db, user_id, request, content, finished)

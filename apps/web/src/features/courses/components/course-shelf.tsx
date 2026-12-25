@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { PaperCover } from "@/components/ui/paper-cover";
 import { Surface } from "@/components/ui/surface";
 import { paths } from "@/config/paths";
@@ -28,12 +28,9 @@ export function CourseShelf({ documentId }: { documentId: string }) {
 
   if (coursesQuery.isError) {
     return (
-      <p role="alert" className={cn("py-4 text-danger", EDGE_PADDING)}>
-        Couldn’t load your courses.{" "}
-        <Button variant="link" onClick={() => coursesQuery.refetch()}>
-          Retry courses
-        </Button>
-      </p>
+      <div className={cn("py-4", EDGE_PADDING)}>
+        <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />
+      </div>
     );
   }
 

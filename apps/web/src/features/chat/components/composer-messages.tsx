@@ -1,22 +1,14 @@
+import { FormError } from "@/components/ui/form-error";
+
 type ComposerMessagesProps = {
-  error?: string;
   contextError?: string | null;
   notices: string[];
 };
 
-export function ComposerMessages({ error, contextError, notices }: ComposerMessagesProps) {
+export function ComposerMessages({ contextError, notices }: ComposerMessagesProps) {
   return (
     <>
-      {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
-      )}
-      {contextError && (
-        <p role="alert" className="text-xs text-danger">
-          {contextError}
-        </p>
-      )}
+      <FormError message={contextError} />
       {notices.filter(Boolean).map((notice) => (
         <p key={notice} role="status" className="text-xs text-fg-muted">
           {notice}

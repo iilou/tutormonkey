@@ -7,7 +7,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import type { DocumentMetadata } from "@/types/api";
 
 import { useCompleteUpload } from "../api/complete-upload";
-import { DELETE_FAILED, useDeleteDocument } from "../api/delete-document";
+import { useDeleteDocument } from "../api/delete-document";
 import { useRenameDocument } from "../api/rename-document";
 import { useRetryIndexing } from "../api/retry-indexing";
 import { DeleteDocumentModal } from "./delete-document-modal";
@@ -66,11 +66,6 @@ export function CoverMenu({
   }
   items.push({ label: "Delete", danger: true, onSelect: () => setIsConfirmOpen(true) });
 
-  let errorMessage = retryIndexing.error?.message ?? completeUpload.error?.message ?? renameDocument.error?.message;
-  if (deleteDocument.isError) {
-    errorMessage = DELETE_FAILED;
-  }
-
   return (
     <>
       <div className="absolute top-2 right-2 z-10">
@@ -91,11 +86,6 @@ export function CoverMenu({
         onCancel={() => setIsConfirmOpen(false)}
         onConfirm={deleteConfirmed}
       />
-      {errorMessage && (
-        <p role="alert" title={errorMessage} className="truncate text-xs text-danger">
-          {errorMessage}
-        </p>
-      )}
     </>
   );
 }
