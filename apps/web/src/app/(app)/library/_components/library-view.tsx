@@ -120,7 +120,7 @@ function EmptyLibrary() {
   return (
     <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
       <h2 className="font-display text-xl font-light tracking-[-0.02em]">Upload your first document</h2>
-      <p className="text-fg-muted">PDF, slides or text, up to 25 MB each.</p>
+      <p className="text-fg-muted">PDF or PowerPoint, up to 25 MB each.</p>
     </Surface>
   );
 }

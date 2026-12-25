@@ -59,7 +59,7 @@ function serve({ document = {}, hasConversation = true, refusal = "" }: {
       documentId="doc-1"
       initialConversationId={null}
       scopeCourses={[]}
-      reader={{ selections: [], currentPassage: null, fileType: "pdf", onRemoveSelection: () => {} }}
+      reader={{ selections: [], currentPassage: null, page: 1, fileType: "pdf", onRemoveSelection: () => {} }}
       renderMessageAction={() => null}
       onReplyFinished={onReplyFinished}
     />,

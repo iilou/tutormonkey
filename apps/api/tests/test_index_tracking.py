@@ -9,9 +9,9 @@ from app.core.models import Document
 def add_document(session, user_id: UUID) -> Document:
     document = Document(
         user_id=user_id,
-        title="notes.txt",
-        display_name="notes.txt",
-        file_type="text",
+        title="notes.pdf",
+        display_name="notes.pdf",
+        file_type="pdf",
         file_size=10,
         storage_key=f"key-{user_id}",
         upload_status="available",
@@ -57,7 +57,7 @@ def test_other_updates_leave_index_updated_at_alone(session, create_user):
     document = add_document(session, user_id)
     hour_ago = move_index_updated_at(session, document, minutes_ago=60)
 
-    session.execute(update(Document).where(Document.id == document.id).values(display_name="renamed.txt"))
+    session.execute(update(Document).where(Document.id == document.id).values(display_name="renamed.pdf"))
     session.commit()
     session.refresh(document)
 

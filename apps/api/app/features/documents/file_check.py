@@ -1,4 +1,3 @@
-import re
 import zipfile
 from collections.abc import Callable
 from io import BytesIO
@@ -8,7 +7,6 @@ from pypdf import PdfReader
 
 from app.core.file_types import FileType, guess_file_type
 
-BAD_TEXT_CHARACTERS = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]")
 MAX_SLIDES = 1000
 MAX_ZIP_ENTRIES = 4000
 MAX_UNPACKED_BYTES = 250 * 1024 * 1024
@@ -17,6 +15,7 @@ MAX_XML_BYTES = 50 * 1024 * 1024
 MEDIA_FOLDER = "ppt/media/"
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
 PRESENTATION_CONTENT_TYPE = b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
+UNSUPPORTED_FILE_MESSAGE = "Upload a PDF or a PowerPoint (.pptx) file."
 UNREADABLE_SLIDES_MESSAGE = "The file is not a readable PowerPoint file."
 
 
@@ -26,6 +25,8 @@ class InvalidFile(Exception):
 
 def check_file(data: bytes, title: str) -> FileType:
     file_type = guess_file_type(data, title)
+    if file_type is None:
+        raise InvalidFile(UNSUPPORTED_FILE_MESSAGE)
     FILE_CHECKS[file_type](data)
     return file_type
 
@@ -90,18 +91,7 @@ def is_archive_too_large(entries: list[zipfile.ZipInfo]) -> bool:
     )
 
 
-def check_text(data: bytes) -> None:
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        raise InvalidFile("Upload a PDF, a PowerPoint file or a UTF-8 text file.") from None
-
-    if not text.strip() or BAD_TEXT_CHARACTERS.search(text):
-        raise InvalidFile("Upload a PDF, a PowerPoint file or a UTF-8 text file.")
-
-
 FILE_CHECKS: dict[FileType, Callable[[bytes], None]] = {
     "pdf": check_pdf,
     "slides": check_slides,
-    "text": check_text,
 }

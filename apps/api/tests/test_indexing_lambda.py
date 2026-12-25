@@ -14,6 +14,7 @@ from app.core.models import Document
 from app.features.indexing import lambda_handler
 from app.features.indexing.lambda_handler import DocumentBusy, handle_dead_letters, handle_index_jobs
 from tests.fakes import FakeEmbedder
+from tests.pdfs import text_pdf
 
 REPEATED_FAILURE = "Indexing failed repeatedly. Retry indexing."
 
@@ -35,7 +36,7 @@ def use_embedder(monkeypatch):
 @pytest.fixture
 def stored_document(session, create_user, fake_storage):
     def add(
-        content: bytes = b"Some text to index.",
+        content: bytes = text_pdf("Some text to index."),
         index_status: str = "queued",
         attempts: int = 0,
         updated_minutes_ago: int | None = None,
@@ -45,9 +46,9 @@ def stored_document(session, create_user, fake_storage):
         fake_storage[storage_key] = content
         document = Document(
             user_id=user_id,
-            title="notes.txt",
-            display_name="notes.txt",
-            file_type="text",
+            title="notes.pdf",
+            display_name="notes.pdf",
+            file_type="pdf",
             file_size=len(content),
             storage_key=storage_key,
             upload_status="available",

@@ -16,7 +16,7 @@ University students read lecture PDFs, slide decks and textbooks, then ask ChatG
 ```mermaid
 flowchart LR
     subgraph upload["Upload and indexing"]
-        file["PDF, PowerPoint or text file"] -->|"signed URL"| r2[("Cloudflare R2")]
+        file["PDF or PowerPoint file"] -->|"signed URL"| r2[("Cloudflare R2")]
         r2 --> worker["Indexing Lambda via SQS<br/>chunk, embed (voyage-4-lite)"]
         worker --> pg[("Postgres<br/>pgvector + full-text")]
     end
@@ -140,7 +140,50 @@ Then open http://localhost:3000.
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
 - Compose runs one local indexing worker instead of the production SQS and Lambda setup. Don't run a second one against the same database.
 
-For development with hot reload, see the commands in each app: `uv run uvicorn app.main:app --reload` and `uv run python -m app.features.indexing.worker` in `apps/api`, `pnpm dev` in `apps/web`. Deploying: [docs/deploy.md](docs/deploy.md).
+Deploying: [docs/deploy.md](docs/deploy.md).
+
+### Develop locally
+
+Development can run on its own database, sign-in and file storage, separate from the hosted ones. Model calls still use your API keys.
+
+Create `apps/api/.env.local`:
+
+```
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/tutormonkey
+NEON_AUTH_BASE_URL=http://127.0.0.1:4000/neondb/auth
+R2_ENDPOINT_URL=http://127.0.0.1:8333
+R2_ACCESS_KEY_ID=local
+R2_SECRET_ACCESS_KEY=local-only-secret
+R2_BUCKET_NAME=tutormonkey-local
+```
+
+Create `apps/web/.env.development.local`, with a test login of your choice:
+
+```
+NEON_AUTH_BASE_URL=http://127.0.0.1:4000/neondb/auth
+NEON_AUTH_COOKIE_SECRET=at-least-32-random-characters
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/tutormonkey
+DATABASE_HTTP_URL=http://127.0.0.1:4444/sql
+LOCAL_TEST_USERNAME=tester
+LOCAL_TEST_EMAIL=tester@tutormonkey.test
+LOCAL_TEST_PASSWORD=
+```
+
+Start the containers, then copy one hosted account into them once. The copy only reads from the hosted side, and refuses to run again without `--replace`, which erases the local database first.
+
+```powershell
+docker compose -f infra/local/compose.yml up -d
+cd apps/api
+uv run python -m sync_local <username>
+```
+
+Then, and after every restart, start everything with one command from the repo root:
+
+```powershell
+node infra/local/start.mjs
+```
+
+It starts Docker Desktop, the containers, local auth, the API, the worker and the web app, and skips whatever is already running. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
 
 ## What I'd do next
 

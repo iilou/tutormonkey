@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     database_url: str
 
     r2_account_id: str
+    r2_endpoint_url: str | None = None
     r2_access_key_id: str
     r2_secret_access_key: SecretStr
     r2_bucket_name: str
@@ -50,6 +51,10 @@ class Settings(BaseSettings):
     @property
     def neon_auth_origin(self) -> str:
         return urlsplit(self.neon_auth_base_url)._replace(path="", query="", fragment="").geturl()
+
+    @property
+    def storage_url(self) -> str:
+        return self.r2_endpoint_url or f"https://{self.r2_account_id}.r2.cloudflarestorage.com"
 
     @property
     def is_production(self) -> bool:

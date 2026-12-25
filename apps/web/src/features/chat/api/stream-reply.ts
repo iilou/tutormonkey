@@ -7,6 +7,7 @@ export type ChatInput = {
   question: string;
   model: string;
   document_id: string;
+  page: number;
   context: ReaderPassage[];
 } & ChatScope;
 

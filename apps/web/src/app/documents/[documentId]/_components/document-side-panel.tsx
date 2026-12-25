@@ -1,13 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useAnnotations } from "@/features/annotations/api/get-annotations";
-import { AnnotationsList } from "@/features/annotations/components/annotations-list";
+import { AnnotationsPanel } from "@/features/annotations/components/annotations-panel";
 import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
+import { MESSAGES_QUERY_KEY } from "@/features/chat/api/get-messages";
 import type { ChatReader } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { courseOfDocument } from "@/features/courses/utils/course-of-document";
@@ -27,6 +29,7 @@ type DocumentSidePanelProps = {
   initialChatCourseId: string | null;
   reader: ChatReader;
   questionFocusRequest: number;
+  onUnsavedChange: (hasUnsaved: boolean) => void;
   onClose: () => void;
   onGoToLocation: (location: DocumentLocation) => void;
 };
@@ -37,6 +40,7 @@ export function DocumentSidePanel({
   initialChatCourseId,
   reader,
   questionFocusRequest,
+  onUnsavedChange,
   onClose,
   onGoToLocation,
 }: DocumentSidePanelProps) {
@@ -46,13 +50,17 @@ export function DocumentSidePanel({
     setSeenFocusRequest(questionFocusRequest);
     setActiveTab("Chat");
   }
+  const queryClient = useQueryClient();
   const annotationsQuery = useAnnotations({ documentId });
   const annotations = annotationsQuery.data ?? [];
-  const savedMessageIds = new Set(annotations.map((annotation) => annotation.message_id));
   const coursesQuery = useCourses();
   const creditsQuery = useCredits();
   const course = courseOfDocument(coursesQuery.data ?? [], documentId);
   const scopeCourses = course ? [course] : [];
+
+  function refreshMessages() {
+    return queryClient.invalidateQueries({ queryKey: MESSAGES_QUERY_KEY });
+  }
 
   let annotationsBadge: number | undefined;
   if (annotations.length > 0) {
@@ -88,15 +96,15 @@ export function DocumentSidePanel({
           questionFocusRequest={questionFocusRequest}
           modelIcon={<CreditIcon />}
           onReplyFinished={() => creditsQuery.refetch()}
-          renderMessageAction={(message) =>
-            annotationsQuery.isSuccess && (
-              <SaveAnnotationButton
-                documentId={documentId}
-                messageId={message.id}
-                isSaved={savedMessageIds.has(message.id)}
-              />
-            )
-          }
+          renderMessageAction={(message) => (
+            <SaveAnnotationButton
+              messageId={message.id}
+              savedAnnotation={message.annotation}
+              openDocumentId={documentId}
+              openPage={reader.page}
+              onSaved={refreshMessages}
+            />
+          )}
         />
       </TabPanel>
       <TabPanel
@@ -106,7 +114,15 @@ export function DocumentSidePanel({
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-6"
       >
-        <AnnotationsList documentId={documentId} onGoToLocation={onGoToLocation} />
+        <AnnotationsPanel
+          key={documentId}
+          documentId={documentId}
+          fileType={reader.fileType}
+          currentPage={reader.page}
+          onGoToLocation={onGoToLocation}
+          onUnsavedChange={onUnsavedChange}
+          onDeleted={refreshMessages}
+        />
       </TabPanel>
     </div>
   );

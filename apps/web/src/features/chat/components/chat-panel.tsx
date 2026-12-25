@@ -22,6 +22,7 @@ export type ChatReader = {
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
   fileType: FileType;
+  page: number;
   onRemoveSelection: (passage: ReaderPassage) => void;
 };
 
@@ -151,6 +152,7 @@ export function ChatPanel({
           key={activeConversation.id}
           conversationId={activeConversation.id}
           documentId={documentId}
+          page={reader.page}
           model={selectedModel}
           scope={scope}
           context={context}

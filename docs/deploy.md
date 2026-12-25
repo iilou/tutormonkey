@@ -28,7 +28,7 @@ Needs the AWS CLI, SAM CLI and Docker, with AWS credentials for the account. Eve
 
 1. Once: create the image repository with `aws cloudformation deploy --region us-east-2 --stack-name tutormonkey-indexing-ecr --template-file infra/indexing/ecr.yaml`, then read its `RepositoryUri` output. Its lifecycle rule keeps the newest 9 images, enough for 3 deploys of 3 functions; Lambda needs the image it runs to stay in ECR.
 2. First switch from the old worker only: stop the worker process before anything else. On start it re-queues every `processing` document, which would undo Lambda claims.
-3. Apply new migrations with `uv run python -m migrate` in `apps/api`.
+3. Apply new migrations to the hosted database, as in [Neon](#neon-console).
 4. Copy `infra/indexing/samconfig.toml` to `infra/indexing/samconfig.local.toml` (gitignored) and add `parameter_overrides` under `[default.deploy.parameters]`, listing `DatabaseUrl`, `NeonAuthBaseUrl`, `R2AccountId`, `R2AccessKeyId`, `R2SecretAccessKey`, `R2BucketName`, `VoyageApiKey`, `LangfusePublicKey`, `LangfuseSecretKey`, `LangfuseBaseUrl` and `GlobalDailyLimitUsd`. The secret ones are `NoEcho` and end up as encrypted Lambda environment variables.
 5. In `infra/indexing`: `sam build --use-buildkit` (without BuildKit, Docker Desktop's containerd image store fails the image export), then `sam deploy --config-file samconfig.local.toml --image-repository <RepositoryUri>`. It shows the change set before applying it.
 6. Once: `aws iam create-access-key --user-name <ApiQueueUserName output>` and set the API's indexing variables (see the API section). That user may only send messages to the index queue.
@@ -48,7 +48,7 @@ The database and sign-in both live in one Neon project. Neon Auth creates the `n
 - Auth: add the web app's domain as a trusted domain, and enable email and Google sign-in.
 - Google: for production, use your own Google OAuth client and add Neon Auth's callback URL to it.
 - Email: configure a sender, or password reset codes won't arrive.
-- Apply migrations with `uv run python -m migrate` in `apps/api`. It runs each new file in `db/migrations` in its own transaction against `DATABASE_URL` and records it in `schema_migrations`.
+- Apply migrations with `uv run python -m migrate` in `apps/api`. If `apps/api/.env.local` exists, that targets the local database, so set `DATABASE_URL` to the hosted one in the shell first. It runs each new file in `db/migrations` in its own transaction against `DATABASE_URL` and records it in `schema_migrations`.
 
 ## Cloudflare R2
 

@@ -78,6 +78,8 @@ def start_chat(
         content=chat_input.question,
         status="completed",
         reader_context=stored_context,
+        document_id=document.id,
+        page=chat_input.page,
     )
     db.add(question)
     db.commit()
@@ -85,6 +87,8 @@ def start_chat(
     return NewChat(
         user_id=user_id,
         conversation_id=conversation_id,
+        document_id=chat_input.document_id,
+        page=chat_input.page,
         model=model,
         provider=ai.provider_for(model),
         retrieval=ai.retrieval,

@@ -8,6 +8,7 @@ from app.core.models import Document
 from app.features.indexing.processing import process_document
 from app.features.indexing.worker import index_or_mark_failed
 from tests.fakes import FakeEmbedder
+from tests.pdfs import text_pdf
 
 
 class FailingEmbedder(FakeEmbedder):
@@ -42,9 +43,9 @@ def named(all_spans: list, name: str) -> list:
 def add_document(session, user_id: UUID, storage_key: str, size: int) -> Document:
     document = Document(
         user_id=user_id,
-        title="cell notes.txt",
-        display_name="cell notes.txt",
-        file_type="text",
+        title="cell notes.pdf",
+        display_name="cell notes.pdf",
+        file_type="pdf",
         file_size=size,
         storage_key=storage_key,
         upload_status="available",
@@ -78,8 +79,8 @@ def test_embed_documents_records_errors_and_reraises(spans):
 
 def test_failed_indexing_marks_the_trace_as_an_error(session, create_user, fake_storage, spans):
     user_id, _ = create_user()
-    fake_storage["key"] = b"Some text to index."
-    document = add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     index_or_mark_failed(session, document, FailingEmbedder())
 
@@ -92,8 +93,8 @@ def test_failed_indexing_marks_the_trace_as_an_error(session, create_user, fake_
 
 def test_process_document_reraises_embedding_errors(session, create_user, fake_storage, spans):
     user_id, _ = create_user()
-    fake_storage["key"] = b"Some text to index."
-    document = add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     with pytest.raises(EmbeddingError):
         process_document(session, document, FailingEmbedder())

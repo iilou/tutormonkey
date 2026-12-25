@@ -9,6 +9,7 @@ from app.core.models import Chunk, Profile
 from app.features.indexing.chunking import IndexingError
 from app.features.indexing.service import index_document
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
+from tests.pdfs import text_pdf
 from tests.test_chat import ask, parse_events
 from tests.test_indexing import add_document
 
@@ -50,7 +51,7 @@ def add_chunk(session, conversation) -> None:
             text="The mitochondria is the powerhouse of the cell.",
             embedding=vector_pointing_at(3),
             embedding_model=FakeEmbedder.model_name,
-            location={"kind": "text", "start": 0, "end": 47},
+            location={"kind": "pdf", "page": 1},
         )
     )
     session.commit()
@@ -223,8 +224,8 @@ def test_negative_indexing_credit_pauses_vector_search(client, conversation, fak
 def test_negative_indexing_credit_stops_indexing(session, create_user, fake_storage, paid_models):
     user_id, _ = create_user()
     set_credits(session, user_id, embedding="-0.01")
-    fake_storage["key"] = b"Some text to index."
-    document = add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     with pytest.raises(IndexingError, match="out of indexing credit"):
         index_document(session, document, PaidEmbedder())
@@ -232,8 +233,8 @@ def test_negative_indexing_credit_stops_indexing(session, create_user, fake_stor
 
 def test_indexing_charges_the_document_owner(session, create_user, fake_storage, paid_models):
     user_id, _ = create_user()
-    fake_storage["key"] = b"Some text to index."
-    document = add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     index_document(session, document, PaidEmbedder())
 

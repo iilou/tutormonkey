@@ -29,6 +29,7 @@ def ask(
     document_id=None,
     scope=None,
     course_id=None,
+    page=None,
 ):
     if document_id is None:
         document_id = conversation["document"]["id"]
@@ -38,6 +39,8 @@ def ask(
         "document_id": document_id,
         "context": context or [],
     }
+    if page is not None:
+        body["page"] = page
     if scope is not None:
         body["scope"] = scope
     if course_id is not None:
@@ -68,17 +71,17 @@ def test_reply_is_streamed_and_saved(client, conversation, fake_ai):
 
 def test_reader_context_is_sent_to_the_model(client, conversation, fake_ai):
     provider = fake_ai(FakeChatProvider(["OK"]))
-    context = [{"kind": "text", "start": 4, "end": 16, "text": "mitochondria"}]
+    context = [{"kind": "pdf", "page": 1, "text": "mitochondria"}]
 
     ask(client, conversation, context=context)
 
     prompt = json.loads(provider.requests[0].messages[-1].content)
-    assert prompt["reader_context"] == [{"document": "notes.txt", **context[0]}]
+    assert prompt["reader_context"] == [{"document": "notes.pdf", **context[0]}]
 
 
 def test_reader_context_is_stored_with_its_document(client, session, conversation, fake_ai):
     fake_ai(FakeChatProvider(["OK"]))
-    context = [{"kind": "text", "start": 4, "end": 16, "text": "mitochondria"}]
+    context = [{"kind": "pdf", "page": 1, "text": "mitochondria"}]
 
     ask(client, conversation, context=context)
 
@@ -92,7 +95,7 @@ def test_reader_context_is_stored_with_its_document(client, session, conversatio
 
 def test_null_characters_are_removed_before_saving(client, session, conversation, fake_ai):
     fake_ai(FakeChatProvider(["OK"]))
-    context = [{"kind": "text", "start": 4, "end": 16, "text": "mito\x00chondria"}]
+    context = [{"kind": "pdf", "page": 1, "text": "mito\x00chondria"}]
 
     response = ask(client, conversation, question="What\x00 is this?", context=context)
 
@@ -105,15 +108,15 @@ def test_null_characters_are_removed_before_saving(client, session, conversation
 
 def test_one_conversation_can_be_used_from_two_documents(client, conversation, upload_document, fake_ai):
     provider = fake_ai(FakeChatProvider(["OK"]))
-    other_document = upload_document(conversation["headers"], title="other.txt")
-    context = [{"kind": "text", "start": 0, "end": 5, "text": "Hello"}]
+    other_document = upload_document(conversation["headers"], title="other.pdf")
+    context = [{"kind": "pdf", "page": 1, "text": "Hello"}]
 
     ask(client, conversation, question="First?")
     response = ask(client, conversation, question="Second?", context=context, document_id=other_document["id"])
 
     assert response.status_code == 200
     prompt = json.loads(provider.requests[-1].messages[-1].content)
-    assert prompt["reader_context"][0]["document"] == "other.txt"
+    assert prompt["reader_context"][0]["document"] == "other.pdf"
 
 
 def test_chat_refuses_another_users_document(client, conversation, create_user, upload_document, fake_ai):
@@ -140,7 +143,7 @@ def test_chat_refuses_another_users_conversation(client, conversation, create_us
 def test_context_must_match_the_document_type(client, conversation, fake_ai):
     fake_ai(FakeChatProvider(["OK"]))
 
-    response = ask(client, conversation, context=[{"kind": "pdf", "page": 1, "text": "wrong"}])
+    response = ask(client, conversation, context=[{"kind": "slide", "slide": 1, "text": "wrong"}])
 
     assert response.status_code == 422
 
@@ -216,7 +219,7 @@ def test_library_evidence_becomes_citations(client, conversation, fake_ai, sessi
             text="The mitochondria is the powerhouse of the cell.",
             embedding=vector_pointing_at(3),
             embedding_model=FakeEmbedder.model_name,
-            location={"kind": "text", "start": 0, "end": 47},
+            location={"kind": "pdf", "page": 1},
         )
     )
     session.commit()
@@ -242,7 +245,7 @@ def test_evidence_uses_the_display_name(client, conversation, fake_ai, session):
             text="The mitochondria is the powerhouse of the cell.",
             embedding=vector_pointing_at(3),
             embedding_model=FakeEmbedder.model_name,
-            location={"kind": "text", "start": 0, "end": 47},
+            location={"kind": "pdf", "page": 1},
         )
     )
     session.commit()
@@ -325,3 +328,20 @@ def test_models_list_reports_cost_level(client, create_user):
 
     assert levels["qwen3:4b"] == "free"
     assert levels["llama3.2:3b"] == "free"
+
+
+def test_the_document_and_page_are_recorded(client, conversation, fake_ai, session):
+    fake_ai(FakeChatProvider(["OK"]))
+
+    ask(client, conversation, page=12)
+
+    messages = session.scalars(select(Message).where(Message.conversation_id == conversation["id"])).all()
+    places = {(message.role, str(message.document_id), message.page) for message in messages}
+    document_id = conversation["document"]["id"]
+    assert places == {("user", document_id, 12), ("assistant", document_id, 12)}
+
+
+def test_a_page_below_one_is_refused(client, conversation, fake_ai):
+    fake_ai(FakeChatProvider(["OK"]))
+
+    assert ask(client, conversation, page=0).status_code == 422

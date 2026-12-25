@@ -101,3 +101,12 @@ def find_available_chat_model(model_id: str) -> ChatModel | None:
         if model.id == model_id:
             return model
     return None
+
+
+def find_cheapest_chat_model() -> ChatModel | None:
+    models = available_chat_models()
+    for cost_level in ("cheap", "free"):
+        for model in models:
+            if model.cost_level == cost_level:
+                return model
+    return None

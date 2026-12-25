@@ -19,7 +19,7 @@ def add_chunk(session):
             text=text,
             embedding=vector_pointing_at(3),
             embedding_model=FakeEmbedder.model_name,
-            location={"kind": "text", "start": 0, "end": len(text)},
+            location={"kind": "pdf", "page": 1},
         )
         session.add(chunk)
         session.commit()
@@ -29,7 +29,7 @@ def add_chunk(session):
 
 @pytest.fixture
 def two_documents(conversation, upload_document, add_chunk):
-    other_document = upload_document(conversation["headers"], content=b"Garden notes.")
+    other_document = upload_document(conversation["headers"])
     add_chunk(conversation["document"], "Open document: mitochondria make energy.")
     add_chunk(other_document, "Other document: mitochondria in plants.")
     return other_document
@@ -94,7 +94,7 @@ def test_none_scope_skips_the_rewrite_and_the_search(client, conversation, two_d
     rewriter = FakeChatProvider(["rewritten query"])
     embedder = FakeEmbedder(query_position=3)
     provider = fake_ai(FakeChatProvider(["OK"]), embedder, rewriter)
-    context = [{"kind": "text", "start": 4, "end": 16, "text": "mitochondria"}]
+    context = [{"kind": "pdf", "page": 1, "text": "mitochondria"}]
 
     response = ask(client, conversation, context=context, scope="none")
 
@@ -131,7 +131,7 @@ def test_course_without_indexed_documents_sends_a_notice(client, conversation, f
 def test_chat_refuses_another_users_course(client, conversation, create_user, upload_document, fake_ai):
     fake_ai(FakeChatProvider(["OK"]))
     _, other_headers = create_user()
-    other_document = upload_document(other_headers, content=b"Theirs.")
+    other_document = upload_document(other_headers)
     other_course_id = create_course(client, other_headers, [other_document["id"]])
 
     response = ask(client, conversation, scope="course", course_id=other_course_id)

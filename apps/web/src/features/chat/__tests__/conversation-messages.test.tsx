@@ -48,6 +48,7 @@ function makeMessage(index: number): Message {
     model: null,
     scope: null,
     citations: [],
+    annotation: null,
     created_at: "2026-12-01T10:00:00Z",
   };
 }

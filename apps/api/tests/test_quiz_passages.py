@@ -151,10 +151,9 @@ def test_a_single_page_is_a_range():
     assert check_pages("pdf", 60, 12, 12) == PageRange(12, 12)
 
 
-@pytest.mark.parametrize("file_type", ["slides", "text"])
-def test_page_ranges_need_a_pdf(file_type):
+def test_page_ranges_need_a_pdf():
     with pytest.raises(HTTPException) as refused:
-        check_pages(file_type, None, 1, 2)
+        check_pages("slides", None, 1, 2)
 
     assert refused.value.status_code == 422
     assert refused.value.detail == "Page ranges only work for PDFs."

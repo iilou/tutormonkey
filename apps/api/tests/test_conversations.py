@@ -99,7 +99,7 @@ def make_conversation(client, headers, title="Chat") -> str:
 def test_messages_mark_citations_to_deleted_documents(client, session, create_user, upload_document):
     _, headers = create_user()
     document = upload_document(headers)
-    gone_document = upload_document(headers, title="gone.txt")
+    gone_document = upload_document(headers, title="gone.pdf")
     conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [document["id"], gone_document["id"]])
 
@@ -109,7 +109,7 @@ def test_messages_mark_citations_to_deleted_documents(client, session, create_us
     assert [message["role"] for message in messages] == ["user", "assistant"]
     citations = messages[1]["citations"]
     assert [citation["available"] for citation in citations] == [True, False]
-    assert [citation["display_name"] for citation in citations] == ["notes.txt", None]
+    assert [citation["display_name"] for citation in citations] == ["notes.pdf", None]
     assert citations[1]["document_id"] is None
 
 
@@ -128,7 +128,7 @@ def test_message_citations_show_the_current_name(client, session, create_user, u
 def test_citations_never_reveal_another_users_document(client, session, create_user, upload_document):
     _, headers = create_user()
     _, stranger_headers = create_user()
-    stranger_document = upload_document(stranger_headers, title="secret.txt")
+    stranger_document = upload_document(stranger_headers, title="secret.pdf")
     conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [stranger_document["id"]])
 

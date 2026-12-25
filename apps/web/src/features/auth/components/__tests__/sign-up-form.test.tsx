@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { renderWithQueryClient as render } from "@/testing/test-utils";
 
 import { signUpWithPassword } from "../../password-actions";
-import { SignUpForm } from "../sign-up-form";
+import { SignUpCard } from "../sign-up-card";
 
+vi.mock("../../email-actions", () => ({ confirmEmail: vi.fn(), resendConfirmationCode: vi.fn() }));
 vi.mock("../../password-actions", () => ({ signUpWithPassword: vi.fn() }));
 
 const signUp = vi.mocked(signUpWithPassword);
@@ -25,7 +26,7 @@ async function fillForm(values: { username?: string; email?: string; password?: 
 
 test("sends lowercase username and the other values to the server", async () => {
   signUp.mockResolvedValue({});
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({});
 
@@ -38,7 +39,7 @@ test("sends lowercase username and the other values to the server", async () => 
 });
 
 test("stops when the passwords don't match", async () => {
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({ confirmPassword: "something else" });
 
@@ -47,7 +48,7 @@ test("stops when the passwords don't match", async () => {
 });
 
 test("stops on a username with invalid characters", async () => {
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({ username: "ada lovelace" });
 
@@ -56,7 +57,7 @@ test("stops on a username with invalid characters", async () => {
 });
 
 test("stops on a short password", async () => {
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({ password: "short", confirmPassword: "short" });
 
@@ -66,7 +67,7 @@ test("stops on a short password", async () => {
 
 test("shows a taken username next to the field", async () => {
   signUp.mockResolvedValue({ usernameError: "That username is taken." });
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({});
 
@@ -76,7 +77,7 @@ test("shows a taken username next to the field", async () => {
 
 test("shows the check-your-inbox notice", async () => {
   signUp.mockResolvedValue({ notice: "Check ada@example.com for a link to confirm your account." });
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({});
 
@@ -85,7 +86,7 @@ test("shows the check-your-inbox notice", async () => {
 
 test("shows a server error", async () => {
   signUp.mockResolvedValue({ error: "Couldn’t create your account. Try again." });
-  render(<SignUpForm />);
+  render(<SignUpCard />);
 
   await fillForm({});
 

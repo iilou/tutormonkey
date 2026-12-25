@@ -6,19 +6,17 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 
-import { useAuthAction } from "../hooks/use-auth-action";
-import { signInWithPassword } from "../password-actions";
+import type { AuthAction } from "../hooks/use-auth-action";
 import { type SignInInput, signInSchema } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthLink } from "./auth-link";
 import { AuthResultAlert } from "./auth-result-alert";
 
-export function SignInForm() {
+export function SignInForm({ signIn }: { signIn: AuthAction<SignInInput> }) {
   const form = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
     defaultValues: { identifier: "", password: "" },
   });
-  const signIn = useAuthAction(signInWithPassword);
   const errors = form.formState.errors;
   let submitLabel = "Sign in";
   if (signIn.isPending) {

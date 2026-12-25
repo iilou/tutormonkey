@@ -87,6 +87,7 @@ function useChatHandlers() {
           model: null,
           scope: null,
           citations: [],
+          annotation: null,
           created_at: "2026-11-29T10:00:00Z",
         },
       ]),
@@ -329,3 +330,34 @@ function stubScreen(matches: boolean) {
   }));
   act(() => screenListeners.forEach((listener) => listener()));
 }
+
+test("an annotation draft survives switching to the chat and back", async () => {
+  useChatHandlers();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  await screen.findByText("Question in conv-old");
+  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "Half a thought");
+
+  await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
+  expect(screen.getByLabelText("Text (Markdown)")).not.toBeVisible();
+  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+
+  expect(screen.getByLabelText("Text (Markdown)")).toHaveValue("Half a thought");
+});
+
+test.each([
+  [true, "Open chat"],
+  [false, "Close chat"],
+])("a page heading shows the page (small screen: %s)", async (isSmall, toggleName) => {
+  useChatHandlers();
+  stubScreen(isSmall);
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  await screen.findByText("Question in conv-old");
+  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+
+  await userEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+
+  expect(screen.getByRole("button", { name: toggleName })).toBeInTheDocument();
+  stubScreen(false);
+});

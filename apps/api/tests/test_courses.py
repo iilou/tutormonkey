@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from app.features.courses.schemas import MAX_COURSE_DOCUMENTS
+from conftest import SAMPLE_PDF
 
 
 def create_course(client, headers, name="Linear Algebra"):
@@ -106,15 +107,15 @@ def document_names(response):
 
 def test_set_documents_adds_removes_and_replaces(client, create_user, upload_document):
     _, headers = create_user()
-    second = upload_document(headers, title="b.txt")
-    first = upload_document(headers, title="a.txt")
+    second = upload_document(headers, title="b.pdf")
+    first = upload_document(headers, title="a.pdf")
     course = create_course(client, headers)
 
     both = set_documents(client, headers, course["id"], [second["id"], first["id"]])
     assert both.status_code == 200
-    assert document_names(both) == ["b.txt", "a.txt"]
+    assert document_names(both) == ["b.pdf", "a.pdf"]
 
-    assert document_names(set_documents(client, headers, course["id"], [first["id"]])) == ["a.txt"]
+    assert document_names(set_documents(client, headers, course["id"], [first["id"]])) == ["a.pdf"]
     assert document_names(set_documents(client, headers, course["id"], [])) == []
 
 
@@ -145,7 +146,7 @@ def test_adding_a_document_moves_it_from_its_old_course(client, create_user, upl
 
 def test_pending_uploads_cannot_be_added(client, create_user):
     _, headers = create_user()
-    started = client.post("/documents/uploads", json={"title": "draft.txt", "file_size": 5}, headers=headers)
+    started = client.post("/documents/uploads", json={"title": "draft.pdf", "file_size": 5}, headers=headers)
     course = create_course(client, headers)
 
     response = set_documents(client, headers, course["id"], [started.json()["document_id"]])
@@ -156,9 +157,9 @@ def test_pending_uploads_cannot_be_added(client, create_user):
 
 def test_set_documents_is_all_or_nothing(client, create_user, upload_document):
     _, headers = create_user()
-    kept = upload_document(headers, title="a.txt")
-    other = upload_document(headers, title="b.txt")
-    deleted = upload_document(headers, title="c.txt")
+    kept = upload_document(headers, title="a.pdf")
+    other = upload_document(headers, title="b.pdf")
+    deleted = upload_document(headers, title="c.pdf")
     client.delete(f"/documents/{deleted['id']}", headers=headers)
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], [kept["id"]])
@@ -166,7 +167,7 @@ def test_set_documents_is_all_or_nothing(client, create_user, upload_document):
     response = set_documents(client, headers, course["id"], [other["id"], deleted["id"]])
 
     assert response.status_code == 404
-    assert document_names_of_first_course(client, headers) == ["a.txt"]
+    assert document_names_of_first_course(client, headers) == ["a.pdf"]
 
 
 def document_names_of_first_course(client, headers):
@@ -231,8 +232,8 @@ def course_of(client, headers, document_id):
 
 def test_document_course_follows_set_documents(client, create_user, upload_document):
     _, headers = create_user()
-    removed = upload_document(headers, title="a.txt")
-    kept = upload_document(headers, title="b.txt")
+    removed = upload_document(headers, title="a.pdf")
+    kept = upload_document(headers, title="b.pdf")
     course = create_course(client, headers)
 
     assert course_of(client, headers, kept["id"]) is None
@@ -286,34 +287,34 @@ def reorder(client, headers, course_id, document_ids):
 
 def test_documents_keep_the_order_they_are_given(client, create_user, upload_document):
     _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.txt", "b.txt", "c.txt"]]
+    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], ids)
 
     reordered = reorder(client, headers, course["id"], [ids[2], ids[0], ids[1]])
 
     assert reordered.status_code == 200
-    assert document_names(reordered) == ["c.txt", "a.txt", "b.txt"]
-    assert document_names_of_first_course(client, headers) == ["c.txt", "a.txt", "b.txt"]
+    assert document_names(reordered) == ["c.pdf", "a.pdf", "b.pdf"]
+    assert document_names_of_first_course(client, headers) == ["c.pdf", "a.pdf", "b.pdf"]
 
 
 def test_reordering_keeps_documents_it_does_not_mention(client, create_user, upload_document):
     _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.txt", "b.txt", "c.txt"]]
+    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], ids)
 
     reordered = reorder(client, headers, course["id"], [ids[2], ids[1]])
     empty = reorder(client, headers, course["id"], [])
 
-    assert document_names(reordered) == ["c.txt", "b.txt", "a.txt"]
-    assert document_names(empty) == ["c.txt", "b.txt", "a.txt"]
+    assert document_names(reordered) == ["c.pdf", "b.pdf", "a.pdf"]
+    assert document_names(empty) == ["c.pdf", "b.pdf", "a.pdf"]
 
 
 def test_reordering_refuses_documents_from_outside_the_course(client, create_user, upload_document):
     _, headers = create_user()
-    member = upload_document(headers, title="a.txt")
-    outsider = upload_document(headers, title="b.txt")
+    member = upload_document(headers, title="a.pdf")
+    outsider = upload_document(headers, title="b.pdf")
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], [member["id"]])
 
@@ -326,7 +327,7 @@ def test_reordering_refuses_documents_from_outside_the_course(client, create_use
 
 def test_removing_a_document_keeps_it_in_the_library(client, create_user, upload_document):
     _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.txt", "b.txt", "c.txt"]]
+    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], ids)
 
@@ -335,7 +336,7 @@ def test_removing_a_document_keeps_it_in_the_library(client, create_user, upload
 
     assert first.status_code == 204
     assert again.status_code == 204
-    assert document_names_of_first_course(client, headers) == ["a.txt", "c.txt"]
+    assert document_names_of_first_course(client, headers) == ["a.pdf", "c.pdf"]
     assert course_of(client, headers, ids[1]) is None
 
 
@@ -354,7 +355,7 @@ def test_removing_leaves_a_document_that_is_in_another_course(client, create_use
 def test_other_users_cannot_change_a_course_or_its_documents(client, create_user, upload_document):
     _, owner_headers = create_user()
     _, other_headers = create_user()
-    ids = [upload_document(owner_headers, title=title)["id"] for title in ["a.txt", "b.txt"]]
+    ids = [upload_document(owner_headers, title=title)["id"] for title in ["a.pdf", "b.pdf"]]
     course = create_course(client, owner_headers)
     set_documents(client, owner_headers, course["id"], ids)
 
@@ -366,38 +367,38 @@ def test_other_users_cannot_change_a_course_or_its_documents(client, create_user
         assert response.status_code == 404
         assert response.json()["detail"] == "Course not found."
     assert client.get("/courses", headers=owner_headers).json()[0]["description"] == ""
-    assert document_names_of_first_course(client, owner_headers) == ["a.txt", "b.txt"]
+    assert document_names_of_first_course(client, owner_headers) == ["a.pdf", "b.pdf"]
 
 
-def start_course_upload(client, headers, course_id, title="new.txt"):
-    upload = {"title": title, "file_size": 5, "course_id": course_id}
+def start_course_upload(client, headers, course_id, title="new.pdf"):
+    upload = {"title": title, "file_size": len(SAMPLE_PDF), "course_id": course_id}
     return client.post("/documents/uploads", json=upload, headers=headers)
 
 
 def finish_upload(client, headers, fake_storage, started):
     storage_key = started.json()["upload_url"].removeprefix("https://upload.test/")
-    fake_storage[storage_key] = b"Hello"
+    fake_storage[storage_key] = SAMPLE_PDF
     completed = client.post(f"/documents/{started.json()['document_id']}/complete", headers=headers)
     assert completed.status_code == 200, completed.text
 
 
 def test_uploading_into_a_course_adds_the_document_last(client, create_user, upload_document, fake_storage):
     _, headers = create_user()
-    existing = upload_document(headers, title="z.txt")
+    existing = upload_document(headers, title="z.pdf")
     course = create_course(client, headers)
     set_documents(client, headers, course["id"], [existing["id"]])
 
     started = start_course_upload(client, headers, course["id"])
     assert started.status_code == 201
-    assert document_names_of_first_course(client, headers) == ["z.txt"]
+    assert document_names_of_first_course(client, headers) == ["z.pdf"]
     finish_upload(client, headers, fake_storage, started)
 
-    assert document_names_of_first_course(client, headers) == ["z.txt", "new.txt"]
+    assert document_names_of_first_course(client, headers) == ["z.pdf", "new.pdf"]
 
 
 def test_editing_documents_keeps_an_upload_in_progress(client, create_user, upload_document, fake_storage):
     _, headers = create_user()
-    existing = upload_document(headers, title="z.txt")
+    existing = upload_document(headers, title="z.pdf")
     course = create_course(client, headers)
     started = start_course_upload(client, headers, course["id"])
 
@@ -405,7 +406,7 @@ def test_editing_documents_keeps_an_upload_in_progress(client, create_user, uplo
     reorder(client, headers, course["id"], [existing["id"]])
     finish_upload(client, headers, fake_storage, started)
 
-    assert document_names_of_first_course(client, headers) == ["z.txt", "new.txt"]
+    assert document_names_of_first_course(client, headers) == ["z.pdf", "new.pdf"]
 
 
 def test_uploading_into_another_users_course_is_refused(client, create_user, fake_storage):

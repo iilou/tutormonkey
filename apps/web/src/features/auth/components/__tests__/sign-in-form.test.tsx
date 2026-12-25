@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 
 import { signInWithPassword } from "../../password-actions";
-import { SignInForm } from "../sign-in-form";
+import { SignInCard } from "../sign-in-card";
 
+vi.mock("../../email-actions", () => ({ confirmEmail: vi.fn(), resendConfirmationCode: vi.fn() }));
 vi.mock("../../password-actions", () => ({ signInWithPassword: vi.fn() }));
 
 const signIn = vi.mocked(signInWithPassword);
@@ -26,7 +27,7 @@ test("forgets the previous account's cached data before signing in", async () =>
     expect(queryClient.getQueryData(["documents"])).toBeUndefined();
     return {};
   });
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   await submit("ada_l", "correct horse");
 
@@ -35,7 +36,7 @@ test("forgets the previous account's cached data before signing in", async () =>
 });
 
 test("links to password reset beside the password field", () => {
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/forgot-password");
 });
@@ -49,7 +50,7 @@ async function submit(identifier: string, password: string) {
 
 test("sends a username as typed", async () => {
   signIn.mockResolvedValue({});
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   await submit("ada_l", "correct horse");
 
@@ -58,7 +59,7 @@ test("sends a username as typed", async () => {
 
 test("sends an email as typed", async () => {
   signIn.mockResolvedValue({});
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   await submit("ada@example.com", "correct horse");
 
@@ -67,7 +68,7 @@ test("sends an email as typed", async () => {
 
 test("shows the server error", async () => {
   signIn.mockResolvedValue({ error: "Wrong username, email or password." });
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   await submit("ada_l", "wrong password");
 
@@ -75,7 +76,7 @@ test("shows the server error", async () => {
 });
 
 test("asks for both fields before calling the server", async () => {
-  render(<SignInForm />);
+  render(<SignInCard errorMessage={undefined} />);
 
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 

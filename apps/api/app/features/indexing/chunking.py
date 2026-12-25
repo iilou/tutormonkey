@@ -5,7 +5,6 @@ from dataclasses import dataclass
 import pypdfium2 as pdfium
 
 from app.core.file_types import FileType
-from app.core.schemas import js_length
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.slide_text import read_slides
 
@@ -101,30 +100,6 @@ def clean_page_text(raw_text: str) -> str:
     return CONTROL_CHARACTERS.sub(" ", joined)
 
 
-def chunk_text_file(text: str) -> list[TextChunk]:
-    chunks = []
-
-    previous_start = 0
-    js_position_of_previous_start = 0
-
-    for start, end in split_into_ranges(text):
-        js_position_of_previous_start += js_length(text[previous_start:start])
-        previous_start = start
-
-        piece = text[start:end]
-        stripped = piece.strip()
-        if not stripped:
-            continue
-
-        leading_space = piece[: len(piece) - len(piece.lstrip())]
-        js_start = js_position_of_previous_start + js_length(leading_space)
-        js_end = js_start + js_length(stripped)
-        location = {"kind": "text", "start": js_start, "end": js_end}
-        chunks.append(TextChunk(stripped, location))
-
-    return chunks
-
-
 def split_into_ranges(text: str) -> list[tuple[int, int]]:
     ranges = []
     start = 0
@@ -144,12 +119,7 @@ def split_into_ranges(text: str) -> list[tuple[int, int]]:
     return ranges
 
 
-def chunk_text_bytes(data: bytes) -> list[TextChunk]:
-    return chunk_text_file(data.decode("utf-8-sig"))
-
-
 CHUNKERS: dict[FileType, FileChunker] = {
     "pdf": FileChunker(chunk=chunk_pdf, can_be_empty=False),
     "slides": FileChunker(chunk=chunk_slides, can_be_empty=True),
-    "text": FileChunker(chunk=chunk_text_bytes, can_be_empty=False),
 }

@@ -15,12 +15,13 @@ import { ReaderControls } from "./reader-controls";
 import { SlideSearch } from "./slide-search";
 
 export function SlideReader({
-  bytes, onRetry, onCapture, onContextChange, jump, applyJump,
+  bytes, onRetry, onCapture, onContextChange, onPageChange, jump, applyJump,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  onPageChange?: (page: number) => void;
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
 }) {
@@ -58,6 +59,10 @@ export function SlideReader({
     if (!deck) return;
     onContextChange(currentPassage(deck, slide));
   }, [deck, slide, onContextChange]);
+
+  useEffect(() => {
+    onPageChange?.(slide);
+  }, [onPageChange, slide]);
 
   useEffect(() => {
     if (!deck || !jump) return;

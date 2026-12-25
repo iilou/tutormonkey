@@ -37,14 +37,14 @@ def test_rewrite_runs_on_the_chat_model(client, conversation, fake_ai, test_sett
 def test_rewrite_sees_history_and_reader_context(client, conversation, fake_ai):
     rewriter = FakeChatProvider(["query"])
     fake_ai(FakeChatProvider(["Answer"]), rewriter=rewriter)
-    context = [{"kind": "text", "start": 4, "end": 16, "text": "mitochondria"}]
+    context = [{"kind": "pdf", "page": 1, "text": "mitochondria"}]
 
     ask(client, conversation, question="First?")
     ask(client, conversation, question="And that?", context=context)
 
     rewrite_data = json.loads(rewriter.requests[1].messages[0].content)
     assert rewrite_data["question"] == "And that?"
-    assert rewrite_data["reader_context"] == [{"document": "notes.txt", **context[0]}]
+    assert rewrite_data["reader_context"] == [{"document": "notes.pdf", **context[0]}]
     assert rewrite_data["recent_conversation"] == [{"question": "First?", "answer": "Answer"}]
 
 

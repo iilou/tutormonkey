@@ -2,56 +2,118 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.models import Annotation, Citation, Conversation, Document, Message
+from app.core.models import Annotation, Conversation, Document, Message
 from app.core.schemas import CitationOut
-from app.features.annotations.schemas import AnnotationOut
+from app.features.annotations.ai import AnnotationAi
+from app.features.annotations.citations import copy_message_citations, load_citations
+from app.features.annotations.schemas import (
+    AnnotationOut,
+    CreateAnnotationInput,
+    SaveReplyInput,
+    UpdateAnnotationInput,
+)
+from app.features.annotations.titles import write_title
+
+DELETED_DOCUMENT_MESSAGE = "The document you asked this in was deleted, so the reply can't be saved."
+REPLY_NOT_FOUND_MESSAGE = "Only finished replies can be saved."
 
 
 def list_annotations(db: Session, user_id: UUID, document_id: UUID) -> list[AnnotationOut]:
     check_document_is_owned(db, user_id, document_id)
-    query = select(Annotation).where(Annotation.document_id == document_id).order_by(Annotation.created_at.desc())
+    query = (
+        select(Annotation)
+        .where(Annotation.document_id == document_id)
+        .order_by(Annotation.page, Annotation.created_at, Annotation.id)
+    )
     annotations = list(db.scalars(query))
-    annotation_ids = [annotation.id for annotation in annotations]
-    citations_by_annotation = load_citations(db, user_id, annotation_ids)
+    citations_by_annotation = load_citations(db, user_id, [annotation.id for annotation in annotations])
     return [to_annotation_out(annotation, citations_by_annotation) for annotation in annotations]
 
 
-def save_annotation(db: Session, user_id: UUID, document_id: UUID, message_id: UUID) -> AnnotationOut:
+def create_annotation(
+    db: Session,
+    ai: AnnotationAi,
+    user_id: UUID,
+    document_id: UUID,
+    body: CreateAnnotationInput,
+) -> AnnotationOut:
     check_document_is_owned(db, user_id, document_id)
-    message = get_completed_reply(db, user_id, message_id)
-
-    query = select(Annotation).where(Annotation.message_id == message_id, Annotation.document_id == document_id)
-    existing = db.scalar(query)
-    if existing is None:
-        existing = Annotation(
-            document_id=document_id,
-            message_id=message_id,
-            content=message.content,
-            sources=unique_locations(message.reader_context or [], document_id),
-        )
-        db.add(existing)
-        db.flush()
-        copy_message_citations(db, message.id, existing.id)
+    title = body.title or write_title(db, user_id, ai, body.content)
+    annotation = Annotation(document_id=document_id, page=body.page, title=title, content=body.content)
+    db.add(annotation)
+    try:
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Document not found.") from None
+    return to_annotation_out(annotation, {})
 
-    citations_by_annotation = load_citations(db, user_id, [existing.id])
-    return to_annotation_out(existing, citations_by_annotation)
+
+def save_reply(
+    db: Session,
+    ai: AnnotationAi,
+    user_id: UUID,
+    message_id: UUID,
+    body: SaveReplyInput,
+) -> AnnotationOut:
+    message = get_completed_reply(db, user_id, message_id)
+    existing = find_saved_reply(db, message_id)
+    if existing is not None:
+        return with_citations(db, user_id, existing)
+
+    document_id, page = place_reply(db, user_id, message, body)
+    content = message.content
+    title = write_title(db, user_id, ai, content)
+    annotation = Annotation(document_id=document_id, message_id=message_id, page=page, title=title, content=content)
+    try:
+        db.add(annotation)
+        db.flush()
+        copy_message_citations(db, message_id, annotation.id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        annotation = find_saved_reply(db, message_id)
+        if annotation is None:
+            raise HTTPException(status_code=404, detail=REPLY_NOT_FOUND_MESSAGE) from None
+    return with_citations(db, user_id, annotation)
+
+
+def update_annotation(
+    db: Session,
+    ai: AnnotationAi,
+    user_id: UUID,
+    annotation_id: UUID,
+    body: UpdateAnnotationInput,
+) -> AnnotationOut:
+    get_owned_annotation(db, user_id, annotation_id)
+    title = body.title or write_title(db, user_id, ai, body.content)
+    annotation = get_owned_annotation(db, user_id, annotation_id)
+    annotation.title = title
+    annotation.content = body.content
+    db.commit()
+    return with_citations(db, user_id, annotation)
 
 
 def delete_annotation(db: Session, user_id: UUID, annotation_id: UUID) -> None:
-    query = (
-        select(Annotation)
-        .join(Document, Document.id == Annotation.document_id)
-        .where(Annotation.id == annotation_id, Document.user_id == user_id)
-    )
-    annotation = db.scalar(query)
-    if annotation is None:
-        raise HTTPException(status_code=404, detail="Annotation not found.")
-
+    annotation = get_owned_annotation(db, user_id, annotation_id)
     db.delete(annotation)
     db.commit()
+
+
+def place_reply(db: Session, user_id: UUID, message: Message, body: SaveReplyInput) -> tuple[UUID, int]:
+    if message.page is None:
+        check_document_is_owned(db, user_id, body.open_document_id)
+        return body.open_document_id, body.open_page
+    if message.document_id is None:
+        raise HTTPException(status_code=409, detail=DELETED_DOCUMENT_MESSAGE)
+    return message.document_id, message.page
+
+
+def find_saved_reply(db: Session, message_id: UUID) -> Annotation | None:
+    return db.scalar(select(Annotation).where(Annotation.message_id == message_id))
 
 
 def get_completed_reply(db: Session, user_id: UUID, message_id: UUID) -> Message:
@@ -67,46 +129,20 @@ def get_completed_reply(db: Session, user_id: UUID, message_id: UUID) -> Message
     )
     message = db.scalar(query)
     if message is None or not message.content.strip():
-        raise HTTPException(status_code=404, detail="Only finished replies can be saved.")
+        raise HTTPException(status_code=404, detail=REPLY_NOT_FOUND_MESSAGE)
     return message
 
 
-def unique_locations(reader_context: list[dict], document_id: UUID) -> list[dict]:
-    locations = []
-    for passage in reader_context:
-        is_from_this_document = passage.get("document_id") == str(document_id)
-        if not is_from_this_document:
-            continue
-        location = {key: value for key, value in passage.items() if key not in ("text", "document_id")}
-        if location not in locations:
-            locations.append(location)
-    return locations
-
-
-def copy_message_citations(db: Session, message_id: UUID, annotation_id: UUID) -> None:
-    query = select(Citation).where(Citation.message_id == message_id).order_by(Citation.position)
-    for message_citation in db.scalars(query):
-        annotation_citation = Citation(
-            annotation_id=annotation_id,
-            document_id=message_citation.document_id,
-            position=message_citation.position,
-            source_id=message_citation.source_id,
-            location=message_citation.location,
-        )
-        db.add(annotation_citation)
-
-
-def to_annotation_out(annotation: Annotation, citations_by_annotation: dict[UUID, list[CitationOut]]) -> AnnotationOut:
-    citations = citations_by_annotation.get(annotation.id, [])
-    return AnnotationOut(
-        id=annotation.id,
-        document_id=annotation.document_id,
-        message_id=annotation.message_id,
-        content=annotation.content,
-        sources=annotation.sources,
-        citations=citations,
-        created_at=annotation.created_at,
+def get_owned_annotation(db: Session, user_id: UUID, annotation_id: UUID) -> Annotation:
+    query = (
+        select(Annotation)
+        .join(Document, Document.id == Annotation.document_id)
+        .where(Annotation.id == annotation_id, Document.user_id == user_id)
     )
+    annotation = db.scalar(query)
+    if annotation is None:
+        raise HTTPException(status_code=404, detail="Annotation not found.")
+    return annotation
 
 
 def check_document_is_owned(db: Session, user_id: UUID, document_id: UUID) -> None:
@@ -115,30 +151,18 @@ def check_document_is_owned(db: Session, user_id: UUID, document_id: UUID) -> No
         raise HTTPException(status_code=404, detail="Document not found.")
 
 
-def load_citations(db: Session, user_id: UUID, annotation_ids: list[UUID]) -> dict[UUID, list[CitationOut]]:
-    is_owned_document = (Document.id == Citation.document_id) & (Document.user_id == user_id)
-    query = (
-        select(Citation, Document.display_name)
-        .outerjoin(Document, is_owned_document)
-        .where(Citation.annotation_id.in_(annotation_ids))
-        .order_by(Citation.position)
-    )
-    citations_by_annotation: dict[UUID, list[CitationOut]] = {}
-    for citation, display_name in db.execute(query):
-        citation_out = to_citation_out(citation, display_name)
-        citations_by_annotation.setdefault(citation.annotation_id, []).append(citation_out)
-    return citations_by_annotation
+def with_citations(db: Session, user_id: UUID, annotation: Annotation) -> AnnotationOut:
+    return to_annotation_out(annotation, load_citations(db, user_id, [annotation.id]))
 
 
-def to_citation_out(citation: Citation, display_name: str | None) -> CitationOut:
-    is_available = display_name is not None
-    document_id = None
-    if is_available:
-        document_id = citation.document_id
-    return CitationOut(
-        source_id=citation.source_id,
-        document_id=document_id,
-        display_name=display_name,
-        location=citation.location,
-        available=is_available,
+def to_annotation_out(annotation: Annotation, citations_by_annotation: dict[UUID, list[CitationOut]]) -> AnnotationOut:
+    return AnnotationOut(
+        id=annotation.id,
+        document_id=annotation.document_id,
+        message_id=annotation.message_id,
+        page=annotation.page,
+        title=annotation.title,
+        content=annotation.content,
+        citations=citations_by_annotation.get(annotation.id, []),
+        created_at=annotation.created_at,
     )

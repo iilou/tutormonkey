@@ -51,5 +51,4 @@ def render_first_page(data: bytes) -> bytes:
 COVER_RENDERERS: dict[FileType, Callable[[bytes], bytes] | None] = {
     "pdf": render_first_page,
     "slides": None,
-    "text": None,
 }

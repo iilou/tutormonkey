@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUp, Square } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -22,6 +22,7 @@ const MAX_QUESTION_LENGTH = 2_000;
 type ConversationChatProps = {
   conversationId: string;
   documentId: string;
+  page: number;
   model: ChatModel | undefined;
   scope: ChatScope;
   context: ReaderPassage[];
@@ -41,6 +42,7 @@ type ConversationChatProps = {
 export function ConversationChat({
   conversationId,
   documentId,
+  page,
   model,
   scope,
   context,
@@ -93,11 +95,20 @@ export function ConversationChat({
       question: question.trim(),
       model: model.id,
       document_id: documentId,
+      page,
       context,
       ...scope,
     });
     setQuestion("");
     onSent();
+  }
+
+  function sendWithKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (!event.ctrlKey || event.key !== "Enter" || event.repeat) {
+      return;
+    }
+    event.preventDefault();
+    send();
   }
 
   return (
@@ -136,6 +147,7 @@ export function ConversationChat({
                     value={question}
                     placeholder="Ask about this document…"
                     onChange={(event) => setQuestion(event.target.value)}
+                    onKeyDown={sendWithKeyboard}
                     disabled={chat.isStreaming}
                     className="max-h-32"
                   />

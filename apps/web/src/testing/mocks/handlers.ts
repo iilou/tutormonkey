@@ -26,8 +26,9 @@ export function makeAnnotation(changes: Partial<Annotation> = {}): Annotation {
     id: "annotation-1",
     document_id: "doc-1",
     message_id: "message-1",
+    page: 2,
+    title: "Cell energy",
     content: "Mitochondria make energy [[S1]].",
-    sources: [{ kind: "pdf", page: 2 }],
     citations: [
       {
         source_id: "S1",

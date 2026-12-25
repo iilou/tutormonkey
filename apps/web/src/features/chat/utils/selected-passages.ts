@@ -36,8 +36,6 @@ function samePassage(a: ReaderPassage, b: ReaderPassage) {
       return b.kind === "pdf" && a.page === b.page;
     case "slide":
       return b.kind === "slide" && a.slide === b.slide;
-    case "text":
-      return b.kind === "text" && a.start === b.start && a.end === b.end;
     default:
       return assertNever(a);
   }

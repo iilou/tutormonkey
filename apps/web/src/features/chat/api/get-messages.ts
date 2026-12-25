@@ -4,6 +4,7 @@ import { api } from "@/lib/api-client";
 import type { Message } from "@/types/api";
 
 export const MESSAGE_PAGE_SIZE = 10;
+export const MESSAGES_QUERY_KEY = ["messages"] as const;
 
 export function getMessages(conversationId: string, before: string | null): Promise<Message[]> {
   const messagesPath = `/conversations/${conversationId}/messages`;
@@ -15,7 +16,7 @@ export function getMessages(conversationId: string, before: string | null): Prom
 
 export function getMessagesQueryOptions(conversationId: string) {
   return infiniteQueryOptions({
-    queryKey: ["messages", conversationId],
+    queryKey: [...MESSAGES_QUERY_KEY, conversationId],
     queryFn: ({ pageParam }) => getMessages(conversationId, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: findOldestMessageId,

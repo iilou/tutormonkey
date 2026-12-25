@@ -3,43 +3,62 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import type { SavedAnnotation } from "@/types/api";
+import { locationLabel, pageLocation } from "@/utils/locations";
 
-import { useSaveAnnotation } from "../api/save-annotation";
+import { useSaveReply } from "../api/save-reply";
 
 type SaveAnnotationButtonProps = {
-  documentId: string;
   messageId: string;
-  isSaved: boolean;
+  savedAnnotation: SavedAnnotation | null;
+  openDocumentId: string;
+  openPage: number;
+  onSaved: () => Promise<unknown>;
 };
 
-export function SaveAnnotationButton({ documentId, messageId, isSaved }: SaveAnnotationButtonProps) {
-  const saveAnnotation = useSaveAnnotation();
+export function SaveAnnotationButton({
+  messageId,
+  savedAnnotation,
+  openDocumentId,
+  openPage,
+  onSaved,
+}: SaveAnnotationButtonProps) {
+  const saveReply = useSaveReply({ mutationConfig: { onSuccess: onSaved } });
+  const isSaved = savedAnnotation !== null;
 
   let label = "Save as annotation";
-  if (isSaved) {
-    label = "Saved as annotation";
-  } else if (saveAnnotation.isPending) {
+  if (savedAnnotation) {
+    label = describePlace(savedAnnotation, openDocumentId);
+  } else if (saveReply.isPending) {
     label = "Saving annotation…";
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <Button
         variant="ghost"
         size="sm"
-        className="self-start disabled:opacity-100"
-        onClick={() => saveAnnotation.mutate({ documentId, messageId })}
-        disabled={isSaved || saveAnnotation.isPending}
+        className="max-w-full self-start disabled:opacity-100"
+        onClick={() => saveReply.mutate({ messageId, openDocumentId, openPage })}
+        disabled={isSaved || saveReply.isPending}
       >
         {isSaved && <BookmarkCheck className="text-fg" />}
         {!isSaved && <Bookmark />}
-        {label}
+        <span className="truncate">{label}</span>
       </Button>
-      {saveAnnotation.error && !isSaved && (
+      {saveReply.error && !isSaved && (
         <p role="alert" className="text-danger">
-          {saveAnnotation.error.message}
+          {saveReply.error.message}
         </p>
       )}
     </div>
   );
+}
+
+function describePlace(annotation: SavedAnnotation, openDocumentId: string) {
+  const page = locationLabel(pageLocation(annotation.file_type, annotation.page)).toLowerCase();
+  if (annotation.document_id === openDocumentId) {
+    return `Saved on ${page}`;
+  }
+  return `Saved on ${page} of ${annotation.display_name}`;
 }

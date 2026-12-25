@@ -57,10 +57,6 @@ function setSourceParams(params: URLSearchParams, source: DocumentLocation) {
     case "slide":
       params.set("sourceSlide", String(source.slide));
       return;
-    case "text":
-      params.set("sourceStart", String(source.start));
-      params.set("sourceEnd", String(source.end));
-      return;
     default:
       assertNever(source);
   }

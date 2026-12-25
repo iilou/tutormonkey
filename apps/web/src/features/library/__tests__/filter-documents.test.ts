@@ -6,7 +6,7 @@ const biology = makeDocument({ id: "1", display_name: "Biology notes.pdf", creat
 const history = makeDocument({
   id: "2",
   display_name: "history essay",
-  file_type: "text",
+  file_type: "pdf",
   created_at: "2026-11-03T10:00:00Z",
 });
 const lecture = makeDocument({

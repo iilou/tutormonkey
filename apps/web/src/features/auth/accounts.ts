@@ -25,6 +25,11 @@ export async function isUsernameTaken(username: string) {
   return rows.length > 0;
 }
 
+export async function isEmailTaken(email: string) {
+  const rows = await sql`select 1 from neon_auth."user" where email = lower(${email})`;
+  return rows.length > 0;
+}
+
 export async function createProfile(userId: string, username: string) {
   try {
     await sql`

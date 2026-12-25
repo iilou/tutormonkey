@@ -26,7 +26,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
     monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
     monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(1))
     user_id, headers = create_user()
-    document = upload_document(headers, title="biology.txt", content=b"Biology.")
+    document = upload_document(headers, title="biology.pdf")
     for index, (text, position) in enumerate([(ORCHID, 5), (CELL, 3), ("Unrelated filler text.", 7)]):
         session.add(
             Chunk(
@@ -35,7 +35,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
                 text=text,
                 embedding=vector_pointing_at(position),
                 embedding_model=FakeEmbedder.model_name,
-                location={"kind": "text", "start": 0, "end": len(text)},
+                location={"kind": "pdf", "page": 1},
             )
         )
     session.commit()
@@ -48,7 +48,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
         {**golden_row("q004", "mitochondria", CELL), "split": "test"},
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    make_corpus(tmp_path, ["biology.txt"], folder="test")
+    make_corpus(tmp_path, ["biology.pdf"], folder="test")
     monkeypatch.setattr(retrieval, "GOLDEN_FILE", golden)
     monkeypatch.setattr(retrieval, "RESULTS_DIRECTORY", tmp_path / "results")
     monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)
@@ -77,7 +77,7 @@ def eval_run(session, create_user, upload_document, tmp_path, monkeypatch, test_
 def golden_row(question_id: str, question: str, evidence: str | None, tags=None, source="human") -> dict:
     spans = []
     if evidence:
-        spans = [{"document": "biology.txt", "page": None, "quote": evidence, "text": evidence.lower(), "grade": 2}]
+        spans = [{"document": "biology.pdf", "page": 1, "quote": evidence, "text": evidence.lower(), "grade": 2}]
     return {
         "id": question_id,
         "question": question,
@@ -162,9 +162,9 @@ def test_a_run_without_upload_logs_no_tracing_warnings(eval_run, langfuse_client
 
 
 def test_a_stray_document_stops_the_run_before_scoring(eval_run, upload_document):
-    upload_document(eval_run["headers"], title="stray.txt", content=b"Stray.")
+    upload_document(eval_run["headers"], title="stray.pdf")
 
-    with pytest.raises(SystemExit, match="Not in the corpus: stray.txt"):
+    with pytest.raises(SystemExit, match="Not in the corpus: stray.pdf"):
         eval_run["run"]("--allow-free-models", "--no-upload")
 
     assert not eval_run["results"].exists()

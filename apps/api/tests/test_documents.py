@@ -17,14 +17,28 @@ def make_pdf() -> bytes:
     return output.getvalue()
 
 
-def test_upload_text_file(client, create_user, upload_document):
+@pytest.mark.parametrize("title", ["notes.txt", "notes.md", "essay.docx", "photo.png", "no-extension"])
+def test_only_pdf_and_powerpoint_uploads_can_start(client, create_user, fake_storage, title):
     _, headers = create_user()
 
-    document = upload_document(headers, title="notes.txt", content=b"Some notes.")
+    response = client.post("/documents/uploads", json={"title": title, "file_size": 5}, headers=headers)
 
-    assert document["upload_status"] == "available"
-    assert document["file_type"] == "text"
-    assert document["index_status"] == "queued"
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Upload a PDF or a PowerPoint (.pptx) file."
+    assert client.get("/documents", headers=headers).json() == []
+
+
+def test_a_text_file_renamed_to_pdf_is_refused(client, create_user, fake_storage):
+    _, headers = create_user()
+    content = b"Just some text."
+    started = client.post("/documents/uploads", json={"title": "a.pdf", "file_size": len(content)}, headers=headers)
+    storage_key = started.json()["upload_url"].removeprefix("https://upload.test/")
+    fake_storage[storage_key] = content
+
+    response = client.post(f"/documents/{started.json()['document_id']}/complete", headers=headers)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The file is not a readable PDF."
 
 
 def test_upload_pdf(client, create_user, upload_document):
@@ -32,20 +46,22 @@ def test_upload_pdf(client, create_user, upload_document):
 
     document = upload_document(headers, title="paper.pdf", content=make_pdf())
 
+    assert document["upload_status"] == "available"
     assert document["file_type"] == "pdf"
+    assert document["index_status"] == "queued"
 
 
 def test_upload_too_large_is_rejected(client, create_user, fake_storage):
     _, headers = create_user()
 
-    response = client.post("/documents/uploads", json={"title": "big.txt", "file_size": 10**9}, headers=headers)
+    response = client.post("/documents/uploads", json={"title": "big.pdf", "file_size": 10**9}, headers=headers)
 
     assert response.status_code == 413
 
 
 def test_complete_before_file_arrives(client, create_user, fake_storage):
     _, headers = create_user()
-    started = client.post("/documents/uploads", json={"title": "a.txt", "file_size": 5}, headers=headers).json()
+    started = client.post("/documents/uploads", json={"title": "a.pdf", "file_size": 5}, headers=headers).json()
 
     response = client.post(f"/documents/{started['document_id']}/complete", headers=headers)
 
@@ -81,13 +97,13 @@ def test_other_users_cannot_see_a_document(client, create_user, upload_document)
 
 def test_rename_changes_only_the_display_name(client, create_user, upload_document):
     _, headers = create_user()
-    document = upload_document(headers, title="notes.txt")
+    document = upload_document(headers, title="notes.pdf")
 
     response = client.patch(f"/documents/{document['id']}", json={"display_name": "  Week 3  "}, headers=headers)
 
     assert response.status_code == 200
     assert response.json()["display_name"] == "Week 3"
-    assert response.json()["title"] == "notes.txt"
+    assert response.json()["title"] == "notes.pdf"
     listed = client.get("/documents", headers=headers).json()
     assert [item["display_name"] for item in listed] == ["Week 3"]
 
@@ -95,9 +111,9 @@ def test_rename_changes_only_the_display_name(client, create_user, upload_docume
 def test_new_documents_start_with_their_file_name(client, create_user, upload_document):
     _, headers = create_user()
 
-    document = upload_document(headers, title="paper.txt")
+    document = upload_document(headers, title="paper.pdf")
 
-    assert document["display_name"] == "paper.txt"
+    assert document["display_name"] == "paper.pdf"
 
 
 @pytest.mark.parametrize("display_name", ["", "   ", "a" * 256, "bad\nname", "tab\tname"])
@@ -109,7 +125,7 @@ def test_invalid_display_names_are_rejected(client, create_user, upload_document
 
     assert response.status_code == 422
     unchanged = client.get(f"/documents/{document['id']}", headers=headers).json()
-    assert unchanged["display_name"] == "notes.txt"
+    assert unchanged["display_name"] == "notes.pdf"
 
 
 def test_renaming_a_pending_upload_keeps_the_file_type_check(client, create_user, fake_storage):
@@ -120,12 +136,12 @@ def test_renaming_a_pending_upload_keeps_the_file_type_check(client, create_user
     document_id = started["document_id"]
     fake_storage[started["upload_url"].removeprefix("https://upload.test/")] = content
 
-    renamed = client.patch(f"/documents/{document_id}", json={"display_name": "notes.txt"}, headers=headers)
+    renamed = client.patch(f"/documents/{document_id}", json={"display_name": "notes.pdf"}, headers=headers)
     completed = client.post(f"/documents/{document_id}/complete", headers=headers)
 
     assert renamed.status_code == 200
     assert completed.json()["file_type"] == "pdf"
-    assert completed.json()["display_name"] == "notes.txt"
+    assert completed.json()["display_name"] == "notes.pdf"
 
 
 def test_other_users_cannot_rename_a_document(client, create_user, upload_document):
@@ -138,7 +154,7 @@ def test_other_users_cannot_rename_a_document(client, create_user, upload_docume
 
     assert response.status_code == 404
     unchanged = client.get(f"/documents/{document['id']}", headers=owner_headers).json()
-    assert unchanged["display_name"] == "notes.txt"
+    assert unchanged["display_name"] == "notes.pdf"
 
 
 def test_content_url(client, create_user, upload_document):

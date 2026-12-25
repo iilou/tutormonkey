@@ -8,7 +8,6 @@ import { ContextPill } from "./context-pill";
 const PAGE_LABELS: Record<FileType, string> = {
   pdf: "Current page",
   slides: "Current slide",
-  text: "Current excerpt",
 };
 
 export function ChatContextPreview({

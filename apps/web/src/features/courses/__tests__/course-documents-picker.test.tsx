@@ -12,7 +12,7 @@ import { AddDocumentsButton } from "../components/add-documents-button";
 import { CourseDocumentsPicker } from "../components/course-documents-picker";
 
 const week = makeDocument({ id: "week", display_name: "Week 1", file_type: "pdf" });
-const paging = makeDocument({ id: "paging", display_name: "Paging notes", file_type: "text" });
+const paging = makeDocument({ id: "paging", display_name: "Paging notes", file_type: "slides" });
 const lecture = makeDocument({ id: "lecture", display_name: "Lecture 2", file_type: "slides" });
 const draft = makeDocument({ id: "draft", display_name: "Draft", upload_status: "pending" });
 
@@ -20,7 +20,7 @@ const algebra = makeCourse({ documents: [{ id: "week", display_name: "Week 1", f
 const systems = makeCourse({
   id: "course-2",
   name: "Operating Systems",
-  documents: [{ id: "paging", display_name: "Paging notes", file_type: "text" }],
+  documents: [{ id: "paging", display_name: "Paging notes", file_type: "slides" }],
 });
 
 function serveLibrary(documents: DocumentMetadata[]) {
@@ -55,7 +55,7 @@ test("lists documents by name with their file type", async () => {
 
   const rows = within(dialog).getAllByRole("checkbox").map((box) => box.closest("label")?.textContent ?? "");
   expect(rows[0]).toMatch(/^Lecture 2.*Slides/);
-  expect(rows[1]).toMatch(/^Paging notes.*Text/);
+  expect(rows[1]).toMatch(/^Paging notes.*Slides/);
   expect(rows[2]).toMatch(/^Week 1.*PDF/);
 });
 

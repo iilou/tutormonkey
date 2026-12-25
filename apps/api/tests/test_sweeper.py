@@ -20,9 +20,9 @@ def add_document(session, create_user):
         count += 1
         document = Document(
             user_id=user_id,
-            title="notes.txt",
-            display_name="notes.txt",
-            file_type="text",
+            title="notes.pdf",
+            display_name="notes.pdf",
+            file_type="pdf",
             file_size=10,
             storage_key=f"key-{user_id}-{count}",
             upload_status="available",

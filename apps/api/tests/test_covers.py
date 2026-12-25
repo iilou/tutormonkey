@@ -8,6 +8,7 @@ from app.features.indexing import cover
 from app.features.indexing.claims import claim_next_document
 from app.features.indexing.cover import COVER_WIDTH, render_first_page
 from app.features.indexing.service import index_document
+from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 from tests.pdfs import make_pdf, text_stream
 
@@ -57,9 +58,9 @@ def test_indexing_a_pdf_saves_its_cover(session, create_user, fake_storage):
     assert fake_storage[document.cover_key][8:12] == b"WEBP"
 
 
-def test_text_files_get_no_cover(session, create_user, fake_storage):
+def test_slides_get_no_cover(session, create_user, fake_storage):
     user_id, _ = create_user()
-    add_document(session, user_id, "text", b"Some text to index.", fake_storage)
+    add_document(session, user_id, "slides", make_deck([("Hello", None)]), fake_storage)
 
     document = claim_next_document(session)
     index_document(session, document, FakeEmbedder())

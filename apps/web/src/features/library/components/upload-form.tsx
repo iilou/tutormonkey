@@ -7,6 +7,8 @@ import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/but
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
 
+const ACCEPTED_FILES = ".pdf,.pptx";
+
 export const MAX_FILES = 10;
 export const MAX_FILE_MEGABYTES = 25;
 export const MAX_FILE_BYTES = MAX_FILE_MEGABYTES * 1024 * 1024;
@@ -93,7 +95,8 @@ export function UploadForm({
         ref={inputRef}
         type="file"
         multiple
-        aria-label="Choose up to 10 PDF, text or PowerPoint files"
+        accept={ACCEPTED_FILES}
+        aria-label="Choose up to 10 PDF or PowerPoint files"
         className="hidden"
         onChange={uploadChosenFiles}
       />

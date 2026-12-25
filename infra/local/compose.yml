@@ -1,0 +1,55 @@
+name: tutormonkey-local
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: tutormonkey-local-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: tutormonkey
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - local_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  db-proxy:
+    image: ghcr.io/timowilhelm/local-neon-http-proxy@sha256:cd2ae14edf2feafbc3330492de5c80506f77274c3bd013154cdef697bdeb768a
+    container_name: tutormonkey-local-db-proxy
+    restart: unless-stopped
+    environment:
+      PG_CONNECTION_STRING: postgres://postgres:postgres@db:5432/tutormonkey
+    ports:
+      - "127.0.0.1:4444:4444"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  storage:
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    container_name: tutormonkey-local-storage
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - local_files:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+
+  test-db:
+    image: pgvector/pgvector:pg17
+    container_name: tutormonkey-test-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:54329:5432"
+      - "[::1]:54329:5432"
+
+volumes:
+  local_db:
+  local_files:

@@ -1,6 +1,6 @@
 # TutorMonkey architecture
 
-TutorMonkey is a private document reader. Users upload PDFs, PowerPoint decks and text files, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
+TutorMonkey is a private document reader. Users upload PDFs and PowerPoint decks, read them in the browser, and chat with an AI that sees the passage they are reading and can search their whole library. Built for a small private beta.
 
 The frontend architecture is designed around [bulletproof-react](https://github.com/alan2207/bulletproof-react) (section 3), and the backend around vertical slices (section 2).
 
@@ -40,7 +40,8 @@ flowchart TB
 - **Browser → FastAPI:** direct calls with a Neon Auth JWT from `authClient.token()`, cached per user until shortly before it expires.
 - **Next.js:** sign-in, session checks and page shells only.
 - **Files:** go straight between the browser and R2 through signed URLs.
-- **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Password reset emails a 6-digit code; email can't be changed.
+- **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Confirming a new account and resetting a password each use an emailed 6-digit code; Neon Auth sends the first one at sign-up. The email can't be changed.
+- **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
 - **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
 - **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
 - **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
@@ -72,7 +73,7 @@ apps/api/app/
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, retrieval, prompt, streaming reply
     quizzes/           pick passages, write a question, check the answer, summary
-    annotations/       save a reply, list, delete
+    annotations/       write, save a reply, edit, list, delete; AI titles
     courses/           group documents into courses
     profile/           username and profile picture
     credits/           the signed-in user's chat and indexing credit
@@ -130,11 +131,9 @@ app/layout.tsx                         server  html, font, skip link
     │   ├── MainNav, ThemeToggle       client
     │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
-    │   │   ├── SignInForm             client
-    │   │   └── GoogleSignInButton     client  authClient.signIn.social
+    │   │   └── SignInCard             client  SignInForm and GoogleSignInButton, or ConfirmEmailCard
     │   ├── ƒ /sign-up                 server  redirects if signed in
-    │   │   ├── SignUpForm             client
-    │   │   └── GoogleSignInButton     client  authClient.signIn.social
+    │   │   └── SignUpCard             client  SignUpForm and GoogleSignInButton, then ConfirmEmailCard
     │   └── ƒ /forgot-password         server
     │       └── ForgotPasswordForm     client  emails a code, then ResetCodeForm
     ├── (app)/layout                   server  requireSignedIn, sidebar
@@ -160,7 +159,7 @@ app/layout.tsx                         server  html, font, skip link
     │       └── DocumentWorkspace
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
-    │           └── DocumentSidePanel  DocumentChat, SaveAnnotationButton, AnnotationsList
+    │           └── DocumentSidePanel  DocumentChat, SaveAnnotationButton, AnnotationsPanel
     │               └── DocumentChat   ChatPanel; QuizComposer replaces the question box during a quiz, QuizSummaryCard shows ended ones
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
@@ -175,10 +174,11 @@ erDiagram
     COURSES |o--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
     DOCUMENTS ||--o{ ANNOTATIONS : has
+    DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
     DOCUMENTS ||--o{ QUIZZES : "quizzed on"
     QUIZZES ||--o{ QUIZ_QUESTIONS : asks
-    MESSAGES |o--o{ ANNOTATIONS : "saved as"
+    MESSAGES |o--o| ANNOTATIONS : "saved as"
     MESSAGES |o--o{ CITATIONS : cites
     ANNOTATIONS |o--o{ CITATIONS : cites
     DOCUMENTS |o--o{ CITATIONS : "cited by"
@@ -218,6 +218,8 @@ erDiagram
     MESSAGES {
         uuid id PK
         uuid conversation_id FK
+        uuid document_id FK
+        int page
         text role
         text content
         text status
@@ -229,8 +231,9 @@ erDiagram
         uuid id PK
         uuid document_id FK
         uuid message_id FK
+        int page
+        text title
         text content
-        jsonb sources
     }
     CITATIONS {
         uuid id PK
@@ -284,8 +287,8 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
 - **courses:** a document is in at most one course, `documents.course_id`. `documents.course_position` is its reading order; documents uploaded straight into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name. Deleting a course keeps its documents.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
-- **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`.
-- **annotations:** replies saved to a document, at most once per document.
+- **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns.
+- **annotations:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the annotation leaves the reply alone, and deleting the chat keeps the annotation.
 - **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, inside a conversation. A conversation has at most one quiz that has not ended. Deleting the document or the conversation deletes its quizzes.
 - **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages, so chat cannot see them.
@@ -298,7 +301,7 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (rewrite, search, rerank) add a `<step>-fallback` warning event.
+- Silent fallbacks (rewrite, search, rerank, annotation title) add a `<step>-fallback` warning event.
 - If Langfuse is down, the app keeps working.
 
 **Chat**, one trace per reply, grouped by user and conversation:
@@ -328,6 +331,8 @@ quiz-grade
 ```
 
 Both carry the quiz and question ids. `quiz-question` also records the page scope, the question kind and each decision; `quiz-grade` records the verdict.
+
+**Annotation title**, one trace per title written, `annotation-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a reply is saved or a title is left blank.
 
 **Indexing**, one trace per document:
 
@@ -371,4 +376,5 @@ experiment-item-run
 | Credit and global caps checked before each call | Balances on `profiles`, global total from `ai_usage` | Parallel requests can go slightly over |
 | The quiz model returns its decision as structured output, not tool calls | Three possible decisions and at most a few steps; the same code works for every provider, and code checks each decision | A new kind of decision means changing the schema and the code that carries it out |
 | The model the reader picked also checks short answers | One choice, one cost level | How strict the marking is varies by model |
+| Saving an annotation waits up to about 5 seconds for its title | The title is there when the annotation appears, with no background job | A slow model delays the save; on failure or no credit the first line is the title |
 | Citations in their own table | Old replies keep their citations after a document is deleted | Saving an annotation copies its message's citation rows |

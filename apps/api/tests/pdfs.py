@@ -1,4 +1,5 @@
 from io import BytesIO
+from textwrap import wrap
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, NameObject, NumberObject
@@ -47,6 +48,12 @@ def write_objects(objects: list[bytes]) -> bytes:
 def text_stream(*lines: str) -> bytes:
     shown = " 0 -14 Td ".join(f"({line}) Tj" for line in lines)
     return f"BT /F1 12 Tf 72 720 Td {shown} ET".encode()
+
+
+def text_pdf(text: str) -> bytes:
+    lines = wrap(text, width=90)
+    pages = [lines[start : start + 40] for start in range(0, len(lines), 40)]
+    return make_pdf([text_stream(*page) for page in pages] or [text_stream("")])
 
 
 def add_outline(pdf: bytes, entries: list[tuple[int, str, int | None]], use_actions: bool = False) -> bytes:

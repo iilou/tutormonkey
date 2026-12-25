@@ -12,21 +12,18 @@ STRADDLING_SPAN = "the key fact is that enzymes speed up reactions a lot."
 @pytest.fixture
 def eval_library(session, create_user, upload_document):
     user_id, headers = create_user()
-    document = upload_document(headers, title="enzymes.txt", content=b"Enzymes.")
+    document = upload_document(headers, title="enzymes.pdf")
     chunk_index = 0
 
-    def add(text: str, page: int | None = None, owner_document: dict | None = None) -> Chunk:
+    def add(text: str, page: int = 1, owner_document: dict | None = None) -> Chunk:
         nonlocal chunk_index
-        location = {"kind": "text", "start": 0, "end": len(text)}
-        if page is not None:
-            location = {"kind": "pdf", "page": page}
         chunk = Chunk(
             document_id=(owner_document or document)["id"],
             chunk_index=chunk_index,
             text=text,
             embedding=vector_pointing_at(0),
             embedding_model=FakeEmbedder.model_name,
-            location=location,
+            location={"kind": "pdf", "page": page},
         )
         chunk_index += 1
         session.add(chunk)
@@ -40,7 +37,7 @@ def question(*spans: dict) -> dict:
     return {"id": "q001", "spans": list(spans)}
 
 
-def span(text: str, grade: int = 2, page: int | None = None, document: str = "enzymes.txt") -> dict:
+def span(text: str, grade: int = 2, page: int = 1, document: str = "enzymes.pdf") -> dict:
     return {"document": document, "page": page, "quote": text, "text": text, "grade": grade}
 
 
@@ -77,10 +74,10 @@ def test_pdf_spans_only_match_chunks_on_their_page(session, eval_library):
 
 def test_another_users_chunks_are_ignored(session, eval_library):
     _, other_headers = eval_library["create_user"]()
-    other_document = eval_library["upload"](other_headers, title="enzymes.txt", content=b"Enzymes.")
+    other_document = eval_library["upload"](other_headers, title="enzymes.pdf")
     eval_library["add"]("Enzymes are proteins.", owner_document=other_document)
 
-    with pytest.raises(LabelError, match="q001  enzymes.txt"):
+    with pytest.raises(LabelError, match="q001  enzymes.pdf"):
         resolve(session, eval_library, [question(span("enzymes are proteins."))])
 
 

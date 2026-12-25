@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Presentation, Type } from "lucide-react";
+import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Presentation } from "lucide-react";
 import { useState } from "react";
 
 import { Wordmark } from "@/components/layouts/wordmark";
@@ -78,7 +78,6 @@ export function ChromeGallery() {
               chips: [
                 { id: "pdf", label: "PDF", count: 8, icon: <FileText /> },
                 { id: "slides", label: "Slides", count: 3, icon: <Presentation /> },
-                { id: "text", label: "Text", count: 1, icon: <Type /> },
               ],
             },
             {

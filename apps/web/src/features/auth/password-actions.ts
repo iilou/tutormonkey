@@ -6,13 +6,14 @@ import { paths } from "@/config/paths";
 import type { authClient } from "@/lib/auth-client";
 import { neonAuth } from "@/lib/neon-auth";
 
-import { createProfile, findEmail, isUsernameTaken } from "./accounts";
-import { type AuthApiError, describePasswordError, TOO_MANY_ATTEMPTS } from "./password-errors";
+import { createProfile, findEmail, isEmailTaken, isUsernameTaken } from "./accounts";
+import { type AuthApiError, describeCodeError, describePasswordError, TOO_MANY_ATTEMPTS } from "./password-errors";
 import { type AuthResult, forgotPasswordSchema, resetWithCodeSchema, signInSchema, signUpSchema } from "./schemas";
 
 const emailOtp = neonAuth.emailOtp as (typeof authClient)["emailOtp"];
 const WRONG_CREDENTIALS = "Wrong username, email or password.";
 const UNAVAILABLE = "Sign-in is unavailable right now. Try again.";
+const EMAIL_TAKEN = "An account with that email already exists. Sign in or reset your password.";
 
 export async function signInWithPassword(input: unknown): Promise<AuthResult> {
   const parsed = signInSchema.safeParse(input);
@@ -31,6 +32,9 @@ export async function signInWithPassword(input: unknown): Promise<AuthResult> {
   }
 
   const { error } = await neonAuth.signIn.email({ email, password: parsed.data.password });
+  if (error?.code === "email_not_confirmed") {
+    return { notice: "Confirm your email first. The code is in your inbox.", emailToConfirm: email };
+  }
   if (error) {
     return { error: describeSignInError(error) };
   }
@@ -44,14 +48,18 @@ export async function signUpWithPassword(input: unknown): Promise<AuthResult> {
   }
   const { username, email, password } = parsed.data;
 
-  let taken: boolean;
+  let usernameTaken: boolean;
+  let emailTaken: boolean;
   try {
-    taken = await isUsernameTaken(username);
+    [usernameTaken, emailTaken] = await Promise.all([isUsernameTaken(username), isEmailTaken(email)]);
   } catch {
     return { error: UNAVAILABLE };
   }
-  if (taken) {
+  if (usernameTaken) {
     return { usernameError: "That username is taken." };
+  }
+  if (emailTaken) {
+    return { error: EMAIL_TAKEN };
   }
 
   const { data, error } = await neonAuth.signUp.email({ email, password, name: username });
@@ -59,6 +67,9 @@ export async function signUpWithPassword(input: unknown): Promise<AuthResult> {
     return { error: describeSignUpError(error) };
   }
   await createProfile(data.user.id, username);
+  if (!data.token) {
+    return { emailToConfirm: email };
+  }
   redirect(paths.library.getHref());
 }
 
@@ -87,7 +98,7 @@ export async function resetPasswordWithCode(input: unknown): Promise<AuthResult>
 
   const reset = await emailOtp.resetPassword({ email, otp: code, password });
   if (reset.error) {
-    return { error: describeResetError(reset.error) };
+    return { error: describeCodeError(reset.error) ?? describePasswordError(reset.error) };
   }
   const signIn = await neonAuth.signIn.email({ email, password });
   if (signIn.error) {
@@ -97,13 +108,10 @@ export async function resetPasswordWithCode(input: unknown): Promise<AuthResult>
 }
 
 function describeSignInError(error: AuthApiError) {
-  if (error.code === "EMAIL_NOT_VERIFIED") {
-    return "Confirm your email first. The code is in your inbox.";
-  }
   if (error.status === 429) {
     return TOO_MANY_ATTEMPTS;
   }
-  if (error.code === "INVALID_EMAIL_OR_PASSWORD") {
+  if (error.code === "invalid_credentials") {
     return WRONG_CREDENTIALS;
   }
   return UNAVAILABLE;
@@ -113,22 +121,12 @@ function describeSignUpError(error: AuthApiError) {
   if (error.status === 429) {
     return TOO_MANY_ATTEMPTS;
   }
-  const isExistingUser = error.code?.startsWith("USER_ALREADY_EXISTS");
-  if (isExistingUser) {
-    return "An account with that email already exists. Sign in or reset your password.";
+  const isUnmappedExistingUser = error.code === "validation_failed" && error.status === 422;
+  if (error.code === "user_already_exists" || isUnmappedExistingUser) {
+    return EMAIL_TAKEN;
   }
-  if (error.code === "PASSWORD_TOO_SHORT" || error.code === "PASSWORD_TOO_LONG") {
+  if (error.code === "weak_password") {
     return describePasswordError(error);
   }
   return "Couldn’t create your account. Try again.";
-}
-
-function describeResetError(error: AuthApiError) {
-  if (error.code === "INVALID_OTP" || error.code === "OTP_EXPIRED") {
-    return "That code is wrong or has expired. Request a new one.";
-  }
-  if (error.code === "TOO_MANY_ATTEMPTS" || error.status === 429) {
-    return TOO_MANY_ATTEMPTS;
-  }
-  return describePasswordError(error);
 }

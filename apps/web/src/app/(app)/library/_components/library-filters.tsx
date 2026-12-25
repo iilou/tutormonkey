@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, FolderOpen, Inbox, Presentation, Type } from "lucide-react";
+import { FileText, FolderOpen, Inbox, Presentation } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { FilterChips, type FilterGroup } from "@/components/ui/filter-chips";
@@ -15,7 +15,6 @@ import { LOOSE_ROW_ID, NOT_IN_A_COURSE } from "./shelf-rows";
 const fileTypeIcons: Record<FileType, ReactNode> = {
   pdf: <FileText />,
   slides: <Presentation />,
-  text: <Type />,
 };
 
 const fileTypes = fileTypeIds.map((id) => ({ id, label: fileTypeConfigs[id].label, icon: fileTypeIcons[id] }));

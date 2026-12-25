@@ -23,7 +23,7 @@ function Panel({ request }: { request: number }) {
   );
 }
 
-const reader: ChatReader = { selections: [], currentPassage: null, fileType: "pdf", onRemoveSelection: () => {} };
+const reader: ChatReader = { selections: [], currentPassage: null, page: 1, fileType: "pdf", onRemoveSelection: () => {} };
 
 beforeEach(() => {
   server.use(
