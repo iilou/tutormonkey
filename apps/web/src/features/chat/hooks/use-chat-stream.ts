@@ -8,7 +8,7 @@ import { errorMessage } from "@/utils/error-message";
 
 import { getConversationsQueryOptions } from "../api/get-conversations";
 import { getMessagesQueryOptions } from "../api/get-messages";
-import { type ChatEvent, type ChatInput, streamReply } from "../api/stream-reply";
+import { type ChatEvent, type ChatInput, type SavedReply, streamReply } from "../api/stream-reply";
 
 const RECHECK_AFTER_STOP_MS = 1500;
 
@@ -17,7 +17,12 @@ export type LiveReply = {
   content: string;
 };
 
-export function useChatStream(conversationId: string, onReplyFinished: () => void = () => {}) {
+type ReplyCallbacks = {
+  onReplySaved?: (reply: SavedReply, model: string) => void;
+  onReplyFinished?: () => void;
+};
+
+export function useChatStream(conversationId: string, { onReplySaved, onReplyFinished }: ReplyCallbacks = {}) {
   const queryClient = useQueryClient();
   const activeRequest = useRef<AbortController | null>(null);
   const [liveReply, setLiveReply] = useState<LiveReply | null>(null);
@@ -27,13 +32,15 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
     return () => activeRequest.current?.abort();
   }, []);
 
-  function handleEvent(event: ChatEvent) {
+  function handleEvent(event: ChatEvent, model: string) {
     if (event.event === "delta") {
       setLiveReply((reply) => reply && { ...reply, content: reply.content + event.data.text });
     } else if (event.event === "notice") {
       setNotice(event.data.detail);
     } else if (event.event === "error") {
       notifyError(event.data.detail);
+    } else {
+      onReplySaved?.(event.data, model);
     }
   }
 
@@ -47,7 +54,12 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
     setNotice("");
 
     try {
-      await streamReply({ conversationId, data, signal: controller.signal, onEvent: handleEvent });
+      await streamReply({
+        conversationId,
+        data,
+        signal: controller.signal,
+        onEvent: (event) => handleEvent(event, data.model),
+      });
     } catch (failure) {
       if (!controller.signal.aborted) {
         notifyError(errorMessage(failure));
@@ -56,7 +68,7 @@ export function useChatStream(conversationId: string, onReplyFinished: () => voi
       activeRequest.current = null;
       await refreshMessages();
       setLiveReply(null);
-      onReplyFinished();
+      onReplyFinished?.();
       if (controller.signal.aborted) {
         setTimeout(refreshMessages, RECHECK_AFTER_STOP_MS);
       }

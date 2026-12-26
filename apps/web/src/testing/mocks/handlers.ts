@@ -78,14 +78,16 @@ export function makeQuiz(changes: Partial<Quiz> = {}): Quiz {
   return {
     id: "quiz-1",
     conversation_id: "conv-1",
+    message_id: "reply-1",
     document_id: "doc-1",
     document_name: "Biology notes.pdf",
     file_type: "pdf",
     pages: null,
+    topic: null,
     created_at: "2026-12-01T10:00:00Z",
-    ended_at: null,
+    exhausted_at: null,
     questions: [makeQuizQuestion()],
-    summary: null,
+    summary: { correct: 0, partial: 0, incorrect: 0, missed: [] },
     notice: null,
     ...changes,
   };

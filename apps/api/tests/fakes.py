@@ -102,7 +102,7 @@ def understands(search_query: str = "rewritten query", **changes) -> FakeChatPro
     understanding = {
         "search_query": search_query,
         "wants_quiz": False,
-        "wants_answer": True,
+        "other_request": None,
         "start_page": None,
         "end_page": None,
         "topic": None,

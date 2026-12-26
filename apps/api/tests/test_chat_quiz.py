@@ -5,6 +5,7 @@ import pytest
 
 from app.core.models import Document, Message
 from app.features.chat import service
+from app.features.chat.prompt import INSTRUCTIONS, QUIZ_FOLLOWS_INSTRUCTIONS
 from app.features.chat.quiz_request import NOT_INDEXED_NOTICE, build_quiz_request, describe_quiz
 from app.features.chat.schemas import ChatInput
 from app.features.chat.understand import Understanding
@@ -33,7 +34,7 @@ def read_prompt(provider: FakeChatProvider) -> dict:
 
 def test_a_quiz_request_gets_a_short_reply_without_a_chat_call(client, reader, chatting, fake_ai):
     embedder = FakeEmbedder()
-    understander = understands(wants_quiz=True, wants_answer=False, start_page=10, end_page=30)
+    understander = understands(wants_quiz=True, start_page=10, end_page=30)
     provider = fake_ai(FakeChatProvider(["Unused"]), embedder, understander)
 
     response = ask(client, chatting, question="Can you test me on pages 10 to 30?")
@@ -55,7 +56,7 @@ def test_a_quiz_request_gets_a_short_reply_without_a_chat_call(client, reader, c
 
 
 def test_the_saved_request_becomes_a_quiz(client, reader, chatting, fake_ai, fake_quiz_ai):
-    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True, wants_answer=False))
+    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True))
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
     done = parse_events(ask(client, chatting, question="Quiz me").text)[-1][1]
 
@@ -66,13 +67,14 @@ def test_the_saved_request_becomes_a_quiz(client, reader, chatting, fake_ai, fak
 
 
 def test_an_explanation_and_a_quiz_come_in_one_reply(client, reader, chatting, fake_ai):
-    understander = understands("B-trees", wants_quiz=True, wants_answer=True, topic="B-trees")
+    understander = understands("B-trees", wants_quiz=True, other_request="Explain B-trees", topic="B-trees")
     provider = fake_ai(FakeChatProvider(["A B-tree is balanced."]), rewriter=understander)
 
     response = ask(client, chatting, question="Explain B-trees, then quiz me on them")
 
     assert parse_events(response.text)[-1][1]["has_quiz"] is True
-    assert read_prompt(provider)["quiz_follows"] is True
+    assert provider.requests[-1].instructions == INSTRUCTIONS + QUIZ_FOLLOWS_INSTRUCTIONS
+    assert read_prompt(provider)["question"] == "Explain B-trees"
     message = last_message(reader)
     assert message.content == "A B-tree is balanced."
     assert message.quiz_request["topic"] == "B-trees"
@@ -85,12 +87,12 @@ def test_an_ordinary_question_offers_no_quiz(client, reader, chatting, fake_ai):
 
     assert parse_events(response.text)[-1][1]["has_quiz"] is False
     assert last_message(reader).quiz_request is None
-    assert "quiz_follows" not in read_prompt(provider)
+    assert provider.requests[-1].instructions == INSTRUCTIONS
     assert "recent_quiz" not in read_prompt(provider)
 
 
 def test_a_failed_reply_offers_no_quiz(client, reader, chatting, fake_ai):
-    understander = understands(wants_quiz=True, wants_answer=True)
+    understander = understands(wants_quiz=True, other_request="Explain B-trees")
     fake_ai(FakeChatProvider(["Half"], fail_with="Busy."), rewriter=understander)
 
     response = ask(client, chatting)
@@ -108,24 +110,24 @@ def test_a_failed_detection_still_answers(client, reader, chatting, fake_ai):
     assert (message.content, message.quiz_request) == ("An answer.", None)
 
 
-@pytest.mark.parametrize("wants_answer", [True, False])
-def test_an_unindexed_document_offers_no_quiz(client, reader, chatting, fake_ai, wants_answer):
+@pytest.mark.parametrize("other_request", ["Explain B-trees", None])
+def test_an_unindexed_document_offers_no_quiz(client, reader, chatting, fake_ai, other_request):
     reader.session.get(Document, reader.document_id).index_status = "processing"
     reader.session.commit()
-    understander = understands(wants_quiz=True, wants_answer=wants_answer)
+    understander = understands(wants_quiz=True, other_request=other_request)
     fake_ai(FakeChatProvider(["An answer."]), rewriter=understander)
 
     events = parse_events(ask(client, chatting, question="Quiz me").text)
 
     assert events[-1][1]["has_quiz"] is False
-    if wants_answer:
+    if other_request:
         assert ("notice", {"detail": NOT_INDEXED_NOTICE}) in events
     else:
         assert last_message(reader).content == NOT_INDEXED_NOTICE
 
 
 def test_quizzes_work_in_blind_scope(client, reader, chatting, fake_ai):
-    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True, wants_answer=False))
+    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True))
 
     ask(client, chatting, question="Quiz me", scope="none")
 
@@ -192,7 +194,7 @@ def test_chat_never_sees_a_quiz_from_another_conversation(client, reader, chatti
 
 
 def understanding(**changes) -> Understanding:
-    fields = {"search_query": "x", "wants_quiz": True, "wants_answer": False, "topic": None}
+    fields = {"search_query": "x", "wants_quiz": True, "other_request": None, "topic": None}
     return Understanding(**{**fields, "start_page": None, "end_page": None, **changes})
 
 
@@ -218,7 +220,7 @@ def test_absurd_pages_are_limited():
 
 
 def test_other_users_cannot_create_the_offered_quiz(client, reader, chatting, fake_ai, fake_quiz_ai, create_user):
-    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True, wants_answer=False))
+    fake_ai(FakeChatProvider(["Unused"]), rewriter=understands(wants_quiz=True))
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
     done = parse_events(ask(client, chatting, question="Quiz me").text)[-1][1]
     _, stranger = create_user()

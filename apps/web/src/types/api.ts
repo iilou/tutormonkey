@@ -77,6 +77,8 @@ export type Message = {
   scope: MessageScope | null;
   citations: Citation[];
   annotation: SavedAnnotation | null;
+  has_quiz: boolean;
+  is_quiz_intro: boolean;
   created_at: string;
 };
 
@@ -170,13 +172,15 @@ export type QuizSummary = {
 export type Quiz = {
   id: string;
   conversation_id: string;
+  message_id: string;
   document_id: string;
   document_name: string;
   file_type: FileType;
   pages: PageRange | null;
+  topic: string | null;
   created_at: string;
-  ended_at: string | null;
+  exhausted_at: string | null;
   questions: QuizQuestion[];
-  summary: QuizSummary | null;
+  summary: QuizSummary;
   notice: string | null;
 };

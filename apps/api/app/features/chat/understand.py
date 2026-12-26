@@ -12,7 +12,7 @@ from app.core.usage import record_usage
 from app.features.chat.prompt import HistoryTurn, build_understanding_prompt
 from app.features.chat.schemas import MAX_QUESTION_CHARACTERS
 
-UNDERSTANDING_OUTPUT_TOKENS = 250
+UNDERSTANDING_OUTPUT_TOKENS = 700
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +22,14 @@ class Understanding(BaseModel):
 
     search_query: str
     wants_quiz: bool
-    wants_answer: bool
+    other_request: str | None
     start_page: int | None
     end_page: int | None
     topic: str | None
+
+    @property
+    def rest(self) -> str:
+        return (self.other_request or "").strip()
 
 
 @dataclass(frozen=True)
@@ -84,7 +88,7 @@ def fall_back(question: str, reason: str) -> Understanding:
     return Understanding(
         search_query=question,
         wants_quiz=False,
-        wants_answer=True,
+        other_request=None,
         start_page=None,
         end_page=None,
         topic=None,

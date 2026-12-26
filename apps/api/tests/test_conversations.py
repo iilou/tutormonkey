@@ -228,8 +228,12 @@ def test_messages_say_whether_they_offer_a_quiz(client, reader):
     reader.session.add(Message(conversation_id=conversation_id, role="user", content="Quiz me", status="completed"))
     reader.session.commit()
     reader.request(conversation_id=conversation_id)
+    explained_id = reader.request(conversation_id=conversation_id)
+    reader.session.get(Message, explained_id).prompt_version = "chat-v4"
+    reader.session.commit()
 
     messages = client.get(f"/conversations/{conversation_id}/messages", headers=reader.headers).json()
 
-    assert [message["has_quiz"] for message in messages] == [False, True]
+    assert [message["has_quiz"] for message in messages] == [False, True, True]
+    assert [message["is_quiz_intro"] for message in messages] == [False, True, False]
     assert "quiz_request" not in messages[1]

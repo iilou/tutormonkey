@@ -51,4 +51,5 @@ class MessageOut(BaseModel):
     citations: list[CitationOut]
     annotation: SavedAnnotationOut | None
     has_quiz: bool
+    is_quiz_intro: bool
     created_at: datetime

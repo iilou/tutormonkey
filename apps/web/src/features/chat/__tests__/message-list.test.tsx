@@ -14,6 +14,8 @@ function makeReply(id: string, scope: MessageScope | null): Message {
     scope,
     citations: [],
     annotation: null,
+    has_quiz: false,
+    is_quiz_intro: false,
     created_at: "2026-12-01T10:00:00Z",
   };
 }
@@ -47,40 +49,21 @@ test("tags each reply with the scope it searched", () => {
   ]);
 });
 
-function messageAt(id: string, time: string): Message {
-  return { ...makeReply(id, null), created_at: time };
-}
+test("puts an add-on only on replies that carry a quiz, with the reply's own action beside it", () => {
+  const messages = [makeReply("1", null), { ...makeReply("2", null), has_quiz: true }];
 
-const cards = [
-  { id: "card-old", createdAt: "2026-12-01T09:00:00Z", node: "Old quiz" },
-  { id: "card-middle", createdAt: "2026-12-01T10:05:00.123456Z", node: "Middle quiz" },
-  { id: "card-new", createdAt: "2026-12-01T10:20:00Z", node: "New quiz" },
-];
-const timedMessages = [messageAt("1", "2026-12-01T10:00:00Z"), messageAt("2", "2026-12-01T10:10:00Z")];
-
-function renderCards(messages: Message[], hasOlderMessages: boolean) {
   render(
     <MessageList
       messages={messages}
-      cards={cards}
-      hasOlderMessages={hasOlderMessages}
       liveReply={null}
       documentId="doc-1"
       conversationId="conv-1"
-      renderMessageAction={() => null}
+      renderMessageAction={(message) => <p>Action {message.id}</p>}
+      renderMessageAddon={(message) => <p>Add-on {message.id}</p>}
     />,
   );
-  return screen.getAllByRole("listitem").map((item) => item.textContent?.match(/Old quiz|Middle quiz|New quiz|Reply \d/)?.[0]);
-}
 
-test("places cards among messages by time", () => {
-  expect(renderCards(timedMessages, false)).toEqual(["Old quiz", "Reply 1", "Middle quiz", "Reply 2", "New quiz"]);
-});
-
-test("holds back cards older than the loaded messages", () => {
-  expect(renderCards(timedMessages, true)).toEqual(["Reply 1", "Middle quiz", "Reply 2", "New quiz"]);
-});
-
-test("shows cards when there are no messages", () => {
-  expect(renderCards([], false)).toEqual(["Old quiz", "Middle quiz", "New quiz"]);
+  expect(screen.queryByText("Add-on 1")).not.toBeInTheDocument();
+  expect(screen.getByText("Add-on 2")).toBeInTheDocument();
+  expect(screen.getByText("Action 2")).toBeInTheDocument();
 });

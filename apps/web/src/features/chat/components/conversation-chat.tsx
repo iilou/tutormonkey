@@ -9,13 +9,12 @@ import { Surface } from "@/components/ui/surface";
 import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
+import type { SavedReply } from "../api/stream-reply";
 import { useChatStream } from "../hooks/use-chat-stream";
 import type { ChatScope } from "../utils/chat-scope";
-import { isQuizCommand, type QuizRequest } from "../utils/quiz-request";
 import { contextLimitMessage } from "../utils/selected-passages";
-import type { TranscriptCard } from "../utils/transcript";
 import { ComposerMessages } from "./composer-messages";
-import { ConversationMessages } from "./conversation-messages";
+import { ConversationMessages, type ReturnTarget } from "./conversation-messages";
 
 const MAX_QUESTION_LENGTH = 2_000;
 
@@ -32,11 +31,10 @@ type ConversationChatProps = {
   modelControl: ReactNode;
   focusQuestion?: boolean;
   onQuestionFocused?: () => void;
-  cards?: TranscriptCard[];
-  notice?: string;
-  onStartQuiz?: (request: QuizRequest) => Promise<boolean>;
-  customComposer?: ReactNode;
+  onReplySaved?: (reply: SavedReply, model: string) => void;
+  returnTarget?: ReturnTarget | null;
   renderMessageAction: (message: Message) => ReactNode;
+  renderMessageAddon?: (message: Message) => ReactNode;
 };
 
 export function ConversationChat({
@@ -48,19 +46,18 @@ export function ConversationChat({
   context,
   contextPreview,
   onSent,
-  onReplyFinished = () => {},
+  onReplyFinished,
   modelControl,
   focusQuestion = false,
   onQuestionFocused = () => {},
-  cards,
-  notice = "",
-  onStartQuiz,
-  customComposer,
+  onReplySaved,
+  returnTarget = null,
   renderMessageAction,
+  renderMessageAddon,
 }: ConversationChatProps) {
   const messagesQuery = useMessages({ conversationId });
   const questionBox = useRef<HTMLTextAreaElement>(null);
-  const chat = useChatStream(conversationId, onReplyFinished);
+  const chat = useChatStream(conversationId, { onReplySaved, onReplyFinished });
   const [question, setQuestion] = useState("");
   const hasQuestion = question.trim() !== "";
   const contextError = contextLimitMessage(context);
@@ -76,19 +73,8 @@ export function ConversationChat({
     onQuestionFocused();
   }, [focusQuestion, model, onQuestionFocused]);
 
-  async function startQuiz(request: QuizRequest) {
-    const hasStarted = await onStartQuiz?.(request);
-    if (hasStarted) {
-      setQuestion("");
-    }
-  }
-
   function send() {
     if (!canSend) {
-      return;
-    }
-    if (onStartQuiz && isQuizCommand(question)) {
-      void startQuiz({ prompt: question.trim(), model: model.id });
       return;
     }
     void chat.send({
@@ -115,60 +101,58 @@ export function ConversationChat({
     <div className="flex min-h-0 flex-1 flex-col lg:min-h-72">
       <ConversationMessages
         messagesQuery={messagesQuery}
-        cards={cards}
         liveReply={chat.liveReply}
+        returnTarget={returnTarget}
         documentId={documentId}
         conversationId={conversationId}
         renderMessageAction={renderMessageAction}
+        renderMessageAddon={renderMessageAddon}
       />
       <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6">
-        <ComposerMessages contextError={contextError} notices={[chat.notice, notice]} />
-        {customComposer}
-        {!customComposer && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              send();
-            }}
-          >
-            <Surface variant="floating" padding="sm" className="space-y-2">
-              {contextPreview}
-              {model && (
-                <>
-                  <label htmlFor="chat-question" className="sr-only">
-                    Question
-                  </label>
-                  <Textarea
-                    variant="bare"
-                    ref={questionBox}
-                    id="chat-question"
-                    rows={2}
-                    maxLength={MAX_QUESTION_LENGTH}
-                    value={question}
-                    placeholder="Ask about this document…"
-                    onChange={(event) => setQuestion(event.target.value)}
-                    onKeyDown={sendWithKeyboard}
-                    disabled={chat.isStreaming}
-                    className="max-h-32"
-                  />
-                </>
+        <ComposerMessages contextError={contextError} notices={[chat.notice]} />
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <Surface variant="floating" padding="sm" className="space-y-2">
+            {contextPreview}
+            {model && (
+              <>
+                <label htmlFor="chat-question" className="sr-only">
+                  Question
+                </label>
+                <Textarea
+                  variant="bare"
+                  ref={questionBox}
+                  id="chat-question"
+                  rows={2}
+                  maxLength={MAX_QUESTION_LENGTH}
+                  value={question}
+                  placeholder="Ask about this document…"
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={sendWithKeyboard}
+                  disabled={chat.isStreaming}
+                  className="max-h-32"
+                />
+              </>
+            )}
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{modelControl}</div>
+              {chat.isStreaming && (
+                <IconButton label="Stop" variant="secondary" size="sm" onClick={chat.stop}>
+                  <Square />
+                </IconButton>
               )}
-              <div className="flex items-center gap-2">
-                <div className="min-w-0 flex-1">{modelControl}</div>
-                {chat.isStreaming && (
-                  <IconButton label="Stop" variant="secondary" size="sm" onClick={chat.stop}>
-                    <Square />
-                  </IconButton>
-                )}
-                {model && !chat.isStreaming && (
-                  <IconButton type="submit" label="Send" variant="primary" size="sm" disabled={!canSend}>
-                    <ArrowUp />
-                  </IconButton>
-                )}
-              </div>
-            </Surface>
-          </form>
-        )}
+              {model && !chat.isStreaming && (
+                <IconButton type="submit" label="Send" variant="primary" size="sm" disabled={!canSend}>
+                  <ArrowUp />
+                </IconButton>
+              )}
+            </div>
+          </Surface>
+        </form>
       </div>
     </div>
   );

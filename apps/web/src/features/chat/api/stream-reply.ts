@@ -11,11 +11,18 @@ export type ChatInput = {
   context: ReaderPassage[];
 } & ChatScope;
 
+export type SavedReply = {
+  message_id: string;
+  status: MessageStatus;
+  citations: Citation[];
+  has_quiz: boolean;
+};
+
 export type ChatEvent =
   | { event: "delta"; data: { text: string } }
   | { event: "notice"; data: { detail: string } }
   | { event: "error"; data: { detail: string } }
-  | { event: "done"; data: { message_id: string; status: MessageStatus; citations: Citation[] } };
+  | { event: "done"; data: SavedReply };
 
 type StreamReplyInput = {
   conversationId: string;

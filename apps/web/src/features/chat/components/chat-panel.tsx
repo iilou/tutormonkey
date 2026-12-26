@@ -7,14 +7,13 @@ import { Surface } from "@/components/ui/surface";
 import type { ChatModel, FileType, Message, ReaderPassage } from "@/types/api";
 
 import { useModels } from "../api/get-models";
+import type { SavedReply } from "../api/stream-reply";
 import type { ActiveConversation } from "../hooks/use-active-conversation";
 import { courseScopeId, toChatScope } from "../utils/chat-scope";
-import type { QuizRequest } from "../utils/quiz-request";
-import type { TranscriptCard } from "../utils/transcript";
 import { ChatContextPreview } from "./chat-context-preview";
-import { ComposerMessages } from "./composer-messages";
 import { ConversationChat } from "./conversation-chat";
 import { ConversationHeader } from "./conversation-header";
+import type { ReturnTarget } from "./conversation-messages";
 import { ModelSelect } from "./model-select";
 import { DEFAULT_SCOPE_ID, type ScopeCourse, ScopeSelect } from "./scope-select";
 
@@ -24,11 +23,6 @@ export type ChatReader = {
   fileType: FileType;
   page: number;
   onRemoveSelection: (passage: ReaderPassage) => void;
-};
-
-export type ComposerControls = {
-  model: ChatModel | undefined;
-  modelControl: ReactNode;
 };
 
 type ChatPanelProps = {
@@ -41,11 +35,9 @@ type ChatPanelProps = {
   renderMessageAction: (message: Message) => ReactNode;
   modelIcon?: ReactNode;
   onReplyFinished?: () => void;
-  cards?: TranscriptCard[];
-  canStartQuiz?: boolean;
-  onStartQuiz?: (request: QuizRequest) => Promise<boolean>;
-  composerNotice?: string;
-  renderComposer?: (controls: ComposerControls) => ReactNode;
+  onReplySaved?: (reply: SavedReply, model: string) => void;
+  renderMessageAddon?: (message: Message, model: ChatModel | undefined) => ReactNode;
+  returnTarget?: ReturnTarget | null;
 };
 
 export function ChatPanel({
@@ -58,11 +50,9 @@ export function ChatPanel({
   renderMessageAction,
   modelIcon,
   onReplyFinished,
-  cards,
-  canStartQuiz = false,
-  onStartQuiz,
-  composerNotice = "",
-  renderComposer,
+  onReplySaved,
+  renderMessageAddon,
+  returnTarget,
 }: ChatPanelProps) {
   const { conversationsQuery, activeConversation } = conversation;
   const modelsQuery = useModels();
@@ -78,20 +68,10 @@ export function ChatPanel({
   const context = chooseContext(reader.selections, reader.currentPassage, isPageIncluded);
   const scope = toChatScope(selectedScopeId, scopeCourses);
   const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
-  const hasCustomComposer = renderComposer !== undefined;
-  const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel || hasCustomComposer);
+  const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
 
   if (isFocusPending && hasNoQuestionBox) {
     setHandledFocusRequest(questionFocusRequest);
-  }
-
-  let startWholeQuiz: (() => void) | undefined;
-  if (onStartQuiz) {
-    startWholeQuiz = () => {
-      if (selectedModel) {
-        void onStartQuiz({ prompt: null, model: selectedModel.id });
-      }
-    };
   }
 
   let emptyModelLabel = "No models available";
@@ -143,11 +123,7 @@ export function ChatPanel({
         <LoadError message="Couldn’t load the models." onRetry={modelsQuery.refetch} className="mx-4 my-3 sm:mx-6" />
       )}
       {conversationsQuery.isSuccess && (
-        <ConversationHeader
-          conversation={conversation}
-          canStartQuiz={canStartQuiz && selectedModel !== undefined}
-          onStartQuiz={startWholeQuiz}
-        />
+        <ConversationHeader conversation={conversation} />
       )}
       {activeConversation && (
         <ConversationChat
@@ -162,18 +138,16 @@ export function ChatPanel({
           onSent={() => setIsPageExcluded(false)}
           onReplyFinished={onReplyFinished}
           modelControl={modelControl}
-          cards={cards}
-          notice={composerNotice}
-          onStartQuiz={onStartQuiz}
-          customComposer={renderComposer?.({ model: selectedModel, modelControl: modelSelect })}
+          onReplySaved={onReplySaved}
+          returnTarget={returnTarget}
           focusQuestion={isFocusPending}
           onQuestionFocused={() => setHandledFocusRequest(questionFocusRequest)}
           renderMessageAction={renderMessageAction}
+          renderMessageAddon={(message) => renderMessageAddon?.(message, selectedModel)}
         />
       )}
       {!activeConversation && (
-        <div className="mx-4 mt-auto mb-4 space-y-2 sm:mx-6">
-          <ComposerMessages notices={[composerNotice]} />
+        <div className="mx-4 mt-auto mb-4 sm:mx-6">
           <Surface variant="floating" padding="sm" className="space-y-3">
             {contextPreview}
             {modelControl}

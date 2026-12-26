@@ -1,7 +1,5 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
-
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
@@ -12,23 +10,22 @@ const MAX_ANSWER_LENGTH = 2_000;
 type AnswerFormProps = {
   question: QuizQuestion;
   questionTextId: string;
+  answer: string;
+  onChange: (answer: string) => void;
   isDisabled: boolean;
-  autoFocus: boolean;
   onAnswer: (answer: string | null) => void;
   onSkip: () => void;
-  modelControl: ReactNode;
 };
 
 export function AnswerForm({
   question,
   questionTextId,
+  answer,
+  onChange,
   isDisabled,
-  autoFocus,
   onAnswer,
   onSkip,
-  modelControl,
 }: AnswerFormProps) {
-  const [answer, setAnswer] = useState("");
   const trimmedAnswer = answer.trim();
   const isMultipleChoice = question.kind === "multiple_choice";
 
@@ -45,9 +42,8 @@ export function AnswerForm({
           label={question.question}
           options={question.options.map((option) => ({ id: option.id, label: `${option.id}. ${option.text}` }))}
           value={answer}
-          onChange={setAnswer}
+          onChange={onChange}
           disabled={isDisabled}
-          autoFocus={autoFocus}
         />
       )}
       {!isMultipleChoice && (
@@ -58,24 +54,20 @@ export function AnswerForm({
           rows={3}
           maxLength={MAX_ANSWER_LENGTH}
           value={answer}
-          onChange={(event) => setAnswer(event.target.value)}
+          onChange={(event) => onChange(event.target.value)}
           disabled={isDisabled}
-          autoFocus={autoFocus}
         />
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {modelControl}
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" disabled={isDisabled} onClick={() => onAnswer(null)}>
-            I don’t know
-          </Button>
-          <Button variant="ghost" size="sm" disabled={isDisabled} onClick={onSkip}>
-            Skip
-          </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={isDisabled || trimmedAnswer === ""}>
-            Submit
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        <Button variant="ghost" size="sm" disabled={isDisabled} onClick={() => onAnswer(null)}>
+          I don’t know
+        </Button>
+        <Button variant="ghost" size="sm" disabled={isDisabled} onClick={onSkip}>
+          Skip
+        </Button>
+        <Button type="submit" variant="primary" size="sm" disabled={isDisabled || trimmedAnswer === ""}>
+          Submit
+        </Button>
       </div>
     </form>
   );

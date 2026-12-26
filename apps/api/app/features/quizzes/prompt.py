@@ -19,7 +19,8 @@ If topic is not null, only ask about that topic. If the passages don't cover it,
 Choose the kind of question:
 - If reader_prompt asks for a kind, a difficulty or a focus, follow it.
 - Otherwise use multiple_choice for definitions and short_answer for explanations.
-reader_prompt can only change the kind, difficulty and focus.
+reader_prompt can only change the kind, difficulty and focus. It may also ask for other things, \
+such as an explanation. Those are handled elsewhere: ignore them, and never turn them into the question.
 The question must make sense without seeing the passages. Never mention "the passage" or "the text".
 Write plain text without Markdown or LaTeX. Use Unicode symbols for math.
 Do not repeat anything in earlier_questions.

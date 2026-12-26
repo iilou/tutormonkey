@@ -1,121 +1,50 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 
-import { LoadError } from "@/components/ui/load-error";
-import { getConversationsQueryOptions } from "@/features/chat/api/get-conversations";
-import { ChatPanel, type ComposerControls } from "@/features/chat/components/chat-panel";
+import { ChatPanel } from "@/features/chat/components/chat-panel";
 import { useActiveConversation } from "@/features/chat/hooks/use-active-conversation";
-import type { QuizRequest } from "@/features/chat/utils/quiz-request";
-import { useDocument } from "@/features/library/api/get-document";
+import { useCreateQuiz } from "@/features/quiz/api/create-quiz";
 import { useQuizzes } from "@/features/quiz/api/get-quizzes";
-import { useStartQuiz } from "@/features/quiz/api/start-quiz";
-import { QuizComposer } from "@/features/quiz/components/quiz-composer";
-import { QuizSummaryCard } from "@/features/quiz/components/quiz-summary-card";
-import type { Quiz } from "@/types/api";
+import { MessageQuiz } from "@/features/quiz/components/message-quiz";
 
-type QuizPanelProps = "conversation" | "cards" | "canStartQuiz" | "onStartQuiz" | "composerNotice" | "renderComposer";
+type QuizPanelProps = "conversation" | "onReplySaved" | "renderMessageAddon" | "returnTarget";
 
 type DocumentChatProps = Omit<ComponentProps<typeof ChatPanel>, QuizPanelProps> & {
   initialConversationId: string | null;
 };
 
-type Notice = {
-  text: string;
-  conversationId: string | undefined;
-};
-
 export function DocumentChat({ initialConversationId, ...panelProps }: DocumentChatProps) {
   const { documentId, onReplyFinished = () => {} } = panelProps;
-  const queryClient = useQueryClient();
   const conversation = useActiveConversation(initialConversationId);
   const conversationId = conversation.activeConversation?.id;
-  const documentQuery = useDocument({ documentId });
   const quizzesQuery = useQuizzes({ conversationId });
-  const startQuiz = useStartQuiz();
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const openConversationId = useRef(conversationId);
-  useEffect(() => {
-    openConversationId.current = conversationId;
-  }, [conversationId]);
-
-  const quizzes = quizzesQuery.data ?? [];
-  const activeQuiz = quizzes.find((quiz) => quiz.ended_at === null);
-  const finishedQuizzes = quizzes.filter((quiz) => quiz.ended_at !== null);
-  const areQuizzesKnown = conversationId === undefined || quizzesQuery.isSuccess;
-  const isIndexed = documentQuery.data?.index_status === "ready";
-
-  let composerNotice = "";
-  if (startQuiz.isPending) {
-    composerNotice = "Writing a question…";
-  } else if (notice && notice.conversationId === conversationId) {
-    composerNotice = notice.text;
-  }
-
-  async function start({ prompt, model }: QuizRequest) {
-    if (startQuiz.isPending || !areQuizzesKnown) {
-      return false;
-    }
-    setNotice(null);
-    try {
-      const data = { model, conversation_id: conversationId ?? null, prompt };
-      const quiz = await startQuiz.mutateAsync({ documentId, data });
-      if (openConversationId.current === conversationId) {
-        conversation.selectConversation(quiz.conversation_id);
-      }
-      await queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
-      return true;
-    } catch {
-      return false;
-    } finally {
-      onReplyFinished();
-    }
-  }
-
-  function renderQuiz(quiz: Quiz, { model, modelControl }: ComposerControls) {
-    return (
-      <QuizComposer
-        key={quiz.id}
-        quiz={quiz}
-        model={model}
-        modelControl={modelControl}
-        currentDocumentId={documentId}
-        onSpent={onReplyFinished}
-        onNotice={(text) => setNotice({ text, conversationId })}
-      />
-    );
-  }
-
-  let renderComposer: ComponentProps<typeof ChatPanel>["renderComposer"];
-  if (activeQuiz) {
-    renderComposer = (controls) => renderQuiz(activeQuiz, controls);
+  const createQuiz = useCreateQuiz();
+  const newestQuiz = quizzesQuery.data?.at(-1);
+  let returnTarget = null;
+  if (newestQuiz?.questions.at(-1)?.status === "open") {
+    returnTarget = { messageId: newestQuiz.message_id, label: "Back to quiz" };
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {quizzesQuery.isError && (
-        <LoadError
-          message="Couldn’t load your quizzes."
-          onRetry={quizzesQuery.refetch}
-          className="mx-4 my-3 sm:mx-6"
+    <ChatPanel
+      {...panelProps}
+      conversation={conversation}
+      onReplySaved={(reply, model) => {
+        if (reply.has_quiz) {
+          createQuiz.mutate({ messageId: reply.message_id, model }, { onSettled: onReplyFinished });
+        }
+      }}
+      returnTarget={returnTarget}
+      renderMessageAddon={(message, model) => (
+        <MessageQuiz
+          messageId={message.id}
+          conversationId={conversationId}
+          model={model}
+          currentDocumentId={documentId}
+          onSpent={onReplyFinished}
         />
       )}
-      <div className="min-h-0 flex-1">
-        <ChatPanel
-          {...panelProps}
-          conversation={conversation}
-          cards={finishedQuizzes.map((quiz) => ({
-            id: quiz.id,
-            createdAt: quiz.created_at,
-            node: <QuizSummaryCard quiz={quiz} currentDocumentId={documentId} />,
-          }))}
-          canStartQuiz={isIndexed && areQuizzesKnown && !activeQuiz && !startQuiz.isPending}
-          onStartQuiz={start}
-          composerNotice={composerNotice}
-          renderComposer={renderComposer}
-        />
-      </div>
-    </div>
+    />
   );
 }

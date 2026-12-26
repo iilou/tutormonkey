@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, Ref } from "react";
 
 import { cn } from "@/utils/cn";
 
@@ -41,11 +41,12 @@ export function surfaceStyles({ variant = "resting", padding = "none", isRow = f
 
 type SurfaceProps = HTMLAttributes<HTMLElement> &
   SurfaceStyleOptions & {
+    ref?: Ref<HTMLElement>;
     as?: "div" | "section" | "li";
   };
 
-export function Surface({ as: Tag = "div", variant, padding, isRow, className, ...props }: SurfaceProps) {
-  return <Tag className={surfaceStyles({ variant, padding, isRow, className })} {...props} />;
+export function Surface({ ref, as: Tag = "div", variant, padding, isRow, className, ...props }: SurfaceProps) {
+  return <Tag ref={ref as Ref<never>} className={surfaceStyles({ variant, padding, isRow, className })} {...props} />;
 }
 
 export function SurfaceDivider({ className }: { className?: string }) {

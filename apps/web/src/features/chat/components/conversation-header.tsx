@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,9 @@ import { ConversationTitleForm } from "./conversation-title-form";
 
 type ConversationHeaderProps = {
   conversation: ActiveConversation;
-  canStartQuiz: boolean;
-  onStartQuiz?: () => void;
 };
 
-export function ConversationHeader({ conversation, canStartQuiz, onStartQuiz }: ConversationHeaderProps) {
+export function ConversationHeader({ conversation }: ConversationHeaderProps) {
   const [editing, setEditing] = useState<"create" | "rename" | null>(null);
   const { conversationsQuery, activeConversation, selectConversation } = conversation;
 
@@ -35,12 +33,6 @@ export function ConversationHeader({ conversation, canStartQuiz, onStartQuiz }: 
         {!activeConversation && <p className="text-fg-muted">No conversations yet.</p>}
         {!editing && (
           <div className="flex shrink-0 gap-2">
-            {onStartQuiz && (
-              <Button size="sm" variant="secondary" disabled={!canStartQuiz} onClick={onStartQuiz}>
-                <ListChecks />
-                Quiz me
-              </Button>
-            )}
             <Button size="sm" variant="secondary" onClick={() => setEditing("create")}>
               <Plus />
               New chat

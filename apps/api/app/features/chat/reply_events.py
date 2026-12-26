@@ -41,12 +41,15 @@ def reply_events(chat: NewChat) -> Iterator[str]:
     quiz_request = None
     if understanding.wants_quiz and chat.is_indexed:
         quiz_request = build_quiz_request(understanding, chat.question)
-    if understanding.wants_quiz and not understanding.wants_answer:
+    if understanding.wants_quiz and not understanding.rest:
         yield from intro_events(chat, quiz_request)
         return
     if understanding.wants_quiz and not chat.is_indexed:
         yield server_sent_event("notice", {"detail": NOT_INDEXED_NOTICE})
-    yield from answer_events(chat, understanding.search_query, recent_quiz, quiz_request)
+    question = chat.question
+    if understanding.wants_quiz:
+        question = understanding.rest
+    yield from answer_events(chat, question, understanding.search_query, recent_quiz, quiz_request)
 
 
 def intro_events(chat: NewChat, quiz_request: QuizRequest | None) -> Iterator[str]:
@@ -62,6 +65,7 @@ def intro_events(chat: NewChat, quiz_request: QuizRequest | None) -> Iterator[st
 
 def answer_events(
     chat: NewChat,
+    question: str,
     search_query: str,
     recent_quiz: RecentQuiz | None,
     quiz_request: QuizRequest | None,
@@ -73,7 +77,7 @@ def answer_events(
 
     request, sources = build_prompt(
         chat.model,
-        chat.question,
+        question,
         chat.context,
         chat.history,
         evidence,
