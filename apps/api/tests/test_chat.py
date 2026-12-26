@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from app.core.ai.chat.models import CHAT_MODELS
 from app.core.models import AiUsage, Chunk, Citation, Message
-from app.features.chat import service
+from app.features.chat import reply_events, service
 from app.features.chat.schemas import ChatInput
 from tests.fakes import FakeChatProvider, FakeEmbedder, fake_chat_ai, vector_pointing_at
 
@@ -297,7 +297,7 @@ def test_stopping_early_saves_a_stopped_reply(client, conversation, session):
         ai,
     )
 
-    events = service.stream_reply(chat)
+    events = reply_events.stream_reply(chat)
     first_event = next(events)
     events.close()
 

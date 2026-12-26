@@ -15,7 +15,7 @@ from app.core.ai.chat.models import find_available_chat_model
 from app.core.ai.embeddings.base import embed_query
 from app.core.ai.rerankers.base import rerank_documents
 from app.core.models import AiUsage, Chunk
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
+from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, understands, vector_pointing_at
 
 
 @pytest.fixture
@@ -175,7 +175,7 @@ def use_traced_fakes(fake_ai, reranker: FakeReranker) -> None:
     fake_ai(
         FakeChatProvider(["It makes energy [[S1]]."]),
         embedder=FakeEmbedder(query_position=3),
-        rewriter=FakeChatProvider(["mitochondria energy"]),
+        rewriter=understands("mitochondria energy"),
         reranker=reranker,
     )
 

@@ -90,10 +90,9 @@ def test_course_scope_only_searches_the_course_documents(client, conversation, t
     assert reply_scope(client, conversation) == "course"
 
 
-def test_none_scope_skips_the_rewrite_and_the_search(client, conversation, two_documents, fake_ai):
-    rewriter = FakeChatProvider(["rewritten query"])
+def test_none_scope_skips_the_search(client, conversation, two_documents, fake_ai):
     embedder = FakeEmbedder(query_position=3)
-    provider = fake_ai(FakeChatProvider(["OK"]), embedder, rewriter)
+    provider = fake_ai(FakeChatProvider(["OK"]), embedder)
     context = [{"kind": "pdf", "page": 1, "text": "mitochondria"}]
 
     response = ask(client, conversation, context=context, scope="none")
@@ -102,7 +101,6 @@ def test_none_scope_skips_the_rewrite_and_the_search(client, conversation, two_d
     assert evidence_texts(provider) == []
     prompt = json.loads(provider.requests[0].messages[-1].content)
     assert prompt["reader_context"][0]["text"] == "mitochondria"
-    assert rewriter.requests == []
     assert embedder.queries == []
     assert reply_scope(client, conversation) == "none"
 

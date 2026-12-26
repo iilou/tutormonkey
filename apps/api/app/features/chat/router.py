@@ -7,7 +7,7 @@ from app.core.ai.chat.models import available_chat_models
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.core.rate_limit import rate_limit
-from app.features.chat import service
+from app.features.chat import reply_events, service
 from app.features.chat.ai import ChatAiDependency
 from app.features.chat.schemas import ChatInput, ModelOut
 
@@ -50,7 +50,7 @@ def stream_chat(
         ai,
     )
     return StreamingResponse(
-        service.stream_reply(chat),
+        reply_events.stream_reply(chat),
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no"},
     )

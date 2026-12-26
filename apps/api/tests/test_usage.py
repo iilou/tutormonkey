@@ -3,8 +3,8 @@ from sqlalchemy import select, text
 
 from app.core.models import AiUsage, Chunk
 from app.core.search import dense_search
-from app.features.chat import service
-from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
+from app.features.chat import reply_events
+from tests.fakes import FakeChatProvider, FakeEmbedder, understands, vector_pointing_at
 from tests.test_chat import ask
 
 
@@ -37,7 +37,7 @@ def test_every_model_call_is_saved_when_the_chat_model_fails(client, conversatio
 
 def test_usage_survives_a_vector_search_error(client, conversation, fake_ai, session, monkeypatch):
     add_chunk(session, conversation)
-    fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3), FakeChatProvider(["mitochondria"]))
+    fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3), understands("mitochondria"))
 
     def broken_vector_search(db, user_id, query_vector, embedding_model, limit, document_ids):
         db.execute(text("select missing_column from chunks"))
@@ -53,10 +53,10 @@ def test_usage_is_saved_when_the_reply_breaks_before_the_model(client, conversat
     add_chunk(session, conversation)
     fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3))
 
-    def broken_prompt(*arguments):
+    def broken_prompt(*arguments, **options):
         raise RuntimeError("The prompt couldn't be built.")
 
-    monkeypatch.setattr(service, "build_prompt", broken_prompt)
+    monkeypatch.setattr(reply_events, "build_prompt", broken_prompt)
 
     with pytest.raises(RuntimeError, match="The prompt couldn't be built."):
         ask(client, conversation)

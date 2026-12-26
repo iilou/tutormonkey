@@ -98,14 +98,27 @@ class FakeReranker:
         return Reranking(scores=scores, tokens=7 * len(documents))
 
 
+def understands(search_query: str = "rewritten query", **changes) -> FakeChatProvider:
+    understanding = {
+        "search_query": search_query,
+        "wants_quiz": False,
+        "wants_answer": True,
+        "start_page": None,
+        "end_page": None,
+        "topic": None,
+        **changes,
+    }
+    return FakeChatProvider([json.dumps(understanding)])
+
+
 class FakePromptRouter:
     def __init__(self, reply: FakeChatProvider, rewriter: FakeChatProvider) -> None:
         self.reply = reply
         self.rewriter = rewriter
 
     def stream(self, request: ChatRequest):
-        is_rewrite = request.prompt_version.startswith("rewrite-")
-        if is_rewrite:
+        is_understanding = request.prompt_version.startswith("understand-")
+        if is_understanding:
             return self.rewriter.stream(request)
         return self.reply.stream(request)
 
@@ -116,7 +129,7 @@ def fake_chat_ai(
     embedder: FakeEmbedder | None = None,
     reranker: FakeReranker | None = None,
 ) -> ChatAi:
-    router = FakePromptRouter(reply, rewriter or FakeChatProvider(["rewritten query"]))
+    router = FakePromptRouter(reply, rewriter or understands())
     retrieval = RetrievalModels(embedder=embedder or FakeEmbedder(), reranker=reranker or FakeReranker())
     return ChatAi(provider_for=lambda model: router, retrieval=retrieval)
 

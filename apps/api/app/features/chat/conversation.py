@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.chat.base import ChatProvider
 from app.core.ai.chat.models import ChatModel
+from app.core.file_types import FileType
 from app.core.models import Conversation, Document, Message
 from app.core.search.retrieval import RetrievalModels
 from app.features.chat.prompt import HistoryTurn
@@ -20,6 +21,8 @@ class NewChat:
     user_id: UUID
     conversation_id: UUID
     document_id: UUID
+    file_type: FileType
+    is_indexed: bool
     page: int | None
     model: ChatModel
     provider: ChatProvider

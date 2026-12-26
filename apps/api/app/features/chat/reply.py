@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.ai.budget import estimate_tokens
 from app.core.ai.chat.base import ChatFinished, ChatRequest
 from app.core.models import Citation, Message
-from app.core.schemas import CitationOut
+from app.core.schemas import CitationOut, QuizRequest
 from app.core.usage import record_usage
 from app.features.chat.conversation import NewChat
 from app.features.chat.prompt import find_cited_sources
@@ -19,22 +19,10 @@ def save_reply(
     status: str,
     finished: ChatFinished | None,
     sources: list[CitationOut],
+    quiz_request: QuizRequest | None = None,
 ) -> tuple[Message, list[CitationOut]]:
     cited = find_cited_sources(content, sources)
-    reply = Message(
-        conversation_id=chat.conversation_id,
-        role="assistant",
-        content=content,
-        status=status,
-        model=chat.model.id,
-        prompt_version=request.prompt_version,
-        scope=chat.scope.name,
-        reader_context=chat.stored_context,
-        document_id=chat.document_id,
-        page=chat.page,
-    )
-    db.add(reply)
-    db.flush()
+    reply = add_reply(db, chat, content, status, request.prompt_version, quiz_request)
     for position, source in enumerate(cited):
         citation = Citation(
             message_id=reply.id,
@@ -59,6 +47,38 @@ def save_reply(
 
     get_client().update_current_span(output={"status": status})
     return reply, cited
+
+
+def save_quiz_intro(db: Session, chat: NewChat, content: str, quiz_request: QuizRequest | None) -> Message:
+    reply = add_reply(db, chat, content, "completed", None, quiz_request)
+    db.commit()
+    return reply
+
+
+def add_reply(
+    db: Session,
+    chat: NewChat,
+    content: str,
+    status: str,
+    prompt_version: str | None,
+    quiz_request: QuizRequest | None,
+) -> Message:
+    reply = Message(
+        conversation_id=chat.conversation_id,
+        role="assistant",
+        content=content,
+        status=status,
+        model=chat.model.id,
+        prompt_version=prompt_version,
+        scope=chat.scope.name,
+        reader_context=chat.stored_context,
+        document_id=chat.document_id,
+        page=chat.page,
+        quiz_request=quiz_request.model_dump() if quiz_request else None,
+    )
+    db.add(reply)
+    db.flush()
+    return reply
 
 
 def count_tokens(request: ChatRequest, content: str, finished: ChatFinished | None) -> tuple[int, int]:
