@@ -13,16 +13,28 @@ import { ConversationMessages } from "../components/conversation-messages";
 import type { LiveReply } from "../hooks/use-chat-stream";
 
 const activeObservers = new Set<() => void>();
+let reportAddon: (pixelsInView: number) => void = () => {};
 
 class FakeIntersectionObserver {
   private readonly report: () => void;
+  private readonly callback: IntersectionObserverCallback;
+  private readonly ignoredEdge: number;
 
-  constructor(callback: IntersectionObserverCallback) {
-    const entry = { isIntersecting: true } as IntersectionObserverEntry;
-    this.report = () => callback([entry], this as unknown as IntersectionObserver);
+  constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
+    this.callback = callback;
+    this.ignoredEdge = -parseInt(options.rootMargin ?? "0", 10);
+    this.report = () => this.tell(true);
   }
 
-  observe() {
+  private tell(isIntersecting: boolean) {
+    this.callback([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+  }
+
+  observe(element: HTMLElement) {
+    if (element.dataset.messageAddon) {
+      reportAddon = (pixelsInView) => act(() => this.tell(pixelsInView > this.ignoredEdge));
+      return;
+    }
     activeObservers.add(this.report);
   }
 
@@ -49,6 +61,8 @@ function makeMessage(index: number): Message {
     scope: null,
     citations: [],
     annotation: null,
+    has_quiz: false,
+    is_quiz_intro: false,
     created_at: "2026-12-01T10:00:00Z",
   };
 }
@@ -69,15 +83,17 @@ function serveHistory() {
   return requests;
 }
 
-function Conversation({ liveReply = null }: { liveReply?: LiveReply | null }) {
+function Conversation({ liveReply = null, returnTo }: { liveReply?: LiveReply | null; returnTo?: string }) {
   const messagesQuery = useMessages({ conversationId: "conv-1" });
   return (
     <ConversationMessages
       messagesQuery={messagesQuery}
       liveReply={liveReply}
+      returnTarget={returnTo ? { messageId: returnTo, label: "Back to quiz" } : null}
       documentId="doc-1"
       conversationId="conv-1"
       renderMessageAction={() => null}
+      renderMessageAddon={(message) => <p>Quiz on {message.id}</p>}
     />
   );
 }
@@ -126,7 +142,7 @@ test("returns to the bottom when a question is sent", async () => {
   serveHistory();
   const { container, rerender } = renderConversation();
   await screen.findByText(newestQuestion);
-  const scrollArea = container.firstElementChild as HTMLElement;
+  const scrollArea = container.firstElementChild?.firstElementChild as HTMLElement;
   scrollArea.scrollTop = -400;
 
   rerender({ question: "What is new?", content: "" });
@@ -147,3 +163,60 @@ function renderConversation() {
   const { container } = renderWithQueryClient(<Host />);
   return { container, rerender: (reply: LiveReply) => act(() => showReply(reply)) };
 }
+
+describe("the way back to a quiz", () => {
+  const scrolledTo: (string | undefined)[] = [];
+
+  beforeEach(() => {
+    scrolledTo.length = 0;
+    HTMLElement.prototype.scrollIntoView = function scrollIntoView() {
+      scrolledTo.push(this.dataset.messageAddon);
+    };
+  });
+
+  function serveQuizReply(index: number) {
+    const original = history[index];
+    history[index] = { ...original, role: "assistant", content: "Here's a quiz.", has_quiz: true };
+    onTestFinished(() => {
+      history[index] = original;
+    });
+    return serveHistory();
+  }
+
+  test("shows only while the quiz is out of view, and scrolls to it", async () => {
+    const index = history.length - 5;
+    serveQuizReply(index);
+    renderWithQueryClient(<Conversation returnTo={`message-${index}`} />);
+    await screen.findByText(newestQuestion);
+    expect(screen.queryByRole("button", { name: "Back to quiz" })).not.toBeInTheDocument();
+
+    reportAddon(0);
+    await userEvent.click(screen.getByRole("button", { name: "Back to quiz" }));
+    expect(scrolledTo).toEqual([`message-${index}`]);
+
+    reportAddon(300);
+    expect(screen.queryByRole("button", { name: "Back to quiz" })).not.toBeInTheDocument();
+  });
+
+  test("still offers the way back when only a sliver of the quiz is in view", async () => {
+    serveQuizReply(OLDER_COUNT);
+    renderWithQueryClient(<Conversation returnTo={`message-${OLDER_COUNT}`} />);
+    await screen.findByText(newestQuestion);
+
+    reportAddon(3);
+
+    expect(screen.getByRole("button", { name: "Back to quiz" })).toBeInTheDocument();
+  });
+
+  test("loads earlier messages when the quiz is among them, and jumps once", async () => {
+    const requests = serveQuizReply(0);
+    renderWithQueryClient(<Conversation returnTo="message-0" />);
+    await screen.findByText(newestQuestion);
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to quiz" }));
+
+    expect(await screen.findByText("Quiz on message-0")).toBeInTheDocument();
+    expect(requests).toEqual([null, `message-${OLDER_COUNT}`]);
+    expect(scrolledTo).toEqual(["message-0"]);
+  });
+});

@@ -11,32 +11,39 @@ from app.features.quizzes.schemas import (
 )
 from app.features.quizzes.summary import summarize
 
+NOT_ENOUGH_FOR_QUIZ = "I don't have enough info to make a quiz."
+NOT_ENOUGH_FOR_QUESTION = "I don't have enough info for another question."
 
-def to_quiz_out(
-    quiz: Quiz,
-    document: Document,
-    questions: list[QuizQuestion],
-    notice: str | None = None,
-) -> QuizOut:
+
+def to_quiz_out(quiz: Quiz, document: Document, questions: list[QuizQuestion]) -> QuizOut:
     pages = None
     if quiz.start_page is not None:
         pages = Pages(start=quiz.start_page, end=quiz.end_page)
-    summary = None
-    if quiz.ended_at is not None:
-        summary = summarize(questions, document)
     return QuizOut(
         id=quiz.id,
         conversation_id=quiz.conversation_id,
+        message_id=quiz.message_id,
         document_id=quiz.document_id,
         document_name=document.display_name,
         file_type=document.file_type,
         pages=pages,
+        topic=quiz.topic,
         created_at=quiz.created_at,
-        ended_at=quiz.ended_at,
+        exhausted_at=quiz.exhausted_at,
         questions=[to_question_out(question, document) for question in questions],
-        summary=summary,
-        notice=notice,
+        summary=summarize(questions, document),
+        notice=describe_exhaustion(quiz, questions),
     )
+
+
+def describe_exhaustion(quiz: Quiz, questions: list[QuizQuestion]) -> str | None:
+    if quiz.exhausted_at is None:
+        return None
+    if not questions and quiz.topic is not None:
+        return f"I couldn't find enough about {quiz.topic} to make a quiz."
+    if not questions:
+        return NOT_ENOUGH_FOR_QUIZ
+    return NOT_ENOUGH_FOR_QUESTION
 
 
 def to_question_out(question: QuizQuestion, document: Document) -> QuizQuestionOut:

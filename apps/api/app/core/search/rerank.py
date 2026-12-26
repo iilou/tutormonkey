@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.rerankers.base import Reranker, RerankError, rerank_cost, rerank_documents
 from app.core.credits import CreditMessages, find_credit_refusal
+from app.core.search.passages import LibraryPassage
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage
-from app.features.chat.schemas import LibraryPassage
 
 RERANK_CREDIT_MESSAGES = CreditMessages(
     global_limit="Reranking is paused: TutorMonkey reached today's AI limit.",

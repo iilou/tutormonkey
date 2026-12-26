@@ -14,7 +14,7 @@ function renderChatStream(onReplyFinished: () => void) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useChatStream("conversation-1", onReplyFinished), { wrapper });
+  return renderHook(() => useChatStream("conversation-1", { onReplyFinished }), { wrapper });
 }
 
 test.each([
@@ -28,4 +28,18 @@ test.each([
   await act(() => result.current.send(input));
 
   expect(onReplyFinished).toHaveBeenCalledOnce();
+});
+
+test("passes on the saved reply with the model that wrote it", async () => {
+  const saved = { message_id: "reply-1", status: "completed" as const, citations: [], has_quiz: true };
+  vi.mocked(streamReply).mockImplementation(async ({ onEvent }) => onEvent({ event: "done", data: saved }));
+  const onReplySaved = vi.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useChatStream("conversation-1", { onReplySaved }), { wrapper });
+
+  await act(() => result.current.send(input));
+
+  expect(onReplySaved).toHaveBeenCalledExactlyOnceWith(saved, "qwen3:4b");
 });

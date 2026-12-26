@@ -13,9 +13,9 @@ from app.core.ai.chat.models import ChatModel
 from app.core.ai.judges.base import Judge
 from app.core.models import AiUsage
 from app.core.schemas import CitationOut
+from app.core.search.passages import LibraryPassage
 from app.core.usage import record_usage
 from app.features.chat.prompt import build_prompt, find_cited_sources
-from app.features.chat.schemas import LibraryPassage
 from evals.generation.experiment import EvalError, run_items
 from evals.generation.judging import JudgeSpend, judge_result, send_verdict_scores
 from evals.generation.progress import Progress, save_answer

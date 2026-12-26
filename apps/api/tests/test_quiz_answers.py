@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -6,7 +7,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import update
 
-from app.core.models import Profile, QuizQuestion
+from app.core.models import Profile, Quiz, QuizQuestion
 from tests.fakes import FakeQuizProvider
 from tests.quizzes import CHOICE_QUESTION, LOCAL_MODEL, SHORT_QUESTION, book_chunks, replace_chunks
 
@@ -45,8 +46,9 @@ class Quizzed:
     def skip(self, headers=None):
         return self.reader.post(f"{self.path}/skip", headers=headers)
 
-    def end(self) -> dict:
-        return self.reader.post(f"/quizzes/{self.quiz['id']}/end").json()
+    def reload(self) -> dict:
+        quizzes = self.reader.list(self.quiz["conversation_id"]).json()
+        return next(quiz for quiz in quizzes if quiz["id"] == self.quiz["id"])
 
     def row(self) -> QuizQuestion:
         self.reader.session.expire_all()
@@ -221,10 +223,10 @@ def test_skipping_shows_nothing_and_does_not_count(quizzed):
 
     assert asked.skip().status_code == 204
 
-    ended = asked.end()
-    assert ended["questions"][0]["status"] == "skipped"
-    assert ended["questions"][0]["result"] is None
-    assert ended["summary"] == {"correct": 0, "partial": 0, "incorrect": 0, "missed": []}
+    quiz = asked.reload()
+    assert quiz["questions"][0]["status"] == "skipped"
+    assert quiz["questions"][0]["result"] is None
+    assert quiz["summary"] == {"correct": 0, "partial": 0, "incorrect": 0, "missed": []}
 
 
 def test_null_characters_are_removed(quizzed):
@@ -256,12 +258,12 @@ def test_a_closed_question_cannot_be_answered_or_skipped(quizzed):
         assert response.json()["detail"] == "This question is already closed."
 
 
-def test_an_ended_quiz_takes_no_answers(quizzed):
+def test_an_exhausted_quiz_still_takes_an_answer(quizzed):
     asked = quizzed(CHOICE_QUESTION)
-    asked.end()
+    asked.reader.session.execute(update(Quiz).values(exhausted_at=datetime(2026, 12, 25, tzinfo=UTC)))
+    asked.reader.session.commit()
 
-    assert asked.answer("A").status_code == 409
-    assert asked.skip().status_code == 409
+    assert asked.answer(None).status_code == 200
 
 
 def test_two_answers_at_once_keep_the_first(quizzed):
@@ -276,7 +278,7 @@ def test_the_summary_lists_what_was_missed(quizzed):
     asked = quizzed(SHORT_QUESTION, PARTIAL_GRADE)
     asked.answer(ANSWER)
 
-    summary = asked.end()["summary"]
+    summary = asked.reload()["summary"]
 
     assert (summary["correct"], summary["partial"], summary["incorrect"]) == (0, 1, 0)
     assert [(item["text"], item["citation"]["location"]["page"]) for item in summary["missed"]] == [
@@ -291,18 +293,18 @@ def test_the_summary_lists_the_answers_of_unknown_and_missed_questions(quizzed):
     choice = quizzed(CHOICE_QUESTION)
     choice.answer(choice.option("It stays"))
 
-    assert [item["text"] for item in short.end()["summary"]["missed"]] == [
+    assert [item["text"] for item in short.reload()["summary"]["missed"]] == [
         "Splits keep it even",
         "The middle key moves up",
     ]
-    assert [item["text"] for item in choice.end()["summary"]["missed"]] == ["It moves up"]
+    assert [item["text"] for item in choice.reload()["summary"]["missed"]] == ["It moves up"]
 
 
 def test_a_right_choice_is_not_missed(quizzed):
     asked = quizzed(CHOICE_QUESTION)
     asked.answer(asked.option("It moves up"))
 
-    assert asked.end()["summary"] == {"correct": 1, "partial": 0, "incorrect": 0, "missed": []}
+    assert asked.reload()["summary"] == {"correct": 1, "partial": 0, "incorrect": 0, "missed": []}
 
 
 def test_grading_stops_when_credit_runs_out(quizzed, test_settings, monkeypatch):

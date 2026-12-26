@@ -4,8 +4,8 @@ from langfuse import get_client, observe
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.features.chat.schemas import LibraryPassage
-from app.features.chat.search import describe_results
+from app.core.search.dense_search import describe_results
+from app.core.search.passages import LibraryPassage
 
 TEXT_SEARCH_CONFIG = "english"
 TERM_SATURATION = 1.2

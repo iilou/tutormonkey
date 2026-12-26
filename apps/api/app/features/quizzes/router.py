@@ -7,28 +7,28 @@ from app.core.db import Db
 from app.core.rate_limit import rate_limit
 from app.features.quizzes import answering, service
 from app.features.quizzes.ai import QuizAiDependency
-from app.features.quizzes.schemas import AnswerInput, NextQuestionInput, QuizInput, QuizOut, QuizQuestionOut
+from app.features.quizzes.schemas import AnswerInput, QuizModelInput, QuizOut, QuizQuestionOut
 
 router = APIRouter(tags=["quizzes"])
 
 limit_model_calls = rate_limit("chat", "chat_requests_per_minute", window_seconds=60)
 
 
-@router.post("/documents/{document_id}/quizzes", status_code=201, dependencies=[limit_model_calls])
-def start_quiz(
-    document_id: UUID,
-    body: QuizInput,
+@router.put("/messages/{message_id}/quiz", dependencies=[limit_model_calls])
+def create_quiz(
+    message_id: UUID,
+    body: QuizModelInput,
     user_id: CurrentUserId,
     db: Db,
     ai: QuizAiDependency,
 ) -> QuizOut:
-    return service.start_quiz(db, ai, user_id, document_id, body)
+    return service.create_quiz(db, ai, user_id, message_id, body.model)
 
 
 @router.post("/quizzes/{quiz_id}/questions", dependencies=[limit_model_calls])
 def next_question(
     quiz_id: UUID,
-    body: NextQuestionInput,
+    body: QuizModelInput,
     user_id: CurrentUserId,
     db: Db,
     ai: QuizAiDependency,
@@ -51,11 +51,6 @@ def answer_question(
 @router.post("/quizzes/{quiz_id}/questions/{question_id}/skip", status_code=204)
 def skip_question(quiz_id: UUID, question_id: UUID, user_id: CurrentUserId, db: Db) -> None:
     answering.skip_question(db, user_id, quiz_id, question_id)
-
-
-@router.post("/quizzes/{quiz_id}/end")
-def end_quiz(quiz_id: UUID, user_id: CurrentUserId, db: Db) -> QuizOut:
-    return service.end_quiz(db, user_id, quiz_id)
 
 
 @router.get("/conversations/{conversation_id}/quizzes")

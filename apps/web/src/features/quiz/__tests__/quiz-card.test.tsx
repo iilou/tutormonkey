@@ -8,7 +8,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import type { ChatModel, Citation, Quiz, QuizQuestion } from "@/types/api";
 
 import { useQuizzes } from "../api/get-quizzes";
-import { QuizComposer } from "../components/quiz-composer";
+import { QuizCard } from "../components/quiz-card";
 
 const model: ChatModel = {
   id: "qwen3:4b",
@@ -83,15 +83,13 @@ const partialAnswer: QuizQuestion = {
 let current: Quiz;
 let sent: { url: string; body: unknown }[];
 
-function LiveComposer(props: { onSpent: () => void; onNotice: (notice: string) => void }) {
+function LiveCard({ onSpent }: { onSpent: () => void }) {
   const quizzesQuery = useQuizzes({ conversationId: "conv-1" });
-  const quiz = quizzesQuery.data?.find((item) => item.ended_at === null);
+  const quiz = quizzesQuery.data?.[0];
   if (!quiz) {
     return <p>No quiz</p>;
   }
-  return (
-    <QuizComposer quiz={quiz} model={model} modelControl={<span>picker</span>} currentDocumentId="doc-1" {...props} />
-  );
+  return <QuizCard quiz={quiz} model={model} currentDocumentId="doc-1" onSpent={onSpent} />;
 }
 
 function renderQuiz(question: QuizQuestion, reply: (url: string) => QuizQuestion[] | Response | null) {
@@ -115,16 +113,15 @@ function renderQuiz(question: QuizQuestion, reply: (url: string) => QuizQuestion
     http.post(`${API_URL}/quizzes/quiz-1/*`, handle),
   );
   const onSpent = vi.fn();
-  const onNotice = vi.fn();
-  renderWithQueryClient(<LiveComposer onSpent={onSpent} onNotice={onNotice} />);
-  return { onSpent, onNotice };
+  renderWithQueryClient(<LiveCard onSpent={onSpent} />);
+  return { onSpent };
 }
 
 test("submit is off until an option is chosen, and the answer is sent with the selected model", async () => {
   const { onSpent } = renderQuiz(makeQuizQuestion(), () => [wrongChoice]);
   const submit = await screen.findByRole("button", { name: "Submit" });
   expect(submit).toBeDisabled();
-  expect(screen.getByText("Quizzing: whole book")).toBeInTheDocument();
+  expect(screen.getByText("Quiz: whole book")).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("radio", { name: "C. It stays" }));
   await userEvent.click(submit);
@@ -203,7 +200,7 @@ test("skip closes the question and asks for another", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Skip" }));
 
   expect(await screen.findByText("What is a leaf?")).toBeInTheDocument();
-  expect(screen.getByText("Question 2")).toBeInTheDocument();
+  expect(screen.getByText("2 of 2")).toBeInTheDocument();
   expect(sent.map((call) => call.url)).toEqual(["/questions/question-1/skip", "/questions"]);
 });
 
@@ -245,36 +242,66 @@ test("the controls are off while an answer is checked", async () => {
 
   expect(screen.getByText("Checking your answer…")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Skip" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "End quiz" })).toBeDisabled();
 });
 
-test("running out of questions passes on the notice", async () => {
-  const { onNotice } = renderQuiz(wrongChoice, () => {
-    current = { ...current, ended_at: "2026-12-01T11:00:00Z", notice: "I don't have enough info for another question." };
+test("running out of questions says so and stops offering more", async () => {
+  const notice = "I don't have enough info for another question.";
+  renderQuiz(wrongChoice, () => {
+    current = { ...current, exhausted_at: "2026-12-01T11:00:00Z", notice };
     return null;
   });
 
   await userEvent.click(await screen.findByRole("button", { name: "Next question" }));
 
-  expect(await screen.findByText("No quiz")).toBeInTheDocument();
-  expect(onNotice).toHaveBeenCalledWith("I don't have enough info for another question.");
+  expect(await screen.findByText(notice)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Next question" })).not.toBeInTheDocument();
+  expect(screen.getByText("The middle key goes to the parent.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("region", { name: "Quiz" })).toHaveFocus());
 });
 
-test("End quiz ends it", async () => {
-  renderQuiz(makeQuizQuestion(), () => {
-    current = { ...current, ended_at: "2026-12-01T11:00:00Z" };
-    return null;
-  });
+test("a draft survives a look back at an earlier question", async () => {
+  renderQuiz(wrongChoice, () => null);
+  current = { ...current, questions: [wrongChoice, { ...shortQuestion, id: "question-2", position: 1 }] };
+  await userEvent.type(await screen.findByLabelText("Your answer"), "Because it");
 
-  await userEvent.click(await screen.findByRole("button", { name: "End quiz" }));
+  await userEvent.click(screen.getByRole("button", { name: "Previous question" }));
+  expect(screen.getByText("The middle key goes to the parent.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Next question" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Following question" }));
 
-  await waitFor(() => expect(screen.getByText("No quiz")).toBeInTheDocument());
-  expect(sent[0].url).toBe("/end");
+  expect(screen.getByLabelText("Your answer")).toHaveValue("Because it");
+});
+
+test("the score is there from the first answer, and opens to what was missed", async () => {
+  renderQuiz(wrongChoice, () => null);
+  current = {
+    ...current,
+    summary: { correct: 1, partial: 0, incorrect: 1, missed: [{ text: "It moves up", citation: citation(77) }] },
+  };
+
+  expect(await screen.findByText("1 correct · 0 partial · 1 incorrect")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /P77/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "What you missed" }));
+
+  expect(screen.getByRole("link", { name: /P77/ })).toBeInTheDocument();
+});
+
+test("focus moves on to the next control", async () => {
+  renderQuiz(wrongChoice, () => [wrongChoice, { ...shortQuestion, id: "question-2", position: 1 }]);
+  await userEvent.click(await screen.findByRole("button", { name: "Next question" }));
+
+  expect(await screen.findByLabelText("Your answer")).toHaveFocus();
+});
+
+test("a card that opens on its own leaves focus alone", async () => {
+  renderQuiz(shortQuestion, () => null);
+
+  expect(await screen.findByLabelText("Your answer")).not.toHaveFocus();
 });
 
 test("a quiz on another document names it", async () => {
   renderQuiz(makeQuizQuestion(), () => null);
   current = { ...current, document_id: "doc-2", document_name: "Trees.pdf" };
 
-  expect(await screen.findByText("Quizzing: whole book · Trees.pdf")).toBeInTheDocument();
+  expect(await screen.findByText("Quiz: whole book · Trees.pdf")).toBeInTheDocument();
 });

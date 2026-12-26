@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from app.core.ai.embeddings.base import Embedder, EmbeddingError, embed_query, embedding_cost
 from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.models import Chunk, Document
+from app.core.search.passages import LibraryPassage
 from app.core.tracing import record_fallback
 from app.core.usage import record_usage
-from app.features.chat.schemas import LibraryPassage
 
 SEARCH_CREDIT_MESSAGES = CreditMessages(
     global_limit="Library search is paused for today. Answering from the reader context only.",

@@ -70,12 +70,3 @@ class ModelOut(BaseModel):
     tier: str
     cost_level: CostLevel
     is_local: bool
-
-
-class LibraryPassage(BaseModel):
-    chunk_id: UUID
-    score: float
-    document_id: UUID
-    display_name: str
-    location: dict
-    text: str

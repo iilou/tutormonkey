@@ -2,6 +2,7 @@ import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from random import Random
 from types import SimpleNamespace
 from uuid import UUID
 
@@ -12,8 +13,9 @@ from app.core.ai.embeddings.base import Embeddings
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
+from app.core.search.retrieval import RetrievalModels
 from app.features.chat.ai import ChatAi
-from app.features.chat.retrieval import RetrievalModels
+from app.features.quizzes.ai import QuizAi
 
 
 def vector_pointing_at(position: int) -> list[float]:
@@ -96,14 +98,27 @@ class FakeReranker:
         return Reranking(scores=scores, tokens=7 * len(documents))
 
 
+def understands(search_query: str = "rewritten query", **changes) -> FakeChatProvider:
+    understanding = {
+        "search_query": search_query,
+        "wants_quiz": False,
+        "other_request": None,
+        "start_page": None,
+        "end_page": None,
+        "topic": None,
+        **changes,
+    }
+    return FakeChatProvider([json.dumps(understanding)])
+
+
 class FakePromptRouter:
     def __init__(self, reply: FakeChatProvider, rewriter: FakeChatProvider) -> None:
         self.reply = reply
         self.rewriter = rewriter
 
     def stream(self, request: ChatRequest):
-        is_rewrite = request.prompt_version.startswith("rewrite-")
-        if is_rewrite:
+        is_understanding = request.prompt_version.startswith("understand-")
+        if is_understanding:
             return self.rewriter.stream(request)
         return self.reply.stream(request)
 
@@ -114,7 +129,7 @@ def fake_chat_ai(
     embedder: FakeEmbedder | None = None,
     reranker: FakeReranker | None = None,
 ) -> ChatAi:
-    router = FakePromptRouter(reply, rewriter or FakeChatProvider(["rewritten query"]))
+    router = FakePromptRouter(reply, rewriter or understands())
     retrieval = RetrievalModels(embedder=embedder or FakeEmbedder(), reranker=reranker or FakeReranker())
     return ChatAi(provider_for=lambda model: router, retrieval=retrieval)
 
@@ -217,3 +232,12 @@ class FakeQuizProvider:
 
     def sent(self, call: int) -> dict:
         return json.loads(self.requests[call].messages[0].content)
+
+
+def fake_quiz_ai_for(
+    provider: FakeQuizProvider,
+    embedder: FakeEmbedder | None = None,
+    reranker: FakeReranker | None = None,
+) -> QuizAi:
+    retrieval = RetrievalModels(embedder=embedder or FakeEmbedder(), reranker=reranker or FakeReranker())
+    return QuizAi(provider_for=lambda model: provider, random=Random(0), retrieval=retrieval)

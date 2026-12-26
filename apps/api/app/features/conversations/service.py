@@ -79,6 +79,8 @@ def list_messages(
             scope=message.scope,
             citations=citations,
             annotation=annotations_by_message.get(message.id),
+            has_quiz=message.quiz_request is not None,
+            is_quiz_intro=message.quiz_request is not None and message.prompt_version is None,
             created_at=message.created_at,
         )
         results.append(result)

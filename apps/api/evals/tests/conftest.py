@@ -6,7 +6,7 @@ from langfuse import Langfuse
 from pydantic import SecretStr
 
 from app.core.models import Chunk
-from app.features.chat.retrieval import RetrievalModels
+from app.core.search.retrieval import RetrievalModels
 from evals.generation import answer, judging, library
 from evals.generation import run as generation
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeJudge, FakeReranker, vector_pointing_at

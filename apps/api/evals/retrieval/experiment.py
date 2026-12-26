@@ -7,8 +7,8 @@ from langfuse import Evaluation, Langfuse
 from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
-from app.features.chat.retrieval import RetrievalModels, Strategy, retrieve
-from app.features.chat.schemas import LibraryPassage
+from app.core.search.passages import LibraryPassage
+from app.core.search.retrieval import RetrievalModels, Strategy, retrieve
 from evals.loaders.golden import read_item
 from evals.retrieval.metrics import K, score_question
 

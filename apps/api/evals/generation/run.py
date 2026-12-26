@@ -15,7 +15,7 @@ from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.ai.judges.base import Judge
 from app.core.config import settings
 from app.core.db import open_session
-from app.features.chat.retrieval import RetrievalModels, get_retrieval_models
+from app.core.search.retrieval import RetrievalModels, get_retrieval_models
 from evals.generation.answer import GenerationRun, run_generator, spent_by_user
 from evals.generation.evidence import EVIDENCE_STRATEGY, describe_sent, gather_evidence
 from evals.generation.experiment import EvalError

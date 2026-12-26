@@ -1,6 +1,7 @@
 # Quiz agent
 
 Status: v1 built on 2026-12-22, except the manual evals in §11, which are left for later. Written against `dev` at `adcd5fb`.
+Partly replaced by [`quiz-in-chat.md`](quiz-in-chat.md) on 2026-12-25: how a quiz starts, where it lives and that it no longer ends. How questions are written, checked and graded still holds.
 
 ## 1. Goal
 

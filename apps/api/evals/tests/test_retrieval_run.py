@@ -7,7 +7,7 @@ from langfuse import Langfuse
 from langfuse._client.resource_manager import LangfuseResourceManager
 
 from app.core.models import Chunk
-from app.features.chat.retrieval import STRATEGIES, RetrievalModels
+from app.core.search.retrieval import STRATEGIES, RetrievalModels
 from evals.retrieval import library
 from evals.retrieval import run as retrieval
 from evals.retrieval.gate import BASELINE_FILE, LATEST_FILE, check_gate

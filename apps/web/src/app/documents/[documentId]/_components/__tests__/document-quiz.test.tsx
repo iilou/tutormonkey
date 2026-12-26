@@ -5,9 +5,19 @@ import { http, HttpResponse } from "msw";
 import { API_URL, makeDocument, makeQuiz, makeQuizQuestion } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
-import type { Conversation, DocumentMetadata, Quiz } from "@/types/api";
+import type { Conversation, Message, Quiz } from "@/types/api";
 
 import { DocumentChat } from "../document-chat";
+
+class HiddenIntersectionObserver {
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+
+  observe() {
+    this.callback([{ isIntersecting: false } as IntersectionObserverEntry], this as unknown as IntersectionObserver);
+  }
+
+  disconnect() {}
+}
 
 const conversation: Conversation = {
   id: "conv-1",
@@ -15,44 +25,72 @@ const conversation: Conversation = {
   created_at: "2026-12-01T09:00:00Z",
   last_activity_at: "2026-12-01T09:00:00Z",
 };
-const summary = { correct: 0, partial: 0, incorrect: 0, missed: [] };
+const intro = "Here's a quiz on the whole book.";
 
-let conversations: Conversation[];
+let messages: Message[];
 let quizzes: Quiz[];
-let starts: unknown[];
+let creations: { messageId: unknown; body: unknown }[];
+let refusal: { status: number; detail: string } | null;
 
-function serve({ document = {}, hasConversation = true, refusal = "" }: {
-  document?: Partial<DocumentMetadata>;
-  hasConversation?: boolean;
-  refusal?: string;
-} = {}) {
-  conversations = hasConversation ? [conversation] : [];
+function makeMessage(changes: Partial<Message>): Message {
+  return {
+    id: "question-0",
+    role: "user",
+    content: "Quiz me",
+    status: "completed",
+    model: null,
+    scope: null,
+    citations: [],
+    annotation: null,
+    has_quiz: false,
+    is_quiz_intro: false,
+    created_at: "2026-12-01T10:00:00Z",
+    ...changes,
+  };
+}
+
+const quizReply = makeMessage({ id: "reply-1", role: "assistant", content: intro, has_quiz: true, is_quiz_intro: true });
+
+beforeAll(() => vi.stubGlobal("IntersectionObserver", HiddenIntersectionObserver));
+afterAll(() => vi.unstubAllGlobals());
+
+beforeEach(() => {
+  messages = [];
   quizzes = [];
-  starts = [];
+  creations = [];
+  refusal = null;
   server.use(
-    http.get(`${API_URL}/documents/doc-1`, () => HttpResponse.json(makeDocument(document))),
-    http.get(`${API_URL}/conversations`, () => HttpResponse.json(conversations)),
+    http.get(`${API_URL}/documents/doc-1`, () => HttpResponse.json(makeDocument())),
+    http.get(`${API_URL}/conversations`, () => HttpResponse.json([conversation])),
     http.get(`${API_URL}/models`, () =>
       HttpResponse.json([
         { id: "qwen3:4b", label: "Qwen", provider: "ollama", tier: "free", cost_level: "free", is_local: true },
       ]),
     ),
-    http.get(`${API_URL}/conversations/:id/messages`, () => HttpResponse.json([])),
-    http.get(`${API_URL}/conversations/:id/quizzes`, () => HttpResponse.json(quizzes)),
-    http.post(`${API_URL}/documents/doc-1/quizzes`, async ({ request }) => {
-      starts.push(await request.json());
+    http.get(`${API_URL}/conversations/conv-1/messages`, () => HttpResponse.json(messages)),
+    http.get(`${API_URL}/conversations/conv-1/quizzes`, () => HttpResponse.json(quizzes)),
+    http.put(`${API_URL}/messages/:messageId/quiz`, async ({ params, request }) => {
+      creations.push({ messageId: params.messageId, body: await request.json() });
       if (refusal) {
-        return HttpResponse.json({ detail: refusal }, { status: 409 });
+        return HttpResponse.json({ detail: refusal.detail }, { status: refusal.status });
       }
-      conversations = [conversation];
       quizzes = [makeQuiz()];
-      return HttpResponse.json(quizzes[0], { status: 201 });
-    }),
-    http.post(`${API_URL}/quizzes/quiz-1/end`, () => {
-      quizzes = [makeQuiz({ ended_at: "2026-12-01T11:00:00Z", summary })];
       return HttpResponse.json(quizzes[0]);
     }),
+    http.post(`${API_URL}/conversations/conv-1/messages/stream`, async ({ request }) => {
+      const { question } = (await request.json()) as { question: string };
+      const isQuiz = question.startsWith("Quiz");
+      const reply = isQuiz ? quizReply : makeMessage({ id: "reply-2", role: "assistant", content: "A hint." });
+      messages = [...messages, makeMessage({ id: `question-${messages.length}`, content: question }), reply];
+      const done = { message_id: reply.id, status: "completed", citations: [], has_quiz: isQuiz };
+      return new HttpResponse(`event: done\ndata: ${JSON.stringify(done)}\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }),
   );
+});
+
+function openChat() {
   const onReplyFinished = vi.fn();
   renderWithQueryClient(
     <DocumentChat
@@ -67,160 +105,115 @@ function serve({ document = {}, hasConversation = true, refusal = "" }: {
   return { onReplyFinished };
 }
 
-async function clickQuizMe() {
-  const button = await screen.findByRole("button", { name: "Quiz me" });
-  await waitFor(() => expect(button).toBeEnabled());
-  await userEvent.click(button);
+async function ask(text: string) {
+  await userEvent.type(await screen.findByLabelText("Question"), text);
+  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
-test("quiz me replaces the question box, and End quiz brings it back with a card", async () => {
-  const { onReplyFinished } = serve();
-  await screen.findByLabelText("Question");
+test("asking for a quiz in chat puts one in the reply, and the question box stays", async () => {
+  const { onReplyFinished } = openChat();
 
-  await clickQuizMe();
+  await ask("Quiz me");
 
   expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
-  expect(screen.queryByLabelText("Question")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Quiz me" })).toBeDisabled();
-  expect(starts).toEqual([{ model: "qwen3:4b", conversation_id: "conv-1", prompt: null }]);
+  expect(screen.getByText(intro)).toBeInTheDocument();
+  expect(screen.getByLabelText("Question")).toBeEnabled();
+  expect(creations).toEqual([{ messageId: "reply-1", body: { model: "qwen3:4b" } }]);
   expect(onReplyFinished).toHaveBeenCalled();
-
-  await userEvent.click(screen.getByRole("button", { name: "End quiz" }));
-
-  expect(await screen.findByLabelText("Question")).toBeInTheDocument();
-  expect(screen.getByRole("region", { name: "Finished quiz" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Quiz me" })).not.toBeInTheDocument();
 });
 
-test("a failed quiz load says so and does not offer a new quiz", async () => {
-  serve();
+test("a question asked mid-quiz is answered, and the drafted answer is kept", async () => {
+  messages = [quizReply];
+  quizzes = [makeQuiz({ questions: [makeQuizQuestion({ kind: "short_answer", options: [] })] })];
+  openChat();
+  await userEvent.type(await screen.findByLabelText("Your answer"), "It moves");
+
+  await ask("Give me a hint");
+
+  expect(await screen.findByText("A hint.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Your answer")).toHaveValue("It moves");
+  expect(creations).toEqual([]);
+});
+
+test("opening a conversation with an unmade quiz waits for the reader to start it", async () => {
+  messages = [quizReply];
+  openChat();
+
+  const start = await screen.findByRole("button", { name: "Start quiz" });
+  expect(creations).toEqual([]);
+  await waitFor(() => expect(start).toBeEnabled());
+  await userEvent.click(start);
+
+  expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
+  expect(creations).toHaveLength(1);
+});
+
+test("a quiz the server can't make for now can be started again", async () => {
+  refusal = { status: 503, detail: "The model provider is unavailable." };
+  openChat();
+
+  await ask("Quiz me");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The model provider is unavailable.");
+  refusal = null;
+  await userEvent.click(await screen.findByRole("button", { name: "Start quiz" }));
+  expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
+});
+
+test("pages the document doesn't have are explained in the reply, with nothing to retry", async () => {
+  refusal = { status: 422, detail: "This document has 12 pages." };
+  openChat();
+
+  await ask("Quiz me on pages 90 to 95");
+
+  expect(await screen.findByText("This document has 12 pages.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start quiz" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a failed quiz load says so on the reply and can be retried", async () => {
+  messages = [quizReply];
   quizzes = [makeQuiz()];
   let isBroken = true;
   server.use(
-    http.get(`${API_URL}/conversations/:id/quizzes`, () => {
+    http.get(`${API_URL}/conversations/conv-1/quizzes`, () => {
       if (isBroken) {
-        return HttpResponse.json({ detail: "Something went wrong. Try again." }, { status: 500 });
+        return HttpResponse.json({}, { status: 500 });
       }
       return HttpResponse.json(quizzes);
     }),
   );
+  openChat();
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your quizzes.");
-  expect(screen.getByRole("button", { name: "Quiz me" })).toBeDisabled();
-  await userEvent.type(screen.getByLabelText("Question"), "quiz me");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
-  await userEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(starts).toEqual([]);
-  expect(screen.getByLabelText("Question")).toHaveValue("quiz me");
-
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load the quiz.");
   isBroken = false;
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("a quiz that finishes starting does not pull the reader out of another conversation", async () => {
-  serve();
-  const other = { ...conversation, id: "conv-2", title: "Trees" };
-  conversations = [conversation, other];
-  let finishStart = () => {};
-  const isStarted = new Promise<void>((resolve) => {
-    finishStart = resolve;
-  });
-  server.use(
-    http.get(`${API_URL}/conversations/conv-2/quizzes`, () => HttpResponse.json([])),
-    http.post(`${API_URL}/documents/doc-1/quizzes`, async () => {
-      await isStarted;
-      quizzes = [makeQuiz()];
-      return HttpResponse.json(quizzes[0], { status: 201 });
-    }),
+test("every quiz in a conversation stays on its own reply", async () => {
+  messages = [quizReply, { ...quizReply, id: "reply-9" }];
+  quizzes = [makeQuiz(), makeQuiz({ id: "quiz-2", message_id: "reply-9", topic: "enzymes" })];
+  openChat();
+
+  expect(await screen.findAllByRole("region", { name: "Quiz" })).toHaveLength(2);
+  expect(screen.getByText("Quiz: enzymes")).toBeInTheDocument();
+});
+
+test.each([
+  ["open", true],
+  ["skipped", false],
+] as const)("the way back to a quiz follows the newest one, %s here", async (status, isOffered) => {
+  messages = [quizReply, { ...quizReply, id: "reply-9" }];
+  const newest = makeQuiz({ id: "quiz-2", message_id: "reply-9", questions: [makeQuizQuestion({ status })] });
+  quizzes = [makeQuiz(), newest];
+  openChat();
+
+  expect(await screen.findAllByRole("region", { name: "Quiz" })).toHaveLength(2);
+  await waitFor(() =>
+    expect(screen.queryAllByRole("button", { name: "Back to quiz" })).toHaveLength(isOffered ? 1 : 0),
   );
-  await clickQuizMe();
-  await userEvent.click(screen.getByRole("button", { name: "Conversation: Cells" }));
-  await userEvent.click(await screen.findByText("Trees"));
-  await userEvent.type(await screen.findByLabelText("Question"), "my draft");
-
-  finishStart();
-
-  await waitFor(() => expect(screen.queryByText("Writing a question…")).not.toBeInTheDocument());
-  await waitFor(() => expect(screen.getByRole("button", { name: "Quiz me" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Conversation: Trees" })).toBeInTheDocument();
-  expect(screen.getByLabelText("Question")).toHaveValue("my draft");
-});
-
-test("a quiz can start before there is any conversation", async () => {
-  serve({ hasConversation: false });
-
-  await clickQuizMe();
-
-  expect(await screen.findByRole("region", { name: "Quiz" })).toBeInTheDocument();
-  expect(starts).toEqual([{ model: "qwen3:4b", conversation_id: null, prompt: null }]);
-});
-
-test("not enough info shows the message and keeps the prompt", async () => {
-  const refusal = "I don't have enough info to make a quiz.";
-  serve({ refusal });
-  await userEvent.type(await screen.findByLabelText("Question"), "quiz me on page 1");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
-
-  await userEvent.click(screen.getByRole("button", { name: "Send" }));
-
-  expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
-  expect(screen.getByLabelText("Question")).toHaveValue("quiz me on page 1");
-});
-
-test("a failed reply and a failed quiz show the same single error", async () => {
-  const message = "The model provider is unavailable. Try another model or try again later.";
-  serve({ refusal: message });
-  server.use(
-    http.post(`${API_URL}/conversations/:id/messages/stream`, () => {
-      const events = [
-        `event: error\ndata: ${JSON.stringify({ detail: message })}\n\n`,
-        'event: done\ndata: {"message_id":"m","status":"failed","citations":[]}\n\n',
-      ];
-      return new HttpResponse(events.join(""), { headers: { "Content-Type": "text/event-stream" } });
-    }),
-  );
-  await userEvent.type(await screen.findByLabelText("Question"), "What is a cell?");
-  await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
-  await userEvent.click(screen.getByRole("button", { name: "Send" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-
-  await clickQuizMe();
-
-  expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  expect(screen.getAllByText(message)).toHaveLength(1);
-});
-
-test("the quiz button is off until the document is indexed", async () => {
-  serve({ document: { index_status: "processing" } });
-  await screen.findByLabelText("Question");
-  await screen.findByRole("button", { name: "Model: Qwen" });
-
-  expect(screen.getByRole("button", { name: "Quiz me" })).toBeDisabled();
-});
-
-test("a quiz left open is still there after a reload", async () => {
-  serve();
-  quizzes = [makeQuiz({ questions: [makeQuizQuestion({ status: "skipped" })] })];
-
-  expect(await screen.findByRole("button", { name: "Next question" })).toBeInTheDocument();
-});
-
-test("running out of questions says so once the quiz is over", async () => {
-  const notice = "I don't have enough info for another question.";
-  serve();
-  quizzes = [makeQuiz({ questions: [makeQuizQuestion({ status: "skipped" })] })];
-  server.use(
-    http.post(`${API_URL}/quizzes/quiz-1/questions`, () => {
-      quizzes = [makeQuiz({ ended_at: "2026-12-01T11:00:00Z", summary, notice })];
-      return HttpResponse.json(quizzes[0]);
-    }),
-  );
-
-  await userEvent.click(await screen.findByRole("button", { name: "Next question" }));
-
-  expect(await screen.findByLabelText("Question")).toBeInTheDocument();
-  expect(screen.getByText(notice)).toBeInTheDocument();
 });

@@ -4,7 +4,7 @@
 
 ## The problem
 
-University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers only from those files. Every claim links to the page or slide it came from, and when the files don't cover a question, it says so instead of guessing. It can also quiz you on a document or a page range, and check your answers against the same pages.
+University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers only from those files. Every claim links to the page or slide it came from, and when the files don't cover a question, it says so instead of guessing. Ask in the chat and it also quizzes you on a document, a page range or a topic, right in the reply, and checks your answers against the same pages.
 
 ## Demo
 
@@ -22,7 +22,7 @@ flowchart LR
     end
 
     subgraph chat["Answering a question"]
-        question["Question + passage being read"] --> rewrite["Rewrite into a<br/>standalone query"]
+        question["Question + passage being read"] --> rewrite["Understand the message:<br/>standalone query, quiz or not"]
         rewrite --> bm25["BM25 keyword search<br/>top 25"]
         rewrite --> dense["Dense vector search<br/>top 25"]
         bm25 --> rrf["Reciprocal rank fusion"]
@@ -94,10 +94,11 @@ In `apps/api`, with the corpus indexed under an eval user. Both commands upload 
 
 - `uv run python -m evals.retrieval --user <id>` scores every retrieval strategy; `uv run pytest evals/retrieval/test_gate.py` checks the result against the baseline.
 - `uv run python -m evals.generation <model> [limit] --user <id>` answers the dev split with one model and judges every answer (needs the model's key and OPENROUTER_API_KEY for the judge; stops at $2.00). `--resume <progress file>` finishes a stopped run.
+- `uv run python -m evals.intent <model> [limit] --user <id>` checks how chat reads 42 messages that do or don't ask for a quiz: quiz, answer, pages and topic (stops at $0.25).
 
 ## Cost & latency
 
-Per answer, from the 2026-12-10 generation run (136 questions, the model call only; retrieval adds a rewrite, two searches and a rerank in front).
+Per answer, from the 2026-12-10 generation run (136 questions, the model call only; retrieval adds a query-writing call, two searches and a rerank in front).
 
 | | GPT-6 Luna | Claude Haiku 5.5 |
 | :--- | :--- | :--- |
@@ -188,7 +189,7 @@ It starts Docker Desktop, the containers, local auth, the API, the worker and th
 ## What I'd do next
 
 1. **A human-written golden set (v3).** All 136 dev questions were written by an LLM from the corpus, so they tend to reuse the documents' own wording, which flatters keyword and dense search alike. Next I'd collect real questions students ask about their course material, re-run both evals and the judge calibration on them, and see whether 0.98 Hit@5 holds.
-2. **Evals for the quiz, then a quiz for each course.** The quiz works on one document today and has no evals yet: nothing measures whether its answers are supported by the pages they cite, or whether its marking agrees with a person's. After that I'd extend it to a whole course and have it return to weak topics.
+2. **Evals for the quiz, then a quiz for each course.** The quiz works on one document today. An eval for spotting quiz requests is written, but nothing yet measures whether its answers are supported by the pages they cite, or whether its marking agrees with a person's. After that I'd extend it to a whole course and have it return to weak topics.
 
 Known limitations:
 

@@ -8,15 +8,14 @@ type RadioGroupProps = {
   value: string | null;
   onChange: (id: string) => void;
   disabled?: boolean;
-  autoFocus?: boolean;
 };
 
-export function RadioGroup({ label, options, value, onChange, disabled = false, autoFocus = false }: RadioGroupProps) {
+export function RadioGroup({ label, options, value, onChange, disabled = false }: RadioGroupProps) {
   const name = useId();
 
   return (
     <fieldset aria-label={label} disabled={disabled} className="space-y-1">
-      {options.map((option, index) => (
+      {options.map((option) => (
         <label
           key={option.id}
           className={cn(
@@ -31,7 +30,6 @@ export function RadioGroup({ label, options, value, onChange, disabled = false, 
             value={option.id}
             checked={option.id === value}
             onChange={() => onChange(option.id)}
-            autoFocus={autoFocus && index === 0}
             className="mt-0.5 shrink-0 accent-fg"
           />
           <span className="min-w-0 wrap-anywhere">{option.label}</span>

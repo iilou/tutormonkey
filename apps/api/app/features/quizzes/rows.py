@@ -1,18 +1,15 @@
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
-from app.core.models import Conversation, Document, Quiz, QuizQuestion
+from app.core.models import Conversation, Document, Message, Quiz, QuizQuestion
 from app.features.quizzes.passages import PageRange
 from app.features.quizzes.writing import WritingResult
-
-RACED_START = "A quiz just started in this conversation. Reload to see it."
 
 
 def get_model(model_id: str) -> ChatModel:
@@ -29,19 +26,30 @@ def get_owned_document(db: Session, user_id: UUID, document_id: UUID) -> Documen
     return document
 
 
-def get_owned_conversation(
-    db: Session,
-    user_id: UUID,
-    conversation_id: UUID,
-    lock: bool = False,
-) -> Conversation:
+def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:
     query = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
-    if lock:
-        query = query.with_for_update(key_share=True)
     conversation = db.scalar(query)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return conversation
+
+
+def get_quiz_message(db: Session, user_id: UUID, message_id: UUID, lock: bool = False) -> Message:
+    query = (
+        select(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(Message.id == message_id, Conversation.user_id == user_id, Message.quiz_request.is_not(None))
+    )
+    if lock:
+        query = query.with_for_update(key_share=True, of=Message).execution_options(populate_existing=True)
+    message = db.scalar(query)
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found.")
+    return message
+
+
+def find_message_quiz(db: Session, message_id: UUID) -> Quiz | None:
+    return db.scalar(select(Quiz).where(Quiz.message_id == message_id))
 
 
 def get_owned_quiz(
@@ -59,10 +67,10 @@ def get_owned_quiz(
     return quiz
 
 
-def get_running_quiz(db: Session, user_id: UUID, quiz_id: UUID, lock: bool = False) -> Quiz:
+def get_unfinished_quiz(db: Session, user_id: UUID, quiz_id: UUID, lock: bool = False) -> Quiz:
     quiz = get_owned_quiz(db, user_id, quiz_id, lock)
-    if quiz.ended_at is not None:
-        raise HTTPException(status_code=409, detail="This quiz has ended.")
+    if quiz.exhausted_at is not None:
+        raise HTTPException(status_code=409, detail="This quiz has no more questions.")
     return quiz
 
 
@@ -80,20 +88,6 @@ def get_page_range(quiz: Quiz) -> PageRange | None:
     if quiz.start_page is None or quiz.end_page is None:
         return None
     return PageRange(quiz.start_page, quiz.end_page)
-
-
-def find_active_quiz_id(db: Session, conversation_id: UUID) -> UUID | None:
-    query = select(Quiz.id).where(Quiz.conversation_id == conversation_id, Quiz.ended_at.is_(None))
-    return db.scalar(query)
-
-
-def end_active_quiz(db: Session, conversation_id: UUID, expected_quiz_id: UUID | None) -> None:
-    active_quiz_id = find_active_quiz_id(db, conversation_id)
-    if active_quiz_id is None:
-        return
-    if active_quiz_id != expected_quiz_id:
-        raise HTTPException(status_code=409, detail=RACED_START)
-    db.execute(update(Quiz).where(Quiz.id == active_quiz_id).values(ended_at=datetime.now(UTC)))
 
 
 def load_questions(db: Session, quiz_id: UUID) -> list[QuizQuestion]:

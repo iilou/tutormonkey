@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.core.ai.embeddings.base import Embedder, get_embedder
 from app.core.ai.rerankers.base import Reranker, get_reranker
+from app.core.search.dense_search import SEARCH_UNAVAILABLE_NOTICE, dense_search
+from app.core.search.keyword_search import keyword_search
+from app.core.search.passages import LibraryPassage
+from app.core.search.rerank import rerank_passages
 from app.core.tracing import record_fallback
-from app.features.chat.keyword_search import keyword_search
-from app.features.chat.rerank import rerank_passages
-from app.features.chat.schemas import LibraryPassage
-from app.features.chat.search import SEARCH_UNAVAILABLE_NOTICE, dense_search
 
 Strategy = Literal["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"]
 STRATEGIES: tuple[Strategy, ...] = ("bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank")

@@ -15,3 +15,19 @@ _Avoid_: Location, position
 **Speaker notes**:
 The presenter's text stored inside a slide deck file. Unrelated to an **Annotation**.
 _Avoid_: Notes
+
+**Quiz**:
+An open-ended run of questions on one document, attached for good to the chat reply that offered it. It has no finish: it can be continued at any time until its **Quiz scope** has nothing left to ask about.
+_Avoid_: Quiz session, active quiz, test
+
+**Quiz scope**:
+The part of the document a **Quiz** may ask about: all of it, a range of **Pages**, a topic, or a topic within a range. Fixed when the quiz is created, and unrelated to the scope that chat searches.
+_Avoid_: Quiz source, coverage
+
+**Quiz request**:
+A reader's chat message asking to be quizzed, in any wording. It is the only way a **Quiz** begins.
+_Avoid_: Quiz command, start quiz
+
+**Open question**:
+The one question in a **Quiz** that the reader has not yet answered, skipped or given up on.
+_Avoid_: Active question, current question

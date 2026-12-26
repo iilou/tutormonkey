@@ -96,15 +96,20 @@ export function DocumentSidePanel({
           questionFocusRequest={questionFocusRequest}
           modelIcon={<CreditIcon />}
           onReplyFinished={() => creditsQuery.refetch()}
-          renderMessageAction={(message) => (
-            <SaveAnnotationButton
-              messageId={message.id}
-              savedAnnotation={message.annotation}
-              openDocumentId={documentId}
-              openPage={reader.page}
-              onSaved={refreshMessages}
-            />
-          )}
+          renderMessageAction={(message) => {
+            if (message.is_quiz_intro) {
+              return null;
+            }
+            return (
+              <SaveAnnotationButton
+                messageId={message.id}
+                savedAnnotation={message.annotation}
+                openDocumentId={documentId}
+                openPage={reader.page}
+                onSaved={refreshMessages}
+              />
+            );
+          }}
         />
       </TabPanel>
       <TabPanel

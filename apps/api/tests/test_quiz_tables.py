@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from app.core.models import Conversation, Quiz, QuizQuestion
+from app.core.models import Conversation, Message, Quiz, QuizQuestion
 from tests.quizzes import add_document, book_chunks
 
 NOW = datetime(2026, 12, 22, tzinfo=UTC)
@@ -17,14 +17,17 @@ def quiz(session, create_user):
     conversation = Conversation(user_id=user_id, title="Quiz")
     session.add(conversation)
     session.flush()
-    quiz = make_quiz(user_id, conversation.id, document_id)
+    quiz = make_quiz(session, user_id, conversation.id, document_id)
     session.add(quiz)
     session.flush()
     return quiz
 
 
-def make_quiz(user_id, conversation_id, document_id, **changes) -> Quiz:
-    fields = {"used_chunk_indexes": [0], **changes}
+def make_quiz(session, user_id, conversation_id, document_id, **changes) -> Quiz:
+    message = Message(conversation_id=conversation_id, role="assistant", content="Quiz", status="completed")
+    session.add(message)
+    session.flush()
+    fields = {"used_chunk_indexes": [0], "message_id": message.id, **changes}
     return Quiz(user_id=user_id, conversation_id=conversation_id, document_id=document_id, **fields)
 
 
@@ -59,19 +62,33 @@ def test_deleting_a_document_deletes_its_quizzes(session, quiz):
     assert session.scalar(select(func.count()).select_from(QuizQuestion)) == 0
 
 
-def test_a_conversation_has_one_active_quiz(session, quiz):
-    session.add(make_quiz(quiz.user_id, quiz.conversation_id, quiz.document_id))
+def test_a_message_has_one_quiz(session, quiz):
+    another = make_quiz(session, quiz.user_id, quiz.conversation_id, quiz.document_id, message_id=quiz.message_id)
+    session.add(another)
 
-    with pytest.raises(IntegrityError, match="quizzes_active_key"):
+    with pytest.raises(IntegrityError, match="quizzes_message_key"):
         session.flush()
 
 
-def test_a_conversation_can_have_many_ended_quizzes(session, quiz):
-    quiz.ended_at = NOW
-    session.flush()
-    session.add(make_quiz(quiz.user_id, quiz.conversation_id, quiz.document_id))
+def test_a_conversation_can_have_many_unfinished_quizzes(session, quiz):
+    session.add(make_quiz(session, quiz.user_id, quiz.conversation_id, quiz.document_id))
 
     session.flush()
+
+
+def test_only_a_reply_can_carry_a_quiz_request(session, quiz):
+    session.add(
+        Message(
+            conversation_id=quiz.conversation_id,
+            role="user",
+            content="Quiz me",
+            status="completed",
+            quiz_request={"prompt": "Quiz me"},
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="messages_quiz_request_check"):
+        session.flush()
 
 
 def test_a_quiz_has_one_open_question(session, quiz):
@@ -85,7 +102,7 @@ def test_a_quiz_has_one_open_question(session, quiz):
     "pages", [{"start_page": 3}, {"start_page": 3, "end_page": 2}, {"start_page": 0, "end_page": 2}]
 )
 def test_page_ranges_must_be_complete_and_ordered(session, quiz, pages):
-    session.add(make_quiz(quiz.user_id, quiz.conversation_id, quiz.document_id, ended_at=NOW, **pages))
+    session.add(make_quiz(session, quiz.user_id, quiz.conversation_id, quiz.document_id, **pages))
 
     with pytest.raises(IntegrityError):
         session.flush()

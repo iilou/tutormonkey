@@ -99,6 +99,7 @@ class Message(Base):
     reader_context: Mapped[list | None] = mapped_column(JSONB)
     document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     page: Mapped[int | None]
+    quiz_request: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
@@ -133,12 +134,15 @@ class Quiz(Base):
     user_id: Mapped[UUID]
     conversation_id: Mapped[UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
     document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    message_id: Mapped[UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
     prompt: Mapped[str | None]
+    topic: Mapped[str | None]
+    topic_chunk_indexes: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
     start_page: Mapped[int | None]
     end_page: Mapped[int | None]
     used_chunk_indexes: Mapped[list[int]] = mapped_column(ARRAY(Integer))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    exhausted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class QuizQuestion(Base):

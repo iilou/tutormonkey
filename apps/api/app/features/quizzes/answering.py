@@ -19,7 +19,7 @@ from app.features.quizzes.rows import (
     get_model,
     get_open_question,
     get_owned_document,
-    get_running_quiz,
+    get_owned_quiz,
 )
 from app.features.quizzes.schemas import AnswerInput, QuizQuestionOut
 from app.features.quizzes.tracing import describe_call, trace_quiz
@@ -36,7 +36,7 @@ def answer_question(
     question_id: UUID,
     data: AnswerInput,
 ) -> QuizQuestionOut:
-    quiz = get_running_quiz(db, user_id, quiz_id)
+    quiz = get_owned_quiz(db, user_id, quiz_id)
     question = get_open_question(db, quiz_id, question_id)
     document_id = quiz.document_id
 
@@ -63,7 +63,7 @@ def answer_question(
 
 
 def skip_question(db: Session, user_id: UUID, quiz_id: UUID, question_id: UUID) -> None:
-    get_running_quiz(db, user_id, quiz_id)
+    get_owned_quiz(db, user_id, quiz_id)
     get_open_question(db, quiz_id, question_id)
     close_question(db, question_id, {"status": "skipped"})
 

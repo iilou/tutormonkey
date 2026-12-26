@@ -4,7 +4,6 @@ import { MarkdownContent } from "@/components/ui/markdown-content";
 import type { Message, MessageScope } from "@/types/api";
 
 import type { LiveReply } from "../hooks/use-chat-stream";
-import { buildTranscript, type TranscriptCard } from "../utils/transcript";
 
 const statusLabels = {
   stopped: "Stopped",
@@ -19,35 +18,28 @@ const scopeTags = {
 
 type MessageListProps = {
   messages: Message[];
-  cards?: TranscriptCard[];
-  hasOlderMessages?: boolean;
   liveReply: LiveReply | null;
   documentId: string;
   conversationId: string;
   renderMessageAction: (message: Message) => ReactNode;
+  renderMessageAddon?: (message: Message) => ReactNode;
 };
 
 export function MessageList({
   messages,
-  cards = [],
-  hasOlderMessages = false,
   liveReply,
   documentId,
   conversationId,
   renderMessageAction,
+  renderMessageAddon,
 }: MessageListProps) {
-  const transcript = buildTranscript(messages, cards, hasOlderMessages);
-  if (transcript.length === 0 && !liveReply) {
+  if (messages.length === 0 && !liveReply) {
     return <p className="text-fg-muted">No messages yet.</p>;
   }
 
   return (
     <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-sm">
-      {transcript.map((item) => {
-        if (item.type === "card") {
-          return <li key={item.card.id}>{item.card.node}</li>;
-        }
-        const { message } = item;
+      {messages.map((message) => {
         if (message.role === "user") {
           return <QuestionBubble key={message.id} content={message.content} />;
         }
@@ -65,6 +57,11 @@ export function MessageList({
               currentDocumentId={documentId}
               conversationId={conversationId}
             />
+            {message.has_quiz && renderMessageAddon && (
+              <div data-message-addon={message.id} tabIndex={-1} className="flex scroll-mt-6 flex-col outline-none">
+                {renderMessageAddon(message)}
+              </div>
+            )}
             {canAct && renderMessageAction(message)}
           </li>
         );
