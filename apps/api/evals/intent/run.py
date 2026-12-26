@@ -8,6 +8,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.core import tracing
 from app.core.ai.chat.base import ChatEvent, ChatFinished, ChatProvider, ChatRequest, get_chat_provider
 from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.config import settings
@@ -42,6 +43,8 @@ def main(arguments: list[str] | None = None) -> None:
     options = parser.parse_args(arguments)
 
     settings.personal_credits_enabled = False
+    settings.tracing_enabled = False
+    tracing.start_tracing()
     model = find_available_chat_model(options.model)
     if model is None:
         sys.exit(f"{options.model} isn't available. Set its API key, or choose another model.")

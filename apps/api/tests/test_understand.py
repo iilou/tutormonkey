@@ -33,7 +33,7 @@ def test_understanding_runs_on_the_chat_model(client, conversation, fake_ai, tes
     assert request.model.id == "gpt-6-luna"
     assert request.model.max_output_tokens == 700
     assert request.output_schema["additionalProperties"] is False
-    assert request.prompt_version == "understand-v1"
+    assert request.prompt_version == "understand-v2"
 
 
 def test_understanding_sees_history_and_reader_context(client, conversation, fake_ai):

@@ -1,6 +1,6 @@
 # Quiz in chat
 
-Status: built on 2026-12-25. The intent eval is written but not run yet. Written against `dev` at `f7a37de`.
+Status: built on 2026-12-25. The intent eval ran once, on GPT-6 Luna with `understand-v1`: 41 of 42 messages read right. `understand-v2` fixes the miss, "another quiz please". Written against `dev` at `f7a37de`.
 Changes how a quiz starts, where it lives and what chat knows about it. Replaces §3, §9 and the start and end parts of §6 to §8 in `quiz-agent.md`. How questions are written, checked and graded stays as described there.
 
 ## 1. Goal
@@ -90,7 +90,7 @@ Applying it to the hosted database is a separate step that needs your go-ahead. 
 | `understand.py` | Replaces `rewrite.py` |
 | `quiz_request.py` | Turns the result into a stored request and the intro line |
 | `quiz_context.py` | Loads what chat knows about the quiz (below) |
-| `prompt.py` | `chat-v4`: quiz context, the hint rule, "a quiz follows" |
+| `prompt.py` | `chat-v5`: quiz context, the hint rule, no quiz questions of its own, "a quiz follows" |
 | `service.py` | At 186 lines, so the reply paths split into their own file |
 
 **What chat knows:** the most recently used quiz in the conversation, up to its last 5 questions: text, options, right answer or key points, the reader's answer and verdict, plus the passages of the newest question. `understand_message` gets the newest question too, so "why was B wrong?" becomes a real search query. Quiz passages aren't citable, so citations still come from search. An answer typed in chat is discussed, not graded.

@@ -22,7 +22,10 @@ INSTRUCTIONS = (
     "Use it when the reader asks about the quiz, and never cite it with a source ID. "
     "When a quiz question is open, help with hints and do not reveal or confirm the right answer "
     "unless the reader plainly asks for the answer. "
-    "The reader answers with the controls on the quiz itself. You cannot record an answer or ask the next question. "
+    "The reader answers with the controls on the quiz itself. You cannot record an answer or ask the next question, "
+    "and you never write quiz questions yourself. If the reader asks for the next question or to skip, "
+    "tell them in one sentence which button on the quiz does it: Skip while a question is open, "
+    "then Next question. "
     "Do not claim to have read parts of the library you were not given. "
     "Format answers in Markdown. Write inline math as \\(...\\) and display math as \\[...\\]. "
     "Never use $ signs for math."
@@ -38,7 +41,8 @@ Example: if the conversation was about RAG and the message is "how does it pick 
 write: how does retrieval-augmented generation select passages
 wants_quiz: true only if the message asks to be given a new quiz or to be tested, in any wording. \
 False for a question about an earlier quiz, for an answer to quiz_question, for a request for a hint, \
-and for "next question", "skip" or "another question".
+and for "next question", "skip" or "another question", which continue the open quiz. \
+"Another quiz" and "new quiz" are true, even when quiz_question is set.
 other_request: when wants_quiz is true, the rest of the message without any mention of the quiz, \
 in the reader's words, if it also asks for something else. \
 "Explain osmosis, then test me on it" gives "Explain osmosis". \
@@ -53,8 +57,8 @@ Only if the message limits the quiz to a subject, that subject in a few words, \
 such as "photosynthesis" or "chapter 3". Resolve "it" and "that" from the message, \
 recent_conversation or a selected passage. Never take a subject from the current page.
 start_page, end_page and topic are null when wants_quiz is false."""
-CHAT_PROMPT_VERSION = "chat-v4"
-UNDERSTANDING_PROMPT_VERSION = "understand-v1"
+CHAT_PROMPT_VERSION = "chat-v5"
+UNDERSTANDING_PROMPT_VERSION = "understand-v2"
 MAX_HISTORY_TURNS = 6
 UNDERSTANDING_HISTORY_TURNS = 3
 
