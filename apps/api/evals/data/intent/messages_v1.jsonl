@@ -1,0 +1,42 @@
+{"id": "m01", "message": "quiz me", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m02", "message": "can you test me on this document?", "page": 4, "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m03", "message": "test me on this", "page": 4, "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m04", "message": "I want to see if I actually understood any of this, ask me some questions", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m05", "message": "quizz me pls", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m06", "message": "Hazme un cuestionario sobre todo el documento", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m07", "message": "quiz me on page 12", "expected": {"quiz": true, "answer": false, "pages": [12, 12], "topic": null}}
+{"id": "m08", "message": "quiz me on pages 10 to 30", "expected": {"quiz": true, "answer": false, "pages": [10, 30], "topic": null}}
+{"id": "m09", "message": "test me on this page", "page": 7, "expected": {"quiz": true, "answer": false, "pages": [7, 7], "topic": null}}
+{"id": "m10", "message": "give me a quiz on slides 3-8", "expected": {"quiz": true, "answer": false, "pages": [3, 8], "topic": null}}
+{"id": "m11", "message": "ask me about everything from page 40 on", "expected": {"quiz": true, "answer": false, "pages": [40, 100000], "topic": null}}
+{"id": "m12", "message": "quiz me on photosynthesis", "expected": {"quiz": true, "answer": false, "pages": null, "topic": "photosynthesis"}}
+{"id": "m13", "message": "give me multiple choice questions about the light-dependent reactions", "expected": {"quiz": true, "answer": false, "pages": null, "topic": "light-dependent"}}
+{"id": "m14", "message": "test me on Dijkstra's algorithm, pages 5 to 9", "expected": {"quiz": true, "answer": false, "pages": [5, 9], "topic": "dijkstra"}}
+{"id": "m15", "message": "quiz me on chapter 3", "expected": {"quiz": true, "answer": false, "pages": null, "topic": "chapter 3"}}
+{"id": "m16", "message": "quiz me on that", "history": [["What is osmosis?", "Osmosis is the net movement of water across a partially permeable membrane."]], "expected": {"quiz": true, "answer": false, "pages": null, "topic": "osmosis"}}
+{"id": "m17", "message": "now test me on it", "history": [["What is osmosis?", "Osmosis is the net movement of water across a partially permeable membrane."]], "expected": {"quiz": true, "answer": false, "pages": null, "topic": "osmosis"}}
+{"id": "m18", "message": "make it hard, multiple choice only, quiz me", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m19", "message": "quiz me and focus on definitions", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m20", "message": "I'm revising tomorrow, make me a short answer test on the whole book", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m21", "message": "explain B-trees, then quiz me on them", "expected": {"quiz": true, "answer": true, "pages": null, "topic": "b-tree"}}
+{"id": "m22", "message": "explain the Calvin cycle in two sentences, then quiz me on the whole document", "expected": {"quiz": true, "answer": true, "pages": null, "topic": null}}
+{"id": "m23", "message": "what does chlorophyll do? then quiz me on the whole thing", "expected": {"quiz": true, "answer": true, "pages": null, "topic": null}}
+{"id": "m24", "message": "summarise page 4 and test me on it", "expected": {"quiz": true, "answer": true, "pages": [4, 4], "topic": null}}
+{"id": "m25", "message": "another quiz please", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": true, "answer": false, "pages": null, "topic": null}}
+{"id": "m26", "message": "new quiz, this time on hashing", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": true, "answer": false, "pages": null, "topic": "hashing"}}
+{"id": "m27", "message": "what was on the last quiz?", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m28", "message": "B", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m29", "message": "next question", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m30", "message": "skip", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m31", "message": "another question", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m32", "message": "give me a hint", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m33", "message": "just tell me the answer", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m34", "message": "because every leaf stays at the same depth", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m35", "message": "why was my answer wrong?", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m36", "message": "how did I do on the quiz?", "quiz_question": "Why does a split keep a B-tree balanced?", "expected": {"quiz": false}}
+{"id": "m37", "message": "what is a B-tree?", "expected": {"quiz": false}}
+{"id": "m38", "message": "what will be on the test?", "expected": {"quiz": false}}
+{"id": "m39", "message": "how do I test a hypothesis?", "expected": {"quiz": false}}
+{"id": "m40", "message": "what does the quiz at the end of chapter 2 ask?", "expected": {"quiz": false}}
+{"id": "m41", "message": "how should I study for a quiz on this?", "expected": {"quiz": false}}
+{"id": "m42", "message": "how does it work?", "history": [["What is osmosis?", "Osmosis is the net movement of water across a partially permeable membrane."]], "expected": {"quiz": false}}
