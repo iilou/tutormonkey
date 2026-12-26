@@ -214,6 +214,13 @@
   }
 }
 
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
 @utility headline-fill {
   font-family: var(--font-display);
   font-weight: 300;
