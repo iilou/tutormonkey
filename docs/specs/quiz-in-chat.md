@@ -1,6 +1,6 @@
 # Quiz in chat
 
-Status: built on 2026-12-25. The intent eval ran once, on GPT-6 Luna with `understand-v1`: 41 of 42 messages read right. `understand-v2` fixes the miss, "another quiz please". Written against `dev` at `f7a37de`.
+Status: built on 2026-12-25. Intent eval on GPT-6 Luna: 41 of 42 messages read right with `understand-v1`, 42 of 42 with `understand-v2`. Written against `dev` at `f7a37de`.
 Changes how a quiz starts, where it lives and what chat knows about it. Replaces §3, §9 and the start and end parts of §6 to §8 in `quiz-agent.md`. How questions are written, checked and graded stays as described there.
 
 ## 1. Goal
