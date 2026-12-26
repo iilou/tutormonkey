@@ -18,7 +18,7 @@ export async function changePassword(input: unknown): Promise<AuthResult> {
     newPassword: parsed.data.password,
     revokeOtherSessions: false,
   });
-  if (error?.code === "INVALID_PASSWORD") {
+  if (error?.code === "invalid_credentials") {
     return { currentPasswordError: "Your current password is wrong." };
   }
   if (error) {

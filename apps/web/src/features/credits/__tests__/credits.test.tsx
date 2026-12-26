@@ -78,7 +78,7 @@ test("the profile section reports a failed load", async () => {
 
   renderWithQueryClient(<CreditsSection />);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Profile not found.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t load your credits.");
 });
 
 test("the chat credit icon follows the chat balance", async () => {

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
@@ -39,14 +38,7 @@ export function LibraryView() {
   }
 
   if (documentsQuery.isError) {
-    return (
-      <Alert variant="destructive">
-        <AlertDescription>Couldn’t load your library.</AlertDescription>
-        <Button variant="secondary" size="sm" className="mt-2" onClick={() => documentsQuery.refetch()}>
-          Try again
-        </Button>
-      </Alert>
-    );
+    return <LoadError message="Couldn’t load your library." onRetry={documentsQuery.refetch} />;
   }
 
   const allDocuments = documentsQuery.data;
@@ -95,14 +87,7 @@ export function LibraryView() {
         courseFilter={courseFilter}
         onCourseFilterChange={setCourseFilter}
       />
-      {coursesQuery.isError && (
-        <Alert variant="destructive" className="flex flex-wrap items-center justify-between gap-2">
-          <AlertDescription>Couldn’t load your courses.</AlertDescription>
-          <Button variant="secondary" size="sm" onClick={() => coursesQuery.refetch()}>
-            Retry courses
-          </Button>
-        </Alert>
-      )}
+      {coursesQuery.isError && <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />}
       <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
       {!hasMatches && <p className="text-fg-muted">No matching documents.</p>}
       {hasMatches && (
@@ -120,7 +105,7 @@ function EmptyLibrary() {
   return (
     <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
       <h2 className="font-display text-xl font-light tracking-[-0.02em]">Upload your first document</h2>
-      <p className="text-fg-muted">PDF, slides or text, up to 25 MB each.</p>
+      <p className="text-fg-muted">PDF or PowerPoint, up to 25 MB each.</p>
     </Surface>
   );
 }

@@ -43,6 +43,7 @@ class OpenAIChat:
                 service_tier="default",
                 prompt_cache_options={"mode": "explicit"},
                 stream=True,
+                timeout=request.timeout_seconds,
                 **output_options,
             )
             with stream:

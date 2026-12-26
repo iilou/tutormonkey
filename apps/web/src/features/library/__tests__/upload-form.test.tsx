@@ -9,7 +9,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import { MAX_FILE_BYTES, MAX_FILE_MEGABYTES, MAX_FILES, UploadForm } from "../components/upload-form";
 
 const STORAGE_URL = "http://storage.test/upload";
-const INPUT_LABEL = `Choose up to ${MAX_FILES} PDF, text or PowerPoint files`;
+const INPUT_LABEL = `Choose up to ${MAX_FILES} PDF or PowerPoint files`;
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "PUT",
@@ -39,7 +39,7 @@ function mockUploadEndpoints(storageStatus: number) {
 }
 
 function makeFile(name: string) {
-  return new File(["hello"], name, { type: "text/plain" });
+  return new File(["hello"], name, { type: "application/pdf" });
 }
 
 function makeFileOfSize(name: string, size: number) {
@@ -52,7 +52,7 @@ test("uploads a file as soon as it is chosen", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
 
-  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), makeFile("Notes.txt"));
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), makeFile("Notes.pdf"));
 
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(1));
   expect(await screen.findByRole("button", { name: "Upload documents" })).toBeEnabled();
@@ -61,12 +61,12 @@ test("uploads a file as soon as it is chosen", async () => {
 test("uploads every chosen file one after another", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
-  const files = [makeFile("Lecture 1.txt"), makeFile("Lecture 2.txt"), makeFile("Lecture 3.txt")];
+  const files = [makeFile("Lecture 1.pdf"), makeFile("Lecture 2.pdf"), makeFile("Lecture 3.pdf")];
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(3));
-  expect(uploads.startedTitles).toEqual(["Lecture 1.txt", "Lecture 2.txt", "Lecture 3.txt"]);
+  expect(uploads.startedTitles).toEqual(["Lecture 1.pdf", "Lecture 2.pdf", "Lecture 3.pdf"]);
   expect(await screen.findByRole("button", { name: "Upload documents" })).toBeEnabled();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
@@ -74,7 +74,7 @@ test("uploads every chosen file one after another", async () => {
 test("accepts exactly the most files allowed at once", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
-  const files = Array.from({ length: MAX_FILES }, (_, index) => makeFile(`Lecture ${index + 1}.txt`));
+  const files = Array.from({ length: MAX_FILES }, (_, index) => makeFile(`Lecture ${index + 1}.pdf`));
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
@@ -85,7 +85,7 @@ test("accepts exactly the most files allowed at once", async () => {
 test("rejects one file more than allowed without uploading any", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
-  const files = Array.from({ length: MAX_FILES + 1 }, (_, index) => makeFile(`Lecture ${index + 1}.txt`));
+  const files = Array.from({ length: MAX_FILES + 1 }, (_, index) => makeFile(`Lecture ${index + 1}.pdf`));
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
@@ -97,12 +97,12 @@ test("skips a file over the size limit and uploads the rest", async () => {
   const uploads = mockUploadEndpoints(200);
   renderWithQueryClient(<UploadForm />);
   const tooLarge = makeFileOfSize("Huge.pdf", MAX_FILE_BYTES + 1);
-  const files = [makeFile("Lecture 1.txt"), tooLarge, makeFile("Lecture 2.txt")];
+  const files = [makeFile("Lecture 1.pdf"), tooLarge, makeFile("Lecture 2.pdf")];
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(2));
-  expect(uploads.startedTitles).toEqual(["Lecture 1.txt", "Lecture 2.txt"]);
+  expect(uploads.startedTitles).toEqual(["Lecture 1.pdf", "Lecture 2.pdf"]);
   expect(screen.getByRole("alert")).toHaveTextContent(`Huge.pdf: Files can be at most ${MAX_FILE_MEGABYTES} MB.`);
 });
 
@@ -110,9 +110,9 @@ test("shows an error when the upload fails", async () => {
   mockUploadEndpoints(500);
   renderWithQueryClient(<UploadForm />);
 
-  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), makeFile("Notes.txt"));
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), makeFile("Notes.pdf"));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Notes.txt: The upload was interrupted. Try again.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Notes.pdf: The upload was interrupted. Try again.");
 });
 
 test("keeps uploading the other files when one fails", async () => {
@@ -125,13 +125,13 @@ test("keeps uploading the other files when one fails", async () => {
     }),
   );
   renderWithQueryClient(<UploadForm />);
-  const broken = new File(["broken"], "Broken.txt", { type: "text/plain" });
-  const files = [broken, makeFile("Lecture 1.txt")];
+  const broken = new File(["broken"], "Broken.pdf", { type: "application/pdf" });
+  const files = [broken, makeFile("Lecture 1.pdf")];
 
   await userEvent.upload(screen.getByLabelText(INPUT_LABEL), files);
 
   await vi.waitFor(() => expect(uploads.completedCount()).toBe(1));
-  expect(screen.getByRole("alert")).toHaveTextContent("Broken.txt: The upload was interrupted. Try again.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Broken.pdf: The upload was interrupted. Try again.");
 });
 
 test("uploads into a course and reports each finished file", async () => {
@@ -146,7 +146,7 @@ test("uploads into a course and reports each finished file", async () => {
   const onUploaded = vi.fn();
   renderWithQueryClient(<UploadForm label="Upload" courseId="course-1" onUploaded={onUploaded} />);
 
-  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), [makeFile("One.txt"), makeFile("Two.txt")]);
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), [makeFile("One.pdf"), makeFile("Two.pdf")]);
 
   await vi.waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
   expect(courseId).toBe("course-1");

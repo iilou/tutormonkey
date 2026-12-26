@@ -1,4 +1,3 @@
-from app.core.models import Message
 from tests.decks import make_deck
 from tests.fakes import FakeChatProvider
 from tests.test_chat import ask
@@ -42,25 +41,3 @@ def test_chat_rejects_page_passages_on_a_deck(client, create_user, upload_docume
     response = ask(client, conversation, context=[{"kind": "pdf", "page": 1, "text": "wrong"}])
 
     assert response.status_code == 422
-
-
-def test_annotation_keeps_slide_sources(client, session, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_deck(upload_document, headers)
-    conversation_id = client.post("/conversations", json={"title": "Chat"}, headers=headers).json()["id"]
-    passage = {"kind": "slide", "slide": 2, "text": "Use cases", "document_id": document["id"]}
-    session.add(Message(conversation_id=conversation_id, role="user", content="Q?", status="completed"))
-    reply = Message(
-        conversation_id=conversation_id,
-        role="assistant",
-        content="An answer.",
-        status="completed",
-        reader_context=[passage],
-    )
-    session.add(reply)
-    session.commit()
-
-    saved = client.post(f"/documents/{document['id']}/annotations", json={"message_id": str(reply.id)}, headers=headers)
-
-    assert saved.status_code == 201
-    assert saved.json()["sources"] == [{"kind": "slide", "slide": 2}]

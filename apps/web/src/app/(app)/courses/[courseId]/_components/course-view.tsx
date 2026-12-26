@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { paths } from "@/config/paths";
@@ -31,7 +30,12 @@ export function CourseView({ courseId }: { courseId: string }) {
 
   const hasNoData = !coursesQuery.data || !documentsQuery.data;
   if (hasNoData) {
-    return <CourseLoadError onRetry={() => Promise.all([coursesQuery.refetch(), documentsQuery.refetch()])} />;
+    return (
+      <LoadError
+        message="Couldn’t load this course."
+        onRetry={() => Promise.all([coursesQuery.refetch(), documentsQuery.refetch()])}
+      />
+    );
   }
 
   const course = coursesQuery.data.find((candidate) => candidate.id === courseId);
@@ -75,17 +79,6 @@ export function CourseView({ courseId }: { courseId: string }) {
         onSectionChange={setSection}
       />
     </div>
-  );
-}
-
-function CourseLoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>Couldn’t load this course.</AlertDescription>
-      <Button variant="secondary" size="sm" className="mt-2" onClick={onRetry}>
-        Try again
-      </Button>
-    </Alert>
   );
 }
 

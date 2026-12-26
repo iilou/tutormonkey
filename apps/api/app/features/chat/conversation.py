@@ -19,6 +19,8 @@ from app.features.chat.scope import SearchScope
 class NewChat:
     user_id: UUID
     conversation_id: UUID
+    document_id: UUID
+    page: int | None
     model: ChatModel
     provider: ChatProvider
     retrieval: RetrievalModels

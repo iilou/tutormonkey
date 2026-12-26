@@ -28,6 +28,12 @@ class CreditMessages:
     out_of_credit: str
 
 
+CHAT_CREDIT_MESSAGES = CreditMessages(
+    global_limit="TutorMonkey reached today's AI limit. It resets at midnight UTC.",
+    out_of_credit="You're out of chat credit. It refills by $0.20 at midnight UTC.",
+)
+
+
 def find_credit_refusal(
     db: Session,
     user_id: UUID,

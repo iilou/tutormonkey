@@ -15,8 +15,6 @@ export function ReaderHeader({ title, fileType, status, children }: {
   status?: ReactNode;
   children?: ReactNode;
 }) {
-  const fileTypeLabel = fileType ?? "text";
-
   return (
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 sm:px-4">
       <ButtonLink
@@ -36,7 +34,7 @@ export function ReaderHeader({ title, fileType, status, children }: {
           {title}
         </h1>
         {fileType && (
-          <span className="hidden shrink-0 font-mono text-xs text-fg-muted sm:inline">{fileTypeLabel}</span>
+          <span className="hidden shrink-0 font-mono text-xs text-fg-muted sm:inline">{fileType}</span>
         )}
         {status}
       </div>

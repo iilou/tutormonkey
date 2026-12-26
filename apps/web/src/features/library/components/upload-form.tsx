@@ -4,8 +4,11 @@ import { Upload } from "lucide-react";
 import { type ChangeEvent, useRef, useState } from "react";
 
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
+import { notifyError } from "@/lib/notifications";
 
 import { type UploadStage, useUploadDocument } from "../api/upload-document";
+
+const ACCEPTED_FILES = ".pdf,.pptx";
 
 export const MAX_FILES = 10;
 export const MAX_FILE_MEGABYTES = 25;
@@ -42,7 +45,6 @@ export function UploadForm({
   const [stage, setStage] = useState<UploadStage | null>(null);
   const [progress, setProgress] = useState(0);
   const [position, setPosition] = useState<BatchPosition>({ current: 0, total: 0 });
-  const [errors, setErrors] = useState<string[]>([]);
   const uploadDocument = useUploadDocument();
 
   async function uploadChosenFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -54,13 +56,15 @@ export function UploadForm({
 
     const isOverFileLimit = files.length > MAX_FILES;
     if (isOverFileLimit) {
-      setErrors([`Choose at most ${MAX_FILES} files at a time.`]);
+      notifyError(`Choose at most ${MAX_FILES} files at a time.`);
       return;
     }
 
     const oversizedFiles = files.filter((file) => file.size > MAX_FILE_BYTES);
     const acceptedFiles = files.filter((file) => file.size <= MAX_FILE_BYTES);
-    setErrors(oversizedFiles.map((file) => `${file.name}: Files can be at most ${MAX_FILE_MEGABYTES} MB.`));
+    for (const file of oversizedFiles) {
+      notifyError(`${file.name}: Files can be at most ${MAX_FILE_MEGABYTES} MB.`);
+    }
 
     setIsBusy(true);
     for (const [index, file] of acceptedFiles.entries()) {
@@ -76,9 +80,8 @@ export function UploadForm({
     try {
       await uploadDocument.mutateAsync({ file, courseId, onStageChange: setStage, onProgress: setProgress });
       onUploaded?.();
-    } catch (error) {
-      const message = describeError(error);
-      setErrors((previous) => [...previous, `${file.name}: ${message}`]);
+    } catch {
+      return;
     }
   }
 
@@ -93,7 +96,8 @@ export function UploadForm({
         ref={inputRef}
         type="file"
         multiple
-        aria-label="Choose up to 10 PDF, text or PowerPoint files"
+        accept={ACCEPTED_FILES}
+        aria-label="Choose up to 10 PDF or PowerPoint files"
         className="hidden"
         onChange={uploadChosenFiles}
       />
@@ -103,13 +107,6 @@ export function UploadForm({
           {buttonLabel}
         </span>
       </Button>
-      {errors.length > 0 && (
-        <ul role="alert" className="flex flex-col items-end gap-1 text-danger">
-          {errors.map((error, index) => (
-            <li key={`${index}-${error}`}>{error}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -125,11 +122,4 @@ function describeProgress(stage: UploadStage, progress: number, position: BatchP
     label = `${position.current} of ${position.total} · ${label}`;
   }
   return label;
-}
-
-function describeError(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "The upload failed. Try again.";
 }

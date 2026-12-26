@@ -56,9 +56,9 @@ def test_the_model_is_required(generation_run):
 
 
 def test_a_stray_document_stops_the_run_before_any_model_call(generation_run, upload_document):
-    upload_document(generation_run["headers"], title="stray.txt", content=b"Stray.")
+    upload_document(generation_run["headers"], title="stray.pdf")
 
-    with pytest.raises(SystemExit, match="Not in the corpus: stray.txt"):
+    with pytest.raises(SystemExit, match="Not in the corpus: stray.pdf"):
         generation_run["run"](LUNA, "--allow-free-models")
 
     assert generation_run["providers"]["current"].requests == []

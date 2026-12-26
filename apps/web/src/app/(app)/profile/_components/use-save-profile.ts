@@ -3,11 +3,12 @@ import type { UseFormReturn } from "react-hook-form";
 
 import { changePassword } from "@/features/auth/account-actions";
 import { useUpdateUsername } from "@/features/profile/api/update-username";
+import { errorMessage } from "@/utils/error-message";
 
 import type { ProfileValues } from "./profile-schema";
 
 export function useSaveProfile(form: UseFormReturn<ProfileValues>) {
-  const updateUsername = useUpdateUsername();
+  const updateUsername = useUpdateUsername({ mutationConfig: { meta: { showsErrorInForm: true } } });
   const [notices, setNotices] = useState<string[]>([]);
 
   async function save(values: ProfileValues) {
@@ -30,7 +31,7 @@ export function useSaveProfile(form: UseFormReturn<ProfileValues>) {
     try {
       await updateUsername.mutateAsync(username);
     } catch (error) {
-      form.setError("username", { message: messageOf(error) });
+      form.setError("username", { message: errorMessage(error) });
       return null;
     }
     form.resetField("username", { defaultValue: username });
@@ -65,11 +66,4 @@ export function useSaveProfile(form: UseFormReturn<ProfileValues>) {
   }
 
   return { save, notices, clearNotices };
-}
-
-function messageOf(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return "Something went wrong. Try again.";
 }

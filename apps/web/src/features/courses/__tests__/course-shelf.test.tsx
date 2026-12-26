@@ -18,7 +18,7 @@ function renderShelf() {
 
 const current = { id: "doc-1", display_name: "Notes 7", file_type: "pdf" } as const;
 const other = { id: "doc-2", display_name: "Notes 8", file_type: "pdf" } as const;
-const unrelated = { id: "doc-3", display_name: "Essay", file_type: "text" } as const;
+const unrelated = { id: "doc-3", display_name: "Essay", file_type: "slides" } as const;
 
 test("shows only the course that holds the document", async () => {
   serveCourses([

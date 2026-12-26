@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { FieldError, FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import type { Conversation } from "@/types/api";
 
@@ -29,8 +30,9 @@ export function ConversationTitleForm({
     resolver: zodResolver(conversationTitleSchema),
     defaultValues: { title: defaultTitle },
   });
-  const createConversation = useCreateConversation({ mutationConfig: { onSuccess: onDone } });
-  const renameConversation = useRenameConversation({ mutationConfig: { onSuccess: onDone } });
+  const mutationConfig = { onSuccess: onDone, meta: { showsErrorInForm: true } };
+  const createConversation = useCreateConversation({ mutationConfig });
+  const renameConversation = useRenameConversation({ mutationConfig });
   const isSaving = createConversation.isPending || renameConversation.isPending;
   const saveError = createConversation.error ?? renameConversation.error;
   const titleError = form.formState.errors.title?.message;
@@ -67,12 +69,8 @@ export function ConversationTitleForm({
           Cancel
         </Button>
       </div>
-      {titleError && <p className="text-danger">{titleError}</p>}
-      {saveError && (
-        <p role="alert" className="text-danger">
-          {saveError.message}
-        </p>
-      )}
+      <FieldError message={titleError} />
+      <FormError message={saveError?.message} />
     </form>
   );
 }

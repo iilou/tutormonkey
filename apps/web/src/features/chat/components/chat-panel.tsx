@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import type { ChatModel, FileType, Message, ReaderPassage } from "@/types/api";
 
@@ -22,6 +22,7 @@ export type ChatReader = {
   selections: ReaderPassage[];
   currentPassage: ReaderPassage | null;
   fileType: FileType;
+  page: number;
   onRemoveSelection: (passage: ReaderPassage) => void;
 };
 
@@ -132,12 +133,14 @@ export function ChatPanel({
         </p>
       )}
       {conversationsQuery.isError && (
-        <p role="alert" className="px-4 py-3 text-danger sm:px-6">
-          Couldn’t load conversations.{" "}
-          <Button variant="link" onClick={() => conversationsQuery.refetch()}>
-            Retry conversations
-          </Button>
-        </p>
+        <LoadError
+          message="Couldn’t load conversations."
+          onRetry={conversationsQuery.refetch}
+          className="mx-4 my-3 sm:mx-6"
+        />
+      )}
+      {modelsQuery.isError && (
+        <LoadError message="Couldn’t load the models." onRetry={modelsQuery.refetch} className="mx-4 my-3 sm:mx-6" />
       )}
       {conversationsQuery.isSuccess && (
         <ConversationHeader
@@ -151,6 +154,7 @@ export function ChatPanel({
           key={activeConversation.id}
           conversationId={activeConversation.id}
           documentId={documentId}
+          page={reader.page}
           model={selectedModel}
           scope={scope}
           context={context}

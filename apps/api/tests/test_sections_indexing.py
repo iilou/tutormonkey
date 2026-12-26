@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.models import Document, DocumentSection
 from app.features.indexing import sections
 from app.features.indexing.service import index_document
+from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 from tests.pdfs import add_outline, make_pdf, text_stream
 
@@ -93,9 +94,9 @@ def test_indexing_a_pdf_with_backwards_siblings_is_rejected(session, create_user
     assert stored_sections(session, document) == []
 
 
-def test_indexing_text_leaves_toc_status_null(session, create_user, fake_storage):
+def test_indexing_slides_leaves_toc_status_null(session, create_user, fake_storage):
     user_id, _ = create_user()
-    document = add_document(session, user_id, fake_storage, b"Plain notes.", file_type="text")
+    document = add_document(session, user_id, fake_storage, make_deck([("Hello", None)]), file_type="slides")
 
     index_document(session, document, FakeEmbedder())
 

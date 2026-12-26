@@ -5,7 +5,13 @@ import { useState, useTransition } from "react";
 
 import type { AuthResult } from "../schemas";
 
-export function useAuthAction<Input>(action: (input: Input) => Promise<AuthResult>) {
+export type AuthAction<Input> = {
+  isPending: boolean;
+  result: AuthResult;
+  run: (input: Input) => void;
+};
+
+export function useAuthAction<Input>(action: (input: Input) => Promise<AuthResult>): AuthAction<Input> {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = useState<AuthResult>({});

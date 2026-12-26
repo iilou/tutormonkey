@@ -18,13 +18,6 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
   const removal = useRemoveWithUndo(course, order.documentIds);
   const documentsById = new Map(documents.map((document) => [document.id, document]));
   const orderedDocuments = order.documentIds.flatMap((documentId) => documentsById.get(documentId) ?? []);
-  const errors = [order.error, removal.error].filter((error) => error !== null);
-  const errorMessages = new Set(errors.map((error) => error.message));
-
-  function remove(documentId: string) {
-    order.clearError();
-    removal.remove(documentId);
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,7 +35,7 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
         documents={orderedDocuments}
         isRemoving={removal.isRemoving}
         onReorder={order.reorder}
-        onRemove={remove}
+        onRemove={removal.remove}
       />
       {removal.canUndo && (
         <p role="status" className="flex flex-wrap items-center gap-3 px-1 text-fg-secondary">
@@ -52,11 +45,6 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
           </Button>
         </p>
       )}
-      {Array.from(errorMessages).map((message) => (
-        <p key={message} role="alert" className="px-1 text-danger">
-          {message}
-        </p>
-      ))}
     </div>
   );
 }

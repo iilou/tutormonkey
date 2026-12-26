@@ -69,11 +69,6 @@ export function IndexStatus({ document }: { document: DocumentMetadata }) {
           {retryLabel}
         </Button>
       )}
-      {retryIndexing.error && (
-        <p role="alert" className="max-w-48 truncate text-danger" title={retryIndexing.error.message}>
-          {retryIndexing.error.message}
-        </p>
-      )}
     </div>
   );
 }

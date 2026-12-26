@@ -6,7 +6,7 @@ import { ErrorBoundary } from "react-error-boundary";
 import { Document, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { highlightPdfPage, readPdfPageText } from "../utils/pdf-matches";
 import { PdfSearch } from "./pdf-search";
 import { ReaderControls } from "./reader-controls";
@@ -124,12 +124,7 @@ export function PdfReader({
     });
   }, [applyJump, goToPage, jump, pdf]);
 
-  const failure = (
-    <div role="alert" className="m-6 space-y-3">
-      <p className="text-danger">Couldn’t render this PDF.</p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
-    </div>
-  );
+  const failure = <LoadError message="Couldn’t render this PDF." onRetry={onRetry} className="m-5" />;
 
   if (failed) {
     return failure;

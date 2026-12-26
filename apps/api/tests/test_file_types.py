@@ -53,7 +53,7 @@ def test_database_accepts_exactly_the_registered_file_types(session):
 
 @pytest.mark.parametrize(
     ("title", "expected"),
-    [("Paper.PDF", "pdf"), ("deck.pptx", "slides"), ("notes.md", "text"), ("no-extension", "text")],
+    [("Paper.PDF", "pdf"), ("deck.pptx", "slides"), ("notes.md", None), ("no-extension", None)],
 )
 def test_file_type_for_title_uses_the_extension(title, expected):
     assert file_type_for_title(title) == expected
@@ -65,7 +65,7 @@ def test_file_type_for_title_uses_the_extension(title, expected):
         (b"%PDF-1.7", "renamed.txt", "pdf"),
         (b"PK\x03\x04", "renamed.txt", "slides"),
         (b"plain", "paper.pdf", "pdf"),
-        (b"plain", "notes.txt", "text"),
+        (b"plain", "notes.txt", None),
     ],
 )
 def test_guess_file_type_trusts_the_signature_or_the_extension(data, title, expected):

@@ -21,7 +21,7 @@ beforeEach(() => {
   documents = [
     makeDocument({ id: "week-2", display_name: "Week 2" }),
     makeDocument({ id: "week-1", display_name: "Week 1" }),
-    makeDocument({ id: "essay", display_name: "Essay", file_type: "text" }),
+    makeDocument({ id: "essay", display_name: "Essay", file_type: "slides" }),
     makeDocument({ id: "loose", display_name: "Loose" }),
   ];
   course = makeCourse();

@@ -13,9 +13,9 @@ from app.features.indexing.sweeper import find_stuck_documents
 def add_document(session, user_id: UUID, index_status: str, updated_minutes_ago: int = 0) -> Document:
     document = Document(
         user_id=user_id,
-        title="notes.txt",
-        display_name="notes.txt",
-        file_type="text",
+        title="notes.pdf",
+        display_name="notes.pdf",
+        file_type="pdf",
         file_size=1,
         storage_key=f"key-{user_id}",
         upload_status="available",

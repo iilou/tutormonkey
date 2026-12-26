@@ -29,7 +29,7 @@ class BrokenEmbedder(FakeEmbedder):
 @pytest.fixture
 def library(session, create_user, upload_document, monkeypatch):
     user_id, headers = create_user()
-    document = upload_document(headers, content=b"Botany notes.")
+    document = upload_document(headers)
     chunk_index = 0
 
     def add(text: str, position: int, owner_document: dict | None = None) -> Chunk:
@@ -40,7 +40,7 @@ def library(session, create_user, upload_document, monkeypatch):
             text=text,
             embedding=vector_pointing_at(position),
             embedding_model=FakeEmbedder.model_name,
-            location={"kind": "text", "start": 0, "end": len(text)},
+            location={"kind": "pdf", "page": 1},
         )
         chunk_index += 1
         session.add(chunk)
@@ -137,7 +137,7 @@ def test_bm25_word_rarity_only_counts_the_users_own_chunks(session, library):
     before = keyword_scores(session, library, "zygomorphic petals")
 
     _, other_headers = library["create_user"]()
-    other_document = library["upload"](other_headers, content=b"Theirs.")
+    other_document = library["upload"](other_headers)
     for position in range(5):
         library["add"]("Zygomorphic zygomorphic petals.", position=position, owner_document=other_document)
     after = keyword_scores(session, library, "zygomorphic petals")
@@ -154,7 +154,7 @@ def keyword_scores(session, library, query: str, document_ids=None) -> list[tupl
 @pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"])
 def test_document_ids_limit_every_strategy_to_those_documents(session, library, strategy):
     library["add"]("Botany mentions zygomorphic orchids.", position=3)
-    other_document = library["upload"](library["headers"], content=b"Garden notes.")
+    other_document = library["upload"](library["headers"])
     library["add"]("Garden notes mention zygomorphic orchids too.", position=3, owner_document=other_document)
     scope = [UUID(other_document["id"])]
 
@@ -174,7 +174,7 @@ def test_document_ids_limit_every_strategy_to_those_documents(session, library, 
 @pytest.mark.parametrize("strategy", ["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"])
 def test_another_users_document_ids_find_nothing(session, library, strategy):
     _, other_headers = library["create_user"]()
-    other_document = library["upload"](other_headers, content=b"Theirs.")
+    other_document = library["upload"](other_headers)
     library["add"]("Theirs mentions zygomorphic orchids.", position=3, owner_document=other_document)
     scope = [UUID(other_document["id"])]
 
@@ -197,7 +197,7 @@ def test_bm25_word_rarity_only_counts_chunks_in_scope(session, library):
     scope = [UUID(library["document"]["id"])]
     before = keyword_scores(session, library, "zygomorphic petals", scope)
 
-    other_document = library["upload"](library["headers"], content=b"Other notes.")
+    other_document = library["upload"](library["headers"])
     for position in range(5):
         library["add"]("Zygomorphic zygomorphic petals.", position=position, owner_document=other_document)
     after = keyword_scores(session, library, "zygomorphic petals", scope)
@@ -331,7 +331,7 @@ def test_hybrid_returns_the_notice_when_nothing_is_found_and_dense_fails(session
 def test_no_strategy_returns_another_users_chunks(session, library, strategy):
     library["add"]("Mine mentions zygomorphic orchids.", position=3)
     _, other_headers = library["create_user"]()
-    other_document = library["upload"](other_headers, content=b"Theirs.")
+    other_document = library["upload"](other_headers)
     library["add"]("Theirs mentions zygomorphic orchids too.", position=3, owner_document=other_document)
 
     texts, _ = run(session, library, "zygomorphic", strategy)

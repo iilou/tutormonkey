@@ -21,7 +21,6 @@ export function DocumentDetails({ document, contents, removeAction }: DocumentDe
   const isBusy = retryIndexing.isPending || isIndexing(document);
   const isAvailable = document.upload_status === "available";
   const note = describeMissingContents(document);
-  const error = retryIndexing.error ?? completeUpload.error;
 
   return (
     <div className="flex min-h-0 animate-fade-in flex-col gap-4 overflow-hidden p-0.5">
@@ -53,11 +52,6 @@ export function DocumentDetails({ document, contents, removeAction }: DocumentDe
         )}
         <div className="ml-auto">{removeAction}</div>
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-danger">
-          {error.message}
-        </p>
-      )}
     </div>
   );
 }

@@ -26,14 +26,12 @@ export function ConversationMenu({
   onDeleted: () => void;
 }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const deleteConversation = useDeleteConversation({
-    mutationConfig: {
-      onSuccess: () => {
-        setIsConfirmOpen(false);
-        onDeleted();
-      },
-    },
-  });
+  const deleteConversation = useDeleteConversation({ mutationConfig: { onSuccess: onDeleted } });
+
+  function deleteConfirmed() {
+    setIsConfirmOpen(false);
+    deleteConversation.mutate({ conversationId: activeConversation.id });
+  }
 
   const conversationItems: MenuItem[] = conversations.map((conversation) => ({
     label: conversation.title,
@@ -61,11 +59,6 @@ export function ConversationMenu({
           </>
         }
       />
-      {deleteConversation.error && (
-        <p role="alert" className="mt-1 text-danger">
-          {deleteConversation.error.message}
-        </p>
-      )}
       <ConfirmModal
         open={isConfirmOpen}
         title="Delete conversation?"
@@ -73,7 +66,7 @@ export function ConversationMenu({
         confirmLabel="Delete"
         isPending={deleteConversation.isPending}
         onCancel={() => setIsConfirmOpen(false)}
-        onConfirm={() => deleteConversation.mutate({ conversationId: activeConversation.id })}
+        onConfirm={deleteConfirmed}
       />
     </div>
   );

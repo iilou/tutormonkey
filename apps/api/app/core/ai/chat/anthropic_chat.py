@@ -41,6 +41,7 @@ class AnthropicChat:
                 max_tokens=request.model.max_output_tokens,
                 extra_body={"thinking": {"type": thinking_type}},
                 stream=True,
+                timeout=request.timeout_seconds,
                 **output_options,
             )
             with stream:

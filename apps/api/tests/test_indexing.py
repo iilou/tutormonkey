@@ -1,4 +1,5 @@
 from datetime import timedelta
+from itertools import pairwise
 from uuid import UUID, uuid4
 
 import pytest
@@ -6,7 +7,7 @@ from sqlalchemy import func, select, update
 
 from app.core import storage
 from app.core.models import AiUsage, Chunk, Document
-from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, chunk_text_file
+from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, split_into_ranges
 from app.features.indexing.claims import (
     claim_document,
     claim_next_document,
@@ -19,43 +20,31 @@ from app.features.indexing.claims import (
 from app.features.indexing.service import index_document
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
+from tests.pdfs import text_pdf
 
 
-def test_short_text_is_one_chunk():
-    chunks = chunk_text_file("  Hello world.  ")
+def test_short_page_is_one_chunk():
+    chunks = chunk_file(text_pdf("Hello world."), "pdf")
 
-    assert len(chunks) == 1
-    assert chunks[0].text == "Hello world."
-    assert chunks[0].location == {"kind": "text", "start": 2, "end": 14}
+    assert [chunk.text for chunk in chunks] == ["Hello world."]
+    assert chunks[0].location == {"kind": "pdf", "page": 1}
 
 
-def test_long_text_is_split_into_overlapping_chunks():
+def test_long_text_is_split_into_overlapping_ranges():
     text = " ".join(f"word{index}" for index in range(1000))
 
-    chunks = chunk_text_file(text)
+    ranges = split_into_ranges(text)
 
-    assert len(chunks) > 1
-    assert all(len(chunk.text) <= CHUNK_SIZE for chunk in chunks)
-    for chunk in chunks:
-        location = chunk.location
-        assert text[location["start"] : location["end"]] == chunk.text
-
-
-def test_text_offsets_use_javascript_positions():
-    text = "😀 " * 700 + "end"
-
-    chunks = chunk_text_file(text)
-    last = chunks[-1]
-
-    javascript_string = text.encode("utf-16-le")
-    start = last.location["start"] * 2
-    end = last.location["end"] * 2
-    assert javascript_string[start:end].decode("utf-16-le") == last.text
+    assert len(ranges) > 1
+    assert ranges[0][0] == 0
+    assert ranges[-1][1] == len(text)
+    assert all(end - start <= CHUNK_SIZE for start, end in ranges)
+    assert all(next_start < end for (_, end), (next_start, _) in pairwise(ranges))
 
 
-def test_empty_file_cannot_be_indexed():
+def test_file_without_text_cannot_be_indexed():
     with pytest.raises(IndexingError):
-        chunk_file(b"   \n  ", "text")
+        chunk_file(text_pdf(""), "pdf")
 
 
 def add_document(
@@ -69,9 +58,9 @@ def add_document(
 ) -> Document:
     document = Document(
         user_id=user_id,
-        title="notes.txt",
-        display_name="notes.txt",
-        file_type="text",
+        title="notes.pdf",
+        display_name="notes.pdf",
+        file_type="pdf",
         file_size=size,
         storage_key=storage_key,
         upload_status="available",
@@ -89,8 +78,8 @@ def add_document(
 
 def test_index_document_saves_chunks(session, create_user, fake_storage):
     user_id, _ = create_user()
-    fake_storage["key"] = b"Some text to index."
-    add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     document = claim_next_document(session)
     index_document(session, document, FakeEmbedder())
@@ -113,9 +102,9 @@ def test_chunks_are_embedded_in_large_batches(session, create_user, fake_storage
             return super().embed_documents(texts)
 
     user_id, _ = create_user()
-    text = " ".join(f"word{index}" for index in range(30000)).encode()
-    fake_storage["key"] = text
-    document = add_document(session, user_id, "key", size=len(text))
+    text = " ".join(f"word{index}" for index in range(30000))
+    fake_storage["key"] = text_pdf(text)
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
     embedder = CountingEmbedder()
 
     index_document(session, document, embedder)
@@ -127,8 +116,8 @@ def test_chunks_are_embedded_in_large_batches(session, create_user, fake_storage
 
 def test_reindexing_replaces_old_chunks(session, create_user, fake_storage):
     user_id, _ = create_user()
-    fake_storage["key"] = b"Some text to index."
-    document = add_document(session, user_id, "key", size=19)
+    fake_storage["key"] = text_pdf("Some text to index.")
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     index_document(session, document, FakeEmbedder())
     index_document(session, document, FakeEmbedder())

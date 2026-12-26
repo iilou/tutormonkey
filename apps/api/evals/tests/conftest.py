@@ -31,7 +31,7 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
     monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: scores.append(score))
     monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
     user_id, headers = create_user()
-    document = upload_document(headers, title="biology.txt", content=b"Biology.")
+    document = upload_document(headers, title="biology.pdf")
     for index, (text, position) in enumerate([(ORCHID, 5), (CELL, 3)]):
         session.add(
             Chunk(
@@ -40,7 +40,7 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
                 text=text,
                 embedding=vector_pointing_at(position),
                 embedding_model=FakeEmbedder.model_name,
-                location={"kind": "text", "start": 0, "end": len(text)},
+                location={"kind": "pdf", "page": 1},
             )
         )
     session.commit()
@@ -53,7 +53,7 @@ def generation_run(session, create_user, upload_document, tmp_path, monkeypatch,
         golden_row("q004", "mitochondria", split="test"),
     ]
     golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    make_corpus(tmp_path, ["biology.txt"], folder="test")
+    make_corpus(tmp_path, ["biology.pdf"], folder="test")
     monkeypatch.setattr(generation, "GOLDEN_FILE", golden)
     monkeypatch.setattr(generation, "RESULTS_DIRECTORY", tmp_path / "results")
     monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)

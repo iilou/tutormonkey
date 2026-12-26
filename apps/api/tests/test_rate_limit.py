@@ -25,7 +25,7 @@ def test_uploads_are_limited_per_user(client, create_user, fake_storage, test_se
     monkeypatch.setattr(test_settings, "uploads_per_hour", 1)
     _, headers = create_user()
     _, other_headers = create_user()
-    upload = {"title": "notes.txt", "file_size": 10}
+    upload = {"title": "notes.pdf", "file_size": 10}
 
     assert client.post("/documents/uploads", json=upload, headers=headers).status_code == 201
     assert client.post("/documents/uploads", json=upload, headers=headers).status_code == 429

@@ -29,11 +29,6 @@ export function DeleteCourseButton({ course }: { course: Course }) {
       >
         <Trash2 />
       </IconButton>
-      {deleteCourse.error && (
-        <p role="status" className="mt-2 text-xs text-danger">
-          Deletion didn’t finish. Try again.
-        </p>
-      )}
       <ConfirmModal
         open={isConfirmOpen}
         title="Delete course?"

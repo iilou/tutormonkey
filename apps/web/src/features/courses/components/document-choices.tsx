@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import { SearchField } from "@/components/ui/search-field";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
@@ -41,14 +41,7 @@ export function DocumentChoices({ courseId, isSelected, onToggle }: DocumentChoi
     );
   }
   if (!documentsQuery.data) {
-    return (
-      <div className="flex flex-col items-start gap-2">
-        <p className="text-danger">Couldn’t load your documents.</p>
-        <Button variant="pill" size="sm" onClick={() => documentsQuery.refetch()}>
-          Try again
-        </Button>
-      </div>
-    );
+    return <LoadError message="Couldn’t load your documents." onRetry={documentsQuery.refetch} />;
   }
   if (readableDocuments.length === 0) {
     return (

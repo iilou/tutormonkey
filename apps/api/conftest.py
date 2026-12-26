@@ -14,6 +14,7 @@ os.environ.update(
         "NEON_AUTH_BASE_URL": "https://test-project.neonauth.example.com/neondb/auth",
         "DATABASE_URL": TEST_DATABASE_URL,
         "R2_ACCOUNT_ID": "test-account",
+        "R2_ENDPOINT_URL": "https://storage.example.com",
         "R2_ACCESS_KEY_ID": "test-key",
         "R2_SECRET_ACCESS_KEY": "test-secret",
         "R2_BUCKET_NAME": "test-bucket",
@@ -36,6 +37,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
+from app.features.annotations.ai import AnnotationAi, get_annotation_ai
 from app.features.chat.ai import get_chat_ai
 from app.features.quizzes.ai import QuizAi, get_quiz_ai
 from app.main import app
@@ -50,7 +52,10 @@ from tests.fakes import (
     FakeReranker,
     fake_chat_ai,
 )
+from tests.pdfs import text_pdf
 from tests.quizzes import Reader
+
+SAMPLE_PDF = text_pdf("Hello reader.")
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
@@ -204,7 +209,7 @@ def fake_queue(monkeypatch) -> FakeQueue:
 
 @pytest.fixture
 def upload_document(client, fake_storage):
-    def upload(headers: dict, title: str = "notes.txt", content: bytes = b"Hello reader.") -> dict:
+    def upload(headers: dict, title: str = "notes.pdf", content: bytes = SAMPLE_PDF) -> dict:
         started = client.post("/documents/uploads", json={"title": title, "file_size": len(content)}, headers=headers)
         assert started.status_code == 201, started.text
         document_id = started.json()["document_id"]
@@ -245,6 +250,17 @@ def fake_quiz_ai() -> Iterator:
     app.dependency_overrides.pop(get_quiz_ai, None)
 
 
+@pytest.fixture(autouse=True)
+def title_ai() -> Iterator:
+    def use(provider: FakeChatProvider) -> FakeChatProvider:
+        app.dependency_overrides[get_annotation_ai] = lambda: AnnotationAi(provider_for=lambda model: provider)
+        return provider
+
+    use(FakeChatProvider(["Cell energy"]))
+    yield use
+    app.dependency_overrides.pop(get_annotation_ai, None)
+
+
 @pytest.fixture
 def reader(client, session, create_user, fake_storage) -> Reader:
     user_id, headers = create_user()
@@ -280,6 +296,6 @@ def spans(langfuse_client, span_exporter):
 @pytest.fixture
 def conversation(client, create_user, upload_document):
     user_id, headers = create_user()
-    document = upload_document(headers, content=b"The mitochondria is the powerhouse of the cell.")
+    document = upload_document(headers)
     created = client.post("/conversations", json={"title": "Chat"}, headers=headers)
     return {"id": created.json()["id"], "document": document, "headers": headers, "user_id": user_id}

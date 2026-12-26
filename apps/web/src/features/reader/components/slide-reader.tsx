@@ -3,7 +3,8 @@
 import { NotebookText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import type { ReaderPassage } from "@/types/api";
 
 import { useShowNotes } from "../hooks/use-show-notes";
@@ -15,12 +16,13 @@ import { ReaderControls } from "./reader-controls";
 import { SlideSearch } from "./slide-search";
 
 export function SlideReader({
-  bytes, onRetry, onCapture, onContextChange, jump, applyJump,
+  bytes, onRetry, onCapture, onContextChange, onPageChange, jump, applyJump,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
+  onPageChange?: (page: number) => void;
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
 }) {
@@ -60,6 +62,10 @@ export function SlideReader({
   }, [deck, slide, onContextChange]);
 
   useEffect(() => {
+    onPageChange?.(slide);
+  }, [onPageChange, slide]);
+
+  useEffect(() => {
     if (!deck || !jump) return;
     applyJump(jump, () => {
       if (!isSlideInRange(jump.slide, deck.slideCount)) return false;
@@ -76,12 +82,7 @@ export function SlideReader({
   }, [deck, zoom]);
 
   if (failed) {
-    return (
-      <div role="alert" className="m-6 space-y-3">
-        <p className="text-danger">Couldn’t render these slides.</p>
-        <Button variant="secondary" size="sm" onClick={onRetry}>Try again</Button>
-      </div>
-    );
+    return <LoadError message="Couldn’t render these slides." onRetry={onRetry} className="m-5" />;
   }
 
   return (

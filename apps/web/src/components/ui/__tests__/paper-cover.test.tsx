@@ -23,7 +23,7 @@ test("a cover image that fails to load falls back to the paper title", () => {
 });
 
 test("documents without a cover image show the paper title", () => {
-  const { container } = render(<PaperCover name="notes.txt" fileType="text" imageUrl={null} />);
+  const { container } = render(<PaperCover name="notes.pptx" fileType="slides" imageUrl={null} />);
 
   expect(container.querySelector("img")).not.toBeInTheDocument();
   expect(screen.getByText(/notes/)).toBeInTheDocument();

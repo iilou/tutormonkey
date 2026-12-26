@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { LoadError } from "@/components/ui/load-error";
 import { useProfile } from "@/features/profile/api/get-profile";
 
 import { ProfileField } from "./profile-field";
@@ -21,11 +22,7 @@ export function ProfileForm({ account }: { account: AccountDetails }) {
     return <p className="text-sm text-fg-muted">Loading profile…</p>;
   }
   if (profileQuery.isError) {
-    return (
-      <Alert variant="destructive" role="alert">
-        <AlertDescription>{profileQuery.error.message}</AlertDescription>
-      </Alert>
-    );
+    return <LoadError message="Couldn’t load your profile." onRetry={profileQuery.refetch} />;
   }
 
   const savedValues = {

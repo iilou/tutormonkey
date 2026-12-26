@@ -1,14 +1,12 @@
 export type PdfLocation = { kind: "pdf"; page: number };
 
-export type TextLocation = { kind: "text"; start: number; end: number };
-
 export type SlideLocation = { kind: "slide"; slide: number };
 
-export type DocumentLocation = PdfLocation | TextLocation | SlideLocation;
+export type DocumentLocation = PdfLocation | SlideLocation;
 
 export type ReaderPassage = DocumentLocation & { text: string };
 
-export type FileType = "pdf" | "text" | "slides";
+export type FileType = "pdf" | "slides";
 
 export type DocumentSection = {
   id: string;
@@ -78,6 +76,7 @@ export type Message = {
   model: string | null;
   scope: MessageScope | null;
   citations: Citation[];
+  annotation: SavedAnnotation | null;
   created_at: string;
 };
 
@@ -103,12 +102,21 @@ export type ChatModel = {
   is_local: boolean;
 };
 
+export type SavedAnnotation = {
+  id: string;
+  document_id: string;
+  display_name: string;
+  file_type: FileType;
+  page: number;
+};
+
 export type Annotation = {
   id: string;
   document_id: string;
   message_id: string | null;
+  page: number;
+  title: string;
   content: string;
-  sources: DocumentLocation[];
   citations: Citation[];
   created_at: string;
 };

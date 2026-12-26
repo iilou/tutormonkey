@@ -4,9 +4,12 @@ import { ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FieldError, FormError } from "@/components/ui/form-error";
+import { LoadError } from "@/components/ui/load-error";
 import { Menu } from "@/components/ui/menu";
 import { ConfirmModal } from "@/components/ui/modal";
 import { TabPanel, Tabs } from "@/components/ui/tabs";
+import { notifyError } from "@/lib/notifications";
 
 import { GallerySection } from "./gallery-section";
 
@@ -72,6 +75,17 @@ export function InteractiveGallery() {
             onConfirm={() => setIsConfirmOpen(false)}
             onCancel={() => setIsConfirmOpen(false)}
           />
+        </div>
+      </GallerySection>
+
+      <GallerySection number="07" title="Errors">
+        <div className="flex max-w-3xl flex-col items-start gap-3">
+          <Button variant="secondary" onClick={() => notifyError("The model provider is busy. Try again in a minute.")}>
+            Show a notification
+          </Button>
+          <LoadError message="Couldn’t load your courses." onRetry={() => {}} className="w-full" />
+          <FormError message="You already have a course called Biology." />
+          <FieldError message="Enter a name." />
         </div>
       </GallerySection>
     </>

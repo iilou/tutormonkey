@@ -30,6 +30,8 @@ def save_reply(
         prompt_version=request.prompt_version,
         scope=chat.scope.name,
         reader_context=chat.stored_context,
+        document_id=chat.document_id,
+        page=chat.page,
     )
     db.add(reply)
     db.flush()

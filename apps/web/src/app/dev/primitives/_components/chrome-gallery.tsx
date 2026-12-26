@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Presentation, Type } from "lucide-react";
+import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Presentation } from "lucide-react";
 import { useState } from "react";
 
 import { Wordmark } from "@/components/layouts/wordmark";
@@ -36,7 +36,7 @@ export function ChromeGallery() {
 
   return (
     <>
-      <GallerySection number="07" title="Headline, badge and wordmark">
+      <GallerySection number="08" title="Headline, badge and wordmark">
         <div className="flex flex-col items-start gap-3">
           <Wordmark />
           <Badge>12 documents · 3 chats this week</Badge>
@@ -44,7 +44,7 @@ export function ChromeGallery() {
         </div>
       </GallerySection>
 
-      <GallerySection number="08" title="Segmented tabs and select">
+      <GallerySection number="09" title="Segmented tabs and select">
         <div className="flex flex-wrap items-center gap-3">
           <Tabs
             variant="segmented"
@@ -66,7 +66,7 @@ export function ChromeGallery() {
         </div>
       </GallerySection>
 
-      <GallerySection number="09" title="Filter chips">
+      <GallerySection number="10" title="Filter chips">
         <FilterChips
           label="Filter documents"
           groups={[
@@ -78,7 +78,6 @@ export function ChromeGallery() {
               chips: [
                 { id: "pdf", label: "PDF", count: 8, icon: <FileText /> },
                 { id: "slides", label: "Slides", count: 3, icon: <Presentation /> },
-                { id: "text", label: "Text", count: 1, icon: <Type /> },
               ],
             },
             {

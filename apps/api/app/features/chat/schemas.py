@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, BeforeValidator, Field, StringConstraints, field_validator, model_validator
 
 from app.core.ai.chat.models import CostLevel
-from app.core.schemas import PdfLocation, SlideLocation, TextLocation
+from app.core.schemas import PageNumber, PdfLocation, SlideLocation
 
 MAX_QUESTION_CHARACTERS = 2_000
 MAX_CONTEXT_PASSAGES = 24
@@ -24,15 +24,11 @@ class PdfPassage(PdfLocation):
     text: Annotated[str, SavableText, Field(min_length=1)]
 
 
-class TextPassage(TextLocation):
-    text: Annotated[str, SavableText, Field(min_length=1)]
-
-
 class SlidePassage(SlideLocation):
     text: Annotated[str, SavableText, Field(min_length=1)]
 
 
-ReaderPassage = Annotated[PdfPassage | TextPassage | SlidePassage, Field(discriminator="kind")]
+ReaderPassage = Annotated[PdfPassage | SlidePassage, Field(discriminator="kind")]
 
 Scope = Literal["global", "document", "course", "none"]
 
@@ -43,6 +39,7 @@ class ChatInput(BaseModel):
     ]
     model: str
     document_id: UUID
+    page: PageNumber | None = None
     context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)
     scope: Scope = "global"
     course_id: UUID | None = None

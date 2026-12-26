@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/form-error";
 import { Modal } from "@/components/ui/modal";
 import type { Course } from "@/types/api";
 
@@ -18,7 +19,7 @@ type CourseDocumentsPickerProps = {
 export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPickerProps) {
   const { readableDocuments } = useReadableDocuments();
   const [choices, setChoices] = useState(() => new Map<string, boolean>());
-  const setCourseDocuments = useSetCourseDocuments({ mutationConfig: { onSuccess: onClose } });
+  const setCourseDocuments = useSetCourseDocuments({ mutationConfig: { onSuccess: onClose, meta: { showsErrorInForm: true } } });
 
   const readableIds = new Set(readableDocuments.map((document) => document.id));
   const originalIds = course.documents.map((document) => document.id).filter((documentId) => readableIds.has(documentId));
@@ -61,11 +62,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
     >
       <div className="flex flex-col gap-2">
         <DocumentChoices courseId={course.id} isSelected={isSelected} onToggle={toggle} />
-        {setCourseDocuments.isError && (
-          <p role="alert" className="text-danger">
-            Couldn’t save. Try again.
-          </p>
-        )}
+        <FormError message={setCourseDocuments.error?.message} />
       </div>
     </Modal>
   );

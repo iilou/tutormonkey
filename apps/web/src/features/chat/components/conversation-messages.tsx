@@ -2,7 +2,7 @@
 
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/ui/load-error";
 import type { Message } from "@/types/api";
 import { cn } from "@/utils/cn";
 
@@ -74,12 +74,7 @@ export function ConversationMessages({
           </p>
         )}
         {hasLoadFailed && (
-          <p role="alert" className="text-danger">
-            Couldn’t load messages.{" "}
-            <Button variant="link" onClick={() => messagesQuery.refetch()}>
-              Retry messages
-            </Button>
-          </p>
+          <LoadError message="Couldn’t load messages." onRetry={messagesQuery.refetch} />
         )}
         {isFetchingNextPage && (
           <p role="status" className="pb-6 text-fg-muted">
@@ -87,12 +82,7 @@ export function ConversationMessages({
           </p>
         )}
         {isFetchNextPageError && (
-          <p role="alert" className="pb-6 text-danger">
-            Couldn’t load earlier messages.{" "}
-            <Button variant="link" onClick={() => fetchNextPage()}>
-              Retry earlier messages
-            </Button>
-          </p>
+          <LoadError message="Couldn’t load earlier messages." onRetry={fetchNextPage} className="mb-6" />
         )}
         {messages && !hasLoadFailed && (
           <MessageList

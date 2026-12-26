@@ -17,7 +17,6 @@ export function useRemoveWithUndo(course: Course, documentIds: string[]) {
 
   function remove(documentId: string) {
     const position = documentIds.indexOf(documentId);
-    setDocuments.reset();
     removeDocument.mutate(
       { courseId: course.id, documentId },
       { onSuccess: () => setRemoved({ documentId, position }) },
@@ -38,6 +37,5 @@ export function useRemoveWithUndo(course: Course, documentIds: string[]) {
     canUndo: removed !== null,
     isRemoving: removeDocument.isPending,
     isUndoing: setDocuments.isPending,
-    error: removeDocument.error ?? setDocuments.error,
   };
 }

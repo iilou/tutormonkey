@@ -164,7 +164,7 @@ def add_chunk(session, conversation) -> Chunk:
         text="The mitochondria is the powerhouse of the cell.",
         embedding=vector_pointing_at(3),
         embedding_model=FakeEmbedder.model_name,
-        location={"kind": "text", "start": 0, "end": 47},
+        location={"kind": "pdf", "page": 1},
     )
     session.add(chunk)
     session.commit()

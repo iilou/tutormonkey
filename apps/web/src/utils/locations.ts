@@ -6,14 +6,23 @@ export function locationKindFor(fileType: FileType) {
   return fileTypes[fileType].locationKind;
 }
 
+export function pageLocation(fileType: FileType, page: number): DocumentLocation {
+  switch (fileType) {
+    case "pdf":
+      return { kind: "pdf", page };
+    case "slides":
+      return { kind: "slide", slide: page };
+    default:
+      return assertNever(fileType);
+  }
+}
+
 export function locationLabel(location: DocumentLocation) {
   switch (location.kind) {
     case "pdf":
       return `Page ${location.page}`;
     case "slide":
       return `Slide ${location.slide}`;
-    case "text":
-      return `Text offsets ${location.start}–${location.end}`;
     default:
       return assertNever(location);
   }
@@ -25,8 +34,6 @@ export function shortLocationLabel(location: DocumentLocation) {
       return `P${location.page}`;
     case "slide":
       return `S${location.slide}`;
-    case "text":
-      return locationLabel(location);
     default:
       return assertNever(location);
   }
@@ -38,8 +45,6 @@ export function pageKeycapLabel(location: DocumentLocation) {
       return `p ${location.page}`;
     case "slide":
       return `s ${location.slide}`;
-    case "text":
-      return null;
     default:
       return assertNever(location);
   }
@@ -56,12 +61,6 @@ export function parseSourceLocation(params: SearchParams): DocumentLocation | nu
   const slide = readPositiveInteger(params.sourceSlide);
   if (slide !== null && slide >= 1) {
     return { kind: "slide", slide };
-  }
-
-  const start = readPositiveInteger(params.sourceStart);
-  const end = readPositiveInteger(params.sourceEnd);
-  if (start !== null && end !== null && end > start) {
-    return { kind: "text", start, end };
   }
 
   return null;

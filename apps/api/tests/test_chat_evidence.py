@@ -16,7 +16,7 @@ def add_chunk(session, document_id, position: int, text: str, chunk_index: int =
         text=text,
         embedding=vector_pointing_at(position),
         embedding_model=FakeEmbedder.model_name,
-        location={"kind": "text", "start": 0, "end": len(text)},
+        location={"kind": "pdf", "page": 1},
     )
     session.add(chunk)
     session.commit()
@@ -59,7 +59,7 @@ def test_prompt_never_contains_another_users_chunks(
 ):
     add_chunk(session, conversation["document"]["id"], 3, "Mine.")
     _, other_headers = create_user()
-    other_document = upload_document(other_headers, content=b"Theirs.")
+    other_document = upload_document(other_headers)
     add_chunk(session, other_document["id"], 3, "Theirs.")
     provider = fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3))
 

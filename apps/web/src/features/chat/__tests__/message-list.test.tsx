@@ -13,6 +13,7 @@ function makeReply(id: string, scope: MessageScope | null): Message {
     model: "gpt-6-luna",
     scope,
     citations: [],
+    annotation: null,
     created_at: "2026-12-01T10:00:00Z",
   };
 }

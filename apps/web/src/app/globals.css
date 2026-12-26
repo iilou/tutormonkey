@@ -237,7 +237,6 @@
 @utility glass {
   background-color: var(--popover);
   backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 @layer base {

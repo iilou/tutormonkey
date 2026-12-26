@@ -7,7 +7,7 @@ import { useChatStream } from "../hooks/use-chat-stream";
 
 vi.mock("../api/stream-reply", () => ({ streamReply: vi.fn() }));
 
-const input: ChatInput = { question: "Why?", model: "qwen3:4b", document_id: "document-1", context: [], scope: "global" };
+const input: ChatInput = { question: "Why?", model: "qwen3:4b", document_id: "document-1", page: 1, context: [], scope: "global" };
 
 function renderChatStream(onReplyFinished: () => void) {
   const queryClient = new QueryClient();

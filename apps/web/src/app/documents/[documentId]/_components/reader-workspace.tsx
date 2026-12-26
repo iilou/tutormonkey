@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadError } from "@/components/ui/load-error";
 import { useDocument } from "@/features/library/api/get-document";
 import { ApiError } from "@/lib/api-client";
 import type { DocumentLocation, DocumentMetadata } from "@/types/api";
@@ -30,13 +31,18 @@ export function ReaderWorkspace({
 
   const document = documentQuery.data;
   if (!document || document.upload_status !== "available") {
+    const isMissing = documentQuery.error instanceof ApiError && documentQuery.error.status === 404;
+    const hasLoadFailed = documentQuery.isError && !isMissing;
     return (
       <>
         <ReaderHeader title={document?.display_name ?? "Document"} fileType={document?.file_type} />
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-xl px-4 py-6">
-          <Alert variant="destructive">
-            <AlertDescription>{unavailableMessage(document, documentQuery.error)}</AlertDescription>
-          </Alert>
+          {hasLoadFailed && <LoadError message="Couldn’t load this document." onRetry={documentQuery.refetch} />}
+          {!hasLoadFailed && (
+            <Alert variant="destructive">
+              <AlertDescription>{unavailableMessage(document)}</AlertDescription>
+            </Alert>
+          )}
         </main>
       </>
     );
@@ -52,14 +58,8 @@ export function ReaderWorkspace({
   );
 }
 
-function unavailableMessage(document: DocumentMetadata | undefined, error: Error | null) {
-  if (error instanceof ApiError && error.status === 404) {
-    return "Document not found.";
-  }
-  if (error) {
-    return "Couldn’t load this document. Refresh to try again.";
-  }
-  if (document && document.upload_status !== "available") {
+function unavailableMessage(document: DocumentMetadata | undefined) {
+  if (document) {
     return "This document isn’t available to read yet.";
   }
   return "Document not found.";

@@ -71,7 +71,7 @@ test("shows every document when courses fail to load", async () => {
 
   expect(within(row).getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(await screen.findByText("Couldn’t load your courses.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Retry courses" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
 test("counts documents on the shelf", async () => {
@@ -86,7 +86,7 @@ test("invites the first upload when the library is empty", async () => {
   renderWithQueryClient(<LibraryView />);
 
   expect(await screen.findByText("Upload your first document")).toBeInTheDocument();
-  expect(screen.getByText("PDF, slides or text, up to 25 MB each.")).toBeInTheDocument();
+  expect(screen.getByText("PDF or PowerPoint, up to 25 MB each.")).toBeInTheDocument();
 });
 
 test("says so when nothing matches the search", async () => {
@@ -136,7 +136,7 @@ test("shows the display name instead of the file name", async () => {
 });
 
 test("searches and sorts by display name", async () => {
-  const essay = makeDocument({ id: "doc-2", title: "zz.txt", display_name: "Algebra essay", file_type: "text" });
+  const essay = makeDocument({ id: "doc-2", title: "zz.pptx", display_name: "Algebra essay", file_type: "slides" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Algebra essay");
@@ -151,7 +151,7 @@ test("searches and sorts by display name", async () => {
 });
 
 test.each([
-  { fileType: "text", displayName: "History essay.txt", shown: "History essay", chip: "Text 1" },
+  { fileType: "slides", displayName: "History essay.pptx", shown: "History essay", chip: "Slides 1" },
   { fileType: "slides", displayName: "Lecture 9", shown: "Lecture 9", chip: "Slides 1" },
 ] as const)("filters documents to $fileType", async ({ fileType, displayName, shown, chip }) => {
   const other = makeDocument({ id: "doc-2", display_name: displayName, file_type: fileType });
@@ -166,13 +166,13 @@ test.each([
 });
 
 test("pressing a file type chip again shows every type", async () => {
-  const essay = makeDocument({ id: "doc-2", display_name: "History essay.txt", file_type: "text" });
+  const essay = makeDocument({ id: "doc-2", display_name: "History essay.pptx", file_type: "slides" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("History essay");
 
-  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
-  await userEvent.click(screen.getByRole("button", { name: "Text 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
 
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });

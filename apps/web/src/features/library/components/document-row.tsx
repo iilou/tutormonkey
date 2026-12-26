@@ -29,7 +29,7 @@ export function DocumentRow({
   children,
   ...props
 }: DocumentRowProps) {
-  const renameDocument = useRenameDocument();
+  const renameDocument = useRenameDocument({ mutationConfig: { meta: { showsErrorInForm: true } } });
   const name = document.display_name;
   const isAvailable = document.upload_status === "available";
   const isReady = document.index_status === "ready";

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 
+import { FieldError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 
 export function AuthField({
@@ -43,11 +44,7 @@ export function AuthField({
         aria-describedby={describedBy}
         {...registration}
       />
-      {error && (
-        <p id={errorId} className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <FieldError id={errorId} message={error} />
     </div>
   );
 }

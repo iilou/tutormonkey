@@ -12,7 +12,7 @@ import { useActiveConversation } from "../hooks/use-active-conversation";
 
 type PanelProps = ComponentProps<typeof ChatPanel>;
 
-const reader: ChatReader = { selections: [], currentPassage: null, fileType: "pdf", onRemoveSelection: () => {} };
+const reader: ChatReader = { selections: [], currentPassage: null, page: 1, fileType: "pdf", onRemoveSelection: () => {} };
 const conversation = {
   id: "conversation-1",
   title: "Cells",

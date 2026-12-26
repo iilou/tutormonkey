@@ -3,7 +3,6 @@
 import { Library, PanelRight } from "lucide-react";
 import { type CSSProperties, useRef, useState } from "react";
 
-import { appendSelectedPassage } from "@/features/chat/utils/selected-passages";
 import { IndexStatus } from "@/features/library/components/index-status";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/api";
@@ -17,8 +16,12 @@ import { ReaderHeader } from "./reader-header";
 import { SHELF_ID, ShelfAside } from "./shelf-aside";
 import { ShelfPanel } from "./shelf-panel";
 import { useCourseNavigation } from "./use-course-navigation";
+import { LeaveModal } from "./leave-modal";
+import { useCurrentPage } from "./use-current-page";
 import { useFocusReader } from "./use-focus-reader";
+import { useLeaveGuard } from "./use-leave-guard";
 import { useReaderHotkeys } from "./use-reader-hotkeys";
+import { useSelectedPassages } from "./use-selected-passages";
 import { useShelfPanel } from "./use-shelf-panel";
 import { readStoredChatOpen, useSidePanel } from "./use-side-panel";
 
@@ -48,14 +51,9 @@ export function DocumentWorkspace({
     startsClosedOnSmallScreen: initialLocation !== null,
     reservedWidth,
   });
-  const [selections, setSelections] = useState<ReaderPassage[]>([]);
+  const passages = useSelectedPassages();
   const [currentPassage, setCurrentPassage] = useState<ReaderPassage | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageDocumentId, setPageDocumentId] = useState(document.id);
-  if (pageDocumentId !== document.id) {
-    setPageDocumentId(document.id);
-    setCurrentPage(1);
-  }
+  const [currentPage, setCurrentPage] = useCurrentPage(document.id);
   const [questionFocusRequest, setQuestionFocusRequest] = useState(0);
   const reader = useRef<DocumentReaderHandle>(null);
   const readerColumn = useRef<HTMLDivElement>(null);
@@ -67,8 +65,13 @@ export function DocumentWorkspace({
     focusOnLoadKey = null;
   }
   const focusReader = useFocusReader(readerColumn, focusOnLoadKey);
-  const { goToNeighbour } = useCourseNavigation(document.id);
+  const course = useCourseNavigation(document.id);
+  const leaveGuard = useLeaveGuard();
   useReaderHotkeys(readerColumn, { toggleShelf, openChat, refocus, goToNeighbour });
+
+  function goToNeighbour(step: -1 | 1) {
+    leaveGuard.leaveOrAsk(() => course.goToNeighbour(step));
+  }
 
   function toggleShelf() {
     const isOpeningOnSmallScreen = !shelf.isOpen && isSmallScreen();
@@ -103,18 +106,6 @@ export function DocumentWorkspace({
       chat.hide();
     }
     focusReader();
-  }
-
-  function captureSelection(passage: ReaderPassage) {
-    const result = appendSelectedPassage(selections, passage);
-    if (typeof result === "string") {
-      return result;
-    }
-    setSelections(result);
-  }
-
-  function removeSelection(passage: ReaderPassage) {
-    setSelections((list) => list.filter((item) => item !== passage));
   }
 
   const panelWidths = {
@@ -169,7 +160,7 @@ export function DocumentWorkspace({
             ref={reader}
             document={document}
             initialLocation={initialLocation}
-            onCapture={captureSelection}
+            onCapture={passages.capture}
             onContextChange={setCurrentPassage}
             onPageChange={setCurrentPage}
           />
@@ -196,14 +187,27 @@ export function DocumentWorkspace({
               documentId={document.id}
               initialConversationId={initialConversationId}
               initialChatCourseId={initialChatCourseId}
-              reader={{ selections, currentPassage, fileType: document.file_type, onRemoveSelection: removeSelection }}
+              reader={{
+                selections: passages.selections,
+                currentPassage,
+                page: currentPage,
+                fileType: document.file_type,
+                onRemoveSelection: passages.remove,
+              }}
+              onUnsavedChange={leaveGuard.setHasUnsaved}
               questionFocusRequest={questionFocusRequest}
               onClose={chat.close}
-              onGoToLocation={(location) => reader.current?.goToLocation(location)}
+              onGoToLocation={(location) => {
+                reader.current?.goToLocation(location);
+                if (isSmallScreen()) {
+                  refocus();
+                }
+              }}
             />
           )}
         </aside>
       </main>
+      <LeaveModal isOpen={leaveGuard.isAsking} onStay={leaveGuard.stay} onLeave={leaveGuard.leave} />
     </div>
   );
 }

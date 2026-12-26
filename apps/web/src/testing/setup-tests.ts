@@ -2,6 +2,8 @@ import "@testing-library/jest-dom/vitest";
 
 import { cleanup } from "@testing-library/react";
 
+import { dismissNotification, getNotifications } from "@/lib/notifications";
+
 import { server } from "./mocks/server";
 
 if (!HTMLDialogElement.prototype.showModal) {
@@ -39,5 +41,6 @@ beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
   server.resetHandlers();
   cleanup();
+  getNotifications().forEach(({ id }) => dismissNotification(id));
 });
 afterAll(() => server.close());

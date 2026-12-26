@@ -5,18 +5,16 @@ import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 
-import { useAuthAction } from "../hooks/use-auth-action";
-import { signUpWithPassword } from "../password-actions";
+import type { AuthAction } from "../hooks/use-auth-action";
 import { type SignUpInput, signUpSchema } from "../schemas";
 import { AuthField } from "./auth-field";
 import { AuthResultAlert } from "./auth-result-alert";
 
-export function SignUpForm() {
+export function SignUpForm({ signUp }: { signUp: AuthAction<SignUpInput> }) {
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
     defaultValues: { username: "", email: "", password: "", confirmPassword: "" },
   });
-  const signUp = useAuthAction(signUpWithPassword);
   const errors = form.formState.errors;
   const usernameError = errors.username?.message ?? signUp.result.usernameError;
   let submitLabel = "Create account";

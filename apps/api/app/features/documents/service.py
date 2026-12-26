@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.core.file_types import FileType, file_type_for_title
 from app.core.index_status import can_reindex, queue_for_indexing
 from app.core.models import Course, Document, DocumentSection
-from app.features.documents.file_check import InvalidFile, check_file
+from app.features.documents.file_check import UNSUPPORTED_FILE_MESSAGE, InvalidFile, check_file
 from app.features.documents.schemas import (
     RenameRequest,
     SectionOut,
@@ -77,7 +77,10 @@ def file_type_from_title(title: str) -> FileType:
     is_old_powerpoint = title.lower().endswith(".ppt")
     if is_old_powerpoint:
         raise HTTPException(status_code=422, detail="Save it as .pptx and upload again.")
-    return file_type_for_title(title)
+    file_type = file_type_for_title(title)
+    if file_type is None:
+        raise HTTPException(status_code=422, detail=UNSUPPORTED_FILE_MESSAGE)
+    return file_type
 
 
 def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:

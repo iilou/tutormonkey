@@ -73,5 +73,4 @@ def outline_sections(data: bytes) -> tuple[TocStatus, list[SectionDraft]]:
 SECTION_BUILDERS: dict[FileType, Callable[[Session, Document, bytes], int] | None] = {
     "pdf": replace_sections,
     "slides": None,
-    "text": None,
 }

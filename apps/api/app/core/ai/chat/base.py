@@ -29,6 +29,7 @@ class ChatRequest:
     messages: list[PromptMessage]
     prompt_version: str
     output_schema: dict[str, Any] | None = None
+    timeout_seconds: float = TIMEOUT_SECONDS
 
 
 @dataclass(frozen=True)
