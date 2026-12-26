@@ -1,6 +1,6 @@
 # Quiz in chat
 
-Status: planned on 2026-12-25, not built. Written against `dev` at `f7a37de`.
+Status: built on 2026-12-25. The intent eval is written but not run yet. Written against `dev` at `f7a37de`.
 Changes how a quiz starts, where it lives and what chat knows about it. Replaces §3, §9 and the start and end parts of §6 to §8 in `quiz-agent.md`. How questions are written, checked and graded stays as described there.
 
 ## 1. Goal
@@ -39,13 +39,13 @@ Changes how a quiz starts, where it lives and what chat knows about it. Replaces
    | :--- | :--- |
    | `search_query` | What rewriting returns today |
    | `wants_quiz` | The reader asks for a new quiz. False for questions about a quiz, answers typed in chat, and "next question" |
-   | `wants_answer` | There is also something to explain |
+   | `other_request` | The message without its quiz part, if it asks for something else too. Null otherwise |
    | `start_page`, `end_page` | A page range. "This page" uses the reader's page, which chat already receives |
    | `topic` | A topic, with "that" and "this" resolved from the conversation or the selected text |
 
 3. Chat replies:
    - **Quiz only:** code writes the intro, such as "Here's a quiz on pages 10–30." No search and no reply call.
-   - **Quiz and an answer:** the normal reply. The prompt says a quiz follows, so the model writes no questions itself.
+   - **Quiz and an answer:** the normal reply to `other_request`. The chat model never sees the quiz part, because it tends to write a quiz of its own or to refuse one.
    - **Document not indexed:** the reply says so, with no quiz request.
 4. The reply is saved with its `quiz_request`. A stopped or failed reply gets none.
 5. When the stream's `done` event says the reply has a quiz request, the page calls `PUT /messages/{id}/quiz`. The card shows "Writing a question…".
@@ -107,7 +107,7 @@ Applying it to the hosted database is a separate step that needs your go-ahead. 
 
 - **Topic quizzes:** search the document once for the 15 best chunks, inside the page range if there is one. Each question starts from the best unused match instead of a random place, and may still look around it. Search always returns something, so the writer is told the topic and gives up on passages that don't cover it.
 - **Slides:** ranges work on decks too. Today they are refused, which would make "quiz me on this slide" fail.
-- **`GET /conversations/{id}/messages`** gains `has_quiz`.
+- **`GET /conversations/{id}/messages`** gains `has_quiz` and `is_quiz_intro`.
 
 ## 6. Frontend
 
@@ -144,7 +144,7 @@ AI    Think about which node has to know about both halves…
 - Card actions and chat replies run at the same time. Neither disables the other.
 - The card never takes focus from the chat box. Focus moves only after an action in the card.
 - A half-typed answer survives paging back and forth and new chat messages.
-- "Back to quiz" goes to the latest open question. If its reply isn't loaded yet, earlier messages load first.
+- "Back to quiz" goes to the newest quiz while its question is open. If its reply isn't loaded yet, earlier messages load first.
 - The transcript is anchored to the bottom, so a card that changes height can jump. Pressing Submit or Next question must not move the card's top edge.
 - The save-as-annotation button is hidden on intro-only replies.
 

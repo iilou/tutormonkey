@@ -72,8 +72,8 @@ apps/api/app/
     documents/         upload, file check, read URL, rename, delete
     indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
-    chat/              model list, search scope, prompt, streaming reply
-    quizzes/           pick passages, write a question, check the answer, summary
+    chat/              model list, search scope, understanding each message, prompt, streaming reply, quiz requests
+    quizzes/           fulfil a reply's quiz request, pick passages, write a question, check the answer, summary
     annotations/       write, save a reply, edit, list, delete; AI titles
     courses/           group documents into courses
     profile/           username and profile picture
@@ -164,7 +164,7 @@ app/layout.tsx                         server  html, font, skip link
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
     │           └── DocumentSidePanel  DocumentChat, SaveAnnotationButton, AnnotationsPanel
-    │               └── DocumentChat   ChatPanel; QuizComposer replaces the question box during a quiz, QuizSummaryCard shows ended ones
+    │               └── DocumentChat   ChatPanel; MessageQuiz puts a QuizCard under each reply that carries a quiz
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
 ƒ /api/auth/[...path]                  route handler: Neon Auth proxy
@@ -180,6 +180,7 @@ erDiagram
     DOCUMENTS ||--o{ ANNOTATIONS : has
     DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
+    MESSAGES |o--o| QUIZZES : offers
     DOCUMENTS ||--o{ QUIZZES : "quizzed on"
     QUIZZES ||--o{ QUIZ_QUESTIONS : asks
     MESSAGES |o--o| ANNOTATIONS : "saved as"
@@ -230,6 +231,7 @@ erDiagram
         text model
         text prompt_version
         jsonb reader_context
+        jsonb quiz_request
     }
     ANNOTATIONS {
         uuid id PK
@@ -252,10 +254,12 @@ erDiagram
         uuid id PK
         uuid user_id
         uuid conversation_id FK
+        uuid message_id FK
         uuid document_id FK
         int start_page
         int end_page
-        timestamptz ended_at
+        text topic
+        timestamptz exhausted_at
     }
     QUIZ_QUESTIONS {
         uuid id PK
@@ -291,13 +295,13 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
 - **courses:** a document is in at most one course, `documents.course_id`. `documents.course_position` is its reading order; documents uploaded straight into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name. Deleting a course keeps its documents.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
-- **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns.
+- **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
 - **annotations:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the annotation leaves the reply alone, and deleting the chat keeps the annotation.
 - **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
-- **quizzes:** one document, optionally a page range, inside a conversation. A conversation has at most one quiz that has not ended. Deleting the document or the conversation deletes its quizzes.
-- **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages, so chat cannot see them.
+- **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.
+- **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages. Chat is given the conversation's most recently used quiz as separate data.
 - **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`). Today's total across all users is checked against `GLOBAL_DAILY_LIMIT_USD`.
-- **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one. `llm_credit` (chat, rewrite, rerank) and `embedding_credit` (indexing, query embedding) start at $1.40; a pg_cron job runs `refill_credits()` at midnight UTC to add $0.20 each, up to $1.40. A paid call may push a balance negative once; while negative, new paid questions, vector search and indexing are refused.
+- **profiles:** created by a trigger on sign-up. `username` is null for Google users until they set one. `llm_credit` (chat, understanding a message, quizzes, rerank) and `embedding_credit` (indexing, query embedding) start at $1.40; a pg_cron job runs `refill_credits()` at midnight UTC to add $0.20 each, up to $1.40. A paid call may push a balance negative once; while negative, new paid questions, vector search and indexing are refused.
 
 ## 5. Tracing
 
@@ -305,14 +309,14 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (rewrite, search, rerank, annotation title) add a `<step>-fallback` warning event.
+- Silent fallbacks (understand, search, rerank, annotation title) add a `<step>-fallback` warning event.
 - If Langfuse is down, the app keeps working.
 
 **Chat**, one trace per reply, grouped by user and conversation:
 
 ```
 chat-reply
-├── rewrite              question -> standalone search query
+├── understand           search query, whether a quiz is wanted, its pages and topic
 ├── retrieve             hybrid_rerank, top 5 passages
 │   ├── keyword-search   BM25, top 25
 │   ├── embed-query
@@ -322,19 +326,19 @@ chat-reply
 └── save-reply
 ```
 
-The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, rewrite and retrieve are skipped. Each reply stores its scope in `messages.scope`.
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, retrieve is skipped. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
 
 **Quiz**, one trace per question written and one per short answer checked, grouped by user and conversation. Multiple choice, "I don't know" and Skip make no model call, so they have no trace.
 
 ```
 quiz-question
-├── quiz-scope           typed prompts only: finds the page range
+├── retrieve             first question of a quiz with a topic: finds its passages
 └── quiz-write           one per decision: ask, look around or give up
 quiz-grade
 └── quiz-grade           a mark per key point, and incorrect claims
 ```
 
-Both carry the quiz and question ids. `quiz-question` also records the page scope, the question kind and each decision; `quiz-grade` records the verdict.
+Both carry the quiz and question ids. `quiz-question` also records the page scope, the topic, the question kind and each decision; `quiz-grade` records the verdict.
 
 **Annotation title**, one trace per title written, `annotation-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a reply is saved or a title is left blank.
 
@@ -372,7 +376,7 @@ experiment-item-run
 | Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
 | Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
-| Fall back when rewrite, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
+| Fall back when understanding, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
 | Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
 | Browser calls FastAPI directly, not through Next.js | No extra hop or proxy code, and simple SSE streaming | CORS setup, and browser code can read the access token, so an XSS bug could leak it |
 | Replies saved once, when the stream ends | No database connection is held while the model streams | If the API crashes mid-reply, the partial text is lost |
