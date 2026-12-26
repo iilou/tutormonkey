@@ -131,9 +131,10 @@ ESLint stops features from importing each other, and stops shared code from impo
 proxy.ts                               refreshes the session cookie before every page route below
 app/layout.tsx                         server  html, font, skip link
 └── AppProvider                        client  error boundary, React Query, theme, notifications
-    ├── (site)/layout                  server  SiteHeader; CreditPill and ProfileMenu when signed in
+    ├── (site)/layout                  server  SiteHeader; CreditPill and ProfileMenu when signed in, SignedOutActions otherwise
     │   ├── MainNav, ThemeToggle       client
-    │   ├── ƒ /                        server  session picks "Sign in" or "Open your library"
+    │   ├── ƒ /                        server  session picks "Create account" or "Open your library"
+    │   │   └── LectureDemo            client  sample lecture, answers and quiz; fixed content, no API calls
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
     │   │   └── SignInCard             client  SignInForm and GoogleSignInButton, or ConfirmEmailCard
     │   ├── ƒ /sign-up                 server  redirects if signed in

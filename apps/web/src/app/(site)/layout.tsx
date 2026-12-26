@@ -7,9 +7,11 @@ import { CreditRow } from "@/features/credits/components/credit-row";
 import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { getSignedInUserId } from "@/lib/auth";
 
+import { SignedOutActions } from "./_components/signed-out-actions";
+
 export default async function SiteGroupLayout({ children }: { children: ReactNode }) {
   const userId = await getSignedInUserId();
-  let headerActions: ReactNode = null;
+  let headerActions: ReactNode = <SignedOutActions />;
   if (userId) {
     headerActions = (
       <>
