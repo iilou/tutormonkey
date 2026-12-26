@@ -13,14 +13,16 @@ import { ConversationMessages } from "../components/conversation-messages";
 import type { LiveReply } from "../hooks/use-chat-stream";
 
 const activeObservers = new Set<() => void>();
-let reportAddon: (isVisible: boolean) => void = () => {};
+let reportAddon: (pixelsInView: number) => void = () => {};
 
 class FakeIntersectionObserver {
   private readonly report: () => void;
   private readonly callback: IntersectionObserverCallback;
+  private readonly ignoredEdge: number;
 
-  constructor(callback: IntersectionObserverCallback) {
+  constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
     this.callback = callback;
+    this.ignoredEdge = -parseInt(options.rootMargin ?? "0", 10);
     this.report = () => this.tell(true);
   }
 
@@ -30,7 +32,7 @@ class FakeIntersectionObserver {
 
   observe(element: HTMLElement) {
     if (element.dataset.messageAddon) {
-      reportAddon = (isVisible) => act(() => this.tell(isVisible));
+      reportAddon = (pixelsInView) => act(() => this.tell(pixelsInView > this.ignoredEdge));
       return;
     }
     activeObservers.add(this.report);
@@ -188,12 +190,22 @@ describe("the way back to a quiz", () => {
     await screen.findByText(newestQuestion);
     expect(screen.queryByRole("button", { name: "Back to quiz" })).not.toBeInTheDocument();
 
-    reportAddon(false);
+    reportAddon(0);
     await userEvent.click(screen.getByRole("button", { name: "Back to quiz" }));
     expect(scrolledTo).toEqual([`message-${index}`]);
 
-    reportAddon(true);
+    reportAddon(300);
     expect(screen.queryByRole("button", { name: "Back to quiz" })).not.toBeInTheDocument();
+  });
+
+  test("still offers the way back when only a sliver of the quiz is in view", async () => {
+    serveQuizReply(OLDER_COUNT);
+    renderWithQueryClient(<Conversation returnTo={`message-${OLDER_COUNT}`} />);
+    await screen.findByText(newestQuestion);
+
+    reportAddon(3);
+
+    expect(screen.getByRole("button", { name: "Back to quiz" })).toBeInTheDocument();
   });
 
   test("loads earlier messages when the quiz is among them, and jumps once", async () => {

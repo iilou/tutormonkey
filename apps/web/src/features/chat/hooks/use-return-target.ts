@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 
+const EDGE_THAT_STILL_COUNTS_AS_HIDDEN = "-48px 0px";
+
 type ReturnTargetOptions = {
   scrollArea: RefObject<HTMLElement | null>;
   messageId: string | null;
@@ -30,7 +32,7 @@ export function useReturnTarget({
         const isVisible = entries.at(-1)?.isIntersecting ?? false;
         setHiddenId(isVisible ? null : messageId);
       },
-      { root: scrollArea.current },
+      { root: scrollArea.current, rootMargin: EDGE_THAT_STILL_COUNTS_AS_HIDDEN },
     );
     observer.observe(target);
     return () => observer.disconnect();
