@@ -30,6 +30,7 @@ type SortId = (typeof sortOptions)[number]["value"];
 
 export function ChromeGallery() {
   const [view, setView] = useState<ViewId>("shelf");
+  const [compactView, setCompactView] = useState<ViewId>("shelf");
   const [sort, setSort] = useState<SortId>("newest");
   const [fileType, setFileType] = useState<string | null>(null);
   const [course, setCourse] = useState<string | null>("bio");
@@ -53,6 +54,15 @@ export function ChromeGallery() {
             tabs={viewTabs}
             activeTab={view}
             onChange={setView}
+          />
+          <Tabs
+            variant="segmented"
+            isCompact
+            label="Compact gallery view"
+            idPrefix="compact-gallery-view"
+            tabs={viewTabs}
+            activeTab={compactView}
+            onChange={setCompactView}
           />
           <Select
             label="Sort documents"

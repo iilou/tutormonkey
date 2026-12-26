@@ -2,7 +2,7 @@
 
 :root {
   --bg: #060606;
-  --surface: rgb(255 255 255 / 0.027);
+  --surface: rgb(255 255 255 / 0.05);
 
   --text-primary: #f5f5f5;
   --text-secondary: #a6a6a6;
@@ -12,28 +12,28 @@
 
   --button-primary-bg: #f5f5f5;
   --button-primary-text: #060606;
-  --button-secondary-bg: rgb(255 255 255 / 0.05);
+  --button-secondary-bg: rgb(255 255 255 / 0.075);
   --button-secondary-text: #f5f5f5;
 
-  --hover-surface: rgb(255 255 255 / 0.05);
-  --active-surface: rgb(255 255 255 / 0.075);
-  --raised-surface: rgb(255 255 255 / 0.1);
-  --menu-hover-surface: rgb(255 255 255 / 0.06);
+  --hover-surface: rgb(255 255 255 / 0.075);
+  --active-surface: rgb(255 255 255 / 0.1);
+  --raised-surface: rgb(255 255 255 / 0.15);
+  --menu-hover-surface: rgb(255 255 255 / 0.075);
 
-  --surface-elevated: #0b0b0b;
-  --surface-subtle: rgb(255 255 255 / 0.04);
-  --popover: rgb(20 20 20 / 0.85);
+  --surface-elevated: #141414;
+  --surface-subtle: rgb(255 255 255 / 0.06);
+  --popover: rgb(24 24 24 / 0.88);
 
-  --border-default: rgb(255 255 255 / 0.08);
-  --border-strong: rgb(255 255 255 / 0.16);
-  --border-faint: rgb(255 255 255 / 0.05);
+  --border-default: rgb(255 255 255 / 0.12);
+  --border-strong: rgb(255 255 255 / 0.24);
+  --border-faint: rgb(255 255 255 / 0.08);
 
   --danger: #f5f5f5;
-  --danger-surface: rgb(255 255 255 / 0.075);
+  --danger-surface: rgb(255 255 255 / 0.1);
   --success: #a6a6a6;
-  --success-surface: rgb(255 255 255 / 0.05);
+  --success-surface: rgb(255 255 255 / 0.075);
   --warning: #f5f5f5;
-  --warning-surface: rgb(255 255 255 / 0.075);
+  --warning-surface: rgb(255 255 255 / 0.1);
 
   --document-bg: #fafaf9;
   --document-fg: #1a1a1a;
@@ -45,6 +45,7 @@
   --headline-to: #a6a6a6;
 
   --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-selected: 0 1px 4px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.06);
 
   color-scheme: dark;
 }
@@ -53,38 +54,38 @@
   color-scheme: light;
 
   --bg: #f6f6f5;
-  --surface: rgb(0 0 0 / 0.03);
+  --surface: rgb(0 0 0 / 0.05);
 
   --text-primary: #0a0a0a;
-  --text-secondary: #555555;
-  --text-muted: #737373;
+  --text-secondary: #444444;
+  --text-muted: #5e5e5e;
   --text-hover: #0a0a0a;
   --text-disabled: #a3a3a3;
 
   --button-primary-bg: #0a0a0a;
   --button-primary-text: #f6f6f5;
-  --button-secondary-bg: rgb(0 0 0 / 0.05);
+  --button-secondary-bg: rgb(0 0 0 / 0.08);
   --button-secondary-text: #0a0a0a;
 
-  --hover-surface: rgb(0 0 0 / 0.05);
-  --active-surface: rgb(0 0 0 / 0.075);
-  --raised-surface: rgb(0 0 0 / 0.1);
-  --menu-hover-surface: rgb(0 0 0 / 0.06);
+  --hover-surface: rgb(0 0 0 / 0.08);
+  --active-surface: rgb(0 0 0 / 0.12);
+  --raised-surface: rgb(0 0 0 / 0.16);
+  --menu-hover-surface: rgb(0 0 0 / 0.09);
 
   --surface-elevated: #fbfbfa;
-  --surface-subtle: rgb(0 0 0 / 0.04);
+  --surface-subtle: rgb(0 0 0 / 0.06);
   --popover: rgb(250 250 249 / 0.85);
 
-  --border-default: rgb(0 0 0 / 0.09);
-  --border-strong: rgb(0 0 0 / 0.18);
-  --border-faint: rgb(0 0 0 / 0.06);
+  --border-default: rgb(0 0 0 / 0.16);
+  --border-strong: rgb(0 0 0 / 0.28);
+  --border-faint: rgb(0 0 0 / 0.11);
 
   --danger: #0a0a0a;
-  --danger-surface: rgb(0 0 0 / 0.075);
-  --success: #555555;
-  --success-surface: rgb(0 0 0 / 0.05);
+  --danger-surface: rgb(0 0 0 / 0.12);
+  --success: #444444;
+  --success-surface: rgb(0 0 0 / 0.08);
   --warning: #0a0a0a;
-  --warning-surface: rgb(0 0 0 / 0.075);
+  --warning-surface: rgb(0 0 0 / 0.12);
 
   --focus-ring: rgb(0 0 0 / 0.6);
   --line-lit: rgb(255 255 255 / 0.7);
@@ -92,6 +93,7 @@
   --headline-to: #555555;
 
   --shadow-floating: 0 12px 32px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.06);
+  --shadow-selected: 0 1px 3px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.1);
 }
 
 @theme inline {
@@ -107,6 +109,8 @@
   --text-xs--line-height: 1rem;
   --text-sm: 0.78125rem;
   --text-sm--line-height: 1.25rem;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.375rem;
 
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
@@ -156,6 +160,7 @@
   --radius-tray: 16px;
 
   --shadow-floating: var(--shadow-floating);
+  --shadow-selected: var(--shadow-selected);
   --inset-shadow-lit: inset 0 1px 0 var(--line-lit);
 
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);

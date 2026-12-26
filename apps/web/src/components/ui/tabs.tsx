@@ -21,6 +21,7 @@ export type TabsVariant = "underline" | "segmented" | "nav" | "tile";
 type TabsLayout = {
   orientation?: "horizontal" | "vertical";
   variant?: TabsVariant;
+  isCompact?: boolean;
 };
 
 type BaseTabsProps<Id extends string> = TabsLayout & {
@@ -123,7 +124,7 @@ function listStyles({ orientation = "horizontal", variant = "underline" }: TabsL
   return cn("flex w-full", isVertical && "flex-col", className);
 }
 
-function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLayout) {
+function tabStyles({ orientation = "horizontal", variant = "underline", isCompact = false }: TabsLayout) {
   if (variant === "tile") {
     return cn(
       "relative flex h-21 min-w-0 flex-col-reverse items-start justify-between overflow-hidden rounded-tray p-3 text-xs font-semibold",
@@ -134,10 +135,11 @@ function tabStyles({ orientation = "horizontal", variant = "underline" }: TabsLa
   }
   if (variant !== "underline") {
     return cn(
-      "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:size-3.5 [&_svg]:shrink-0",
+      "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:shrink-0",
       "transition-colors duration-200 ease-out hover:text-fg aria-selected:text-fg aria-[current=page]:text-fg",
-      variant === "segmented" && "h-[27px] rounded-tab px-2.5 text-xs",
-      variant === "nav" && "h-8 rounded-full px-3.5 text-sm",
+      isCompact && "h-[27px] rounded-tab px-2.5 text-xs [&_svg]:size-3.5",
+      variant === "segmented" && !isCompact && "h-[37px] rounded-tab px-3 text-md sm:px-3.5 [&_svg]:size-4",
+      variant === "nav" && "h-8 rounded-full px-3.5 text-sm sm:h-[37px] sm:px-4 sm:text-md",
     );
   }
   const isHorizontal = orientation === "horizontal";
