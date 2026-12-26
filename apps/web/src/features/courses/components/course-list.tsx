@@ -1,14 +1,18 @@
 "use client";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { Surface } from "@/components/ui/surface";
+import { paths } from "@/config/paths";
+import { sortByName } from "@/utils/sort-by-name";
 
 import { useCourses } from "../api/get-courses";
-import { sortByName } from "@/utils/sort-by-name";
-import { CourseCell } from "./course-cell";
+import { useCoverUrls } from "../hooks/use-cover-urls";
+import { CourseCard } from "./course-card";
+import { DeleteCourseButton } from "./delete-course-button";
 
 export function CourseList() {
   const coursesQuery = useCourses();
+  const withCovers = useCoverUrls();
 
   if (coursesQuery.isPending) {
     return (
@@ -23,6 +27,10 @@ export function CourseList() {
   }
 
   const courses = sortByName(coursesQuery.data, (course) => course.name);
+  if (courses.length === 0) {
+    return <EmptyState title="Make your first course" message="Group documents so chat can answer across them." />;
+  }
+
   let countLabel = `${courses.length} courses`;
   if (courses.length === 1) {
     countLabel = "1 course";
@@ -33,23 +41,17 @@ export function CourseList() {
       <p role="status" className="font-mono text-xs text-fg-muted tabular-nums">
         {countLabel}
       </p>
-      {courses.length === 0 && <EmptyCourses />}
-      {courses.length > 0 && (
-        <div role="list" aria-label="Courses" className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
-          {courses.map((course, index) => (
-            <CourseCell key={course.id} course={course} index={index} />
-          ))}
-        </div>
-      )}
+      <div role="list" aria-label="Courses" className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4">
+        {courses.map((course) => (
+          <CourseCard
+            key={course.id}
+            name={course.name}
+            documents={withCovers(sortByName(course.documents, (document) => document.display_name))}
+            target={{ href: paths.course.getHref(course.id) }}
+            action={<DeleteCourseButton course={course} />}
+          />
+        ))}
+      </div>
     </div>
-  );
-}
-
-function EmptyCourses() {
-  return (
-    <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
-      <h2 className="font-display text-xl font-light tracking-[-0.02em]">Make your first course</h2>
-      <p className="text-fg-muted">Group documents so chat can answer across them.</p>
-    </Surface>
   );
 }

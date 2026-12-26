@@ -4,8 +4,10 @@ import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Prese
 import { useState } from "react";
 
 import { Wordmark } from "@/components/layouts/wordmark";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
+import { SectionCard } from "@/components/ui/section-card";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -37,10 +39,9 @@ export function ChromeGallery() {
 
   return (
     <>
-      <GallerySection number="08" title="Headline, badge and wordmark">
+      <GallerySection number="08" title="Headline and wordmark">
         <div className="flex flex-col items-start gap-3">
           <Wordmark />
-          <Badge>12 documents · 3 chats this week</Badge>
           <p className="page-title">Your study library</p>
         </div>
       </GallerySection>
@@ -103,6 +104,19 @@ export function ChromeGallery() {
             },
           ]}
         />
+      </GallerySection>
+
+      <GallerySection number="11" title="Cards and empty states">
+        <div className="grid max-w-3xl items-start gap-4 sm:grid-cols-2">
+          <EmptyState title="Make your first course" message="Group documents so chat can answer across them." />
+          <EmptyState title="Course not found" message="It may have been deleted, or the link is wrong.">
+            <Button variant="primary">Back to courses</Button>
+          </EmptyState>
+          <EmptyState size="panel" title="No annotations yet" message="Add one to the page you’re reading." />
+          <SectionCard title="Account">
+            <p>Card content.</p>
+          </SectionCard>
+        </div>
       </GallerySection>
     </>
   );

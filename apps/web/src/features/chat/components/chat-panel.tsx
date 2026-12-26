@@ -114,7 +114,7 @@ export function ChatPanel({
       )}
       {conversationsQuery.isError && (
         <LoadError
-          message="Couldn’t load conversations."
+          message="Couldn’t load your chats."
           onRetry={conversationsQuery.refetch}
           className="mx-4 my-3 sm:mx-6"
         />

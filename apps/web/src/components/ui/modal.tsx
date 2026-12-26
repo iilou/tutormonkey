@@ -2,7 +2,7 @@
 
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/ui/form-actions";
 import { surfaceStyles } from "@/components/ui/surface";
 import { cn } from "@/utils/cn";
 
@@ -90,7 +90,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
           {title}
         </h2>
         <div className="text-sm leading-relaxed wrap-anywhere">{children}</div>
-        {footer && <div className="flex justify-end gap-2">{footer}</div>}
+        {footer}
       </div>
     </dialog>
   );
@@ -121,14 +121,7 @@ export function ConfirmModal({
       onClose={onCancel}
       title={title}
       footer={
-        <>
-          <Button variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button variant="danger" disabled={isPending} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
+        <FormActions submitLabel={confirmLabel} isSubmitDisabled={isPending} onSubmit={onConfirm} onCancel={onCancel} />
       }
     >
       {message}

@@ -253,3 +253,22 @@ test("marks the checked item as current with a checkmark", async () => {
   expect(screen.getByRole("menuitem", { name: "Second" })).not.toHaveAttribute("aria-current");
   expect(screen.queryByLabelText("Selected")).not.toBeInTheDocument();
 });
+
+test("a divider separates items that start a new group, and arrows skip it", async () => {
+  render(
+    <Menu
+      trigger="Chat"
+      items={[
+        { label: "Cells", onSelect: () => {} },
+        { label: "Rename chat", onSelect: () => {}, startsGroup: true },
+        { label: "Delete chat", onSelect: () => {} },
+      ]}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Chat" }));
+
+  expect(screen.getAllByRole("separator")).toHaveLength(1);
+  expect(screen.getByRole("separator").nextElementSibling).toHaveTextContent("Rename chat");
+  await userEvent.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menuitem", { name: "Rename chat" })).toHaveFocus();
+});

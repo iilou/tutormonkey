@@ -46,9 +46,7 @@ export function SelectionControl({
   return (
     <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
       <Button
-        variant="tray"
-        size="md"
-        className="pointer-events-auto inset-shadow-lit"
+        className="pointer-events-auto bg-popover text-fg shadow-floating hover:bg-surface-elevated"
         onMouseDown={(event) => event.preventDefault()}
         onClick={capture}
       >
@@ -56,7 +54,7 @@ export function SelectionControl({
         Capture selection
       </Button>
       {message && (
-        <p role="status" className="pointer-events-auto rounded-full bg-surface px-3 py-1 text-xs text-fg-muted ring-1 ring-line-faint">
+        <p role="status" className="pointer-events-auto rounded-full bg-popover px-3 py-1 text-xs text-fg-secondary ring-1 ring-line">
           {message}
         </p>
       )}

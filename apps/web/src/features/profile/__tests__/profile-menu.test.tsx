@@ -12,11 +12,15 @@ import { ProfileMenu } from "../components/profile-menu";
 
 const push = vi.fn();
 
+let pathname = "/library";
+
 vi.mock("next/navigation", () => ({
+  usePathname: () => pathname,
   useRouter: () => ({ push }),
 }));
 
 beforeEach(() => {
+  pathname = "/library";
   push.mockClear();
   const mediaQuery = { matches: false, addListener: () => {}, removeListener: () => {} };
   vi.stubGlobal("matchMedia", () => mediaQuery);
@@ -54,6 +58,18 @@ test("shows the username and avatar in one menu button", async () => {
   expect(trigger).toHaveAttribute("aria-haspopup", "menu");
   expect(trigger).toHaveTextContent("ada");
   expect(container.querySelector("img")).toHaveAttribute("src", "https://download.test/avatar");
+});
+
+test("marks the button as current only on the profile page", async () => {
+  serveProfile({ username: "ada", avatar_url: null });
+  const onLibrary = renderMenu();
+  expect(await screen.findByRole("button", { name: "Profile, ada" })).not.toHaveAttribute("aria-current");
+  onLibrary.unmount();
+
+  pathname = "/profile";
+  renderMenu();
+
+  expect(await screen.findByRole("button", { name: "Profile, ada" })).toHaveAttribute("aria-current", "page");
 });
 
 test("falls back to Profile without a username", async () => {

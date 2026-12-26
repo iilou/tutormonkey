@@ -45,9 +45,9 @@ export function AvatarEditor() {
 
   return (
     <section aria-labelledby="avatar-heading" className="flex flex-col items-start gap-4">
-      <h2 id="avatar-heading" className="sr-only">
+      <h3 id="avatar-heading" className="sr-only">
         Profile picture
-      </h2>
+      </h3>
       <Avatar url={avatarUrl} className="size-32 [&_svg]:size-12" />
       <input
         ref={fileInputRef}
@@ -59,7 +59,7 @@ export function AvatarEditor() {
         onChange={chooseFile}
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="sm" disabled={isBusy} onClick={() => fileInputRef.current?.click()}>
+        <Button size="sm" disabled={isBusy} onClick={() => fileInputRef.current?.click()}>
           {uploadLabel}
         </Button>
         {avatarUrl && (

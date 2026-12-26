@@ -42,10 +42,11 @@ test("the home page links to the library and courses", () => {
   expect(shownTabs()).toEqual(["Library", "Courses"]);
 });
 
-test("the profile page adds an active Profile tab", () => {
+test("the profile page keeps the same tabs, with none active", () => {
   pathname = "/profile";
   render(<SiteHeader />);
 
-  expect(shownTabs()).toEqual(["Library", "Courses", "Profile"]);
-  expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
+  expect(shownTabs()).toEqual(["Library", "Courses"]);
+  expect(screen.getByRole("link", { name: "Library" })).not.toHaveAttribute("aria-current");
+  expect(screen.getByRole("link", { name: "Courses" })).not.toHaveAttribute("aria-current");
 });

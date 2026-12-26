@@ -1,13 +1,15 @@
 "use client";
 
 import { LogOut, UserRound } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
+import { MenuDivider } from "@/components/ui/menu-divider";
 import { MenuRow } from "@/components/ui/menu-row";
 import { useMenu } from "@/components/ui/use-menu";
 import { paths } from "@/config/paths";
+import { cn } from "@/utils/cn";
 
 import { useProfile } from "../api/get-profile";
 import { Avatar } from "./avatar";
@@ -20,11 +22,16 @@ type ProfileMenuProps = {
 
 export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
   const router = useRouter();
+  const isOnProfile = usePathname() === paths.profile.getHref();
   const [isSigningOut, startSignOut] = useTransition();
   const profileQuery = useProfile();
   const menu = useMenu("end");
   const username = profileQuery.data?.username;
 
+  let currentPage: "page" | undefined;
+  if (isOnProfile) {
+    currentPage = "page";
+  }
   let label = "Profile";
   let accessibleName = "Profile";
   if (username) {
@@ -52,12 +59,16 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
       <button
         {...menu.triggerProps}
         aria-label={accessibleName}
+        aria-current={currentPage}
         title={label}
         disabled={isSigningOut}
         className={buttonStyles({
-          variant: "pill",
+          variant: "secondary",
           size: "lg",
-          className: "min-w-0 justify-start pr-4 pl-1 font-normal max-sm:pr-1",
+          className: cn(
+            "min-w-0 justify-start pr-4 pl-1 font-normal max-sm:pr-1",
+            isOnProfile && "border-line-strong bg-active text-fg max-sm:border-fg-muted",
+          ),
         })}
       >
         <Avatar url={profileQuery.data?.avatar_url} className="size-8" />
@@ -79,8 +90,4 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
       </div>
     </>
   );
-}
-
-function MenuDivider() {
-  return <div role="separator" className="col-span-full my-1 border-t border-line-faint" />;
 }

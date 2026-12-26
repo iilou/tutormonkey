@@ -13,7 +13,7 @@ export function AddDocumentsButton({ course }: { course: Course }) {
 
   return (
     <>
-      <Button variant="pill" onClick={() => setIsOpen(true)}>
+      <Button onClick={() => setIsOpen(true)}>
         <Library />
         Add from library
       </Button>

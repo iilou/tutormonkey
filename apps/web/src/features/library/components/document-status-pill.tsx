@@ -1,16 +1,19 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { chipStyles } from "@/components/ui/chip";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
+import { isIndexing } from "../api/get-documents";
+
 type PillState = {
   label: string;
-  isDanger: boolean;
+  icon?: ReactNode;
   title?: string;
 };
 
-export function DocumentStatusPill({ document }: { document: DocumentMetadata }) {
+export function DocumentStatusPill({ document, className }: { document: DocumentMetadata; className?: string }) {
   const state = describeStatus(document);
   if (!state) {
     return null;
@@ -24,32 +27,30 @@ export function DocumentStatusPill({ document }: { document: DocumentMetadata })
         tone: "context",
         size: "xs",
         className: cn(
-          "shrink-0 hairline border-line bg-transparent text-fg-secondary hover:bg-transparent hover:text-fg-secondary",
-          state.isDanger && "text-danger hover:text-danger [&>svg]:text-danger",
+          "hairline border-line bg-popover text-fg backdrop-blur-md hover:bg-popover [&>svg]:text-fg",
+          className,
         ),
       })}
     >
-      {state.isDanger && <CircleAlert aria-hidden="true" />}
-      {state.label}
+      {state.icon}
+      <span>{state.label}</span>
     </span>
   );
 }
 
 function describeStatus(document: DocumentMetadata): PillState | null {
+  const failedIcon = <CircleAlert aria-hidden="true" />;
   if (document.upload_status === "pending") {
-    return { label: "upload pending", isDanger: false };
+    return { label: "Upload pending" };
   }
   if (document.upload_status === "failed") {
-    return { label: "upload failed", isDanger: true };
+    return { label: "Upload failed", icon: failedIcon };
   }
-  if (document.index_status === "queued") {
-    return { label: "queued", isDanger: false };
-  }
-  if (document.index_status === "processing") {
-    return { label: "indexing", isDanger: false };
+  if (isIndexing(document)) {
+    return { label: "Indexing", icon: <LoaderCircle aria-hidden="true" className="animate-spin" /> };
   }
   if (document.index_status === "failed") {
-    return { label: "failed", isDanger: true, title: document.index_error ?? undefined };
+    return { label: "Indexing failed", icon: failedIcon, title: document.index_error ?? undefined };
   }
   return null;
 }

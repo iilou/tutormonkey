@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, type RefObject, useEffect } from "react";
+import { Fragment, type ReactNode, type RefObject, useEffect } from "react";
 
 import { type ButtonSize, type ButtonVariant, buttonStyles } from "@/components/ui/button";
+import { MenuDivider } from "@/components/ui/menu-divider";
 import { MenuRow } from "@/components/ui/menu-row";
 import { type MenuAlign, useMenu } from "@/components/ui/use-menu";
 import { cn } from "@/utils/cn";
@@ -14,6 +15,7 @@ export type MenuItem = {
   icon?: ReactNode;
   checked?: boolean;
   danger?: boolean;
+  startsGroup?: boolean;
 };
 
 type MenuProps = {
@@ -83,7 +85,10 @@ export function Menu({
         {menu.isOpen && (
           <div className={cn("grid gap-x-2", columns)}>
             {items.map((item, index) => (
-              <MenuRow key={`${index}-${item.label}`} item={item} hasIcons={hasIcons} onSelect={() => selectItem(item)} />
+              <Fragment key={`${index}-${item.label}`}>
+                {item.startsGroup && <MenuDivider />}
+                <MenuRow item={item} hasIcons={hasIcons} onSelect={() => selectItem(item)} />
+              </Fragment>
             ))}
           </div>
         )}

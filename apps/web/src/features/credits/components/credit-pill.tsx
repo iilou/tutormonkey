@@ -17,9 +17,9 @@ export function CreditPill() {
     <p
       title="Chat credit"
       className={buttonStyles({
-        variant: "pill",
+        variant: "secondary",
         size: "lg",
-        className: "cursor-default gap-1.5 px-3.5 font-normal tabular-nums hover:bg-surface max-sm:hidden",
+        className: "cursor-default gap-1.5 px-3.5 font-normal tabular-nums hover:bg-surface hover:text-fg-secondary max-sm:hidden",
       })}
     >
       <CreditLevelIcon balance={creditsQuery.data.chat} />

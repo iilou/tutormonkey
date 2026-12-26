@@ -11,7 +11,7 @@ import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
 import { MAX_DOCUMENT_NAME_LENGTH, useRenameDocument } from "../api/rename-document";
-import { DocumentRowStatus } from "./document-row-status";
+import { DocumentStatusPill } from "./document-status-pill";
 
 type DocumentRowProps = ComponentProps<"li"> & {
   document: DocumentMetadata;
@@ -63,9 +63,7 @@ export function DocumentRow({
         <div className="pointer-events-none absolute top-0 left-2 flex h-17.5 items-center gap-2">{leading}</div>
       )}
       <div className="pointer-events-none absolute top-0 right-4 flex h-17.5 items-center gap-3">
-        <span className="max-sm:hidden">
-          <DocumentRowStatus document={document} />
-        </span>
+        <DocumentStatusPill document={document} className="max-sm:hidden" />
         <span className="font-mono text-xs text-fg-muted max-sm:hidden">{document.file_type}</span>
         <ChevronDown
           aria-hidden="true"
@@ -90,7 +88,6 @@ export function DocumentRow({
             fileType={document.file_type}
             imageUrl={document.cover_url}
             size={coverSize}
-            variant="thumbnail"
           />
           {isOpen && isAvailable && (
             <Link
@@ -121,9 +118,7 @@ export function DocumentRow({
                 }
               />
             </div>
-            <span className="sm:hidden">
-              <DocumentRowStatus document={document} />
-            </span>
+            <DocumentStatusPill document={document} className="mt-1 sm:hidden" />
           </div>
           <div
             className={cn(

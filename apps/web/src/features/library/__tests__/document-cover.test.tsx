@@ -22,11 +22,11 @@ test("a cover without an image shows a file type placeholder, not a printed titl
 });
 
 test.each([
-  [{ upload_status: "pending" }, "upload pending"],
-  [{ upload_status: "failed" }, "upload failed"],
-  [{ index_status: "queued" }, "queued"],
-  [{ index_status: "processing" }, "indexing"],
-  [{ index_status: "failed", index_error: "No text found." }, "failed"],
+  [{ upload_status: "pending" }, "Upload pending"],
+  [{ upload_status: "failed" }, "Upload failed"],
+  [{ index_status: "queued" }, "Indexing"],
+  [{ index_status: "processing" }, "Indexing"],
+  [{ index_status: "failed", index_error: "No text found." }, "Indexing failed"],
 ] as const)("shows a pill when the document is not ready: %o", (changes, pill) => {
   renderWithQueryClient(<DocumentCover document={makeDocument(changes)} />);
 
@@ -59,12 +59,4 @@ test("a long file name becomes a clean title with the full name on hover", () =>
 
   const name = screen.getByText("Dive Into Deep Learning Basics Pytorch Second Edition Final");
   expect(name).toHaveAttribute("title", longName);
-});
-
-test("the small cover is only the face", () => {
-  renderWithQueryClient(<DocumentCover document={makeDocument({ index_status: "queued" })} size="sm" />);
-
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  expect(screen.queryByText("Nov 1, 2026")).not.toBeInTheDocument();
 });

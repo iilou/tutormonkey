@@ -53,13 +53,14 @@ export function LibraryToolbar({
         tabs={viewTabs}
         activeTab={view}
         onChange={onViewChange}
+        className="max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center"
       />
       <SearchField
         label="Search documents"
         variant="container"
         value={search}
         onChange={onSearchChange}
-        className="min-w-48 flex-1 sm:ml-auto sm:max-w-72"
+        className="max-sm:w-full sm:ml-auto sm:min-w-48 sm:max-w-72 sm:flex-1"
       />
       <Select
         label="Sort documents"
@@ -69,6 +70,7 @@ export function LibraryToolbar({
         options={sortChoices}
         value={sortOrder}
         onChange={onSortOrderChange}
+        className="max-sm:w-full max-sm:justify-start max-sm:[&>svg]:ml-auto"
       />
     </div>
   );

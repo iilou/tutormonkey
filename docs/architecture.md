@@ -142,22 +142,23 @@ app/layout.tsx                         server  html, font, skip link
     │   └── ƒ /forgot-password         server
     │       └── ForgotPasswordForm     client  emails a code, then ResetCodeForm
     ├── (app)/layout                   server  requireSignedIn, sidebar
-    │   ├── MainNav                    client  adds a Profile tab on /profile
-    │   ├── ProfileMenu                client  sign-out server action
+    │   ├── MainNav                    client  Library and Courses
+    │   ├── ProfileMenu                client  marked as current on /profile; sign-out server action
     │   ├── ProfileLink                client
     │   ├── ƒ /library                 server  heading only
     │   │   ├── UploadForm             client
-    │   │   └── LibraryView            client  ShelfView, ListView (DocumentRow) or StacksView
+    │   │   └── LibraryView            client  ShelfView, ListView (DocumentRow) or StacksView (CourseCard)
     │   ├── ƒ /courses                 server  heading only
     │   │   ├── NewCourseButton        client  names the course and picks its documents
-    │   │   └── CourseList             client
+    │   │   └── CourseList             client  CourseCard, the same card StacksView uses
     │   ├── ƒ /courses/[courseId]      server  reads the course ID
     │   │   └── CourseView             client  _components compose courses, library and reader sections
     │   │       ├── CourseDocuments    DocumentList (drag to reorder), SortableDocumentRow, UploadForm
     │   │       └── CourseAside        CourseName, CourseDescription, CourseSectionTabs
     │   └── ƒ /profile                 server  reads the signed-in email and whether the account has a password
-    │       ├── AvatarEditor           client  saves on its own
-    │       └── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
+    │       ├── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
+    │       │   └── AvatarEditor       client  saves on its own
+    │       └── CreditsSection         client
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and chat course from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader

@@ -2,9 +2,10 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/ui/form-actions";
 import { FormError } from "@/components/ui/form-error";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { FormField } from "@/components/ui/form-field";
+import { Label, Textarea } from "@/components/ui/input";
 
 const MAX_TITLE_LENGTH = 120;
 const MAX_CONTENT_LENGTH = 20_000;
@@ -54,16 +55,14 @@ export function AnnotationForm({
 
   return (
     <form aria-label={label} onSubmit={save} className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={titleId}>Title</Label>
-        <Input
-          id={titleId}
-          value={title}
-          maxLength={MAX_TITLE_LENGTH}
-          disabled={isPending}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </div>
+      <FormField
+        id={titleId}
+        label="Title"
+        value={title}
+        maxLength={MAX_TITLE_LENGTH}
+        disabled={isPending}
+        onChange={(event) => setTitle(event.target.value)}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={contentId}>Text</Label>
         <Textarea
@@ -77,14 +76,12 @@ export function AnnotationForm({
         />
       </div>
       <FormError message={error?.message} />
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" disabled={isPending} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="solid" size="sm" disabled={isEmpty || isPending}>
-          {isPending ? "Saving…" : "Save"}
-        </Button>
-      </div>
+      <FormActions
+        submitLabel={isPending ? "Saving…" : "Save"}
+        isSubmitDisabled={isEmpty || isPending}
+        isCancelDisabled={isPending}
+        onCancel={onCancel}
+      />
     </form>
   );
 }

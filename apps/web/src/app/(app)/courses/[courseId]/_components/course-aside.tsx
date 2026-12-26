@@ -1,6 +1,6 @@
-import { BookOpen, MessageSquare, X } from "lucide-react";
+import { ArrowLeft, BookOpen, MessageSquare } from "lucide-react";
 
-import { ButtonLink, IconButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { paths } from "@/config/paths";
 import { CourseDescription, CourseName } from "@/features/courses/components/course-details";
@@ -28,26 +28,31 @@ export function CourseAside({ course, documents, activeSection, onSectionChange 
       aria-label="Course"
       className="flex min-w-0 flex-[1_1_22rem] flex-col gap-5 max-sm:order-first max-sm:basis-full lg:max-w-100"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <CourseName course={course} />
-        </div>
-        <IconButtonLink href={paths.courses.getHref()} label="Back to courses" variant="pill" size="lg">
-          <X />
-        </IconButtonLink>
+      <div className="flex min-w-0 flex-col items-start gap-3">
+        <ButtonLink
+          href={paths.courses.getHref()}
+          prefetch={false}
+          variant="ghost"
+          size="sm"
+          aria-label="Back to courses"
+          className="-ml-3"
+        >
+          <ArrowLeft />
+          Courses
+        </ButtonLink>
+        <CourseName course={course} />
       </div>
       <CourseDescription course={course} />
       <div className="flex flex-col items-start gap-2 empty:hidden">
         {firstDocument && (
           <>
-            <ButtonLink href={paths.document.getHref(firstDocument.id)} prefetch={false} variant="pill" size="lg">
+            <ButtonLink href={paths.document.getHref(firstDocument.id)} prefetch={false} size="lg">
               <BookOpen />
               Open in reader
             </ButtonLink>
             <ButtonLink
               href={paths.document.getCourseChatHref(firstDocument.id, course.id)}
               prefetch={false}
-              variant="pill"
               size="lg"
             >
               <MessageSquare />

@@ -41,8 +41,8 @@ export function ConversationMenu({
   }));
   const items: MenuItem[] = [
     ...conversationItems,
-    { label: "Rename conversation", onSelect: onRename },
-    { label: "Delete conversation", danger: true, onSelect: () => setIsConfirmOpen(true) },
+    { label: "Rename chat", onSelect: onRename, startsGroup: true },
+    { label: "Delete chat", danger: true, onSelect: () => setIsConfirmOpen(true) },
   ];
 
   return (
@@ -50,7 +50,7 @@ export function ConversationMenu({
       <Menu
         items={items}
         disabled={disabled}
-        triggerLabel={`Conversation: ${activeConversation.title}`}
+        triggerLabel={`Chat: ${activeConversation.title}`}
         className="-ml-2 max-w-full text-fg"
         trigger={
           <>
@@ -61,7 +61,7 @@ export function ConversationMenu({
       />
       <ConfirmModal
         open={isConfirmOpen}
-        title="Delete conversation?"
+        title="Delete chat?"
         message={`“${activeConversation.title}” and its messages are removed. This cannot be undone.`}
         confirmLabel="Delete"
         isPending={deleteConversation.isPending}

@@ -68,7 +68,7 @@ export function ReaderToolbar({
           className="w-10 px-0 text-center text-base [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span>/ {numPages}</span>
-        <Button type="submit" variant="ghost" size="sm" className="px-2">Go</Button>
+        <Button type="submit" variant="ghost" size="sm" className="rounded-control px-2">Go</Button>
       </form>
       <IconButton label={`Next ${words.unit}`} size="sm" disabled={page >= numPages} onClick={() => goToPage(page + 1)}>
         <ChevronRight />

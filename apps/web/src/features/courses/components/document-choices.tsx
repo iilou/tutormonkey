@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { LoadError } from "@/components/ui/load-error";
 import { SearchField } from "@/components/ui/search-field";
+import { TextLink } from "@/components/ui/text-link";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
 
@@ -47,9 +47,7 @@ export function DocumentChoices({ courseId, isSelected, onToggle }: DocumentChoi
     return (
       <p className="text-fg-muted">
         Upload documents in the{" "}
-        <Link href={paths.library.getHref()} className="text-fg underline underline-offset-4">
-          Library
-        </Link>{" "}
+        <TextLink href={paths.library.getHref()}>Library</TextLink>{" "}
         first.
       </p>
     );
@@ -57,7 +55,7 @@ export function DocumentChoices({ courseId, isSelected, onToggle }: DocumentChoi
 
   return (
     <div className="flex flex-col gap-2">
-      <SearchField label="Search documents" variant="container" value={search} onChange={setSearch} />
+      <SearchField label="Search documents" variant="field" value={search} onChange={setSearch} />
       <div className="max-h-80 overflow-y-auto pr-2 [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin]">
         {visibleDocuments.map((document) => (
           <DocumentOption

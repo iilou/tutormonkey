@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import type { Message, MessageScope } from "@/types/api";
 
@@ -34,11 +35,11 @@ export function MessageList({
   renderMessageAddon,
 }: MessageListProps) {
   if (messages.length === 0 && !liveReply) {
-    return <p className="text-fg-muted">No messages yet.</p>;
+    return <EmptyState size="panel" title="No messages yet" message="Ask a question about this document." />;
   }
 
   return (
-    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-sm">
+    <ol role="list" aria-label="Chat history" className="flex flex-col gap-6 text-sm">
       {messages.map((message) => {
         if (message.role === "user") {
           return <QuestionBubble key={message.id} content={message.content} />;

@@ -5,28 +5,18 @@ import { cn } from "@/utils/cn";
 
 const variants = {
   primary: "rounded-full bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
-  solid: "bg-button-primary text-button-primary-fg hover:bg-button-primary/90",
-  secondary: "bg-surface text-fg hairline border-line inset-shadow-lit hover:bg-hover",
-  outline: "bg-transparent text-fg hairline border-line-strong hover:bg-hover",
+  secondary: "rounded-full bg-surface text-fg-secondary hairline border-line backdrop-blur-md hover:bg-hover hover:text-fg",
   ghost: "text-fg-muted hover:bg-hover hover:text-fg",
   raised: "bg-hover text-fg-secondary inset-shadow-lit hover:bg-active hover:text-fg",
-  tray: "rounded-bar bg-surface text-fg-secondary hairline border-line hover:bg-hover hover:text-fg",
-  pill: "rounded-full bg-surface text-fg-secondary hairline border-line backdrop-blur-md hover:bg-hover hover:text-fg",
-  danger: "bg-danger-surface text-danger hover:bg-raised",
   selected: "bg-active text-fg hover:bg-raised",
-  link: "rounded-none font-normal underline underline-offset-2 hover:text-fg",
+  link: "rounded-none font-normal underline underline-offset-4 hover:text-fg",
 };
 
 const hintVariants = {
   primary: "bg-button-primary-fg/10 text-button-primary-fg/60",
-  solid: "bg-button-primary-fg/10 text-button-primary-fg/60",
   secondary: "bg-surface-subtle text-fg-muted",
-  outline: "bg-surface-subtle text-fg-muted",
   ghost: "bg-surface-subtle text-fg-muted",
   raised: "bg-surface-subtle text-fg-muted",
-  tray: "bg-surface-subtle text-fg-muted",
-  pill: "bg-surface-subtle text-fg-muted",
-  danger: "bg-danger/15 text-danger/70",
   selected: "bg-surface-subtle text-fg-muted",
   link: "bg-surface-subtle text-fg-muted",
 };
@@ -76,6 +66,10 @@ export function buttonStyles({ variant = "secondary", size, isMono = false, clas
   );
 }
 
+function textButtonStyles({ className, ...options }: StyleOptions) {
+  return buttonStyles({ ...options, className: cn(options.variant === "ghost" && "rounded-full", className) });
+}
+
 type ButtonProps = ComponentProps<"button"> & {
   variant?: ButtonVariant;
   size?: Size;
@@ -85,7 +79,7 @@ type ButtonProps = ComponentProps<"button"> & {
 
 export function Button({ variant, size, isMono, hint, className, children, type = "button", ...props }: ButtonProps) {
   return (
-    <button type={type} className={buttonStyles({ variant, size, isMono, className })} {...props}>
+    <button type={type} className={textButtonStyles({ variant, size, isMono, className })} {...props}>
       <ButtonContent variant={variant} hint={hint}>
         {children}
       </ButtonContent>
@@ -102,7 +96,7 @@ type ButtonLinkProps = ComponentProps<typeof Link> & {
 
 export function ButtonLink({ variant, size, isMono, hint, className, children, ...props }: ButtonLinkProps) {
   return (
-    <Link className={buttonStyles({ variant, size, isMono, className })} {...props}>
+    <Link className={textButtonStyles({ variant, size, isMono, className })} {...props}>
       <ButtonContent variant={variant} hint={hint}>
         {children}
       </ButtonContent>

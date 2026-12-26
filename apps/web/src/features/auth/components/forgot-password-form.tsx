@@ -4,11 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 
 import { useAuthAction } from "../hooks/use-auth-action";
 import { sendResetCode } from "../password-actions";
 import { type ForgotPasswordInput, forgotPasswordSchema } from "../schemas";
-import { AuthField } from "./auth-field";
 import { AuthResultAlert } from "./auth-result-alert";
 import { ResetCodeForm } from "./reset-code-form";
 
@@ -29,16 +29,16 @@ export function ForgotPasswordForm() {
 
   return (
     <form noValidate onSubmit={form.handleSubmit(sendCode.run)} className="flex w-full flex-col gap-4">
-      <AuthField
+      <FormField
         id="forgot-password-email"
         label="Email"
         type="email"
         autoComplete="email"
         error={form.formState.errors.email?.message}
-        registration={form.register("email")}
+        {...form.register("email")}
       />
       <AuthResultAlert result={sendCode.result} />
-      <Button type="submit" variant="solid" size="lg" disabled={sendCode.isPending} className="w-full">
+      <Button type="submit" variant="primary" size="lg" disabled={sendCode.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

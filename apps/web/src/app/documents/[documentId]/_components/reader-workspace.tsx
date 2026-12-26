@@ -1,7 +1,9 @@
 "use client";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
+import { paths } from "@/config/paths";
 import { useDocument } from "@/features/library/api/get-document";
 import { ApiError } from "@/lib/api-client";
 import type { DocumentLocation, DocumentMetadata } from "@/types/api";
@@ -39,9 +41,11 @@ export function ReaderWorkspace({
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-xl px-4 py-6">
           {hasLoadFailed && <LoadError message="Couldn’t load this document." onRetry={documentQuery.refetch} />}
           {!hasLoadFailed && (
-            <Alert variant="destructive">
-              <AlertDescription>{unavailableMessage(document)}</AlertDescription>
-            </Alert>
+            <EmptyState {...describeUnavailable(document)}>
+              <ButtonLink href={paths.library.getHref()} prefetch={false} variant="primary">
+                Back to library
+              </ButtonLink>
+            </EmptyState>
           )}
         </main>
       </>
@@ -58,9 +62,9 @@ export function ReaderWorkspace({
   );
 }
 
-function unavailableMessage(document: DocumentMetadata | undefined) {
+function describeUnavailable(document: DocumentMetadata | undefined) {
   if (document) {
-    return "This document isn’t available to read yet.";
+    return { title: "This document isn’t ready to read", message: "Its upload didn’t finish. Check it in your library." };
   }
-  return "Document not found.";
+  return { title: "Document not found", message: "It may have been deleted, or the link is wrong." };
 }

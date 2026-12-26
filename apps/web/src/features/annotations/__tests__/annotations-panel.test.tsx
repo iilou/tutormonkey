@@ -127,7 +127,7 @@ test("opens to the text and actions, and closes them off again", async () => {
 test("adds an annotation to the page it was started on", async () => {
   const sent = serveAnnotations([]);
   renderWithQueryClient(<TurningPanel />);
-  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
   const form = screen.getByRole("form", { name: "New annotation" });
   expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Text"), "**Key** idea");
@@ -150,7 +150,7 @@ test("keeps the draft when saving fails", async () => {
     ),
   );
   renderWithQueryClient(panel());
-  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
   await userEvent.type(screen.getByLabelText("Text"), "Mine");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -163,7 +163,7 @@ test("edits the title and text", async () => {
   renderWithQueryClient(panel());
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
-  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add annotation" })).toBeDisabled();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), "ATP");
   await userEvent.clear(screen.getByLabelText("Text"));
@@ -200,7 +200,7 @@ test("deletes an annotation after confirming", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByText("No annotations.")).toBeInTheDocument();
+  expect(await screen.findByText("No annotations yet")).toBeInTheDocument();
   await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
 });
 

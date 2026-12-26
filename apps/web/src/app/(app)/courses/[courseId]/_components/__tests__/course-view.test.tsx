@@ -216,7 +216,7 @@ test("an empty course offers ways to add documents and no reader links", async (
 test("says when the course does not exist", async () => {
   renderWithQueryClient(<CourseView courseId="not-a-uuid" />);
 
-  expect(await screen.findByText("Course not found.")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Course not found" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Back to courses" })).toHaveAttribute("href", "/courses");
 });
 

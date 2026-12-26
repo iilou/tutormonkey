@@ -58,6 +58,6 @@ test("points to the courses page when the document is in no course", async () =>
   serveCourses([makeCourse({ documents: [unrelated] })]);
   renderShelf();
 
-  expect(await screen.findByText("Not in a course yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Go to courses" })).toHaveAttribute("href", "/courses");
 });

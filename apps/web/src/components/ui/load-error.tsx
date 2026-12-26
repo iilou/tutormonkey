@@ -16,7 +16,7 @@ export function LoadError({ message, onRetry, className }: LoadErrorProps) {
       className={cn("flex flex-wrap items-center justify-between gap-2", className)}
     >
       <AlertDescription>{message}</AlertDescription>
-      <Button variant="secondary" size="sm" onClick={() => void onRetry()}>
+      <Button size="sm" onClick={() => void onRetry()}>
         Try again
       </Button>
     </Alert>

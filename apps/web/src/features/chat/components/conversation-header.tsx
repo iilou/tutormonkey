@@ -30,10 +30,10 @@ export function ConversationHeader({ conversation }: ConversationHeaderProps) {
             onDeleted={() => selectConversation("")}
           />
         )}
-        {!activeConversation && <p className="text-fg-muted">No conversations yet.</p>}
+        {!activeConversation && <p className="text-fg-muted">No chats yet.</p>}
         {!editing && (
           <div className="flex shrink-0 gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setEditing("create")}>
+            <Button size="sm" onClick={() => setEditing("create")}>
               <Plus />
               New chat
             </Button>

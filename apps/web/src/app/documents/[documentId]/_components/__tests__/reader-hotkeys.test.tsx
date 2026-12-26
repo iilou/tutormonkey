@@ -12,6 +12,7 @@ import { ReaderWorkspace } from "../reader-workspace";
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/documents/doc-1",
   useRouter: () => router,
 }));
 
@@ -253,7 +254,7 @@ test("with no conversations, i still lets the user switch to Annotations", async
   const reader = await renderWorkspace();
   await waitFor(() => expect(reader).toHaveFocus());
   await userEvent.keyboard("i");
-  await screen.findByText("No conversations yet.");
+  await screen.findByText("No chats yet.");
 
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 

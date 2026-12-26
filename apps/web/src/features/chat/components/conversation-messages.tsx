@@ -118,7 +118,6 @@ export function ConversationMessages({
       </div>
       {returnTarget && isAway && (
         <Button
-          variant="pill"
           size="sm"
           className="absolute bottom-2 left-1/2 -translate-x-1/2"
           onClick={goBack}

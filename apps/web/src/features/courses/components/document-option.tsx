@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
 
-import { fileTypes } from "@/config/file-types";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
@@ -20,7 +19,7 @@ export function DocumentOption({ document, checked, otherCourseName, onToggle }:
           checked={checked}
           onChange={onToggle}
           className={cn(
-            "peer size-4 cursor-pointer appearance-none rounded-[4px] border border-line-strong",
+            "peer size-4 cursor-pointer appearance-none rounded-chip border border-line-strong",
             "transition-colors duration-150 ease-out checked:border-fg checked:bg-fg",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg-muted",
           )}
@@ -35,7 +34,7 @@ export function DocumentOption({ document, checked, otherCourseName, onToggle }:
           <span title={document.display_name} className={cn("truncate", checked && "text-fg")}>
             {document.display_name}
           </span>
-          <span className="shrink-0 text-xs text-fg-muted">{fileTypes[document.file_type].label}</span>
+          <span className="shrink-0 font-mono text-xs text-fg-muted">{document.file_type}</span>
         </span>
         {otherCourseName && <span className="text-xs text-fg-muted">In {otherCourseName}</span>}
       </span>

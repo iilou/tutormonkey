@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { FieldError, FormError } from "@/components/ui/form-error";
-import { Input } from "@/components/ui/input";
+import { FormActions } from "@/components/ui/form-actions";
+import { FormError } from "@/components/ui/form-error";
+import { FormField } from "@/components/ui/form-field";
 import type { Conversation } from "@/types/api";
 
 import { conversationTitleSchema, type ConversationTitleInput, useCreateConversation } from "../api/create-conversation";
@@ -21,7 +21,7 @@ export function ConversationTitleForm({
   onDone: (conversation: Conversation | null) => void;
 }) {
   let defaultTitle = "";
-  let submitLabel = "Create conversation";
+  let submitLabel = "Create chat";
   if (mode === "rename") {
     defaultTitle = conversation?.title ?? "";
     submitLabel = "Save title";
@@ -48,29 +48,22 @@ export function ConversationTitleForm({
   }
 
   return (
-    <form onSubmit={form.handleSubmit(save)} className="space-y-2 py-2">
-      <label className="sr-only" htmlFor="conversation-title">
-        Conversation title
-      </label>
-      <Input
+    <form onSubmit={form.handleSubmit(save)} className="flex flex-col gap-3 py-2">
+      <FormField
         id="conversation-title"
-        variant="underline"
-        glyph="#"
-        placeholder="Conversation title"
+        label="Chat title"
+        error={titleError}
         disabled={isSaving}
         autoFocus
         {...form.register("title")}
       />
-      <div className="flex gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={isSaving}>
-          {submitLabel}
-        </Button>
-        <Button variant="ghost" size="sm" disabled={isSaving} onClick={() => onDone(null)}>
-          Cancel
-        </Button>
-      </div>
-      <FieldError message={titleError} />
       <FormError message={saveError?.message} />
+      <FormActions
+        submitLabel={submitLabel}
+        isSubmitDisabled={isSaving}
+        isCancelDisabled={isSaving}
+        onCancel={() => onDone(null)}
+      />
     </form>
   );
 }

@@ -33,7 +33,7 @@ export function DocumentDetails({ document, contents, removeAction }: DocumentDe
               <BookOpen />
               Open
             </ButtonLink>
-            <Button variant="pill" size="md" disabled={isBusy} onClick={() => retryIndexing.mutate(document.id)}>
+            <Button size="md" disabled={isBusy} onClick={() => retryIndexing.mutate(document.id)}>
               <RefreshCw />
               Reindex
             </Button>
@@ -41,7 +41,6 @@ export function DocumentDetails({ document, contents, removeAction }: DocumentDe
         )}
         {document.upload_status === "pending" && (
           <Button
-            variant="pill"
             size="md"
             disabled={completeUpload.isPending}
             onClick={() => completeUpload.mutate(document.id)}

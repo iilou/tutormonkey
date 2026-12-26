@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import type { DocumentLocation, FileType } from "@/types/api";
@@ -71,7 +72,7 @@ export function AnnotationsPanel({
       {editor?.kind !== "new" && (
         <Button ref={addButton} className="w-full" disabled={editor !== null} onClick={startNew}>
           <Plus />
-          Add
+          Add annotation
         </Button>
       )}
       {editor?.kind === "new" && (
@@ -108,10 +109,12 @@ export function AnnotationsPanel({
         </ul>
       )}
       {annotations.length === 0 && editor === null && (
-        <Surface padding="md">
-          <p className="text-fg">No annotations.</p>
-          <p className="mt-1 text-fg-muted">Add one to the page you’re reading, or save a reply from the Chat tab.</p>
-        </Surface>
+        <EmptyState
+          size="panel"
+          headingLevel="h3"
+          title="No annotations yet"
+          message="Add one to the page you’re reading, or save a reply from the Chat tab."
+        />
       )}
     </section>
   );

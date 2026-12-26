@@ -8,6 +8,7 @@ import { cn } from "@/utils/cn";
 
 const variants = {
   bare: "h-8 hover:bg-hover focus-within:bg-hover",
+  field: "h-10 hairline border-line bg-surface",
   container: "h-[45px] hairline border-line bg-surface inset-shadow-lit hover:bg-hover focus-within:bg-hover",
 };
 

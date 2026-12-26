@@ -31,7 +31,7 @@ export function ReindexFailedButton({ documents }: { documents: DocumentMetadata
   }
 
   return (
-    <Button variant="pill" size="lg" disabled={isBusy} onClick={reindexAll}>
+    <Button size="lg" disabled={isBusy} onClick={reindexAll}>
       <RefreshCw />
       Reindex {failedDocuments.length} failed
     </Button>

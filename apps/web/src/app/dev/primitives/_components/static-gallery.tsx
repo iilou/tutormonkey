@@ -2,11 +2,13 @@ import { ArrowLeft, Bookmark, Copy, FileText, MessageSquare, PanelRight, Plus, S
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { TextLink } from "@/components/ui/text-link";
 
 import { GallerySection } from "./gallery-section";
 
-const variants = ["primary", "secondary", "outline", "ghost", "danger"] as const;
+const variants = ["primary", "secondary", "ghost", "raised", "selected", "link"] as const;
 const sizes = ["sm", "md", "lg"] as const;
 const icons = [ArrowLeft, Bookmark, Copy, FileText, MessageSquare, PanelRight, Plus, Search, Send, Trash2];
 
@@ -52,17 +54,15 @@ export function StaticGallery() {
 
       <GallerySection number="02" title="Inputs">
         <div className="grid max-w-3xl gap-6 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="gallery-search">Search documents</Label>
-            <Input id="gallery-search" placeholder="Search by title" />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="gallery-disabled">Disabled</Label>
-            <Input id="gallery-disabled" placeholder="Not available" disabled />
-          </div>
-          <Input variant="underline" glyph="#" placeholder="text" aria-label="Title" />
-          <Input variant="underline" glyph="#" defaultValue="Gradient descent" aria-label="Filled title" />
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <FormField id="gallery-name" label="Name" placeholder="Course name" hint="Shown on the course card." />
+          <FormField id="gallery-error" label="Name" error="Enter a name." />
+          <FormField id="gallery-disabled" label="Disabled" placeholder="Not available" disabled />
+          <FormField id="gallery-read-only" label="Read only" value="ada@example.com" readOnly />
+          <Input variant="bare" placeholder="Bare, for toolbars" aria-label="Bare" />
+          <p>
+            Text with <TextLink href="/library">a link</TextLink> in it.
+          </p>
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="gallery-notes">Notes</Label>
             <Textarea id="gallery-notes" placeholder="Ask about this document" />
           </div>

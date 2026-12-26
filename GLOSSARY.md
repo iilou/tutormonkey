@@ -8,6 +8,10 @@ A private document reader where students read their own files, chat with an AI a
 A titled piece of the student's own editable text, attached to one **Page** of a document for good. It may start as a saved chat reply or be written from scratch, and a **Page** can have many.
 _Avoid_: Note, saved response, comment
 
+**Chat**:
+One titled thread of questions and AI replies. It belongs to the student, not to a document, so it outlives the documents it talks about.
+_Avoid_: Conversation, thread, session
+
 **Page**:
 One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
