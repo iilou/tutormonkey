@@ -7,9 +7,10 @@ from sqlalchemy import select, text
 
 from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk
-from app.features.chat import retrieval
-from app.features.chat.keyword_search import keyword_search
-from app.features.chat.retrieval import (
+from app.core.search import retrieval
+from app.core.search.keyword_search import keyword_search
+from app.core.search.passages import LibraryPassage
+from app.core.search.retrieval import (
     DENSE_CANDIDATES,
     FINAL_LIMIT,
     KEYWORD_CANDIDATES,
@@ -17,7 +18,6 @@ from app.features.chat.retrieval import (
     fuse,
     retrieve,
 )
-from app.features.chat.schemas import LibraryPassage
 from tests.fakes import FakeEmbedder, FakeReranker, vector_pointing_at
 
 

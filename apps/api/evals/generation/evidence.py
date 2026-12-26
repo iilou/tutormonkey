@@ -4,9 +4,9 @@ from uuid import UUID
 from langfuse import Langfuse
 from sqlalchemy.orm import Session
 
+from app.core.search.passages import LibraryPassage
+from app.core.search.retrieval import FINAL_LIMIT, RetrievalModels, retrieve
 from app.features.chat.prompt import number_evidence
-from app.features.chat.retrieval import FINAL_LIMIT, RetrievalModels, retrieve
-from app.features.chat.schemas import LibraryPassage
 from evals.generation.experiment import EvalError
 
 EVIDENCE_STRATEGY = "hybrid_rerank"

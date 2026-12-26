@@ -2,7 +2,8 @@ import pytest
 from sqlalchemy import select, text
 
 from app.core.models import AiUsage, Chunk
-from app.features.chat import search, service
+from app.core.search import dense_search
+from app.features.chat import service
 from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
 from tests.test_chat import ask
 
@@ -41,7 +42,7 @@ def test_usage_survives_a_vector_search_error(client, conversation, fake_ai, ses
     def broken_vector_search(db, user_id, query_vector, embedding_model, limit, document_ids):
         db.execute(text("select missing_column from chunks"))
 
-    monkeypatch.setattr(search, "find_closest_chunks", broken_vector_search)
+    monkeypatch.setattr(dense_search, "find_closest_chunks", broken_vector_search)
 
     ask(client, conversation)
 

@@ -14,6 +14,8 @@ from app.core.credits import CHAT_CREDIT_MESSAGES, find_credit_refusal
 from app.core.db import open_session
 from app.core.file_types import FILE_TYPES
 from app.core.models import Message
+from app.core.search.passages import LibraryPassage
+from app.core.search.retrieval import retrieve
 from app.features.chat.ai import ChatAi
 from app.features.chat.conversation import (
     NewChat,
@@ -25,9 +27,8 @@ from app.features.chat.conversation import (
 )
 from app.features.chat.prompt import build_prompt
 from app.features.chat.reply import save_reply
-from app.features.chat.retrieval import retrieve
 from app.features.chat.rewrite import rewrite_query
-from app.features.chat.schemas import ChatInput, LibraryPassage
+from app.features.chat.schemas import ChatInput
 from app.features.chat.scope import has_indexed_chunks, resolve_scope
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."

@@ -6,7 +6,7 @@ from app.core.ai.budget import MAX_EVIDENCE_CHARACTERS, estimate_tokens
 from app.core.ai.chat.base import ChatRequest, PromptMessage
 from app.core.ai.chat.models import ChatModel
 from app.core.schemas import CitationOut
-from app.features.chat.schemas import LibraryPassage
+from app.core.search.passages import LibraryPassage
 
 INSTRUCTIONS = (
     "You are TutorMonkey, a reading tutor. Answer the reader's question. "

@@ -12,8 +12,8 @@ from app.core.ai.embeddings.base import Embeddings
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
+from app.core.search.retrieval import RetrievalModels
 from app.features.chat.ai import ChatAi
-from app.features.chat.retrieval import RetrievalModels
 
 
 def vector_pointing_at(position: int) -> list[float]:

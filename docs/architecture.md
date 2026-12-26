@@ -66,12 +66,13 @@ apps/api/app/
     index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
     file_types.py      every file type: extension, signature, location kind
     tracing.py         Langfuse client
+    search/            keyword and vector search, fusion and reranking over a user's chunks
     ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
     indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
-    chat/              model list, retrieval, prompt, streaming reply
+    chat/              model list, search scope, prompt, streaming reply
     quizzes/           pick passages, write a question, check the answer, summary
     annotations/       write, save a reply, edit, list, delete; AI titles
     courses/           group documents into courses
@@ -84,7 +85,7 @@ Inside a slice:
 - `router.py`: HTTP routes
 - `service.py`: the logic, as plain functions that take `db` and `user_id`
 - `schemas.py`: request and response shapes
-- Helpers only that feature needs, such as `chat/retrieval.py`
+- Helpers only that feature needs, such as `chat/scope.py`
 
 Rules:
 

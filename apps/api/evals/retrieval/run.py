@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core import tracing
 from app.core.config import settings
 from app.core.db import open_session
-from app.features.chat.retrieval import STRATEGIES, get_retrieval_models
+from app.core.search.retrieval import STRATEGIES, get_retrieval_models
 from evals.loaders.golden import GOLDEN_FILE, DatasetError, copy_golden_set, question_items, read_golden
 from evals.retrieval.experiment import EvalError, EvalRun, run_strategy
 from evals.retrieval.gate import BASELINE_FILE, RESULTS_DIRECTORY, read_json

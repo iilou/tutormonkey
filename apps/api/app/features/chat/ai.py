@@ -6,7 +6,7 @@ from fastapi import Depends
 
 from app.core.ai.chat.base import ChatProvider, get_chat_provider
 from app.core.ai.chat.models import ChatModel
-from app.features.chat.retrieval import RetrievalModels, get_retrieval_models
+from app.core.search.retrieval import RetrievalModels, get_retrieval_models
 
 
 @dataclass(frozen=True)
