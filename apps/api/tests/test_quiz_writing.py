@@ -8,18 +8,16 @@ from sqlalchemy import func, select, update
 
 from app.core.ai.chat.base import BUSY_MESSAGE
 from app.core.ai.chat.models import CHAT_MODELS
-from app.core.models import AiUsage, Document, Profile
+from app.core.models import AiUsage, Profile
 from app.features.quizzes.ai import QuizAi
 from app.features.quizzes.passages import PageRange
 from app.features.quizzes.prompt import EarlierQuestion
-from app.features.quizzes.scope import resolve_pages
 from app.features.quizzes.writing import WritingTask, write_question
 from tests.fakes import FakeQuizProvider
 from tests.quizzes import CHOICE_QUESTION, SHORT_QUESTION, add_document, book_chunks, decide
 
 LOCAL = next(model for model in CHAT_MODELS if model.id == "qwen3:4b")
 HAIKU = next(model for model in CHAT_MODELS if model.id == "claude-haiku-5-5")
-SCOPE_MESSAGE = "I can quiz the whole document or a page range, like pages 400–520."
 
 
 @pytest.fixture
@@ -36,11 +34,6 @@ def writer(session, create_user):
             ai = QuizAi(provider_for=lambda chosen: provider, random=Random(0))
             writing_task = WritingTask(document_id=self.document_id, **fields)
             return write_question(session, ai, user_id, model, writing_task)
-
-        def resolve(self, provider, prompt):
-            ai = QuizAi(provider_for=lambda chosen: provider, random=Random(0))
-            document = session.get(Document, self.document_id)
-            return resolve_pages(session, ai, user_id, LOCAL, document, prompt)
 
     return Writer()
 
@@ -258,42 +251,3 @@ def test_a_provider_error_is_a_503(session, writer):
 
     assert failed.value.status_code == 503
     assert failed.value.detail == BUSY_MESSAGE
-
-
-def test_a_bare_request_needs_no_model_call(writer):
-    provider = FakeQuizProvider([])
-
-    assert writer.resolve(provider, "quiz me") is None
-    assert provider.requests == []
-
-
-@pytest.mark.parametrize(
-    ("reply", "expected"),
-    [
-        ({"kind": "whole_document", "start_page": None, "end_page": None}, None),
-        ({"kind": "page_range", "start_page": 12, "end_page": 12}, PageRange(12, 12)),
-        ({"kind": "PAGE_RANGE", "start_page": 15, "end_page": 90}, PageRange(15, 20)),
-    ],
-)
-def test_the_prompt_sets_the_scope(writer, reply, expected):
-    provider = FakeQuizProvider([reply])
-
-    assert writer.resolve(provider, "quiz me on something") == expected
-    assert provider.requests[0].prompt_version == "quiz-scope-v1"
-    assert provider.requests[0].model.max_output_tokens == 100
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        {"kind": "unsupported", "start_page": None, "end_page": None},
-        {"kind": "page_range", "start_page": 4, "end_page": None},
-        "Sorry, no.",
-    ],
-)
-def test_other_scopes_are_refused(writer, reply):
-    with pytest.raises(HTTPException) as refused:
-        writer.resolve(FakeQuizProvider([reply]), "quiz me on photosynthesis")
-
-    assert refused.value.status_code == 422
-    assert refused.value.detail == SCOPE_MESSAGE

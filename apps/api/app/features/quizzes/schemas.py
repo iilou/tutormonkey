@@ -1,8 +1,8 @@
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, StringConstraints, model_validator
+from pydantic import BaseModel, BeforeValidator, StringConstraints
 
 from app.core.file_types import FileType
 from app.core.schemas import CitationOut
@@ -30,20 +30,7 @@ class Pages(BaseModel):
     end: int
 
 
-class QuizInput(BaseModel):
-    model: str
-    conversation_id: UUID | None = None
-    prompt: ReaderText | None = None
-    pages: Pages | None = None
-
-    @model_validator(mode="after")
-    def check_scope(self) -> Self:
-        if self.prompt is not None and self.pages is not None:
-            raise ValueError("Send a prompt or pages, not both.")
-        return self
-
-
-class NextQuestionInput(BaseModel):
+class QuizModelInput(BaseModel):
     model: str
 
 
@@ -107,12 +94,14 @@ class QuizSummaryOut(BaseModel):
 class QuizOut(BaseModel):
     id: UUID
     conversation_id: UUID
+    message_id: UUID
     document_id: UUID
     document_name: str
     file_type: FileType
     pages: Pages | None
+    topic: str | None
     created_at: datetime
-    ended_at: datetime | None
+    exhausted_at: datetime | None
     questions: list[QuizQuestionOut]
-    summary: QuizSummaryOut | None
-    notice: str | None = None
+    summary: QuizSummaryOut
+    notice: str | None

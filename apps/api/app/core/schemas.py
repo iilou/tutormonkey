@@ -26,3 +26,10 @@ class CitationOut(BaseModel):
     display_name: str | None
     location: Location
     available: bool = True
+
+
+class QuizRequest(BaseModel):
+    start_page: int | None = None
+    end_page: int | None = None
+    topic: str | None = None
+    prompt: str

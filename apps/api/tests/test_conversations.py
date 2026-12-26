@@ -5,7 +5,7 @@ from sqlalchemy import text
 from app.core.models import Citation, Message
 from app.features.conversations.service import MESSAGE_PAGE_SIZE
 from tests.fakes import FakeQuizProvider
-from tests.quizzes import CHOICE_QUESTION, add_document, book_chunks
+from tests.quizzes import CHOICE_QUESTION
 
 
 def test_create_list_rename_and_delete(client, create_user):
@@ -207,14 +207,13 @@ def test_messages_cannot_start_before_a_message_from_another_conversation(client
     assert response.status_code == 404
 
 
-def test_a_quiz_question_counts_as_activity(client, create_user, session, fake_quiz_ai):
+def test_a_quiz_question_counts_as_activity(client, reader, fake_quiz_ai):
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    user_id, headers = create_user()
-    document_id = add_document(session, user_id, book_chunks(3))
+    headers = reader.headers
     quizzed = client.post("/conversations", json={"title": "Quizzed"}, headers=headers).json()
+    message_id = reader.request(conversation_id=quizzed["id"])
     client.post("/conversations", json={"title": "Newer"}, headers=headers)
-    body = {"model": "qwen3:4b", "conversation_id": quizzed["id"]}
-    assert client.post(f"/documents/{document_id}/quizzes", json=body, headers=headers).status_code == 201
+    assert reader.create(message_id).status_code == 200
 
     listed = client.get("/conversations", headers=headers).json()
     renamed = client.patch(f"/conversations/{quizzed['id']}", json={"title": "Still"}, headers=headers).json()
@@ -222,3 +221,15 @@ def test_a_quiz_question_counts_as_activity(client, create_user, session, fake_q
     assert listed[0]["id"] == quizzed["id"]
     assert listed[0]["last_activity_at"] > quizzed["last_activity_at"]
     assert renamed["last_activity_at"] == listed[0]["last_activity_at"]
+
+
+def test_messages_say_whether_they_offer_a_quiz(client, reader):
+    conversation_id = reader.add_conversation()
+    reader.session.add(Message(conversation_id=conversation_id, role="user", content="Quiz me", status="completed"))
+    reader.session.commit()
+    reader.request(conversation_id=conversation_id)
+
+    messages = client.get(f"/conversations/{conversation_id}/messages", headers=reader.headers).json()
+
+    assert [message["has_quiz"] for message in messages] == [False, True]
+    assert "quiz_request" not in messages[1]

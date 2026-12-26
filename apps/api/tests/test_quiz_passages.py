@@ -4,7 +4,6 @@ from uuid import UUID
 import pytest
 from fastapi import HTTPException
 
-from app.core.models import Document
 from app.features.quizzes.passages import (
     ChunkSpot,
     PageRange,
@@ -13,10 +12,10 @@ from app.features.quizzes.passages import (
     load_passages,
     pick_chunks,
 )
-from app.features.quizzes.scope import check_pages, find_last_page, is_bare_request
+from app.features.quizzes.scope import check_pages, find_last_page
 from tests.quizzes import add_document, book_chunks, slide_chunks
 
-RANGE_MESSAGE = "Enter a page range like 400–520."
+RANGE_MESSAGE = "Ask for a page range like pages 4–12."
 
 
 @pytest.fixture
@@ -117,16 +116,6 @@ def test_passages_are_numbered_in_reading_order(session, book):
     assert passages[0].text.startswith("Page 21 part 0.")
 
 
-@pytest.mark.parametrize("prompt", [None, "quiz me", "Quiz me!", "  QUIZ ME. "])
-def test_bare_requests(prompt):
-    assert is_bare_request(prompt)
-
-
-@pytest.mark.parametrize("prompt", ["quiz me on page 12", "Quiz me with multiple choice"])
-def test_other_prompts_are_not_bare(prompt):
-    assert not is_bare_request(prompt)
-
-
 @pytest.mark.parametrize(
     ("start", "end", "detail"),
     [
@@ -151,14 +140,6 @@ def test_a_single_page_is_a_range():
     assert check_pages("pdf", 60, 12, 12) == PageRange(12, 12)
 
 
-def test_page_ranges_need_a_pdf():
-    with pytest.raises(HTTPException) as refused:
-        check_pages("slides", None, 1, 2)
-
-    assert refused.value.status_code == 422
-    assert refused.value.detail == "Page ranges only work for PDFs."
-
-
 def test_the_last_page_is_the_last_one_with_text(session, create_user, book):
     user_id, _ = create_user()
     empty = add_document(session, user_id, [])
@@ -166,5 +147,11 @@ def test_the_last_page_is_the_last_one_with_text(session, create_user, book):
 
     assert find_last_page(session, book) == 60
     assert find_last_page(session, empty) is None
-    assert find_last_page(session, deck) is None
-    assert session.get(Document, deck) is not None
+    assert find_last_page(session, deck) == 3
+
+
+def test_messages_about_decks_say_slide():
+    with pytest.raises(HTTPException) as refused:
+        check_pages("slides", 9, 10, 12)
+
+    assert refused.value.detail == "The text in this document ends on slide 9."

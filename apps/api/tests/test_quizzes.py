@@ -2,11 +2,8 @@ import json
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
 
-from app.core.models import Conversation, Quiz, QuizQuestion
-from app.features.quizzes.rows import get_owned_conversation
+from app.core.models import Conversation, Message, Quiz
 from tests.fakes import FakeQuizProvider
 from tests.quizzes import CHOICE_QUESTION, SHORT_QUESTION, add_document, book_chunks, decide, slide_chunks
 
@@ -18,14 +15,15 @@ def test_starting_returns_the_first_question(reader, fake_quiz_ai):
 
     response = reader.start()
 
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     quiz = response.json()
     assert quiz["document_id"] == str(reader.document_id)
     assert quiz["document_name"] == "Biology notes.pdf"
     assert quiz["file_type"] == "pdf"
     assert quiz["pages"] is None
-    assert quiz["ended_at"] is None
-    assert quiz["summary"] is None
+    assert quiz["exhausted_at"] is None
+    assert quiz["notice"] is None
+    assert quiz["summary"] == {"correct": 0, "partial": 0, "incorrect": 0, "missed": []}
     assert len(quiz["questions"]) == 1
     question = quiz["questions"][0]
     assert question["kind"] == "multiple_choice"
@@ -48,27 +46,6 @@ def test_an_open_question_hides_its_answers(reader, fake_quiz_ai, reply):
         assert secret not in body
 
 
-def test_a_conversation_is_created_when_none_is_given(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-
-    quiz = reader.start().json()
-
-    conversation = reader.session.get(Conversation, UUID(quiz["conversation_id"]))
-    assert conversation.title == "Quiz: Biology notes.pdf"
-    assert conversation.user_id == reader.user_id
-
-
-def test_long_document_names_are_cut_in_the_conversation_title(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    title = f"{'a' * 250}.pdf"
-    reader.document_id = add_document(reader.session, reader.user_id, book_chunks(3), title=title)
-
-    quiz = reader.start().json()
-
-    conversation = reader.session.get(Conversation, UUID(quiz["conversation_id"]))
-    assert conversation.title == f"Quiz: {title}"[:255]
-
-
 def test_the_given_conversation_is_used(reader, fake_quiz_ai):
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
     conversation_id = reader.add_conversation()
@@ -79,25 +56,13 @@ def test_the_given_conversation_is_used(reader, fake_quiz_ai):
     assert reader.count(Conversation) == 1
 
 
-def test_not_enough_info_saves_nothing(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([decide("give_up")]))
-
-    response = reader.start()
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == NOT_ENOUGH
-    assert reader.count(Quiz) == 0
-    assert reader.count(Conversation) == 0
-
-
 def test_a_blank_deck_makes_no_model_call(reader, fake_quiz_ai):
     provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
     reader.document_id = add_document(reader.session, reader.user_id, [], title="Deck.pptx", file_type="slides")
 
-    response = reader.start(prompt="quiz me")
+    quiz = reader.start().json()
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == NOT_ENOUGH
+    assert quiz["notice"] == NOT_ENOUGH
     assert provider.requests == []
 
 
@@ -108,6 +73,7 @@ def test_a_document_being_indexed_is_refused(reader, fake_quiz_ai):
     response = reader.start()
 
     assert response.status_code == 409
+    assert reader.count(Quiz) == 0
     assert response.json()["detail"] == "This document isn't indexed yet."
     assert provider.requests == []
 
@@ -121,21 +87,6 @@ def test_an_unavailable_model_is_refused(reader, fake_quiz_ai):
     assert response.json()["detail"] == "Choose an available model."
 
 
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"prompt": "quiz me", "pages": {"start": 1, "end": 2}},
-        {"prompt": "   "},
-        {"prompt": "x" * 2_001},
-    ],
-)
-def test_bad_input_is_refused(reader, fake_quiz_ai, body):
-    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-
-    assert reader.start(**body).status_code == 422
-    assert provider.requests == []
-
-
 def test_pages_are_used_as_the_scope(reader, fake_quiz_ai):
     provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
 
@@ -145,19 +96,6 @@ def test_pages_are_used_as_the_scope(reader, fake_quiz_ai):
     assert [passage["text"].split()[1] for passage in provider.sent(0)["passages"]] == ["18", "19", "20"]
 
 
-def test_the_page_range_in_the_prompt_is_used_and_the_prompt_is_kept(reader, fake_quiz_ai):
-    scope = {"kind": "page_range", "start_page": 4, "end_page": 6}
-    provider = fake_quiz_ai(FakeQuizProvider([scope, SHORT_QUESTION]))
-    prompt = "quiz me on pages 4-6, make it hard"
-
-    quiz = reader.start(prompt=prompt).json()
-    reader.close_question(quiz["id"])
-    reader.next(quiz["id"])
-
-    assert quiz["pages"] == {"start": 4, "end": 6}
-    assert provider.sent(1)["reader_prompt"] == prompt
-
-
 def test_slides_can_be_quizzed(reader, fake_quiz_ai):
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
     reader.document_id = add_document(
@@ -165,51 +103,6 @@ def test_slides_can_be_quizzed(reader, fake_quiz_ai):
     )
 
     assert reader.start().json()["file_type"] == "slides"
-
-
-def test_starting_ends_the_active_quiz(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    conversation_id = reader.add_conversation()
-    reader.start(conversation_id=conversation_id)
-
-    response = reader.start(conversation_id=conversation_id)
-
-    assert response.status_code == 201
-    quizzes = reader.client.get(f"/conversations/{conversation_id}/quizzes", headers=reader.headers).json()
-    assert [quiz["ended_at"] is None for quiz in quizzes] == [False, True]
-
-
-def test_a_failed_start_keeps_the_active_quiz(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION, decide("give_up")]))
-    conversation_id = reader.add_conversation()
-    first = reader.start(conversation_id=conversation_id).json()
-
-    assert reader.start(conversation_id=conversation_id).status_code == 409
-
-    assert reader.session.get(Quiz, UUID(first["id"])).ended_at is None
-
-
-def test_a_racing_start_is_a_409(reader, fake_quiz_ai):
-    conversation_id = reader.add_conversation()
-
-    def start_another(request):
-        reader.session.add(
-            Quiz(
-                user_id=reader.user_id,
-                conversation_id=UUID(conversation_id),
-                document_id=reader.document_id,
-                used_chunk_indexes=[],
-            )
-        )
-        reader.session.commit()
-
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION], on_call=start_another))
-
-    response = reader.start(conversation_id=conversation_id)
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "A quiz just started in this conversation. Reload to see it."
-    assert reader.count(Quiz) == 1
 
 
 @pytest.mark.parametrize("model", ["document", "conversation"])
@@ -226,38 +119,6 @@ def test_deleting_things_while_a_question_is_written_is_a_404(reader, fake_quiz_
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION], on_call=delete))
 
     assert reader.start(conversation_id=conversation_id).status_code == 404
-
-
-def test_deleting_the_document_while_the_pages_are_read_is_a_404(reader, fake_quiz_ai):
-    def delete(request):
-        reader.client.delete(f"/documents/{reader.document_id}", headers=reader.headers)
-
-    scope = {"kind": "page_range", "start_page": 1, "end_page": 3}
-    provider = fake_quiz_ai(FakeQuizProvider([scope, CHOICE_QUESTION], on_call=delete))
-
-    response = reader.start(prompt="quiz me on pages 1-3")
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Document not found."
-    assert len(provider.requests) == 1
-
-
-def test_locking_a_conversation_does_not_block_new_questions(database_engine):
-    user_id = uuid4()
-    with Session(database_engine) as starting, Session(database_engine) as asking:
-        conversation = Conversation(user_id=user_id, title="Chat")
-        starting.add(conversation)
-        starting.commit()
-        conversation_id = conversation.id
-        try:
-            get_owned_conversation(starting, user_id, conversation_id, lock=True)
-            reference = select(Conversation.id).where(Conversation.id == conversation_id)
-            assert asking.scalar(reference.with_for_update(read=True, key_share=True, nowait=True)) == conversation_id
-        finally:
-            asking.rollback()
-            starting.rollback()
-            starting.execute(delete(Conversation).where(Conversation.id == conversation_id))
-            starting.commit()
 
 
 def test_next_returns_the_open_question_without_a_model_call(reader, fake_quiz_ai):
@@ -303,49 +164,19 @@ def test_a_racing_next_returns_the_question_that_won(reader, fake_quiz_ai):
     assert len(response.json()["questions"]) == 2
 
 
-def test_running_out_ends_the_quiz_with_a_notice(reader, fake_quiz_ai):
+def test_running_out_is_remembered(reader, fake_quiz_ai):
     fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION, decide("give_up")]))
     quiz = reader.start(pages={"start": 1, "end": 3}).json()
     reader.close_question(quiz["id"])
 
-    ended = reader.next(quiz["id"]).json()
+    finished = reader.next(quiz["id"]).json()
 
-    assert ended["ended_at"] is not None
-    assert ended["notice"] == "I don't have enough info for another question."
-    assert ended["summary"] == {"correct": 0, "partial": 0, "incorrect": 0, "missed": []}
-
-
-def test_ending_twice_keeps_the_first_time(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    quiz = reader.start().json()
-
-    first = reader.post(f"/quizzes/{quiz['id']}/end").json()
-    second = reader.post(f"/quizzes/{quiz['id']}/end").json()
-
-    assert first["ended_at"] is not None
-    assert first["questions"][0]["result"] is None
-    assert second == first
-
-
-def test_an_ended_quiz_takes_no_more_questions(reader, fake_quiz_ai):
-    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    quiz = reader.start().json()
-    reader.post(f"/quizzes/{quiz['id']}/end")
-
-    response = reader.next(quiz["id"])
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == "This quiz has ended."
-
-
-def test_a_quiz_ended_while_a_question_is_written_stays_ended(reader, fake_quiz_ai):
-    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    quiz = reader.start().json()
-    reader.close_question(quiz["id"])
-    provider.on_call = lambda request: reader.post(f"/quizzes/{quiz['id']}/end")
-
-    assert reader.next(quiz["id"]).status_code == 409
-    assert reader.count(QuizQuestion) == 1
+    assert finished["exhausted_at"] is not None
+    assert finished["notice"] == "I don't have enough info for another question."
+    assert reader.list(quiz["conversation_id"]).json() == [finished]
+    refused = reader.next(quiz["id"])
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "This quiz has no more questions."
 
 
 def test_quizzes_are_listed_oldest_first(reader, fake_quiz_ai):
@@ -353,7 +184,7 @@ def test_quizzes_are_listed_oldest_first(reader, fake_quiz_ai):
     conversation_id = reader.add_conversation()
     started = [reader.start(conversation_id=conversation_id).json()["id"] for _ in range(3)]
 
-    listed = reader.client.get(f"/conversations/{conversation_id}/quizzes", headers=reader.headers).json()
+    listed = reader.list(conversation_id).json()
 
     assert [quiz["id"] for quiz in listed] == started
     assert all(len(quiz["questions"]) == 1 for quiz in listed)
@@ -388,28 +219,147 @@ def test_quiz_traces_are_tagged(reader, fake_quiz_ai, spans):
     assert metadata["decisions"] == ["look_ahead", "ask"]
 
 
-@pytest.mark.parametrize("route", ["start", "start in conversation", "next", "end", "list"])
-def test_other_users_get_404(reader, fake_quiz_ai, create_user, route):
+def test_an_unknown_quiz_is_a_404(reader):
+    assert reader.next(str(uuid4())).status_code == 404
+
+
+def test_the_quiz_belongs_to_its_message(reader, fake_quiz_ai):
+    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    message_id = reader.request()
+
+    assert reader.create(message_id).json()["message_id"] == message_id
+
+
+def test_creating_twice_returns_the_same_quiz(reader, fake_quiz_ai):
     provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
-    quiz = reader.start().json()
-    stranger_id, stranger = create_user()
+    message_id = reader.request()
+
+    first = reader.create(message_id).json()
+
+    assert reader.create(message_id).json() == first
+    assert len(provider.requests) == 1
+
+
+def test_creating_from_two_tabs_keeps_one_quiz(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    message_id = reader.request()
+    winners = []
+
+    def win_the_race(request):
+        provider.on_call = None
+        winners.append(reader.create(message_id).json())
+
+    provider.on_call = win_the_race
+
+    assert reader.create(message_id).json() == winners[0]
+    assert reader.count(Quiz) == 1
+
+
+def test_not_enough_info_is_saved_and_not_paid_for_twice(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([decide("give_up")]))
+    message_id = reader.request(pages={"start": 1, "end": 3})
+
+    quiz = reader.create(message_id).json()
     calls = len(provider.requests)
 
-    if route == "start":
-        response = reader.start(headers=stranger)
-    elif route == "start in conversation":
-        reader.document_id = add_document(reader.session, stranger_id, book_chunks(3))
-        response = reader.start(headers=stranger, conversation_id=quiz["conversation_id"])
-    elif route == "next":
-        response = reader.next(quiz["id"], headers=stranger)
-    elif route == "end":
-        response = reader.post(f"/quizzes/{quiz['id']}/end", headers=stranger)
-    else:
-        response = reader.client.get(f"/conversations/{quiz['conversation_id']}/quizzes", headers=stranger)
-
-    assert response.status_code == 404
+    assert quiz["notice"] == NOT_ENOUGH
+    assert quiz["questions"] == []
+    assert quiz["exhausted_at"] is not None
+    assert reader.create(message_id).json() == quiz
     assert len(provider.requests) == calls
 
 
-def test_an_unknown_quiz_is_a_404(reader):
-    assert reader.next(str(uuid4())).status_code == 404
+def test_a_provider_error_saves_nothing_and_can_be_tried_again(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION], fail_with="Busy."))
+    message_id = reader.request()
+
+    assert reader.create(message_id).status_code == 503
+    assert reader.count(Quiz) == 0
+
+    provider.fail_with = None
+    assert reader.create(message_id).status_code == 200
+
+
+def test_the_prompt_reaches_every_question(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([SHORT_QUESTION]))
+    prompt = "quiz me on pages 4-6, make it hard"
+
+    quiz = reader.start(prompt=prompt).json()
+    reader.close_question(quiz["id"])
+    reader.next(quiz["id"])
+
+    assert [provider.sent(call)["reader_prompt"] for call in (0, 1)] == [prompt, prompt]
+
+
+def test_a_range_of_slides_is_used(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    reader.document_id = add_document(
+        reader.session, reader.user_id, slide_chunks(9), title="Deck.pptx", file_type="slides"
+    )
+
+    quiz = reader.start(pages={"start": 4, "end": 5}).json()
+
+    assert quiz["pages"] == {"start": 4, "end": 5}
+    assert [passage["text"].split(".")[0] for passage in provider.sent(0)["passages"]] == ["Slide 4", "Slide 5"]
+
+
+def test_a_range_past_the_end_makes_no_model_call(reader, fake_quiz_ai):
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+
+    response = reader.start(pages={"start": 21, "end": 30})
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "The text in this document ends on page 20."
+    assert provider.requests == []
+
+
+def test_two_quizzes_in_one_conversation_can_both_be_answered(reader, fake_quiz_ai):
+    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    conversation_id = reader.add_conversation()
+    quizzes = [reader.start(conversation_id=conversation_id).json() for _ in range(2)]
+
+    for quiz in quizzes:
+        path = f"/quizzes/{quiz['id']}/questions/{quiz['questions'][0]['id']}/answer"
+        assert reader.post(path, model="qwen3:4b", answer=None).status_code == 200
+        assert len(reader.next(quiz["id"]).json()["questions"]) == 2
+
+
+def test_creating_a_quiz_shares_the_chat_rate_limit(reader, fake_quiz_ai, test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "chat_requests_per_minute", 1)
+    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    message_id = reader.request()
+    reader.create(message_id)
+
+    assert reader.create(message_id).status_code == 429
+
+
+def test_a_message_without_a_quiz_request_is_a_404(reader, fake_quiz_ai):
+    fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    message = Message(
+        conversation_id=UUID(reader.add_conversation()), role="assistant", content="Hi", status="completed"
+    )
+    reader.session.add(message)
+    reader.session.commit()
+
+    assert reader.create(str(message.id)).status_code == 404
+
+
+@pytest.mark.parametrize("route", ["create", "read existing", "next", "list"])
+def test_other_users_get_404(reader, fake_quiz_ai, create_user, route):
+    provider = fake_quiz_ai(FakeQuizProvider([CHOICE_QUESTION]))
+    message_id = reader.request()
+    quiz = reader.create(message_id).json()
+    _, stranger = create_user()
+    calls = len(provider.requests)
+
+    if route == "create":
+        response = reader.create(reader.request(), headers=stranger)
+    elif route == "read existing":
+        response = reader.create(message_id, headers=stranger)
+    elif route == "next":
+        response = reader.next(quiz["id"], headers=stranger)
+    else:
+        response = reader.list(quiz["conversation_id"], headers=stranger)
+
+    assert response.status_code == 404
+    assert len(provider.requests) == calls

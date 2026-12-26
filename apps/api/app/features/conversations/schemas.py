@@ -50,4 +50,5 @@ class MessageOut(BaseModel):
     scope: Literal["global", "document", "course", "none"] | None
     citations: list[CitationOut]
     annotation: SavedAnnotationOut | None
+    has_quiz: bool
     created_at: datetime

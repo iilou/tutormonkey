@@ -5,7 +5,6 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict
 Decision = Literal["ask", "look_back", "look_ahead", "give_up"]
 QuestionKind = Literal["multiple_choice", "short_answer"]
 Mark = Literal["full", "partial", "missing"]
-ScopeKind = Literal["whole_document", "page_range", "unsupported"]
 
 
 def to_lower_case(value: object) -> object:
@@ -54,9 +53,3 @@ class IncorrectClaimDraft(ModelReply):
 class GraderReply(ModelReply):
     marks: list[MarkDraft]
     incorrect_claims: list[IncorrectClaimDraft]
-
-
-class ScopeReply(ModelReply):
-    kind: Annotated[ScopeKind, AnyCase]
-    start_page: int | None
-    end_page: int | None

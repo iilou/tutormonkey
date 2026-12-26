@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
-from app.core.models import Chunk, Conversation, Document, QuizQuestion
+from app.core.models import Chunk, Conversation, Document, Message, QuizQuestion
 from tests.fakes import FakeEmbedder, vector_pointing_at
 
 
@@ -105,12 +105,34 @@ class Reader:
         self.headers = headers
         self.document_id = add_document(session, user_id, book_chunks(20, chunks_per_page=1))
 
-    def start(self, headers=None, **body):
-        return self.client.post(
-            f"/documents/{self.document_id}/quizzes",
-            json={"model": LOCAL_MODEL, **body},
-            headers=headers or self.headers,
+    def request(
+        self,
+        conversation_id: str | None = None,
+        pages: dict | None = None,
+        topic: str | None = None,
+        prompt: str = "quiz me",
+    ) -> str:
+        pages = pages or {"start": None, "end": None}
+        message = Message(
+            conversation_id=UUID(conversation_id or self.add_conversation()),
+            role="assistant",
+            content="Here's a quiz.",
+            status="completed",
+            document_id=self.document_id,
+            quiz_request={"start_page": pages["start"], "end_page": pages["end"], "topic": topic, "prompt": prompt},
         )
+        self.session.add(message)
+        self.session.commit()
+        return str(message.id)
+
+    def create(self, message_id: str, headers=None, model: str = LOCAL_MODEL):
+        return self.client.put(f"/messages/{message_id}/quiz", json={"model": model}, headers=headers or self.headers)
+
+    def start(self, model: str = LOCAL_MODEL, **request):
+        return self.create(self.request(**request), model=model)
+
+    def list(self, conversation_id: str, headers=None):
+        return self.client.get(f"/conversations/{conversation_id}/quizzes", headers=headers or self.headers)
 
     def post(self, path: str, headers=None, **body):
         return self.client.post(path, json=body, headers=headers or self.headers)

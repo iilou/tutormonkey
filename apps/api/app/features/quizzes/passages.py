@@ -36,6 +36,9 @@ class Passage:
     text: str
 
 
+PAGE_NUMBER = func.coalesce(Chunk.location["page"].as_integer(), Chunk.location["slide"].as_integer())
+
+
 def list_spots(db: Session, document_id: UUID, pages: PageRange | None) -> list[ChunkSpot]:
     query = (
         select(Chunk.chunk_index, func.length(Chunk.text))
@@ -43,7 +46,7 @@ def list_spots(db: Session, document_id: UUID, pages: PageRange | None) -> list[
         .order_by(Chunk.chunk_index)
     )
     if pages is not None:
-        query = query.where(Chunk.location["page"].as_integer().between(pages.start, pages.end))
+        query = query.where(PAGE_NUMBER.between(pages.start, pages.end))
     return [ChunkSpot(chunk_index=index, length=length) for index, length in db.execute(query)]
 
 
