@@ -1,5 +1,4 @@
 from decimal import Decimal
-from random import Random
 
 import pytest
 from fastapi import HTTPException
@@ -9,11 +8,10 @@ from sqlalchemy import func, select, update
 from app.core.ai.chat.base import BUSY_MESSAGE
 from app.core.ai.chat.models import CHAT_MODELS
 from app.core.models import AiUsage, Profile
-from app.features.quizzes.ai import QuizAi
 from app.features.quizzes.passages import PageRange
 from app.features.quizzes.prompt import EarlierQuestion
 from app.features.quizzes.writing import WritingTask, write_question
-from tests.fakes import FakeQuizProvider
+from tests.fakes import FakeQuizProvider, fake_quiz_ai_for
 from tests.quizzes import CHOICE_QUESTION, SHORT_QUESTION, add_document, book_chunks, decide
 
 LOCAL = next(model for model in CHAT_MODELS if model.id == "qwen3:4b")
@@ -30,8 +28,16 @@ def writer(session, create_user):
             self.document_id = add_document(session, user_id, book_chunks(20, chunks_per_page=1))
 
         def write(self, provider, model=LOCAL, **task):
-            fields = {"pages": None, "prompt": None, "used": frozenset(), "earlier": [], **task}
-            ai = QuizAi(provider_for=lambda chosen: provider, random=Random(0))
+            fields = {
+                "pages": None,
+                "topic": None,
+                "matches": None,
+                "prompt": None,
+                "used": frozenset(),
+                "earlier": [],
+                **task,
+            }
+            ai = fake_quiz_ai_for(provider)
             writing_task = WritingTask(document_id=self.document_id, **fields)
             return write_question(session, ai, user_id, model, writing_task)
 
@@ -56,7 +62,7 @@ def test_a_question_is_written_from_the_picked_passages(writer):
     assert pages_sent(provider, 0) == [5, 6, 7]
     assert [passage["source_id"] for passage in provider.sent(0)["passages"]] == ["S1", "S2", "S3"]
     assert result.used == {4, 5, 6}
-    assert result.prompt_version == "quiz-write-v1"
+    assert result.prompt_version == "quiz-write-v2"
     assert result.decisions == ["ask"]
 
 

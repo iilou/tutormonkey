@@ -39,6 +39,8 @@ def to_quiz_out(quiz: Quiz, document: Document, questions: list[QuizQuestion]) -
 def describe_exhaustion(quiz: Quiz, questions: list[QuizQuestion]) -> str | None:
     if quiz.exhausted_at is None:
         return None
+    if not questions and quiz.topic is not None:
+        return f"I couldn't find enough about {quiz.topic} to make a quiz."
     if not questions:
         return NOT_ENOUGH_FOR_QUIZ
     return NOT_ENOUGH_FOR_QUESTION

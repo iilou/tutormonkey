@@ -15,6 +15,7 @@ from app.features.quizzes.passages import (
     add_chunks,
     list_spots,
     load_passages,
+    pick_best_match,
     pick_chunks,
 )
 from app.features.quizzes.prompt import WRITER_PROMPT_VERSION, EarlierQuestion, build_writer_request
@@ -30,6 +31,8 @@ MAX_INVALID_IN_A_ROW = 2
 class WritingTask:
     document_id: UUID
     pages: PageRange | None
+    topic: str | None
+    matches: list[int] | None
     prompt: str | None
     used: frozenset[int]
     earlier: list[EarlierQuestion]
@@ -53,7 +56,7 @@ def write_question(
 ) -> WritingResult:
     spots = list_spots(db, task.document_id, task.pages)
     used = set(task.used)
-    chosen = pick_chunks(spots, used, ai.random)
+    chosen = pick_place(ai, task, spots, used)
     looks = 0
     invalid_in_a_row = 0
     decisions: list[str] = []
@@ -63,7 +66,7 @@ def write_question(
         if not passages:
             break
         directions = find_directions(spots, used, chosen, looks)
-        request = build_writer_request(model, task.prompt, passages, directions, task.earlier)
+        request = build_writer_request(model, task.prompt, task.topic, passages, directions, task.earlier)
         reply = ask_model(db, ai, user_id, request, WriterReply)
 
         draft = None
@@ -74,7 +77,7 @@ def write_question(
         if not is_usable:
             decisions.append("invalid")
             invalid_in_a_row += 1
-            elsewhere = pick_chunks(spots, used | set(chosen), ai.random)
+            elsewhere = pick_place(ai, task, spots, used | set(chosen))
             if invalid_in_a_row == MAX_INVALID_IN_A_ROW and elsewhere:
                 used |= set(chosen)
                 chosen = elsewhere
@@ -91,10 +94,16 @@ def write_question(
             looks += 1
         else:
             used |= set(chosen)
-            chosen = pick_chunks(spots, used, ai.random)
+            chosen = pick_place(ai, task, spots, used)
             looks = 0
 
     return WritingResult(None, [], used, decisions)
+
+
+def pick_place(ai: QuizAi, task: WritingTask, spots: list[ChunkSpot], used: set[int]) -> list[int]:
+    if task.matches is None:
+        return pick_chunks(spots, used, ai.random)
+    return pick_best_match(spots, used, task.matches)
 
 
 def find_directions(

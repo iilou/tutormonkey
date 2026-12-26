@@ -26,6 +26,7 @@ from app.features.quizzes.rows import (
 )
 from app.features.quizzes.schemas import QuizOut
 from app.features.quizzes.scope import resolve_pages
+from app.features.quizzes.topics import find_topic_chunks
 from app.features.quizzes.tracing import describe_writing, trace_quiz
 from app.features.quizzes.writing import WritingTask, write_question
 
@@ -47,9 +48,12 @@ def create_quiz(db: Session, ai: QuizAi, user_id: UUID, message_id: UUID, model_
 
     quiz_id, question_id = uuid4(), uuid4()
     with trace_quiz("quiz-question", user_id, conversation_id):
-        task = WritingTask(document_id, pages, request.prompt, used=frozenset(), earlier=[])
+        matches = None
+        if request.topic is not None:
+            matches = find_topic_chunks(db, ai, user_id, document_id, pages, request.topic)
+        task = WritingTask(document_id, pages, request.topic, matches, request.prompt, used=frozenset(), earlier=[])
         result = write_question(db, ai, user_id, model, task)
-        describe_writing(quiz_id, question_id, pages, result)
+        describe_writing(quiz_id, question_id, task, result)
 
     get_owned_document(db, user_id, document_id)
     get_quiz_message(db, user_id, message_id, lock=True)
@@ -63,6 +67,8 @@ def create_quiz(db: Session, ai: QuizAi, user_id: UUID, message_id: UUID, model_
         document_id=document_id,
         message_id=message_id,
         prompt=request.prompt,
+        topic=request.topic,
+        topic_chunk_indexes=matches,
         start_page=pages.start if pages else None,
         end_page=pages.end if pages else None,
         used_chunk_indexes=sorted(result.used),
@@ -91,13 +97,20 @@ def next_question(
         return describe_quiz(db, quiz)
 
     model = get_model(model_id)
-    pages = get_page_range(quiz)
     earlier = [EarlierQuestion(question.kind, question.question) for question in questions]
-    task = WritingTask(quiz.document_id, pages, quiz.prompt, frozenset(quiz.used_chunk_indexes), earlier)
+    task = WritingTask(
+        quiz.document_id,
+        get_page_range(quiz),
+        quiz.topic,
+        quiz.topic_chunk_indexes,
+        quiz.prompt,
+        frozenset(quiz.used_chunk_indexes),
+        earlier,
+    )
     question_id = uuid4()
     with trace_quiz("quiz-question", user_id, quiz.conversation_id):
         result = write_question(db, ai, user_id, model, task)
-        describe_writing(quiz_id, question_id, pages, result)
+        describe_writing(quiz_id, question_id, task, result)
 
     quiz = get_unfinished_quiz(db, user_id, quiz_id, lock=True)
     questions = load_questions(db, quiz_id)

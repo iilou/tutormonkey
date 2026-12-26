@@ -63,6 +63,14 @@ def pick_chunks(spots: list[ChunkSpot], used: set[int], random: Random) -> list[
     return []
 
 
+def pick_best_match(spots: list[ChunkSpot], used: set[int], matches: list[int]) -> list[int]:
+    free = {spot.chunk_index for spot in spots} - used
+    for index in matches:
+        if index in free:
+            return [index]
+    return []
+
+
 def add_chunks(
     spots: list[ChunkSpot],
     used: set[int],

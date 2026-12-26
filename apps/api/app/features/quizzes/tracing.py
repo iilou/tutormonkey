@@ -5,7 +5,7 @@ from uuid import UUID
 from langfuse import get_client, propagate_attributes
 
 from app.features.quizzes.passages import PageRange
-from app.features.quizzes.writing import WritingResult
+from app.features.quizzes.writing import WritingResult, WritingTask
 
 
 @contextmanager
@@ -19,14 +19,15 @@ def trace_quiz(name: str, user_id: UUID, conversation_id: UUID) -> Iterator[None
         yield
 
 
-def describe_writing(quiz_id: UUID, question_id: UUID, pages: PageRange | None, result: WritingResult) -> None:
+def describe_writing(quiz_id: UUID, question_id: UUID, task: WritingTask, result: WritingResult) -> None:
     kind = None
     if result.draft is not None:
         kind = result.draft.kind
     describe_call(
         quiz_id,
         question_id,
-        scope=describe_scope(pages),
+        scope=describe_scope(task.pages),
+        topic=task.topic,
         kind=kind,
         decisions=result.decisions,
     )
