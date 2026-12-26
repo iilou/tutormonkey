@@ -6,7 +6,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
 from app.core.models import Chunk, Course, Document
-from app.features.chat.schemas import ChatInput, Scope
+from app.features.chat.schemas import RetryInput, Scope
 
 DOCUMENT_NOTICE = "This document isn't indexed yet. Answering from the reader context only."
 COURSE_NOTICE = "This course has no indexed documents yet. Answering from the reader context only."
@@ -19,14 +19,14 @@ class SearchScope:
     empty_notice: str | None = None
 
 
-def resolve_scope(db: Session, user_id: UUID, chat_input: ChatInput, document: Document) -> SearchScope:
-    if chat_input.scope == "document":
+def resolve_scope(db: Session, user_id: UUID, reply_input: RetryInput, document: Document) -> SearchScope:
+    if reply_input.scope == "document":
         return SearchScope("document", [document.id], DOCUMENT_NOTICE)
-    if chat_input.scope == "course":
-        check_owned_course(db, user_id, chat_input.course_id)
-        document_ids = list_course_document_ids(db, user_id, chat_input.course_id)
+    if reply_input.scope == "course":
+        check_owned_course(db, user_id, reply_input.course_id)
+        document_ids = list_course_document_ids(db, user_id, reply_input.course_id)
         return SearchScope("course", document_ids, COURSE_NOTICE)
-    return SearchScope(chat_input.scope)
+    return SearchScope(reply_input.scope)
 
 
 def has_indexed_chunks(db: Session, document_ids: list[UUID]) -> bool:

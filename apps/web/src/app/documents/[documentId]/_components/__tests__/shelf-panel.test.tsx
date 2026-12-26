@@ -45,7 +45,7 @@ test("shows only the shelf tab when the document has no sections", async () => {
   renderPanel();
 
   await waitFor(() => expect(requested).toHaveBeenCalled());
-  expect(await screen.findByText("Not in a course yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
   expect(tab("Chapters")).not.toBeInTheDocument();
   expect(tab("Shelf")).toHaveAttribute("aria-selected", "true");
 });
@@ -78,7 +78,7 @@ test("falls back to shelf when the remembered chapters tab is unavailable", asyn
   renderPanel();
 
   await waitFor(() => expect(requested).toHaveBeenCalled());
-  expect(await screen.findByText("Not in a course yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
   expect(tab("Shelf")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -86,7 +86,7 @@ test("does not fetch sections for slides", async () => {
   const requested = serveSections(SECTIONS);
   renderPanel("slides");
 
-  expect(await screen.findByText("Not in a course yet.")).toBeInTheDocument();
+  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
   expect(requested).not.toHaveBeenCalled();
   expect(tab("Chapters")).not.toBeInTheDocument();
 });

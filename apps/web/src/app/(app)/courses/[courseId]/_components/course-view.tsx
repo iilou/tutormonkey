@@ -1,14 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { paths } from "@/config/paths";
 import { useCourses } from "@/features/courses/api/get-courses";
-import { ComingSoon } from "@/features/courses/components/coming-soon";
 import { COURSE_SECTION_ID, type CourseSection } from "@/features/courses/components/course-section-tabs";
 import { useDocuments } from "@/features/library/api/get-documents";
 
@@ -60,13 +60,15 @@ export function CourseView({ courseId }: { courseId: string }) {
           />
         </TabPanel>
         <TabPanel idPrefix={COURSE_SECTION_ID} tab="flashcards" activeTab={section}>
-          <ComingSoon
+          <EmptyState
+            size="panel"
             title="Flashcards are coming"
             message="You’ll be able to make a deck from the documents in this course."
           />
         </TabPanel>
         <TabPanel idPrefix={COURSE_SECTION_ID} tab="quizzes" activeTab={section}>
-          <ComingSoon
+          <EmptyState
+            size="panel"
             title="Quizzes are coming"
             message="You’ll be able to test yourself on the documents in this course."
           />
@@ -84,11 +86,10 @@ export function CourseView({ courseId }: { courseId: string }) {
 
 function CourseNotFound() {
   return (
-    <div className="flex flex-col items-start gap-4">
-      <p className="text-fg-secondary">Course not found.</p>
-      <Link href={paths.courses.getHref()} className="text-fg underline underline-offset-4">
+    <EmptyState title="Course not found" message="It may have been deleted, or the link is wrong." headingLevel="h1">
+      <ButtonLink href={paths.courses.getHref()} variant="primary">
         Back to courses
-      </Link>
-    </div>
+      </ButtonLink>
+    </EmptyState>
   );
 }

@@ -76,6 +76,7 @@ export function DocumentSidePanel({
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
         <Tabs
           variant="segmented"
+          isCompact
           label="Document tools"
           idPrefix={TAB_PREFIX}
           tabs={tabs}

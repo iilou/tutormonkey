@@ -51,8 +51,8 @@ export function FindBar({
           onChange={(event) => onQueryChange(event.target.value)}
           className="w-44"
         />
-        <Button type="submit" variant="ghost" size="sm">
-          find
+        <Button type="submit" variant="ghost" size="sm" className="rounded-control">
+          Find
         </Button>
       </form>
       {hasMatches && (

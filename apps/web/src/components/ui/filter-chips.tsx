@@ -60,7 +60,7 @@ function ChipGroup({ group }: { group: FilterGroup }) {
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex shrink-0 items-center gap-1.5">
-      <span id={labelId} className="mr-0.5 text-3xs font-semibold tracking-[0.7px] text-fg-muted uppercase">
+      <span id={labelId} className="mr-0.5 text-xs font-semibold tracking-[0.7px] text-fg-muted uppercase">
         {group.label}
       </span>
       {group.chips.map((chip) => (
@@ -70,15 +70,22 @@ function ChipGroup({ group }: { group: FilterGroup }) {
           aria-pressed={group.selected === chip.id}
           onClick={() => toggle(chip.id)}
           className={cn(
-            "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-control bg-hover px-2.5 text-2xs text-fg-secondary inset-shadow-lit",
-            "transition-colors duration-150 ease-out hover:bg-active hover:text-fg",
-            "aria-pressed:bg-raised aria-pressed:text-fg",
-            "[&_svg]:size-3 [&_svg]:shrink-0",
+            "group inline-flex h-[31px] shrink-0 items-center gap-1.5 rounded-control bg-surface px-2.5 text-sm text-fg-secondary inset-shadow-lit",
+            "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
+            "aria-pressed:bg-raised aria-pressed:text-fg aria-pressed:shadow-selected",
+            "[&_svg]:size-3.5 [&_svg]:shrink-0",
           )}
         >
           {chip.icon}
           <span className="max-w-40 truncate">{chip.label}</span>{" "}
-          <span className="text-3xs text-fg-muted tabular-nums">{chip.count}</span>
+          <span
+            className={cn(
+              "-mr-1 rounded-chip px-1 text-xs text-fg-muted tabular-nums",
+              "group-aria-pressed:bg-button-primary group-aria-pressed:text-button-primary-fg",
+            )}
+          >
+            {chip.count}
+          </span>
         </button>
       ))}
     </div>

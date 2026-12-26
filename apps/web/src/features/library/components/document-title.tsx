@@ -16,7 +16,7 @@ import {
   useRenameDocument,
 } from "../api/rename-document";
 
-const titleStyles = "border-transparent font-medium hover:border-line [&_input]:text-ellipsis";
+const titleStyles = "-ml-1.5 w-full px-1.5 font-semibold text-ellipsis";
 
 export function DocumentTitle({
   document,
@@ -93,7 +93,7 @@ export function DocumentTitle({
     <div className="relative z-10 flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-1">
         <Input
-          variant="underline"
+          variant="bare"
           aria-label={`Name of ${document.display_name}`}
           aria-invalid={Boolean(errorMessage)}
           title={document.display_name}

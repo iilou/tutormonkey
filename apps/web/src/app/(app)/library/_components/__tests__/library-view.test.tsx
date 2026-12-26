@@ -95,7 +95,7 @@ test("says so when nothing matches the search", async () => {
 
   await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "zzz");
 
-  expect(screen.getByText("No matching documents.")).toBeInTheDocument();
+  expect(screen.getByText("No matching documents")).toBeInTheDocument();
 });
 
 test("shows a clear button whenever the search has text", async () => {
@@ -202,18 +202,20 @@ test("stacks link each course to its page and show its count", async () => {
   serveOneCourse();
   await openStacks();
 
-  const tray = screen.getByRole("link", { name: /Linear Algebra/ });
+  const card = within(screen.getByRole("list", { name: "Courses" })).getByRole("listitem");
 
-  expect(tray).toHaveAttribute("href", "/courses/course-1");
-  expect(within(tray).getByText("1 document")).toBeInTheDocument();
-  expect(within(tray).getByText("Biology notes")).toBeInTheDocument();
+  expect(within(card).getByRole("link", { name: "Linear Algebra" })).toHaveAttribute("href", "/courses/course-1");
+  expect(within(card).getByText("1 document")).toBeInTheDocument();
+  expect(within(card).getByTitle("Biology notes.pdf")).toBeInTheDocument();
 });
 
 test("an empty course says so", async () => {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [] })])));
   await openStacks();
 
-  expect(within(screen.getByRole("link", { name: /Linear Algebra/ })).getByText("No documents yet")).toBeInTheDocument();
+  const cards = within(screen.getByRole("list", { name: "Courses" })).getAllByRole("listitem");
+  const emptyCourse = cards.find((card) => within(card).queryByRole("link", { name: "Linear Algebra" }));
+  expect(within(emptyCourse!).getByText("No documents yet")).toBeInTheDocument();
 });
 
 test("the Not in a course stack switches to the shelf and scrolls to its row", async () => {

@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
 
 import { confirmEmail, resendConfirmationCode } from "../email-actions";
 import { useAuthAction } from "../hooks/use-auth-action";
 import { type ConfirmEmailInput, confirmEmailSchema } from "../schemas";
 import { AuthCard } from "./auth-card";
-import { AuthField } from "./auth-field";
 import { AuthResultAlert } from "./auth-result-alert";
 
 export function ConfirmEmailCard({ email, notice }: { email: string; notice: string | undefined }) {
@@ -55,15 +55,15 @@ export function ConfirmEmailCard({ email, notice }: { email: string; notice: str
     <AuthCard title="Confirm your email">
       <p className="text-center text-sm wrap-anywhere text-fg-secondary">Enter the 6-digit code sent to {email}.</p>
       <form noValidate onSubmit={handleSubmit(submit)} className="flex w-full flex-col gap-4">
-        <AuthField
+        <FormField
           id="confirm-email-code"
           label="Code"
           autoComplete="one-time-code"
           error={formState.errors.code?.message}
-          registration={register("code")}
+          {...register("code")}
         />
         <AuthResultAlert result={result} />
-        <Button type="submit" variant="solid" size="lg" disabled={isPending} className="w-full">
+        <Button type="submit" variant="primary" size="lg" disabled={isPending} className="w-full">
           {submitLabel}
         </Button>
       </form>

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
+import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
-import { Surface } from "@/components/ui/surface";
 import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useDocuments } from "@/features/library/api/get-documents";
@@ -43,7 +43,7 @@ export function LibraryView() {
 
   const allDocuments = documentsQuery.data;
   if (allDocuments.length === 0) {
-    return <EmptyLibrary />;
+    return <EmptyState title="Upload your first document" message="PDF or PowerPoint, up to 25 MB each." />;
   }
 
   const courses = coursesQuery.data ?? [];
@@ -89,7 +89,7 @@ export function LibraryView() {
       />
       {coursesQuery.isError && <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />}
       <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
-      {!hasMatches && <p className="text-fg-muted">No matching documents.</p>}
+      {!hasMatches && <EmptyState title="No matching documents" message="Try another search, or clear the filters." />}
       {hasMatches && (
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
           {view === "shelf" && <ShelfView rows={rows} />}
@@ -98,15 +98,6 @@ export function LibraryView() {
         </TabPanel>
       )}
     </div>
-  );
-}
-
-function EmptyLibrary() {
-  return (
-    <Surface as="section" variant="paper" padding="xl" className="flex flex-col items-start gap-2">
-      <h2 className="font-display text-xl font-light tracking-[-0.02em]">Upload your first document</h2>
-      <p className="text-fg-muted">PDF or PowerPoint, up to 25 MB each.</p>
-    </Surface>
   );
 }
 

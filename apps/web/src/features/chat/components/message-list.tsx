@@ -1,111 +1,72 @@
-import type { ReactNode } from "react";
-
+import { EmptyState } from "@/components/ui/empty-state";
 import { MarkdownContent } from "@/components/ui/markdown-content";
-import type { Message, MessageScope } from "@/types/api";
+import type { Message } from "@/types/api";
 
 import type { LiveReply } from "../hooks/use-chat-stream";
+import { canRetryTurn, groupTurns, type Turn } from "../utils/turns";
+import { AssistantMeta } from "./assistant-meta";
+import { ChatReply, type ReplyContext } from "./chat-reply";
+import { ChatTurn, LIVE_TURN_ID } from "./chat-turn";
+import { MissingReply } from "./missing-reply";
+import { QuestionBubble } from "./question-bubble";
 
-const statusLabels = {
-  stopped: "Stopped",
-  failed: "Failed",
-} as const;
-
-const scopeTags = {
-  global: "(global)",
-  course: "(course)",
-  none: "(blind)",
-} as const;
-
-type MessageListProps = {
+type MessageListProps = ReplyContext & {
   messages: Message[];
   liveReply: LiveReply | null;
-  documentId: string;
-  conversationId: string;
-  renderMessageAction: (message: Message) => ReactNode;
-  renderMessageAddon?: (message: Message) => ReactNode;
+  isSettling?: boolean;
+  onRetry?: (question: Message) => void;
 };
 
-export function MessageList({
-  messages,
-  liveReply,
-  documentId,
-  conversationId,
-  renderMessageAction,
-  renderMessageAddon,
-}: MessageListProps) {
+export function MessageList({ messages, liveReply, isSettling = false, onRetry, ...replyContext }: MessageListProps) {
   if (messages.length === 0 && !liveReply) {
-    return <p className="text-fg-muted">No messages yet.</p>;
+    return <EmptyState size="panel" title="No messages yet" message="Ask a question about this document." />;
+  }
+  const turns = groupTurns(messages);
+  const newestTurn = turns.at(-1);
+  const isBusy = liveReply !== null || isSettling;
+
+  function retryFor(turn: Turn) {
+    const { question } = turn;
+    if (!onRetry || !question || isBusy || turn !== newestTurn || !canRetryTurn(turn)) {
+      return undefined;
+    }
+    return () => onRetry(question);
   }
 
   return (
-    <ol role="list" aria-label="Conversation history" className="flex flex-col gap-6 text-sm">
-      {messages.map((message) => {
-        if (message.role === "user") {
-          return <QuestionBubble key={message.id} content={message.content} />;
-        }
-        let status: string | null = null;
-        if (message.status !== "completed") {
-          status = statusLabels[message.status];
-        }
-        const canAct = message.status === "completed" && message.content.trim() !== "";
+    <ol role="list" aria-label="Chat history" className="flex flex-col text-sm">
+      {turns.map((turn) => {
+        const isRetrying = turn.question !== null && liveReply?.questionId === turn.question.id;
+        const isWaiting = isBusy && turn === newestTurn;
+        const isMissingReply = turn.replies.length === 0 && !isWaiting;
+        const onRetryTurn = retryFor(turn);
         return (
-          <li key={message.id} className="flex flex-col gap-2">
-            <AssistantMeta model={message.model} scope={message.scope} status={status} />
-            <MarkdownContent
-              content={message.content}
-              citations={message.citations}
-              currentDocumentId={documentId}
-              conversationId={conversationId}
-            />
-            {message.has_quiz && renderMessageAddon && (
-              <div data-message-addon={message.id} tabIndex={-1} className="flex scroll-mt-6 flex-col outline-none">
-                {renderMessageAddon(message)}
-              </div>
-            )}
-            {canAct && renderMessageAction(message)}
-          </li>
+          <ChatTurn key={turn.id} id={turn.id}>
+            {turn.question && <QuestionBubble content={turn.question.content} />}
+            {isRetrying && <LiveAnswer content={liveReply.content} />}
+            {!isRetrying &&
+              turn.replies.map((reply) => (
+                <ChatReply key={reply.id} message={reply} onRetry={onRetryTurn} {...replyContext} />
+              ))}
+            {isMissingReply && <MissingReply isStopped={false} onRetry={onRetryTurn} />}
+          </ChatTurn>
         );
       })}
-      {liveReply && (
-        <>
+      {liveReply && !liveReply.questionId && (
+        <ChatTurn id={LIVE_TURN_ID}>
           <QuestionBubble content={liveReply.question} />
-          <li className="flex flex-col gap-2">
-            <AssistantMeta model={null} status="In progress" />
-            <MarkdownContent content={liveReply.content} />
-          </li>
-        </>
+          <LiveAnswer content={liveReply.content} />
+        </ChatTurn>
       )}
     </ol>
   );
 }
 
-function QuestionBubble({ content }: { content: string }) {
+function LiveAnswer({ content }: { content: string }) {
   return (
-    <li className="max-w-[85%] self-end rounded-control bg-surface-subtle px-3 py-2">
-      <span className="sr-only">You</span>
-      <p className="leading-relaxed wrap-anywhere whitespace-pre-wrap text-fg-secondary">{content}</p>
-    </li>
-  );
-}
-
-type AssistantMetaProps = {
-  model: string | null;
-  scope?: MessageScope | null;
-  status: string | null;
-};
-
-function AssistantMeta({ model, scope = null, status }: AssistantMetaProps) {
-  let label = model ?? "assistant";
-  if (scope && scope !== "document") {
-    label = `${label} ${scopeTags[scope]}`;
-  }
-  return (
-    <p className="flex items-center justify-between gap-2 font-mono text-xs text-fg-muted">
-      <span className="truncate">
-        <span className="sr-only">Assistant </span>
-        {label}
-      </span>
-      {status && <span className="shrink-0">{status}</span>}
-    </p>
+    <div className="flex flex-col gap-2">
+      <AssistantMeta model={null} status="In progress" />
+      <MarkdownContent content={content} />
+    </div>
   );
 }

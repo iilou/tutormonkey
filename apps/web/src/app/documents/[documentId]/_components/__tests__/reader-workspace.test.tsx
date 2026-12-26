@@ -10,6 +10,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import { ReaderWorkspace } from "../reader-workspace";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/documents/doc-1",
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -37,22 +38,40 @@ function renderWorkspace(document: DocumentMetadata) {
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
 }
 
-test("shows the index status in the header", async () => {
-  renderWorkspace(makeDocument());
+test("shows the index status in the header while a document is indexing", async () => {
+  renderWorkspace(makeDocument({ index_status: "processing" }));
 
-  const status = await screen.findByText("indexed");
+  const status = await screen.findByText("Indexing");
 
   expect(screen.getByRole("banner")).toContainElement(status);
+});
+
+test("shows no index status for a document that is ready", async () => {
+  renderWorkspace(makeDocument());
+
+  await screen.findByRole("button", { name: "Open chat" });
+
+  expect(within(screen.getByRole("banner")).queryByText(/index/i)).not.toBeInTheDocument();
+});
+
+test("a missing document offers a way back to the library", async () => {
+  server.use(
+    http.get(`${API_URL}/documents/doc-1`, () => HttpResponse.json({ detail: "Document not found." }, { status: 404 })),
+  );
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  expect(await screen.findByRole("heading", { name: "Document not found" })).toBeInTheDocument();
+  expect(within(screen.getByRole("main")).getByRole("link", { name: "Back to library" })).toHaveAttribute("href", "/library");
 });
 
 test("offers to retry failed indexing from the header", async () => {
   renderWorkspace(makeDocument({ index_status: "failed", index_error: "No text could be found in this file." }));
 
-  await screen.findByText("index failed");
+  await screen.findByText("Indexing failed");
 
   const header = within(screen.getByRole("banner"));
   expect(header.getByText("No text could be found in this file.")).toBeInTheDocument();
-  expect(header.getByRole("button", { name: "retry indexing" })).toBeInTheDocument();
+  expect(header.getByRole("button", { name: "Reindex" })).toBeInTheDocument();
 });
 
 const conversations = [
@@ -338,14 +357,14 @@ test("an annotation draft survives switching to the chat and back", async () => 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
-  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "Half a thought");
+  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
+  await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
-  expect(screen.getByLabelText("Text (Markdown)")).not.toBeVisible();
+  expect(screen.getByLabelText("Text")).not.toBeVisible();
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 
-  expect(screen.getByLabelText("Text (Markdown)")).toHaveValue("Half a thought");
+  expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
 });
 
 test.each([
@@ -358,7 +377,7 @@ test.each([
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 
-  await userEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
 
   expect(screen.getByRole("button", { name: toggleName })).toBeInTheDocument();
   stubScreen(false);

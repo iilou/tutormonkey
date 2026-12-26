@@ -96,7 +96,7 @@ test("link tabs keep the panel tabs' numbered labels", () => {
   expect(screen.getByRole("link", { name: "Courses" })).toHaveTextContent("02Courses");
 });
 
-function SegmentedHarness() {
+function SegmentedHarness({ isCompact }: { isCompact?: boolean }) {
   const [activeTab, setActiveTab] = useState<"shelf" | "stacks">("shelf");
   const viewTabs = [
     { id: "shelf" as const, label: "shelf" },
@@ -105,6 +105,7 @@ function SegmentedHarness() {
   return (
     <Tabs
       variant="segmented"
+      isCompact={isCompact}
       label="Library view"
       idPrefix="view"
       tabs={viewTabs}
@@ -121,6 +122,27 @@ test("segmented tabs show no numbers and mark the selected tab", async () => {
   expect(screen.queryByText("01")).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole("tab", { name: "stacks" }));
   expect(screen.getByRole("tab", { name: "stacks" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("segmented tabs stay within a narrow screen", () => {
+  render(<SegmentedHarness />);
+
+  expect(screen.getByRole("tablist")).toHaveClass("max-w-full");
+  expect(screen.getByRole("tab", { name: "shelf" })).toHaveClass("min-w-0");
+});
+
+test("compact segmented tabs keep the small text the reader panels need", () => {
+  render(<SegmentedHarness isCompact />);
+
+  const tab = screen.getByRole("tab", { name: "shelf" });
+  expect(tab).toHaveClass("text-xs");
+  expect(tab).not.toHaveClass("text-md");
+});
+
+test("nav tabs use smaller text on phones", () => {
+  render(<Tabs variant="nav" label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
+
+  expect(screen.getByRole("link", { name: "Library" })).toHaveClass("text-sm", "sm:text-md");
 });
 
 test("nav tabs mark the section of a nested page as current", () => {

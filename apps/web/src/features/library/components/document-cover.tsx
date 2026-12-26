@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
-import { PaperCover, type PaperCoverSize } from "@/components/ui/paper-cover";
+import { PaperCover } from "@/components/ui/paper-cover";
 import { paths } from "@/config/paths";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
@@ -13,8 +13,6 @@ import { formatDate } from "@/utils/format";
 import { CoverMenu } from "./cover-menu";
 import { DocumentStatusPill } from "./document-status-pill";
 import { DocumentTitle } from "./document-title";
-
-export type CoverSize = PaperCoverSize;
 
 const STAGGER_MS = 40;
 const MAX_STAGGERED = 12;
@@ -27,20 +25,10 @@ const frameStyles = cn(
 
 type DocumentCoverProps = {
   document: DocumentMetadata;
-  size?: CoverSize;
   index?: number;
 };
 
-export function DocumentCover({ document, size = "md", index = 0 }: DocumentCoverProps) {
-  if (size === "sm") {
-    return (
-      <PaperCover name={document.display_name} fileType={document.file_type} size="sm" imageUrl={document.cover_url} />
-    );
-  }
-  return <ShelfCover document={document} index={index} />;
-}
-
-function ShelfCover({ document, index }: { document: DocumentMetadata; index: number }) {
+export function DocumentCover({ document, index = 0 }: DocumentCoverProps) {
   const coverRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLInputElement>(null);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -64,12 +52,12 @@ function ShelfCover({ document, index }: { document: DocumentMetadata; index: nu
   }
 
   const thumbnail = (
-    <PaperCover
-      name={document.display_name}
-      fileType={document.file_type}
-      imageUrl={document.cover_url}
-      variant="thumbnail"
-    />
+    <span className="relative block">
+      <span className={cn("block", !isAvailable && "opacity-60")}>
+        <PaperCover name={document.display_name} fileType={document.file_type} imageUrl={document.cover_url} />
+      </span>
+      <DocumentStatusPill document={document} className="absolute bottom-2 left-3" />
+    </span>
   );
 
   return (
@@ -92,7 +80,7 @@ function ShelfCover({ document, index }: { document: DocumentMetadata; index: nu
           {thumbnail}
         </Link>
       )}
-      {!isLink && <div className={cn(frameStyles, !isAvailable && "opacity-60")}>{thumbnail}</div>}
+      {!isLink && <div className={frameStyles}>{thumbnail}</div>}
       <div className="flex min-h-6 min-w-0 items-center gap-2">
         {isRenaming && (
           <DocumentTitle
@@ -107,7 +95,6 @@ function ShelfCover({ document, index }: { document: DocumentMetadata; index: nu
             {coverTitle(document.display_name)}
           </span>
         )}
-        <DocumentStatusPill document={document} />
         <time
           dateTime={document.created_at}
           title={`Uploaded ${uploadedOn}`}

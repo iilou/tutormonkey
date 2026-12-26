@@ -1,23 +1,14 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/utils/cn";
 
 export const fieldStyles = cn(
-  "h-8 w-full rounded-control hairline border-line bg-surface px-3 text-sm text-fg",
+  "h-10 w-full rounded-control hairline border-line bg-surface px-3 text-sm text-fg",
   "placeholder:text-fg-muted transition-colors duration-150 ease-out",
-  "focus-visible:border-line-strong disabled:cursor-not-allowed disabled:text-fg-disabled",
+  "focus-visible:border-line-strong focus-visible:ring-1 focus-visible:ring-focus",
+  "disabled:cursor-not-allowed disabled:text-fg-disabled",
   "[&[readonly]]:cursor-default [&[readonly]]:border-line-faint [&[readonly]]:bg-transparent",
   "[&[readonly]]:text-fg-muted [&[readonly]]:caret-transparent",
-);
-
-const pillFieldStyles = cn(
-  fieldStyles,
-  "h-10 rounded-full px-4 focus-visible:ring-2 focus-visible:ring-focus",
-);
-
-const formFieldStyles = cn(
-  fieldStyles,
-  "h-10 bg-surface focus-visible:border-line-strong focus-visible:ring-1 focus-visible:ring-focus",
 );
 
 const bareFieldStyles = cn(
@@ -27,43 +18,14 @@ const bareFieldStyles = cn(
 );
 
 type InputProps = ComponentProps<"input"> & {
-  variant?: "box" | "underline" | "pill" | "bare" | "form";
-  glyph?: ReactNode;
+  variant?: "box" | "bare";
 };
 
-export function Input({ variant = "box", glyph, className, ...props }: InputProps) {
-  if (variant === "pill") {
-    return <input className={cn(pillFieldStyles, className)} {...props} />;
-  }
-  if (variant === "form") {
-    return <input className={cn(formFieldStyles, className)} {...props} />;
-  }
+export function Input({ variant = "box", className, ...props }: InputProps) {
   if (variant === "bare") {
     return <input className={cn(bareFieldStyles, className)} {...props} />;
   }
-  const isUnderline = variant === "underline";
-  if (!isUnderline) {
-    return <input className={cn(fieldStyles, className)} {...props} />;
-  }
-  return (
-    <span
-      className={cn(
-        "flex h-10 w-full items-center gap-2 border-b border-line transition-colors duration-150 ease-out",
-        "focus-within:border-line-strong",
-        className,
-      )}
-    >
-      {glyph && (
-        <span aria-hidden="true" className="text-base text-fg-muted">
-          {glyph}
-        </span>
-      )}
-      <input
-        className="h-full min-w-0 flex-1 bg-transparent text-base text-fg placeholder:text-fg-muted disabled:text-fg-disabled"
-        {...props}
-      />
-    </span>
-  );
+  return <input className={cn(fieldStyles, className)} {...props} />;
 }
 
 const bareTextareaStyles = cn(

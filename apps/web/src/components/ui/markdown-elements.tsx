@@ -67,7 +67,7 @@ function Link({ href, children }: ComponentProps<"a">) {
       title={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-fg underline underline-offset-2 transition-colors duration-150 ease-out hover:text-fg-hover"
+      className="text-fg underline underline-offset-4 transition-colors duration-150 ease-out hover:text-fg-hover"
     >
       {children}
     </a>

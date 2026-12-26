@@ -4,12 +4,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { TextLink } from "@/components/ui/text-link";
 import { paths } from "@/config/paths";
 
 import type { AuthAction } from "../hooks/use-auth-action";
 import { type SignInInput, signInSchema } from "../schemas";
-import { AuthField } from "./auth-field";
-import { AuthLink } from "./auth-link";
 import { AuthResultAlert } from "./auth-result-alert";
 
 export function SignInForm({ signIn }: { signIn: AuthAction<SignInInput> }) {
@@ -26,25 +26,25 @@ export function SignInForm({ signIn }: { signIn: AuthAction<SignInInput> }) {
   return (
     <form noValidate onSubmit={form.handleSubmit(signIn.run)} className="flex w-full flex-col gap-5">
       <div className="flex flex-col gap-4">
-        <AuthField
+        <FormField
           id="sign-in-identifier"
           label="Username or email"
           autoComplete="username"
           error={errors.identifier?.message}
-          registration={form.register("identifier")}
+          {...form.register("identifier")}
         />
-        <AuthField
+        <FormField
           id="sign-in-password"
           label="Password"
-          labelAction={<AuthLink href={paths.forgotPassword.getHref()}>Forgot password?</AuthLink>}
+          labelAction={<TextLink href={paths.forgotPassword.getHref()}>Forgot password?</TextLink>}
           type="password"
           autoComplete="current-password"
           error={errors.password?.message}
-          registration={form.register("password")}
+          {...form.register("password")}
         />
       </div>
       <AuthResultAlert result={signIn.result} />
-      <Button type="submit" variant="solid" size="lg" disabled={signIn.isPending} className="w-full">
+      <Button type="submit" variant="primary" size="lg" disabled={signIn.isPending} className="w-full">
         {submitLabel}
       </Button>
     </form>

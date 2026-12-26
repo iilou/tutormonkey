@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/ui/form-actions";
 import { FormError } from "@/components/ui/form-error";
 import { Modal } from "@/components/ui/modal";
 import type { Course } from "@/types/api";
@@ -49,15 +49,14 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
       onClose={onClose}
       title={`${course.name} documents`}
       footer={
-        <>
-          <p className="mr-auto self-center text-xs text-fg-muted tabular-nums">{selectedIds.length} selected</p>
-          <Button variant="pill" disabled={setCourseDocuments.isPending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" disabled={!canSave} onClick={save}>
-            Save
-          </Button>
-        </>
+        <FormActions
+          note={`${selectedIds.length} selected`}
+          submitLabel="Save"
+          isSubmitDisabled={!canSave}
+          isCancelDisabled={setCourseDocuments.isPending}
+          onSubmit={save}
+          onCancel={onClose}
+        />
       }
     >
       <div className="flex flex-col gap-2">

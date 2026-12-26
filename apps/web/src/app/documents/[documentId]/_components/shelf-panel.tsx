@@ -55,6 +55,7 @@ export function ShelfPanel({ documentId, fileType, currentPage, onGoToPage, onCl
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
         <Tabs
           variant="segmented"
+          isCompact
           label="Shelf tools"
           idPrefix={TAB_PREFIX}
           tabs={tabs}

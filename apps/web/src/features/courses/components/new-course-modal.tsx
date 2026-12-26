@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { Button } from "@/components/ui/button";
-import { FieldError, FormError } from "@/components/ui/form-error";
-import { Input, Label } from "@/components/ui/input";
+import { FormActions } from "@/components/ui/form-actions";
+import { FormError } from "@/components/ui/form-error";
+import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
 import type { Course } from "@/types/api";
 
@@ -69,32 +69,30 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title="New course"
       footer={
-        <>
-          <p className="mr-auto self-center text-xs text-fg-muted tabular-nums">{selectedIds.length} selected</p>
-          <Button variant="pill" disabled={isPending} onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" form={formId} variant="primary" disabled={isPending}>
-            {submitLabel}
-          </Button>
-        </>
+        <FormActions
+          note={`${selectedIds.length} selected`}
+          submitLabel={submitLabel}
+          formId={formId}
+          isSubmitDisabled={isPending}
+          isCancelDisabled={isPending}
+          onCancel={onClose}
+        />
       }
     >
       <div className="flex flex-col gap-5">
         <form id={formId} onSubmit={form.handleSubmit(save)} className="flex flex-col gap-2">
-          <Label htmlFor={inputId}>Name</Label>
-          <Input
+          <FormField
             id={inputId}
-            variant="form"
+            label="Name"
             placeholder="Course name"
+            error={nameError}
             readOnly={isPending || createdCourse !== null}
             {...form.register("name")}
           />
-          <FieldError message={nameError} />
           <FormError message={createCourse.error?.message} />
         </form>
         <fieldset disabled={isPending} className="min-w-0">
-          <legend className="mb-2 text-sm text-fg-secondary">Documents (optional)</legend>
+          <legend className="mb-1.5 text-sm text-fg-secondary">Documents (optional)</legend>
           <DocumentChoices isSelected={(documentId) => chosenIds.includes(documentId)} onToggle={toggle} />
         </fieldset>
         <FormError message={documentsError} />

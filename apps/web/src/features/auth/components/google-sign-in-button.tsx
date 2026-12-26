@@ -26,7 +26,7 @@ export function GoogleSignInButton() {
   }
 
   return (
-    <Button type="button" variant="secondary" size="lg" disabled={isPending} onClick={signIn} className="w-full">
+    <Button type="button" size="lg" disabled={isPending} onClick={signIn} className="w-full">
       <GoogleMark />
       {label}
     </Button>

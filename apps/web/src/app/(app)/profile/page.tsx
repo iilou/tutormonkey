@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { CreditsSection } from "@/features/credits/components/credits-section";
-import { AvatarEditor } from "@/features/profile/components/avatar-editor";
 import { getSignedInEmail, hasPasswordSignIn } from "@/lib/auth";
 
 import { ProfileForm } from "./_components/profile-form";
@@ -17,12 +16,9 @@ export default async function ProfilePage() {
   return (
     <div className="flex flex-col gap-10">
       <h1 className="page-title">Your profile</h1>
-      <div className="grid gap-8 md:grid-cols-[8rem_minmax(0,1fr)] md:gap-12">
-        <AvatarEditor />
-        <div className="flex max-w-md min-w-0 flex-col gap-8">
-          <ProfileForm account={account} />
-          <CreditsSection />
-        </div>
+      <div className="flex max-w-2xl min-w-0 flex-col gap-4">
+        <ProfileForm account={account} />
+        <CreditsSection />
       </div>
     </div>
   );

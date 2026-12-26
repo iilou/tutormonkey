@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { AddDocumentsButton } from "@/features/courses/components/add-documents-button";
 import { useDocumentOrder } from "@/features/courses/hooks/use-document-order";
 import { useRemoveWithUndo } from "@/features/courses/hooks/use-remove-with-undo";
@@ -22,14 +23,19 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-[0.875rem] leading-8 font-semibold">Documents</h2>
+        <h2 className="text-base leading-8 font-medium tracking-[-0.01em] text-fg">Documents</h2>
         <div className="flex flex-wrap items-start gap-2">
           <AddDocumentsButton course={course} />
-          <UploadForm label="Upload" variant="pill" size="md" courseId={course.id} onUploaded={onUploaded} />
+          <UploadForm label="Upload" variant="secondary" size="md" courseId={course.id} onUploaded={onUploaded} />
         </div>
       </div>
       {course.documents.length === 0 && (
-        <p className="py-16 text-center text-fg-muted">Add documents from your library, or upload new ones.</p>
+        <EmptyState
+          size="panel"
+          headingLevel="h3"
+          title="No documents yet"
+          message="Add documents from your library, or upload new ones."
+        />
       )}
       <DocumentList
         documents={orderedDocuments}
@@ -40,7 +46,7 @@ export function CourseDocuments({ course, documents, onUploaded }: CourseDocumen
       {removal.canUndo && (
         <p role="status" className="flex flex-wrap items-center gap-3 px-1 text-fg-secondary">
           Removed from this course. It’s still in your library.
-          <Button variant="pill" disabled={removal.isUndoing || removal.isRemoving} onClick={removal.undo}>
+          <Button disabled={removal.isUndoing || removal.isRemoving} onClick={removal.undo}>
             Undo
           </Button>
         </p>

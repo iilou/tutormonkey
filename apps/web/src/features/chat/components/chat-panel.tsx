@@ -7,8 +7,8 @@ import { Surface } from "@/components/ui/surface";
 import type { ChatModel, FileType, Message, ReaderPassage } from "@/types/api";
 
 import { useModels } from "../api/get-models";
-import type { SavedReply } from "../api/stream-reply";
 import type { ActiveConversation } from "../hooks/use-active-conversation";
+import type { SavedReply } from "../utils/chat-events";
 import { courseScopeId, toChatScope } from "../utils/chat-scope";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
@@ -114,7 +114,7 @@ export function ChatPanel({
       )}
       {conversationsQuery.isError && (
         <LoadError
-          message="Couldn’t load conversations."
+          message="Couldn’t load your chats."
           onRetry={conversationsQuery.refetch}
           className="mx-4 my-3 sm:mx-6"
         />

@@ -1,5 +1,4 @@
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const dateTimeFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
 const relativeTimeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
 
 const MINUTE_MS = 60_000;
@@ -14,10 +13,6 @@ const timeSteps: { unit: Intl.RelativeTimeFormatUnit; size: number; limit: numbe
 
 export function formatDate(value: string) {
   return dateFormat.format(new Date(value));
-}
-
-export function formatDateTime(value: string) {
-  return dateTimeFormat.format(new Date(value));
 }
 
 export function formatRelativeTime(value: string, now: Date = new Date()) {

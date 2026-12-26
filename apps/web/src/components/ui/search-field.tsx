@@ -8,7 +8,8 @@ import { cn } from "@/utils/cn";
 
 const variants = {
   bare: "h-8 hover:bg-hover focus-within:bg-hover",
-  container: "h-[35px] hairline border-line bg-surface inset-shadow-lit hover:bg-hover focus-within:bg-hover",
+  field: "h-10 hairline border-line bg-surface",
+  container: "h-[45px] hairline border-line bg-surface inset-shadow-lit hover:bg-hover focus-within:bg-hover",
 };
 
 type SearchFieldProps = {
@@ -46,7 +47,10 @@ export function SearchField({ label, variant = "bare", value, onChange, classNam
         placeholder={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-muted [&::-webkit-search-cancel-button]:appearance-none"
+        className={cn(
+          "h-full min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-fg-muted [&::-webkit-search-cancel-button]:appearance-none",
+          variant === "container" && "text-md",
+        )}
       />
       {hasValue && (
         <IconButton label="Clear search" size="sm" onClick={clear}>

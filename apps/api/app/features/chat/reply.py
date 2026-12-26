@@ -1,4 +1,5 @@
 from langfuse import get_client, observe
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.ai.budget import estimate_tokens
@@ -21,6 +22,13 @@ def save_reply(
     sources: list[CitationOut],
     quiz_request: QuizRequest | None = None,
 ) -> tuple[Message, list[CitationOut]]:
+    kept_reply = find_reply_to_keep(db, chat, status)
+    if kept_reply is not None:
+        record_reply_usage(db, chat, request, content, finished)
+        db.commit()
+        get_client().update_current_span(output={"status": status})
+        return kept_reply, []
+
     cited = find_cited_sources(content, sources)
     reply = add_reply(db, chat, content, status, request.prompt_version, quiz_request)
     for position, source in enumerate(cited):
@@ -33,6 +41,29 @@ def save_reply(
         )
         db.add(citation)
 
+    record_reply_usage(db, chat, request, content, finished)
+    db.commit()
+
+    get_client().update_current_span(output={"status": status})
+    return reply, cited
+
+
+def find_reply_to_keep(db: Session, chat: NewChat, status: str) -> Message | None:
+    if chat.replaced_reply_id is None or status == "completed":
+        return None
+    replaced = db.get(Message, chat.replaced_reply_id)
+    if replaced is None or not replaced.content.strip():
+        return None
+    return replaced
+
+
+def record_reply_usage(
+    db: Session,
+    chat: NewChat,
+    request: ChatRequest,
+    content: str,
+    finished: ChatFinished | None,
+) -> None:
     input_tokens, output_tokens = count_tokens(request, content, finished)
     record_usage(
         db,
@@ -43,10 +74,6 @@ def save_reply(
         output_tokens=output_tokens,
         cost=chat.model.cost(input_tokens, output_tokens),
     )
-    db.commit()
-
-    get_client().update_current_span(output={"status": status})
-    return reply, cited
 
 
 def save_quiz_intro(db: Session, chat: NewChat, content: str, quiz_request: QuizRequest | None) -> Message:
@@ -63,6 +90,8 @@ def add_reply(
     prompt_version: str | None,
     quiz_request: QuizRequest | None,
 ) -> Message:
+    if chat.replaced_reply_id is not None:
+        db.execute(delete(Message).where(Message.id == chat.replaced_reply_id))
     reply = Message(
         conversation_id=chat.conversation_id,
         role="assistant",

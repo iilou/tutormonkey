@@ -16,7 +16,7 @@ export function ThemeRow() {
         <SunMoon aria-hidden="true" />
       </span>
       <span>Theme</span>
-      <span className="flex rounded-control p-0.5 inset-ring inset-ring-line-strong">
+      <span className="flex rounded-control hairline border-line bg-surface p-[3px]">
         <ThemeOption label="Light theme" isChosen={isLight} onChoose={() => setTheme("light")}>
           <Sun />
         </ThemeOption>
@@ -48,7 +48,7 @@ function ThemeOption({ label, isChosen, onChoose, children }: {
       aria-checked={isChosen}
       tabIndex={-1}
       onClick={onChoose}
-      className="focus-visible:inset-ring focus-visible:inset-ring-fg-muted focus-visible:outline-none"
+      className="rounded-tab focus-visible:inset-ring focus-visible:inset-ring-fg-muted focus-visible:outline-none"
     >
       {children}
     </IconButton>

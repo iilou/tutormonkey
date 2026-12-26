@@ -1,6 +1,7 @@
 "use client";
 
 import { LoadError } from "@/components/ui/load-error";
+import { SectionCard } from "@/components/ui/section-card";
 
 import { useCredits } from "../api/get-credits";
 import { DAILY_REFILL_USD, formatCredit } from "../utils/credit-level";
@@ -10,13 +11,7 @@ export function CreditsSection() {
   const creditsQuery = useCredits();
 
   return (
-    <section aria-labelledby="credits-heading" className="flex flex-col gap-4 border-t border-line pt-6">
-      <h2 id="credits-heading" className="flex gap-2 text-sm text-fg-muted">
-        <span aria-hidden="true" className="tabular-nums">
-          04
-        </span>
-        <span className="text-fg-secondary">Credits</span>
-      </h2>
+    <SectionCard title="Credits">
       {creditsQuery.isPending && <p className="text-sm text-fg-muted">Loading credits…</p>}
       {creditsQuery.isError && (
         <LoadError message="Couldn’t load your credits." onRetry={creditsQuery.refetch} />
@@ -30,7 +25,7 @@ export function CreditsSection() {
           </p>
         </>
       )}
-    </section>
+    </SectionCard>
   );
 }
 

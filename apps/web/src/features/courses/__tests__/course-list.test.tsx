@@ -1,13 +1,13 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { API_URL, makeCourse } from "@/testing/mocks/handlers";
+import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Course, CourseDocument } from "@/types/api";
 
-import { PREVIEW_COUNT } from "../components/course-cell";
+import { FANNED_COUNT } from "../components/course-card";
 import { CourseList } from "../components/course-list";
 
 function serveCourses(courses: Course[]) {
@@ -27,31 +27,31 @@ test("lists courses by name with natural numbers", async () => {
   renderWithQueryClient(<CourseList />);
 
   await screen.findByText("Algebra");
-  const names = screen.getAllByRole("listitem").map((item) => item.querySelector("[data-course-name]")?.textContent);
+  const names = screen.getAllByRole("link").map((link) => link.textContent);
 
   expect(names).toEqual(["Algebra", "CS 61B", "CS 161"]);
 });
 
-test("shows the count and only the first documents by natural name as covers", async () => {
-  const numbers = Array.from({ length: PREVIEW_COUNT + 1 }, (_, index) => index + 8);
+test("shows the count and fans only the first documents by natural name", async () => {
+  const numbers = Array.from({ length: FANNED_COUNT + 1 }, (_, index) => index + 8);
   const names = numbers.map((number) => `Lecture ${number}`).reverse();
   serveCourses([makeCourse({ documents: makeDocuments(names) })]);
   renderWithQueryClient(<CourseList />);
 
   expect(await screen.findByText(`${names.length} documents`)).toBeInTheDocument();
-  const shownNames = screen.getAllByTestId("course-document-name").map((item) => item.textContent);
-  expect(shownNames).toEqual(names.slice().reverse().slice(0, PREVIEW_COUNT));
-  expect(screen.getByText("+ 1 more")).toBeInTheDocument();
-  expect(screen.queryByText(names[0])).not.toBeInTheDocument();
+  const shownNames = screen.getAllByTestId("course-cover").map((cover) => cover.querySelector("[title]")?.getAttribute("title"));
+  expect(shownNames).toEqual(names.slice().reverse().slice(0, FANNED_COUNT));
 });
 
-test("shows no more line when every document fits as a cover", async () => {
-  const names = Array.from({ length: PREVIEW_COUNT }, (_, index) => `Lecture ${index + 1}`);
-  serveCourses([makeCourse({ documents: makeDocuments(names) })]);
+test("shows a document's first page as its cover", async () => {
+  const coverUrl = "https://files.test/covers/doc-0.webp";
+  serveCourses([makeCourse({ documents: makeDocuments(["Lecture 1"]) })]);
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument({ id: "doc-0", cover_url: coverUrl })])));
   renderWithQueryClient(<CourseList />);
 
-  await screen.findByText(`${PREVIEW_COUNT} documents`);
-  expect(screen.queryByText(/more/)).not.toBeInTheDocument();
+  const cover = await screen.findByTestId("course-cover");
+
+  await waitFor(() => expect(cover.querySelector("img")).toHaveAttribute("src", coverUrl));
 });
 
 test("links a course with documents to its course page", async () => {
@@ -60,7 +60,6 @@ test("links a course with documents to its course page", async () => {
 
   const link = await screen.findByRole("link", { name: "Linear Algebra" });
   expect(link).toHaveAttribute("href", "/courses/course-1");
-  expect(screen.getByTestId("open-icon")).toBeInTheDocument();
 });
 
 test("an empty course links to its page so documents can be added there", async () => {

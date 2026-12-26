@@ -72,7 +72,7 @@ apps/api/app/
     documents/         upload, file check, read URL, rename, delete
     indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     conversations/     list, create, rename, delete, list messages ten at a time
-    chat/              model list, search scope, understanding each message, prompt, streaming reply, quiz requests
+    chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
     quizzes/           fulfil a reply's quiz request, pick passages, write a question, check the answer, summary
     annotations/       write, save a reply, edit, list, delete; AI titles
     courses/           group documents into courses
@@ -142,22 +142,23 @@ app/layout.tsx                         server  html, font, skip link
     │   └── ƒ /forgot-password         server
     │       └── ForgotPasswordForm     client  emails a code, then ResetCodeForm
     ├── (app)/layout                   server  requireSignedIn, sidebar
-    │   ├── MainNav                    client  adds a Profile tab on /profile
-    │   ├── ProfileMenu                client  sign-out server action
+    │   ├── MainNav                    client  Library and Courses
+    │   ├── ProfileMenu                client  marked as current on /profile; sign-out server action
     │   ├── ProfileLink                client
     │   ├── ƒ /library                 server  heading only
     │   │   ├── UploadForm             client
-    │   │   └── LibraryView            client  ShelfView, ListView (DocumentRow) or StacksView
+    │   │   └── LibraryView            client  ShelfView, ListView (DocumentRow) or StacksView (CourseCard)
     │   ├── ƒ /courses                 server  heading only
     │   │   ├── NewCourseButton        client  names the course and picks its documents
-    │   │   └── CourseList             client
+    │   │   └── CourseList             client  CourseCard, the same card StacksView uses
     │   ├── ƒ /courses/[courseId]      server  reads the course ID
     │   │   └── CourseView             client  _components compose courses, library and reader sections
     │   │       ├── CourseDocuments    DocumentList (drag to reorder), SortableDocumentRow, UploadForm
     │   │       └── CourseAside        CourseName, CourseDescription, CourseSectionTabs
     │   └── ƒ /profile                 server  reads the signed-in email and whether the account has a password
-    │       ├── AvatarEditor           client  saves on its own
-    │       └── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
+    │       ├── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
+    │       │   └── AvatarEditor       client  saves on its own
+    │       └── CreditsSection         client
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and chat course from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
@@ -297,6 +298,7 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **courses:** a document is in at most one course, `documents.course_id`. `documents.course_position` is its reading order; documents uploaded straight into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name. Deleting a course keeps its documents.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
+- **Retrying a reply:** `POST /conversations/{id}/messages/{question_id}/retry` streams like a new message, with the question's saved document, page and passages, and the model and scope sent with the retry. Only the newest question can be retried, and never when its reply carries a quiz. The old reply is deleted when the new one is saved. If the retry fails or is stopped, an old reply with text is kept, and the usage is still recorded.
 - **annotations:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the annotation leaves the reply alone, and deleting the chat keeps the annotation.
 - **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.

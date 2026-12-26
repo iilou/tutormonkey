@@ -58,6 +58,15 @@ test("pressing a chip selects it, pressing it again clears the filter", async ()
   expect(onTypeChange).toHaveBeenLastCalledWith(null);
 });
 
+test("a row wider than the screen scrolls and keeps every chip at full width", () => {
+  render(<ChipsHarness />);
+
+  expect(screen.getByRole("group", { name: "Filter documents" })).toHaveClass("overflow-x-auto");
+  for (const chip of screen.getAllByRole("button")) {
+    expect(chip).toHaveClass("shrink-0");
+  }
+});
+
 test("choosing another chip in the group moves the selection", async () => {
   render(<ChipsHarness />);
 

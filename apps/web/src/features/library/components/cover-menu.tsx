@@ -59,7 +59,7 @@ export function CoverMenu({
   }
   const canReindex = document.index_status === "ready" || document.index_status === "failed";
   if (canReindex) {
-    items.push({ label: "Re-index", onSelect: () => retryIndexing.mutate(document.id) });
+    items.push({ label: "Reindex", onSelect: () => retryIndexing.mutate(document.id) });
   }
   if (document.upload_status === "pending") {
     items.push({ label: "Check upload", onSelect: () => completeUpload.mutate(document.id) });
@@ -77,7 +77,7 @@ export function CoverMenu({
           variant="raised"
           contextAreaRef={contextAreaRef}
           isContextMenuDisabled={isRenaming}
-          className="aspect-square px-0 opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+          className="aspect-square bg-popover px-0 text-fg shadow-floating hover:bg-surface-elevated opacity-0 group-focus-within/cover:opacity-100 group-hover/cover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
         />
       </div>
       <DeleteDocumentModal

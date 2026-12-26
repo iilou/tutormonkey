@@ -4,6 +4,7 @@ import { ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { FormActions } from "@/components/ui/form-actions";
 import { FieldError, FormError } from "@/components/ui/form-error";
 import { LoadError } from "@/components/ui/load-error";
 import { Menu } from "@/components/ui/menu";
@@ -63,7 +64,7 @@ export function InteractiveGallery() {
               onSelect: () => setModel(option),
             }))}
           />
-          <Button variant="secondary" onClick={() => setIsConfirmOpen(true)}>
+          <Button onClick={() => setIsConfirmOpen(true)}>
             <Trash2 />
             Delete document
           </Button>
@@ -78,14 +79,17 @@ export function InteractiveGallery() {
         </div>
       </GallerySection>
 
-      <GallerySection number="07" title="Errors">
+      <GallerySection number="07" title="Errors and form buttons">
         <div className="flex max-w-3xl flex-col items-start gap-3">
-          <Button variant="secondary" onClick={() => notifyError("The model provider is busy. Try again in a minute.")}>
+          <Button onClick={() => notifyError("The model provider is busy. Try again in a minute.")}>
             Show a notification
           </Button>
           <LoadError message="Couldn’t load your courses." onRetry={() => {}} className="w-full" />
           <FormError message="You already have a course called Biology." />
           <FieldError message="Enter a name." />
+          <div className="w-full">
+            <FormActions note="2 selected" submitLabel="Save" onSubmit={() => {}} onCancel={() => {}} />
+          </div>
         </div>
       </GallerySection>
     </>

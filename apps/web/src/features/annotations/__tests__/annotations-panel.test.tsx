@@ -67,7 +67,11 @@ function TurningPanel() {
   );
 }
 
-test("groups annotations by page in reading order and marks the current page", async () => {
+async function expand(title: string) {
+  await userEvent.click(await screen.findByRole("button", { name: `Expand ${title}` }));
+}
+
+test("lists annotations from every page in one list, in reading order", async () => {
   serveAnnotations([
     makeAnnotation({ id: "a", page: 12, title: "Late" }),
     makeAnnotation({ id: "b", page: 4, title: "Early" }),
@@ -75,18 +79,17 @@ test("groups annotations by page in reading order and marks the current page", a
   ]);
   renderWithQueryClient(panel());
 
-  const current = await screen.findByRole("region", { name: "Page 4" });
-  expect(within(current).getByText("Current")).toBeInTheDocument();
-  const last = screen.getByRole("region", { name: "Page 12" });
-  expect(within(last).queryByText("Current")).not.toBeInTheDocument();
-  const titles = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+  const list = await screen.findByRole("list");
+  const titles = within(list).getAllByRole("heading").map((heading) => heading.textContent);
   expect(titles).toEqual(["Early", "Late", "Later"]);
+  const pages = within(list).getAllByRole("button", { name: /^Go to page/ }).map((button) => button.textContent);
+  expect(pages).toEqual(["p 4", "p 12", "p 12"]);
 });
 
 test.each([
-  ["pdf", "Page 2", { kind: "pdf", page: 2 }],
-  ["slides", "Slide 2", { kind: "slide", slide: 2 }],
-] as const)("a page heading jumps the %s reader", async (fileType, name, location) => {
+  ["pdf", "Go to page 2", { kind: "pdf", page: 2 }],
+  ["slides", "Go to slide 2", { kind: "slide", slide: 2 }],
+] as const)("the page keycap jumps the %s reader without expanding", async (fileType, name, location) => {
   serveAnnotations([makeAnnotation()]);
   const onGoToLocation = vi.fn();
   renderWithQueryClient(panel({ fileType, onGoToLocation }));
@@ -94,28 +97,43 @@ test.each([
   await userEvent.click(await screen.findByRole("button", { name }));
 
   expect(onGoToLocation).toHaveBeenCalledWith(location);
+  expect(screen.getByRole("button", { name: "Expand Cell energy" })).toHaveAttribute("aria-expanded", "false");
 });
 
-test("expands to the rendered text with its citation", async () => {
+test("opens to the text and actions, and closes them off again", async () => {
   serveAnnotations([makeAnnotation()]);
   renderWithQueryClient(panel());
+  const toggle = await screen.findByRole("button", { name: "Expand Cell energy" });
+  const body = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+  expect(body).toHaveAttribute("inert");
+  expect(screen.queryByRole("button", { name: "Edit Cell energy" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Delete Cell energy" })).not.toBeInTheDocument();
 
-  await userEvent.click(await screen.findByRole("button", { name: "Expand Cell energy" }));
+  await userEvent.click(toggle);
 
-  expect(screen.getByRole("link", { name: "[S1] Biology notes.pdf · P2" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Collapse Cell energy" })).toHaveAttribute("aria-expanded", "true");
+  expect(toggle).toHaveAccessibleName("Collapse Cell energy");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(body).not.toHaveAttribute("inert");
+  expect(body).toContainElement(screen.getByRole("link", { name: "[S1] Biology notes.pdf · P2" }));
+  expect(screen.getByRole("button", { name: "Edit Cell energy" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Delete Cell energy" })).toBeEnabled();
+
+  await userEvent.click(toggle);
+
+  expect(body).toHaveAttribute("inert");
+  expect(screen.queryByRole("button", { name: "Edit Cell energy" })).not.toBeInTheDocument();
 });
 
 test("adds an annotation to the page it was started on", async () => {
   const sent = serveAnnotations([]);
   renderWithQueryClient(<TurningPanel />);
-  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
   const form = screen.getByRole("form", { name: "New annotation" });
   expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "**Key** idea");
+  await userEvent.type(screen.getByLabelText("Text"), "**Key** idea");
 
   await userEvent.click(screen.getByRole("button", { name: "Turn the page" }));
-  expect(screen.getByLabelText("Text (Markdown)")).toHaveValue("**Key** idea");
+  expect(screen.getByLabelText("Text")).toHaveValue("**Key** idea");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("heading", { name: "Written title" })).toBeInTheDocument();
@@ -132,23 +150,24 @@ test("keeps the draft when saving fails", async () => {
     ),
   );
   renderWithQueryClient(panel());
-  await userEvent.click(await screen.findByRole("button", { name: "Add" }));
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "Mine");
+  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
+  await userEvent.type(screen.getByLabelText("Text"), "Mine");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Too many requests.");
-  expect(screen.getByLabelText("Text (Markdown)")).toHaveValue("Mine");
+  expect(screen.getByLabelText("Text")).toHaveValue("Mine");
 });
 
 test("edits the title and text", async () => {
   const sent = serveAnnotations([makeAnnotation({ content: "Old", citations: [] })]);
   renderWithQueryClient(panel());
-  await userEvent.click(await screen.findByRole("button", { name: "Edit Cell energy" }));
-  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  await expand("Cell energy");
+  await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
+  expect(screen.getByRole("button", { name: "Add annotation" })).toBeDisabled();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), "ATP");
-  await userEvent.clear(screen.getByLabelText("Text (Markdown)"));
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "New");
+  await userEvent.clear(screen.getByLabelText("Text"));
+  await userEvent.type(screen.getByLabelText("Text"), "New");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("heading", { name: "ATP" })).toBeInTheDocument();
@@ -160,10 +179,11 @@ test("reports unsaved text and clears it on cancel", async () => {
   serveAnnotations([makeAnnotation({ content: "Old", citations: [] })]);
   const onUnsavedChange = vi.fn();
   renderWithQueryClient(panel({ onUnsavedChange }));
-  await userEvent.click(await screen.findByRole("button", { name: "Edit Cell energy" }));
+  await expand("Cell energy");
+  await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
   expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
 
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "!");
+  await userEvent.type(screen.getByLabelText("Text"), "!");
   expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -176,10 +196,11 @@ test("deletes an annotation after confirming", async () => {
   const onDeleted = vi.fn();
   renderWithQueryClient(panel({ onDeleted }));
 
-  await userEvent.click(await screen.findByRole("button", { name: "Delete Cell energy" }));
+  await expand("Cell energy");
+  await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByText("No annotations.")).toBeInTheDocument();
+  expect(await screen.findByText("No annotations yet")).toBeInTheDocument();
   await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
 });
 
@@ -187,7 +208,8 @@ test("keeps the annotation when deleting is cancelled", async () => {
   serveAnnotations([makeAnnotation()]);
   renderWithQueryClient(panel());
 
-  await userEvent.click(await screen.findByRole("button", { name: "Delete Cell energy" }));
+  await expand("Cell energy");
+  await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

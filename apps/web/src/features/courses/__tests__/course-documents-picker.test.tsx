@@ -54,9 +54,9 @@ test("lists documents by name with their file type", async () => {
   const dialog = await openPicker();
 
   const rows = within(dialog).getAllByRole("checkbox").map((box) => box.closest("label")?.textContent ?? "");
-  expect(rows[0]).toMatch(/^Lecture 2.*Slides/);
-  expect(rows[1]).toMatch(/^Paging notes.*Slides/);
-  expect(rows[2]).toMatch(/^Week 1.*PDF/);
+  expect(rows[0]).toMatch(/^Lecture 2.*slides/);
+  expect(rows[1]).toMatch(/^Paging notes.*slides/);
+  expect(rows[2]).toMatch(/^Week 1.*pdf/);
 });
 
 test("notes the other course a document is in", async () => {

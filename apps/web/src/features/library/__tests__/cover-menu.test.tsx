@@ -54,7 +54,7 @@ test("offers rename, re-index and delete for a ready document", async () => {
 
   await openActions();
 
-  expect(menuItemNames()).toEqual(["Rename", "Re-index", "Delete"]);
+  expect(menuItemNames()).toEqual(["Rename", "Reindex", "Delete"]);
 });
 
 test("offers check upload for a pending upload, and no re-index", async () => {
@@ -76,7 +76,7 @@ test.each(["queued", "processing"] as const)("offers no re-index while indexing 
   expect(menuItemNames()).toEqual(["Rename", "Delete"]);
 });
 
-test("re-index posts a retry and the pill turns to queued", async () => {
+test("reindex posts a retry and the pill turns to indexing", async () => {
   const failed = makeDocument({ index_status: "failed", index_error: "No text could be found in this file." });
   const queued = makeDocument({ index_status: "queued" });
   let hasRetried = false;
@@ -91,9 +91,9 @@ test("re-index posts a retry and the pill turns to queued", async () => {
   expect(await screen.findByRole("status")).toHaveAttribute("title", "No text could be found in this file.");
 
   await openActions();
-  await userEvent.click(screen.getByRole("menuitem", { name: "Re-index" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Reindex" }));
 
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("queued"));
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Indexing"));
 });
 
 test("check upload asks the server to look for the file", async () => {
@@ -245,7 +245,7 @@ test("after a rename the menu offers undo, which puts the old name back", async 
   expect(await screen.findByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(sentBodies).toEqual([{ display_name: "Cell biology" }, { display_name: "Biology notes.pdf" }]);
   await openActions();
-  expect(menuItemNames()).toEqual(["Rename", "Re-index", "Delete"]);
+  expect(menuItemNames()).toEqual(["Rename", "Reindex", "Delete"]);
 });
 
 test("right-click opens the same menu", async () => {
@@ -253,7 +253,7 @@ test("right-click opens the same menu", async () => {
 
   fireEvent.contextMenu(await screen.findByRole("link", { name: "Biology notes.pdf" }), { clientX: 40, clientY: 40 });
 
-  expect(menuItemNames()).toEqual(["Rename", "Re-index", "Delete"]);
+  expect(menuItemNames()).toEqual(["Rename", "Reindex", "Delete"]);
 });
 
 test("right-click during a rename does not open the menu", async () => {
