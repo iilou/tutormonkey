@@ -33,14 +33,8 @@ ReaderPassage = Annotated[PdfPassage | SlidePassage, Field(discriminator="kind")
 Scope = Literal["global", "document", "course", "none"]
 
 
-class ChatInput(BaseModel):
-    question: Annotated[
-        str, SavableText, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_CHARACTERS)
-    ]
+class RetryInput(BaseModel):
     model: str
-    document_id: UUID
-    page: PageNumber | None = None
-    context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)
     scope: Scope = "global"
     course_id: UUID | None = None
 
@@ -53,6 +47,15 @@ class ChatInput(BaseModel):
         if has_course_id and not is_course_scope:
             raise ValueError("A course can only be given with the course scope.")
         return self
+
+
+class ChatInput(RetryInput):
+    question: Annotated[
+        str, SavableText, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_QUESTION_CHARACTERS)
+    ]
+    document_id: UUID
+    page: PageNumber | None = None
+    context: list[ReaderPassage] = Field(default=[], max_length=MAX_CONTEXT_PASSAGES)
 
     @field_validator("context")
     @classmethod

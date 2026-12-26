@@ -1,4 +1,4 @@
-import { parseServerSentEvents } from "../api/stream-reply";
+import { parseServerSentEvents } from "../utils/chat-events";
 
 test("parses complete events and keeps the unfinished part", () => {
   const text = 'event: delta\ndata: {"text": "Hel"}\n\nevent: delta\ndata: {"text": "lo"}\n\nevent: do';

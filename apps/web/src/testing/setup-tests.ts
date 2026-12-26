@@ -32,6 +32,14 @@ if (!HTMLElement.prototype.showPopover) {
   };
 }
 
+if (typeof ResizeObserver === "undefined") {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 vi.mock("@/lib/auth-client", () => ({
   authClient: { signIn: { social: vi.fn() } },
   getAccessToken: async () => "test-token",

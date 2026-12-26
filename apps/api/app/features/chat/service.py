@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.models import find_available_chat_model
+from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.credits import CHAT_CREDIT_MESSAGES, find_credit_refusal
 from app.core.file_types import FILE_TYPES
 from app.core.models import Message
@@ -27,10 +27,7 @@ def start_chat(
     chat_input: ChatInput,
     ai: ChatAi,
 ) -> NewChat:
-    model = find_available_chat_model(chat_input.model)
-    if model is None:
-        raise HTTPException(status_code=422, detail="Choose an available model.")
-
+    model = choose_model(chat_input.model)
     get_owned_conversation(db, user_id, conversation_id)
     document = get_owned_document(db, user_id, chat_input.document_id)
     expected_kind = FILE_TYPES[document.file_type].location_kind
@@ -41,10 +38,7 @@ def start_chat(
     is_indexed = document.index_status == "ready"
     scope = resolve_scope(db, user_id, chat_input, document)
 
-    is_paid = not model.is_local
-    refusal = find_credit_refusal(db, user_id, "llm", is_paid, CHAT_CREDIT_MESSAGES)
-    if refusal:
-        raise HTTPException(status_code=429, detail=refusal)
+    check_credit(db, user_id, model)
 
     context = describe_context(chat_input.context, document)
     stored_context = store_context(chat_input.context, document)
@@ -77,3 +71,17 @@ def start_chat(
         history=history,
         scope=scope,
     )
+
+
+def choose_model(model_id: str) -> ChatModel:
+    model = find_available_chat_model(model_id)
+    if model is None:
+        raise HTTPException(status_code=422, detail="Choose an available model.")
+    return model
+
+
+def check_credit(db: Session, user_id: UUID, model: ChatModel) -> None:
+    is_paid = not model.is_local
+    refusal = find_credit_refusal(db, user_id, "llm", is_paid, CHAT_CREDIT_MESSAGES)
+    if refusal:
+        raise HTTPException(status_code=429, detail=refusal)

@@ -12,6 +12,10 @@ _Avoid_: Note, saved response, comment
 One titled thread of questions and AI replies. It belongs to the student, not to a document, so it outlives the documents it talks about.
 _Avoid_: Conversation, thread, session
 
+**Turn**:
+One question in a **Chat** together with the reply it got, or the failure if it got none.
+_Avoid_: Exchange, message pair
+
 **Page**:
 One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position

@@ -2,7 +2,7 @@
 
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/button";
 import type { SavedAnnotation } from "@/types/api";
 import { locationLabel, pageLocation } from "@/utils/locations";
 
@@ -34,17 +34,16 @@ export function SaveAnnotationButton({
   }
 
   return (
-    <Button
-      variant="ghost"
+    <IconButton
+      label={label}
       size="sm"
-      className="max-w-full self-start disabled:opacity-100"
+      className="disabled:pointer-events-auto disabled:cursor-default disabled:opacity-100"
       onClick={() => saveReply.mutate({ messageId, openDocumentId, openPage })}
       disabled={isSaved || saveReply.isPending}
     >
       {isSaved && <BookmarkCheck className="text-fg" />}
       {!isSaved && <Bookmark />}
-      <span className="truncate">{label}</span>
-    </Button>
+    </IconButton>
   );
 }
 

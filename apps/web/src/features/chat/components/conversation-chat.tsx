@@ -9,8 +9,8 @@ import { Surface } from "@/components/ui/surface";
 import type { ChatModel, Message, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
-import type { SavedReply } from "../api/stream-reply";
 import { useChatStream } from "../hooks/use-chat-stream";
+import type { SavedReply } from "../utils/chat-events";
 import type { ChatScope } from "../utils/chat-scope";
 import { contextLimitMessage } from "../utils/selected-passages";
 import { ComposerMessages } from "./composer-messages";
@@ -89,6 +89,13 @@ export function ConversationChat({
     onSent();
   }
 
+  function retry(question: Message) {
+    if (!model) {
+      return;
+    }
+    void chat.retry(question, { model: model.id, ...scope });
+  }
+
   function sendWithKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (!event.ctrlKey || event.key !== "Enter" || event.repeat) {
       return;
@@ -102,6 +109,8 @@ export function ConversationChat({
       <ConversationMessages
         messagesQuery={messagesQuery}
         liveReply={chat.liveReply}
+        isSettling={chat.isSettling}
+        onRetry={model && retry}
         returnTarget={returnTarget}
         documentId={documentId}
         conversationId={conversationId}

@@ -32,6 +32,7 @@ class NewChat:
     stored_context: list[dict]
     history: list[HistoryTurn]
     scope: SearchScope
+    replaced_reply_id: UUID | None = None
 
 
 def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:
@@ -57,10 +58,12 @@ def store_context(context: list[ReaderPassage], document: Document) -> list[dict
     return [{**passage.model_dump(), "document_id": str(document.id)} for passage in context]
 
 
-def load_history(db: Session, conversation_id: UUID) -> list[HistoryTurn]:
+def load_history(db: Session, conversation_id: UUID, before: Message | None = None) -> list[HistoryTurn]:
     query = (
         select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at.desc()).limit(40)
     )
+    if before is not None:
+        query = query.where(Message.created_at < before.created_at)
     messages = list(reversed(db.scalars(query).all()))
 
     turns = []

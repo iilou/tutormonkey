@@ -10,8 +10,11 @@ import { cn } from "@/utils/cn";
 import type { useMessages } from "../api/get-messages";
 import type { LiveReply } from "../hooks/use-chat-stream";
 import { useLoadOlderMessages } from "../hooks/use-load-older-messages";
+import { usePinnedTurn } from "../hooks/use-pinned-turn";
 import { useReturnTarget } from "../hooks/use-return-target";
+import { LIVE_TURN_ID } from "./chat-turn";
 import { MessageList } from "./message-list";
+import { PinnedQuestion } from "./pinned-question";
 
 const BOTTOM_TOLERANCE = 8;
 
@@ -23,6 +26,8 @@ export type ReturnTarget = {
 type ConversationMessagesProps = {
   messagesQuery: ReturnType<typeof useMessages>;
   liveReply: LiveReply | null;
+  isSettling?: boolean;
+  onRetry?: (question: Message) => void;
   returnTarget?: ReturnTarget | null;
   documentId: string;
   conversationId: string;
@@ -33,12 +38,15 @@ type ConversationMessagesProps = {
 export function ConversationMessages({
   messagesQuery,
   liveReply,
+  isSettling,
+  onRetry,
   returnTarget = null,
   documentId,
   conversationId,
   renderMessageAction,
   renderMessageAddon,
 }: ConversationMessagesProps) {
+  const frame = useRef<HTMLDivElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const topMarker = useRef<HTMLDivElement>(null);
   const [isAtBottom, setIsAtBottom] = useState(true);
@@ -63,6 +71,12 @@ export function ConversationMessages({
     loadOlder: fetchNextPage,
   });
 
+  const { pinnedTurnId, showPinnedTurn } = usePinnedTurn({ frame, scrollArea });
+  let pinnedQuestion = messages?.find((message) => message.id === pinnedTurnId)?.content;
+  if (pinnedTurnId === LIVE_TURN_ID) {
+    pinnedQuestion = liveReply?.question;
+  }
+
   useLayoutEffect(() => {
     if (isReplying && scrollArea.current) {
       scrollArea.current.scrollTop = 0;
@@ -75,7 +89,8 @@ export function ConversationMessages({
   }
 
   return (
-    <div className="relative flex min-h-24 flex-1 flex-col">
+    <div ref={frame} className="relative flex min-h-24 flex-1 flex-col">
+      {pinnedQuestion && <PinnedQuestion question={pinnedQuestion} onShow={showPinnedTurn} />}
       <div
         ref={scrollArea}
         onScroll={trackBottom}
@@ -108,6 +123,8 @@ export function ConversationMessages({
             <MessageList
               messages={messages}
               liveReply={liveReply}
+              isSettling={isSettling}
+              onRetry={onRetry}
               documentId={documentId}
               conversationId={conversationId}
               renderMessageAction={renderMessageAction}
