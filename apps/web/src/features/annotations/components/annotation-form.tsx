@@ -60,13 +60,12 @@ export function AnnotationForm({
           id={titleId}
           value={title}
           maxLength={MAX_TITLE_LENGTH}
-          placeholder="Leave blank to have one written"
           disabled={isPending}
           onChange={(event) => setTitle(event.target.value)}
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={contentId}>Text (Markdown)</Label>
+        <Label htmlFor={contentId}>Text</Label>
         <Textarea
           ref={contentField}
           id={contentId}

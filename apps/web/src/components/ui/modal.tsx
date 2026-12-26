@@ -89,7 +89,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
         <h2 id={titleId} className="text-base font-medium tracking-[-0.01em] text-fg">
           {title}
         </h2>
-        <div className="text-sm leading-relaxed">{children}</div>
+        <div className="text-sm leading-relaxed wrap-anywhere">{children}</div>
         {footer && <div className="flex justify-end gap-2">{footer}</div>}
       </div>
     </dialog>

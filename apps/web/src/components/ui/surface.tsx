@@ -6,7 +6,6 @@ const variants = {
   resting: "bg-surface hairline border-line",
   floating: "glass hairline border-line shadow-floating inset-shadow-lit",
   paper: "bg-surface hairline border-line inset-shadow-lit",
-  inset: "bg-canvas",
 };
 
 const paddings = {

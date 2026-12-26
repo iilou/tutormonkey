@@ -339,13 +339,13 @@ test("an annotation draft survives switching to the chat and back", async () => 
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
   await userEvent.click(await screen.findByRole("button", { name: "Add" }));
-  await userEvent.type(screen.getByLabelText("Text (Markdown)"), "Half a thought");
+  await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
-  expect(screen.getByLabelText("Text (Markdown)")).not.toBeVisible();
+  expect(screen.getByLabelText("Text")).not.toBeVisible();
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 
-  expect(screen.getByLabelText("Text (Markdown)")).toHaveValue("Half a thought");
+  expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
 });
 
 test.each([
@@ -358,7 +358,7 @@ test.each([
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
 
-  await userEvent.click(await screen.findByRole("button", { name: "Page 2" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
 
   expect(screen.getByRole("button", { name: toggleName })).toBeInTheDocument();
   stubScreen(false);
