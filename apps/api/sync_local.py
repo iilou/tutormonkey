@@ -20,6 +20,10 @@ SAFE_ACCOUNT_COLUMNS = ("id", "accountId", "providerId", "userId", "password", "
 OWN_DOCUMENTS = "document_id in (select id from public.documents where user_id = {user})"
 OWN_COURSES = "course_id in (select id from public.courses where user_id = {user})"
 OWN_CONVERSATIONS = "conversation_id in (select id from public.conversations where user_id = {user})"
+OWN_NOTES = """
+    note_id in (select id from public.notes where course_id in
+        (select id from public.courses where user_id = {user}))
+"""
 OWN_CITATIONS = """
     message_id in (select id from public.messages where conversation_id in
         (select id from public.conversations where user_id = {user}))
@@ -38,6 +42,7 @@ TABLES = [
     ("public", "messages", OWN_CONVERSATIONS),
     ("public", "notes", OWN_COURSES),
     ("public", "citations", OWN_CITATIONS),
+    ("public", "note_page_links", OWN_NOTES),
     ("public", "quizzes", "user_id = {user}"),
     ("public", "quiz_questions", "user_id = {user}"),
     ("public", "ai_usage", "user_id = {user}"),

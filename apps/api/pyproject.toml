@@ -39,7 +39,10 @@ package = false
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals/tests"]
@@ -47,3 +50,5 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.ruff.lint.per-file-ignores]
 "conftest.py" = ["E402"]
+"tests/**" = ["C901"]
+"evals/tests/**" = ["C901"]

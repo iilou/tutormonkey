@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
-from app.core.titles import TitleAi, get_title_ai
+from app.core.small_model import SmallModelAi, get_small_model_ai
 from app.features.chat.ai import get_chat_ai
 from app.features.quizzes.ai import get_quiz_ai
 from app.main import app
@@ -264,12 +264,12 @@ def fake_quiz_ai() -> Iterator:
 @pytest.fixture(autouse=True)
 def title_ai() -> Iterator:
     def use(provider: FakeChatProvider) -> FakeChatProvider:
-        app.dependency_overrides[get_title_ai] = lambda: TitleAi(provider_for=lambda model: provider)
+        app.dependency_overrides[get_small_model_ai] = lambda: SmallModelAi(provider_for=lambda model: provider)
         return provider
 
     use(FakeChatProvider(["Cell energy"]))
     yield use
-    app.dependency_overrides.pop(get_title_ai, None)
+    app.dependency_overrides.pop(get_small_model_ai, None)
 
 
 @pytest.fixture

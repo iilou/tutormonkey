@@ -9,14 +9,14 @@ from app.core.courses import delete_emptied_courses, find_emptied_courses, get_e
 from app.core.file_types import FileType, file_type_for_title
 from app.core.index_status import queue_for_indexing
 from app.core.models import Document
-from app.core.titles import TitleAi
+from app.core.small_model import SmallModelAi
 from app.features.documents.file_check import UNSUPPORTED_FILE_MESSAGE, InvalidFile, check_file
 from app.features.documents.new_course import add_titled_course, write_course_title
 from app.features.documents.schemas import UploadRequest, UploadResponse
 from app.features.documents.service import get_owned_document
 
 
-def start_upload(db: Session, ai: TitleAi, user_id: UUID, upload: UploadRequest) -> UploadResponse:
+def start_upload(db: Session, ai: SmallModelAi, user_id: UUID, upload: UploadRequest) -> UploadResponse:
     if upload.file_size > settings.upload_max_bytes:
         limit_mb = settings.upload_max_bytes // (1024 * 1024)
         raise HTTPException(status_code=413, detail=f"Files can be at most {limit_mb} MB.")

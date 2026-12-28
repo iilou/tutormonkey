@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { changePassword } from "@/features/auth/account-actions";
 import { API_URL } from "@/testing/mocks/handlers";
@@ -57,6 +57,14 @@ test("save and cancel are off until something changes", async () => {
 
   expect(saveButton()).toBeEnabled();
   expect(cancelButton()).toBeEnabled();
+});
+
+test("the fields can't be used while the profile loads", async () => {
+  server.use(http.get(`${API_URL}/profile`, () => delay("infinite")));
+  renderWithQueryClient(<ProfileForm account={{ email: "ada@example.com", hasPassword: true }} />);
+
+  expect(screen.getByLabelText("Username")).toBeDisabled();
+  expect(screen.getByLabelText("New password")).toBeDisabled();
 });
 
 test("cancel puts back the saved values", async () => {

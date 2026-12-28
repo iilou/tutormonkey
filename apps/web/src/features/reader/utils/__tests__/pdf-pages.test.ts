@@ -1,4 +1,4 @@
-import { pageOfNode, pagesToMount, pickVisiblePage } from "../pdf-pages";
+import { growthAbovePage, pageOfNode, pagesToMount, pickVisiblePage } from "../pdf-pages";
 
 test("picks the page with the largest visible share", () => {
   const ratios = new Map([[3, 0.2], [4, 0.9], [5, 0.1]]);
@@ -33,4 +33,10 @@ test("finds the page that holds a node", () => {
 test("finds no page for a node outside the pages", () => {
   document.body.innerHTML = `<p id="loose">hi</p>`;
   expect(pageOfNode(document.getElementById("loose")!.firstChild!)).toBeNull();
+});
+
+test("only pages above the current one push it down", () => {
+  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 3)).toBe(0);
+  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 2)).toBe(-1);
+  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 1)).toBe(0);
 });

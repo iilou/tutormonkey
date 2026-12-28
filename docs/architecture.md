@@ -74,7 +74,7 @@ apps/api/app/
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
     quizzes/           fulfil a reply's quiz request, pick passages, write a question, check the answer, summary
-    notes/             write, save a reply, edit, list, delete; AI titles
+    notes/             sections: write, save a reply, edit, move, delete, link pages; AI places and titles
     courses/           group documents into courses
     profile/           username and profile picture
     credits/           the signed-in user's chat and indexing credit
@@ -111,6 +111,7 @@ The frontend follows bulletproof-react's `apps/nextjs-app`: code flows one way, 
 apps/web/src/
   app/                 routes; documents/[documentId]/_components composes reader + chat + quiz + notes
   components/          shared UI, layouts, error fallback
+  hooks/               shared hooks
   config/              env.ts, paths.ts
   features/            auth, chat, courses, credits, library, notes, profile, quiz, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
@@ -162,16 +163,23 @@ app/layout.tsx                         server  html, font, skip link
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and whether to open chat from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
-    │       └── DocumentWorkspace
+    │       └── DocumentWorkspace      inside ReaderPositionProvider, which holds the page and passage being read
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
-    │           ├── NotesWindow        NotesPanel floating over the reader, when the student chose Faded or Solid
-    │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, and NotesPanel unless it floats
+    │           ├── NotesOverReader    NotesPanel in a floating window (Faded, Solid) or covering the reader (Full)
+    │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, and NotesPanel in the Panel view
     │               └── DocumentChat   ChatPanel; MessageQuiz puts a QuizCard under each reply that carries a quiz
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
 ƒ /api/auth/[...path]                  route handler: Neon Auth proxy
 ```
+
+### Keeping the document page fast
+
+- **Position:** the page and passage change on every scroll, so they live in `ReaderPositionProvider`. Only what is inside `AtReaderPosition` re-renders when they change.
+- **Drafts:** a half-written question or note is state of its own form. Typing never re-renders the reader, the replies or the other sections.
+- **Long lists:** PDF pages, replies and note sections are memoised, so handlers passed to them must be stable (`useStableCallback`, `useCallback`). Note sections get formatted text, menus and dragging only once they come near the view; until then they show plain text, which browser search still finds.
+- **Loading:** `usePrefetchWorkspace` asks for the file link and the chat data alongside the document. PDF pages show at the middle page's size first and are corrected once every page is measured.
 
 ## 4. Data model
 
@@ -181,6 +189,9 @@ erDiagram
     COURSES ||--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
     COURSES ||--o{ NOTES : has
+    NOTES |o--o{ NOTES : "contains"
+    NOTES ||--o{ NOTE_PAGE_LINKS : has
+    DOCUMENTS ||--o{ NOTE_PAGE_LINKS : "linked by"
     DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
     MESSAGES |o--o| QUIZZES : offers
@@ -241,8 +252,17 @@ erDiagram
         uuid id PK
         uuid course_id FK
         uuid message_id FK
+        uuid parent_id FK
+        int position
         text title
         text content
+    }
+    NOTE_PAGE_LINKS {
+        uuid id PK
+        uuid note_id FK
+        uuid document_id FK
+        jsonb location
+        int position
     }
     CITATIONS {
         uuid id PK
@@ -301,6 +321,8 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
 - **Retrying a reply:** `POST /conversations/{id}/messages/{question_id}/retry` streams like a new message, with the question's saved document, page and passages, and the model and scope sent with the retry. Only the newest question can be retried, and never when its reply carries a quiz. The old reply is deleted when the new one is saved. If the retry fails or is stopped, an old reply with text is kept, and the usage is still recorded.
 - **notes:** Markdown that belongs to a course, not to a document or page ([ADR 0002](adr/0002-notes-belong-to-courses.md)). Written by the user or copied from a chat reply. A reply is saved at most once, to the course of the document open at that moment; editing the note leaves the reply alone, and deleting the chat keeps the note. Notes are deleted with their course. Unsorted stays when its last document leaves, but its notes go.
+- **Note sections:** a course's notes form one tree, up to 4 levels deep; the student sees each note as a section, and its heading size comes from its depth. `parent_id` must be in the same course (composite foreign key) and `position` counts from 0 among siblings. `features/notes/tree.py` changes the tree under an advisory lock per course, renumbers the siblings, and answers 409 when a place no longer exists or is too deep. Deleting a section deletes everything inside it.
+- **note_page_links:** pages the student linked to a note ([ADR 0004](adr/0004-students-link-pages-to-notes.md)). Deleted with the note or the document. The browser checks the page against the open document, because the API doesn't store page counts.
 - **citations:** belong to one message or one note. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.
 - **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages. Chat is given the conversation's most recently used quiz as separate data.
@@ -313,7 +335,7 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (understand, search, rerank, note title) add a `<step>-fallback` warning event.
+- Silent fallbacks (understand, search, rerank, note title, note place) add a `<step>-fallback` warning event.
 - If Langfuse is down, the app keeps working.
 
 **Chat**, one trace per reply, grouped by user and conversation:
@@ -344,7 +366,9 @@ quiz-grade
 
 Both carry the quiz and question ids. `quiz-question` also records the page scope, the topic, the question kind and each decision; `quiz-grade` records the verdict.
 
-**Note title**, one trace per title written, `note-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a reply is saved or a title is left blank.
+**Note title**, one trace per title written, `note-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a note is written without a title.
+
+**Note place**, one trace per saved reply, `note-place`, grouped by user. The same model, through `core/small_model.py`, picks the section to put the reply inside and its title. It sees the question, the start of the reply and the outline's titles, never the text of other notes. The code checks its choice, and anything unusable means the top level.
 
 **Indexing**, one trace per document:
 
@@ -388,5 +412,6 @@ experiment-item-run
 | Credit and global caps checked before each call | Balances on `profiles`, global total from `ai_usage` | Parallel requests can go slightly over |
 | The quiz model returns its decision as structured output, not tool calls | Three possible decisions and at most a few steps; the same code works for every provider, and code checks each decision | A new kind of decision means changing the schema and the code that carries it out |
 | The model the reader picked also checks short answers | One choice, one cost level | How strict the marking is varies by model |
-| Saving a note waits up to about 5 seconds for its title | The title is there when the note appears, with no background job | A slow model delays the save; on failure or no credit the first line is the title |
+| Saving a note waits up to about 5 seconds for its title and place | Both are there when the note appears, with no background job | A slow model delays the save; on failure or no credit the first line is the title and it goes last at the top level |
+| Notes are rows in a tree, not one rich text document | Moving, linking and saving a reply each touch one section, and citations stay with it | No text outside a section, and one section is edited at a time |
 | Citations in their own table | Old replies keep their citations after a document is deleted | Saving a note copies its message's citation rows |

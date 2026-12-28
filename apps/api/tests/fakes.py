@@ -98,6 +98,10 @@ class FakeReranker:
         return Reranking(scores=scores, tokens=7 * len(documents))
 
 
+def places(title: str = "Cell energy", section: str | None = None) -> FakeChatProvider:
+    return FakeChatProvider([json.dumps({"title": title, "section": section})])
+
+
 def understands(search_query: str = "rewritten query", **changes) -> FakeChatProvider:
     understanding = {
         "search_query": search_query,

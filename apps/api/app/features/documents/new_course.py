@@ -5,7 +5,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.models import Course
-from app.core.titles import TitleAi, TitlePrompt, ask_for_title
+from app.core.small_model import SmallModelAi
+from app.core.titles import TitlePrompt, ask_for_title
 
 MAX_COURSE_NAME_CHARACTERS = 100
 COURSE_TITLE_INSTRUCTIONS = (
@@ -16,7 +17,7 @@ COURSE_TITLE_INSTRUCTIONS = (
 )
 
 
-def write_course_title(db: Session, user_id: UUID, ai: TitleAi, file_names: list[str]) -> str:
+def write_course_title(db: Session, user_id: UUID, ai: SmallModelAi, file_names: list[str]) -> str:
     prompt = TitlePrompt(
         name="course-title",
         version="course-title-v1",

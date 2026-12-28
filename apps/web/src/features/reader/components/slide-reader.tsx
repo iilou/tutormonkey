@@ -22,7 +22,7 @@ export function SlideReader({
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number, pageCount: number | null) => void;
   jump: { slide: number } | null;
   applyJump: ApplyReaderJump;
 }) {
@@ -62,8 +62,8 @@ export function SlideReader({
   }, [deck, slide, onContextChange]);
 
   useEffect(() => {
-    onPageChange?.(slide);
-  }, [onPageChange, slide]);
+    onPageChange?.(slide, deck?.slideCount ?? null);
+  }, [onPageChange, slide, deck]);
 
   useEffect(() => {
     if (!deck || !jump) return;

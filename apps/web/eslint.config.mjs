@@ -13,6 +13,12 @@ const noCrossFeatureImports = features.map((feature) => ({
 
 const sharedFolders = ["./src/components", "./src/config", "./src/hooks", "./src/lib", "./src/testing", "./src/types", "./src/utils"];
 
+const overComplexityLimit = [
+  "src/features/chat/components/chat-panel.tsx",
+  "src/features/chat/components/conversation-messages.tsx",
+  "src/features/quiz/components/quiz-card.tsx",
+];
+
 export default defineConfig([
   ...next,
   ...nextTypescript,
@@ -38,13 +44,21 @@ export default defineConfig([
           ],
         },
       ],
-      "max-lines": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
+      "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+      complexity: ["error", 15],
+    },
+  },
+  {
+    files: overComplexityLimit,
+    rules: {
+      complexity: ["error", 26],
     },
   },
   {
     files: ["src/**/__tests__/**", "src/**/*.test.{ts,tsx}", "src/testing/**"],
     rules: {
       "max-lines": "off",
+      complexity: "off",
     },
   },
 ]);

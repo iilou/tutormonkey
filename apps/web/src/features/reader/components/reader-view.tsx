@@ -7,7 +7,12 @@ import { assertNever } from "@/utils/assert-never";
 
 import type { ApplyReaderJump, ReaderTarget } from "../utils/reader-jump";
 
-const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), {
+const importReader = {
+  pdf: () => import("./pdf-reader"),
+  slides: () => import("./slide-reader"),
+};
+
+const PdfReader = dynamic(() => importReader.pdf().then((module) => module.PdfReader), {
   ssr: false,
   loading: () => (
     <p role="status" className="m-6 text-fg-muted">
@@ -16,7 +21,7 @@ const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.P
   ),
 });
 
-const SlideReader = dynamic(() => import("./slide-reader").then((module) => module.SlideReader), {
+const SlideReader = dynamic(() => importReader.slides().then((module) => module.SlideReader), {
   ssr: false,
   loading: () => (
     <p role="status" className="m-6 text-fg-muted">
@@ -28,6 +33,10 @@ const SlideReader = dynamic(() => import("./slide-reader").then((module) => modu
 export type LoadedDocument =
   | { kind: "pdf"; bytes: Uint8Array<ArrayBuffer> }
   | { kind: "slides"; bytes: Uint8Array<ArrayBuffer> };
+
+export function preloadReader(fileType: FileType) {
+  importReader[fileType]().catch(() => {});
+}
 
 export function toLoadedDocument(fileType: FileType, bytes: Uint8Array<ArrayBuffer>): LoadedDocument {
   switch (fileType) {
@@ -45,7 +54,7 @@ type ReaderViewProps = {
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number, pageCount: number | null) => void;
   target: ReaderTarget | null;
   applyJump: ApplyReaderJump;
 };

@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
+
+type ReaderPosition = { documentId: string; page: number; pageCount: number | null };
 
 export function useCurrentPage(documentId: string) {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageDocumentId, setPageDocumentId] = useState(documentId);
-  if (pageDocumentId !== documentId) {
-    setPageDocumentId(documentId);
-    setCurrentPage(1);
+  const [position, setPosition] = useState<ReaderPosition>({ documentId, page: 1, pageCount: null });
+  const setCurrentPage = useCallback(
+    (page: number, pageCount: number | null) => setPosition({ documentId, page, pageCount }),
+    [documentId],
+  );
+  if (position.documentId !== documentId) {
+    return { currentPage: 1, pageCount: null, setCurrentPage };
   }
-  return [currentPage, setCurrentPage] as const;
+  return { currentPage: position.page, pageCount: position.pageCount, setCurrentPage };
 }

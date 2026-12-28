@@ -80,6 +80,10 @@ function findInternalHref(event: MouseEvent): string | null {
   if (!link || link.target === "_blank" || link.origin !== window.location.origin) {
     return null;
   }
+  const opensInPlace = link.pathname === window.location.pathname && link.closest("[data-pages-open-in-place]") !== null;
+  if (opensInPlace) {
+    return null;
+  }
   const href = link.pathname + link.search;
   const isAlreadyHere = href === window.location.pathname + window.location.search;
   if (isAlreadyHere) {

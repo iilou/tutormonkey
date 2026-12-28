@@ -1,17 +1,27 @@
-import { getContentUrl } from "./get-content-url";
+import type { QueryClient } from "@tanstack/react-query";
+
+import { getContentUrlQueryOptions } from "./get-content-url";
 
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 
-export async function downloadDocument(documentId: string, size: number, signal: AbortSignal) {
-  const attempt = AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
-  const url = await getContentUrl(documentId, attempt);
+type DownloadOptions = {
+  queryClient: QueryClient;
+  documentId: string;
+  size: number;
+  signal: AbortSignal;
+};
+
+export async function downloadDocument({ queryClient, documentId, size, signal }: DownloadOptions) {
+  const contentUrlOptions = getContentUrlQueryOptions(documentId);
+  const url = await queryClient.fetchQuery(contentUrlOptions);
   const response = await fetch(url, {
-    signal: attempt,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
     cache: "no-store",
     credentials: "omit",
     referrerPolicy: "no-referrer",
   });
   if (!response.ok) {
+    queryClient.removeQueries({ queryKey: contentUrlOptions.queryKey });
     throw new Error("The document couldn't be downloaded.");
   }
 

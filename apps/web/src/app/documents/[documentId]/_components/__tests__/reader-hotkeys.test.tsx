@@ -38,6 +38,8 @@ function stubScreen(matches: boolean) {
   act(() => screenListeners.forEach((listener) => listener()));
 }
 
+beforeAll(() => import("../document-side-panel"));
+
 beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",

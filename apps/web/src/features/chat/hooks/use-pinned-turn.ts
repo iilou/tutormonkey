@@ -47,7 +47,9 @@ function measureTurns(scrollArea: HTMLElement | null): TurnBox[] {
     }
     return {
       id: turn.dataset.turn ?? "",
-      questionBottom: question.getBoundingClientRect().bottom,
+      get questionBottom() {
+        return question.getBoundingClientRect().bottom;
+      },
       bottom: turn.getBoundingClientRect().bottom,
     };
   });

@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.models import Citation, Message
-from tests.fakes import FakeChatProvider
+from tests.fakes import FakeChatProvider, places
 
 
 @pytest.fixture
@@ -85,11 +85,21 @@ def test_write_list_edit_and_delete(client, student):
     assert notes_of(client, student) == []
 
 
-def test_notes_are_listed_newest_first(client, student):
+def test_new_notes_go_last(client, student):
     for title in ["First", "Second", "Third"]:
         write(client, student, title=title)
 
-    assert [item["title"] for item in notes_of(client, student)] == ["Third", "Second", "First"]
+    assert [item["title"] for item in notes_of(client, student)] == ["First", "Second", "Third"]
+
+
+def test_a_note_can_be_only_a_title(client, student, title_ai):
+    provider = title_ai(FakeChatProvider(["Unused"]))
+
+    written = write(client, student, title="Storage", content="")
+
+    assert written.status_code == 201
+    assert (written.json()["title"], written.json()["content"]) == ("Storage", "")
+    assert provider.requests == []
 
 
 def test_every_document_in_a_course_shares_its_notes(client, student, upload_document):
@@ -101,7 +111,8 @@ def test_every_document_in_a_course_shares_its_notes(client, student, upload_doc
     assert note["course_id"] == neighbour["course_id"]
 
 
-def test_a_reply_is_saved_to_the_course_of_the_open_document(client, student, add_reply, upload_document):
+def test_a_reply_is_saved_to_the_course_of_the_open_document(client, student, add_reply, upload_document, title_ai):
+    title_ai(places("Cell energy"))
     chemistry = upload_document(student["headers"], title="Chemistry.pdf")
     reply = add_reply(asked_in=student["document"]["id"], page=12)
 
@@ -164,7 +175,7 @@ def test_emptying_unsorted_deletes_its_notes_once_confirmed(client, student):
 
 @pytest.mark.parametrize(
     "changes",
-    [{"content": "  \n "}, {"content": "\x00"}, {"title": "x" * 121}],
+    [{"title": " ", "content": "  \n "}, {"title": "", "content": "\x00"}, {"title": "x" * 121}],
 )
 def test_invalid_notes_are_refused(client, student, changes):
     assert write(client, student, **changes).status_code == 422
@@ -209,11 +220,11 @@ def test_saving_twice_at_once_keeps_one_note(client, student, add_reply, title_a
 
     class SavedMeanwhile(FakeChatProvider):
         def stream(self, request):
-            title_ai(FakeChatProvider(["Faster title"]))
+            title_ai(places("Faster title"))
             assert save_reply(client, student, reply).status_code == 201
             yield from super().stream(request)
 
-    title_ai(SavedMeanwhile(["Slower title"]))
+    title_ai(SavedMeanwhile(places("Slower title").reply_parts))
 
     saved = save_reply(client, student, reply)
 
@@ -286,6 +297,7 @@ def test_other_users_cannot_reach_notes(client, create_user, upload_document, st
     assert write(client, student, headers=stranger).status_code == 404
     assert save_reply(client, student, reply, stranger_document, headers=stranger).status_code == 404
     assert client.patch(f"/notes/{note['id']}", json=change, headers=stranger).status_code == 404
+    assert client.put(f"/notes/{note['id']}/place", json={}, headers=stranger).status_code == 404
     assert client.delete(f"/notes/{note['id']}", headers=stranger).status_code == 404
     assert notes_of(client, student) == [note]
 

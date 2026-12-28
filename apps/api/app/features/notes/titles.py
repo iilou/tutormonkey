@@ -3,7 +3,8 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.core.titles import TitleAi, TitlePrompt, ask_for_title
+from app.core.small_model import SmallModelAi
+from app.core.titles import TitlePrompt, ask_for_title
 from app.features.notes.schemas import MAX_TITLE_CHARACTERS
 
 TITLE_SOURCE_CHARACTERS = 4_000
@@ -20,7 +21,7 @@ LINE_PREFIX = re.compile(r"^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+[.)]\s+)+")
 EMPHASIS = re.compile(r"(\*{1,3}|`+|~~)(\S(?:.*?\S)?)\1")
 
 
-def write_title(db: Session, user_id: UUID, ai: TitleAi, content: str) -> str:
+def write_title(db: Session, user_id: UUID, ai: SmallModelAi, content: str) -> str:
     prompt = TitlePrompt(
         name="note-title",
         version="note-title-v2",

@@ -17,8 +17,10 @@ import type { ReaderPassage } from "@/types/api";
 
 const assets = `/pdfjs/${pdfjs.version}/`;
 pdfjs.GlobalWorkerOptions.workerSrc = `${assets}pdf.worker.min.mjs`;
+const worker = new pdfjs.PDFWorker();
 
 const options = {
+  worker,
   cMapUrl: `${assets}cmaps/`,
   standardFontDataUrl: `${assets}standard_fonts/`,
   wasmUrl: `${assets}wasm/`,
@@ -34,7 +36,7 @@ export function PdfReader({
   onRetry: () => void;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number, pageCount: number | null) => void;
   jump: { page: number } | null;
   applyJump: ApplyReaderJump;
 }) {
@@ -97,8 +99,8 @@ export function PdfReader({
   }, [pdf, page, failed, onContextChange]);
 
   useEffect(() => {
-    onPageChange?.(page);
-  }, [onPageChange, page]);
+    onPageChange?.(page, pdf?.numPages ?? null);
+  }, [onPageChange, page, pdf]);
 
   const showPage = useCallback((number: number) => {
     const isSamePage = number === pageRef.current;
@@ -124,7 +126,10 @@ export function PdfReader({
     });
   }, [applyJump, goToPage, jump, pdf]);
 
-  const failure = <LoadError message="Couldn’t render this PDF." onRetry={onRetry} className="m-5" />;
+  const failure = useMemo(
+    () => <LoadError message="Couldn’t render this PDF." onRetry={onRetry} className="m-5" />,
+    [onRetry],
+  );
 
   if (failed) {
     return failure;
@@ -135,17 +140,18 @@ export function PdfReader({
       <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
         <div
           ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-reader-scroll
-          className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
+          className="min-h-24 flex-1 overflow-auto px-3 [overflow-anchor:none] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
         >
           <div ref={content} className="flex w-max min-w-full justify-center py-6">
             <Document
+              className="grow"
               file={file}
               options={options}
               suspense={false}
               onLoadSuccess={setPdf}
               onLoadError={() => setFailed(true)}
               onPassword={() => setFailed(true)}
-              loading={<p role="status" className="text-fg-muted">Loading PDF…</p>}
+              loading={<p role="status" className="text-center text-fg-muted">Loading PDF…</p>}
               error={failure}
             >
               {pdf && width > 0 && (

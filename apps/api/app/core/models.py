@@ -110,6 +110,8 @@ class Note(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
+    parent_id: Mapped[UUID | None]
+    position: Mapped[int] = mapped_column(server_default="0")
     title: Mapped[str]
     content: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -125,6 +127,16 @@ class Citation(Base):
     position: Mapped[int]
     source_id: Mapped[str]
     location: Mapped[dict] = mapped_column(JSONB)
+
+
+class NotePageLink(Base):
+    __tablename__ = "note_page_links"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    note_id: Mapped[UUID] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"))
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    location: Mapped[dict] = mapped_column(JSONB)
+    position: Mapped[int]
 
 
 class Quiz(Base):
