@@ -32,6 +32,19 @@ test("lists courses by name with natural numbers", async () => {
   expect(names).toEqual(["Algebra", "CS 61B", "CS 161"]);
 });
 
+test("lists Unsorted last, without a way to delete it", async () => {
+  serveCourses([
+    makeCourse({ id: "c1", name: "Unsorted", is_unsorted: true }),
+    makeCourse({ id: "c2", name: "Zoology" }),
+  ]);
+  renderWithQueryClient(<CourseList />);
+
+  await screen.findByText("Zoology");
+
+  expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Zoology", "Unsorted"]);
+  expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Delete Zoology"]);
+});
+
 test("shows the count and fans only the first documents by natural name", async () => {
   const numbers = Array.from({ length: FANNED_COUNT + 1 }, (_, index) => index + 8);
   const names = numbers.map((number) => `Lecture ${number}`).reverse();

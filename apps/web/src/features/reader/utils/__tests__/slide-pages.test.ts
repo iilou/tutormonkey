@@ -29,7 +29,7 @@ test("attaches notes once per render, keeping the latest text", () => {
   attachNotes(item, "Say this", true);
 
   expect(notesBlocks()).toHaveLength(1);
-  expect(notesBlocks()[0]).toHaveTextContent("NotesSay this");
+  expect(notesBlocks()[0]).toHaveTextContent("Speaker notesSay this");
 });
 
 test("notes text in the block is selectable as the slide's text", () => {

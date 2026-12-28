@@ -11,6 +11,10 @@ const MAX_DESCRIPTION_LENGTH = 500;
 export function CourseName({ course }: { course: Course }) {
   const updateCourse = useUpdateCourse({ mutationConfig: { meta: { showsErrorInForm: true } } });
 
+  if (course.is_unsorted) {
+    return <h1 className="text-4xl text-fg">{course.name}</h1>;
+  }
+
   return (
     <>
       <h1 className="sr-only">{course.name}</h1>
@@ -28,6 +32,10 @@ export function CourseName({ course }: { course: Course }) {
 
 export function CourseDescription({ course }: { course: Course }) {
   const updateCourse = useUpdateCourse({ mutationConfig: { meta: { showsErrorInForm: true } } });
+
+  if (course.is_unsorted) {
+    return <p className="text-fg-muted">Documents without a course of their own. Add them to one from its page.</p>;
+  }
 
   return (
     <EditableText

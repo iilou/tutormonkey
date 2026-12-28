@@ -53,11 +53,7 @@ export function CourseView({ courseId }: { courseId: string }) {
         className="min-w-0 flex-[999_1_34rem] max-sm:basis-full"
       >
         <TabPanel idPrefix={COURSE_SECTION_ID} tab="documents" activeTab={section}>
-          <CourseDocuments
-            course={course}
-            documents={documentsQuery.data}
-            onUploaded={() => void coursesQuery.refetch()}
-          />
+          <CourseDocuments course={course} documents={documentsQuery.data} />
         </TabPanel>
         <TabPanel idPrefix={COURSE_SECTION_ID} tab="flashcards" activeTab={section}>
           <EmptyState

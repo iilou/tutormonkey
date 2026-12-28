@@ -2,47 +2,77 @@ from collections import defaultdict
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.models import Course, Document
+from app.core import storage
+from app.core.courses import (
+    check_emptying_is_confirmed,
+    delete_emptied_courses,
+    find_emptied_courses,
+    get_editable_course,
+    get_owned_course,
+    lock_courses,
+    move_to_unsorted,
+)
+from app.core.models import Course, Document, Note
 from app.features.courses.schemas import (
+    CourseCreateRequest,
     CourseDocumentOut,
     CourseDocumentsRequest,
-    CourseNameRequest,
+    CourseOrderRequest,
     CourseOut,
     CourseUpdateRequest,
 )
 
 
 def list_courses(db: Session, user_id: UUID) -> list[CourseOut]:
-    courses_query = select(Course).where(Course.user_id == user_id).order_by(func.lower(Course.name))
+    has_documents = exists().where(Document.course_id == Course.id)
+    courses_query = (
+        select(Course)
+        .where(Course.user_id == user_id, or_(~Course.is_unsorted, has_documents))
+        .order_by(Course.is_unsorted, func.lower(Course.name))
+    )
     courses = list(db.scalars(courses_query))
-    documents_by_course = load_course_documents(db, [course.id for course in courses])
-    return [build_course_out(course, documents_by_course[course.id]) for course in courses]
+    return build_courses_out(db, courses)
 
 
-def create_course(db: Session, user_id: UUID, request: CourseNameRequest) -> CourseOut:
+def create_course(db: Session, user_id: UUID, request: CourseCreateRequest) -> CourseOut:
+    lock_courses(db, user_id)
+    document_ids = list(dict.fromkeys(request.document_ids))
+    check_available_documents(db, user_id, document_ids)
     course = Course(user_id=user_id, name=request.name)
     db.add(course)
-    save_name(db, request.name)
+    flush_name(db, request.name)
+    move_into_course(db, user_id, course, document_ids, request.confirm_emptied)
+    db.commit()
     return course_out(db, course)
 
 
 def update_course(db: Session, user_id: UUID, course_id: UUID, request: CourseUpdateRequest) -> CourseOut:
-    course = get_owned_course(db, user_id, course_id)
+    lock_courses(db, user_id)
+    course = get_editable_course(db, user_id, course_id)
     if request.name is not None:
         course.name = request.name
     if request.description is not None:
         course.description = request.description
-    save_name(db, course.name)
+    flush_name(db, course.name)
+    db.commit()
     return course_out(db, course)
 
 
-def delete_course(db: Session, user_id: UUID, course_id: UUID) -> None:
-    course = get_owned_course(db, user_id, course_id)
-    db.delete(course)
+def delete_course(db: Session, user_id: UUID, course_id: UUID, with_documents: bool) -> None:
+    lock_courses(db, user_id)
+    course = get_editable_course(db, user_id, course_id)
+    documents = list(db.scalars(select(Document).where(Document.course_id == course.id)))
+    if with_documents:
+        for document in documents:
+            storage.delete_document_files(document.storage_key, document.cover_key)
+            db.delete(document)
+    else:
+        move_to_unsorted(db, user_id, [document.id for document in documents])
+    delete_emptied_courses(db, [course])
     db.commit()
 
 
@@ -52,28 +82,37 @@ def set_course_documents(
     course_id: UUID,
     request: CourseDocumentsRequest,
 ) -> CourseOut:
-    course = get_owned_course(db, user_id, course_id)
+    lock_courses(db, user_id)
+    course = get_editable_course(db, user_id, course_id)
     document_ids = list(dict.fromkeys(request.document_ids))
     check_available_documents(db, user_id, document_ids)
 
-    uploaded_members = update(Document).where(
-        Document.user_id == user_id,
+    unlisted_query = select(Document.id).where(
         Document.course_id == course.id,
         Document.upload_status == "available",
+        Document.id.not_in(document_ids),
     )
-    chosen = update(Document).where(Document.user_id == user_id, Document.id.in_(document_ids))
-    db.execute(uploaded_members.values(course_id=None, course_position=None))
-    if document_ids:
-        db.execute(chosen.values(course_id=course.id, course_position=position_in(document_ids)))
+    move_to_unsorted(db, user_id, list(db.scalars(unlisted_query)))
+    move_into_course(db, user_id, course, document_ids, request.confirm_emptied)
     db.commit()
     return course_out(db, course)
+
+
+def move_into_course(
+    db: Session, user_id: UUID, course: Course, document_ids: list[UUID], confirm_emptied: bool
+) -> None:
+    emptied = find_emptied_courses(db, user_id, document_ids, target_id=course.id)
+    check_emptying_is_confirmed(emptied, confirm_emptied)
+    chosen = update(Document).where(Document.user_id == user_id, Document.id.in_(document_ids))
+    db.execute(chosen.values(course_id=course.id, course_position=position_in(document_ids)))
+    delete_emptied_courses(db, emptied)
 
 
 def reorder_course_documents(
     db: Session,
     user_id: UUID,
     course_id: UUID,
-    request: CourseDocumentsRequest,
+    request: CourseOrderRequest,
 ) -> CourseOut:
     course = get_owned_course(db, user_id, course_id)
     document_ids = list(dict.fromkeys(request.document_ids))
@@ -94,10 +133,18 @@ def reorder_course_documents(
     return course_out(db, course)
 
 
-def remove_course_document(db: Session, user_id: UUID, course_id: UUID, document_id: UUID) -> None:
-    course = get_owned_course(db, user_id, course_id)
-    member = update(Document).where(Document.id == document_id, Document.course_id == course.id)
-    db.execute(member.values(course_id=None, course_position=None))
+def remove_course_document(
+    db: Session, user_id: UUID, course_id: UUID, document_id: UUID, confirm_emptied: bool
+) -> None:
+    lock_courses(db, user_id)
+    course = get_editable_course(db, user_id, course_id)
+    is_member = db.scalar(select(exists().where(Document.id == document_id, Document.course_id == course.id)))
+    if not is_member:
+        return
+    emptied = find_emptied_courses(db, user_id, [document_id])
+    check_emptying_is_confirmed(emptied, confirm_emptied)
+    move_to_unsorted(db, user_id, [document_id])
+    delete_emptied_courses(db, emptied)
     db.commit()
 
 
@@ -107,8 +154,6 @@ def position_in(document_ids: list[UUID]):
 
 
 def check_available_documents(db: Session, user_id: UUID, document_ids: list[UUID]) -> None:
-    if not document_ids:
-        return
     count_query = select(func.count(Document.id)).where(
         Document.id.in_(document_ids),
         Document.user_id == user_id,
@@ -120,21 +165,13 @@ def check_available_documents(db: Session, user_id: UUID, document_ids: list[UUI
         raise HTTPException(status_code=404, detail="Document not found.")
 
 
-def get_owned_course(db: Session, user_id: UUID, course_id: UUID) -> Course:
-    course = db.get(Course, course_id)
-    if course is None or course.user_id != user_id:
-        raise HTTPException(status_code=404, detail="Course not found.")
-    return course
-
-
 def course_out(db: Session, course: Course) -> CourseOut:
-    documents_by_course = load_course_documents(db, [course.id])
-    return build_course_out(course, documents_by_course[course.id])
+    return build_courses_out(db, [course])[0]
 
 
-def save_name(db: Session, name: str) -> None:
+def flush_name(db: Session, name: str) -> None:
     try:
-        db.commit()
+        db.flush()
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=409, detail=f"You already have a course called {name}.") from None
@@ -153,11 +190,24 @@ def load_course_documents(db: Session, course_ids: list[UUID]) -> dict[UUID, lis
     return documents_by_course
 
 
-def build_course_out(course: Course, documents: list[CourseDocumentOut]) -> CourseOut:
-    return CourseOut(
-        id=course.id,
-        name=course.name,
-        description=course.description,
-        created_at=course.created_at,
-        documents=documents,
-    )
+def count_notes(db: Session, course_ids: list[UUID]) -> dict[UUID, int]:
+    query = select(Note.course_id, func.count(Note.id)).where(Note.course_id.in_(course_ids)).group_by(Note.course_id)
+    return {course_id: count for course_id, count in db.execute(query)}
+
+
+def build_courses_out(db: Session, courses: list[Course]) -> list[CourseOut]:
+    course_ids = [course.id for course in courses]
+    documents_by_course = load_course_documents(db, course_ids)
+    note_counts = count_notes(db, course_ids)
+    return [
+        CourseOut(
+            id=course.id,
+            name=course.name,
+            description=course.description,
+            is_unsorted=course.is_unsorted,
+            note_count=note_counts.get(course.id, 0),
+            created_at=course.created_at,
+            documents=documents_by_course[course.id],
+        )
+        for course in courses
+    ]

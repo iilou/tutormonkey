@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import func, select
 
 from app.core.models import Chunk, Conversation, Document, Message, QuizQuestion
+from tests.courses import add_course
 from tests.fakes import FakeEmbedder, vector_pointing_at
 
 
@@ -20,6 +21,7 @@ def add_document(
         Document(
             id=document_id,
             user_id=user_id,
+            course_id=add_course(session, user_id),
             title=title,
             display_name=title,
             file_type=file_type,

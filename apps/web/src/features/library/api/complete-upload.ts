@@ -4,6 +4,7 @@ import { api } from "@/lib/api-client";
 import type { MutationConfig } from "@/lib/react-query";
 import type { DocumentMetadata } from "@/types/api";
 
+import { getCoursesQueryOptions } from "./get-courses";
 import { getDocumentsQueryOptions } from "./get-documents";
 
 export function completeUpload(documentId: string): Promise<DocumentMetadata> {
@@ -21,6 +22,7 @@ export function useCompleteUpload({ mutationConfig }: UseCompleteUploadOptions =
   return useMutation({
     onSettled: (...args) => {
       queryClient.invalidateQueries({ queryKey: getDocumentsQueryOptions().queryKey });
+      queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
       onSettled?.(...args);
     },
     ...restConfig,

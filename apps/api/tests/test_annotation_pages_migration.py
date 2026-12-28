@@ -4,12 +4,16 @@ from migrate import MIGRATIONS
 
 MIGRATION = MIGRATIONS / "20261224100000_annotation_pages.sql"
 UNDO = """
+    alter table notes rename to annotations;
+    alter table annotations rename constraint notes_message_key to annotations_message_key;
+    alter table citations rename column note_id to annotation_id;
     alter table messages drop column document_id, drop column page;
-    drop index annotations_document_idx;
+    alter table annotations
+        drop column course_id,
+        add column document_id uuid not null references documents (id) on delete cascade;
     alter table annotations
         drop constraint annotations_message_key,
         drop column title,
-        drop column page,
         alter column created_at set default now(),
         add column sources jsonb not null default '[]',
         add constraint annotations_message_document_key unique (message_id, document_id);

@@ -29,17 +29,22 @@ CourseDescription = Annotated[
 ]
 
 
-class CourseNameRequest(BaseModel):
-    name: CourseName
-
-
 class CourseUpdateRequest(BaseModel):
     name: CourseName | None = None
     description: CourseDescription | None = None
 
 
-class CourseDocumentsRequest(BaseModel):
+class CourseOrderRequest(BaseModel):
     document_ids: list[UUID] = Field(max_length=MAX_COURSE_DOCUMENTS)
+
+
+class CourseDocumentsRequest(BaseModel):
+    document_ids: list[UUID] = Field(min_length=1, max_length=MAX_COURSE_DOCUMENTS)
+    confirm_emptied: bool = False
+
+
+class CourseCreateRequest(CourseDocumentsRequest):
+    name: CourseName
 
 
 class CourseDocumentOut(BaseModel):
@@ -52,5 +57,7 @@ class CourseOut(BaseModel):
     id: UUID
     name: str
     description: str
+    is_unsorted: bool
+    note_count: int
     created_at: datetime
     documents: list[CourseDocumentOut]

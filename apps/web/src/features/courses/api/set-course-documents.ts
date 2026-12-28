@@ -10,10 +10,11 @@ import { getLibraryDocumentsQueryOptions } from "./get-library-documents";
 type SetCourseDocumentsInput = {
   courseId: string;
   documentIds: string[];
+  confirmEmptied: boolean;
 };
 
-export function setCourseDocuments({ courseId, documentIds }: SetCourseDocumentsInput): Promise<Course> {
-  return api.put(`/courses/${courseId}/documents`, { document_ids: documentIds });
+export function setCourseDocuments({ courseId, documentIds, confirmEmptied }: SetCourseDocumentsInput): Promise<Course> {
+  return api.put(`/courses/${courseId}/documents`, { document_ids: documentIds, confirm_emptied: confirmEmptied });
 }
 
 type UseSetCourseDocumentsOptions = {
@@ -30,6 +31,7 @@ export function useSetCourseDocuments({ mutationConfig }: UseSetCourseDocumentsO
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
     },
     onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey });
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
       onSuccess?.(...args);
     },

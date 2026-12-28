@@ -112,7 +112,7 @@ export function ChromeGallery() {
           <EmptyState title="Course not found" message="It may have been deleted, or the link is wrong.">
             <Button variant="primary">Back to courses</Button>
           </EmptyState>
-          <EmptyState size="panel" title="No annotations yet" message="Add one to the page you’re reading." />
+          <EmptyState size="panel" title="No notes yet" message="Add one to the page you’re reading." />
           <SectionCard title="Account">
             <p>Card content.</p>
           </SectionCard>

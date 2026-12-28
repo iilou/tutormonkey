@@ -12,8 +12,8 @@ import { AddDocumentsButton } from "../components/add-documents-button";
 import { CourseDocumentsPicker } from "../components/course-documents-picker";
 
 const week = makeDocument({ id: "week", display_name: "Week 1", file_type: "pdf" });
-const paging = makeDocument({ id: "paging", display_name: "Paging notes", file_type: "slides" });
-const lecture = makeDocument({ id: "lecture", display_name: "Lecture 2", file_type: "slides" });
+const paging = makeDocument({ id: "paging", display_name: "Paging notes", file_type: "slides", course_id: "course-2" });
+const lecture = makeDocument({ id: "lecture", course_id: "course-3", display_name: "Lecture 2", file_type: "slides" });
 const draft = makeDocument({ id: "draft", display_name: "Draft", upload_status: "pending" });
 
 const algebra = makeCourse({ documents: [{ id: "week", display_name: "Week 1", file_type: "pdf" }] });
@@ -80,7 +80,7 @@ test("saves exactly the ticked set", async () => {
   await userEvent.click(within(dialog).getByRole("checkbox", { name: /Week 1/ }));
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-  await vi.waitFor(() => expect(sentBody).toEqual({ document_ids: ["lecture"] }));
+  await vi.waitFor(() => expect(sentBody).toEqual({ document_ids: ["lecture"], confirm_emptied: false }));
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 });
 
@@ -182,7 +182,7 @@ test("ignores course documents that are no longer in the library", async () => {
   await userEvent.click(within(dialog).getByRole("checkbox", { name: /Lecture 2/ }));
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-  await vi.waitFor(() => expect(sentBody).toEqual({ document_ids: ["week", "lecture"] }));
+  await vi.waitFor(() => expect(sentBody).toEqual({ document_ids: ["week", "lecture"], confirm_emptied: false }));
 });
 
 test("a failed save refreshes the library so the retry can succeed", async () => {
@@ -212,7 +212,7 @@ test("a failed save refreshes the library so the retry can succeed", async () =>
   await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
   await vi.waitFor(() => expect(saveCount).toBe(2));
-  expect(sentBody).toEqual({ document_ids: ["week", "lecture"] });
+  expect(sentBody).toEqual({ document_ids: ["week", "lecture"], confirm_emptied: false });
 });
 
 test("offers a retry when the library fails to load", async () => {
@@ -247,5 +247,25 @@ test("keeps a document that joined the course while the picker was open", async 
   expect(screen.getByRole("checkbox", { name: /Lecture 2/ })).toBeChecked();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await waitFor(() => expect(sentBody).toEqual({ document_ids: ["week", "lecture", "paging"] }));
+  await waitFor(() => expect(sentBody).toEqual({ document_ids: ["week", "lecture", "paging"], confirm_emptied: true }));
+});
+
+test("can't be saved with nothing selected", async () => {
+  const dialog = await openPicker();
+
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: /Week 1/ }));
+
+  expect(within(dialog).getByText("0 selected")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("warns before taking another course's last document", async () => {
+  const dialog = await openPicker();
+  expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+
+  await userEvent.click(within(dialog).getByRole("checkbox", { name: /Paging notes/ }));
+
+  expect(within(dialog).getByRole("status")).toHaveTextContent(
+    "“Operating Systems” has no other documents, so the course is deleted too.",
+  );
 });

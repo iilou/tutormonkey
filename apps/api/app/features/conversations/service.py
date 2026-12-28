@@ -5,9 +5,9 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.core.models import Annotation, Citation, Conversation, Document, Message, QuizQuestion
+from app.core.models import Citation, Conversation, Course, Document, Message, Note, QuizQuestion
 from app.core.schemas import CitationOut
-from app.features.conversations.schemas import ConversationOut, MessageOut, SavedAnnotationOut
+from app.features.conversations.schemas import ConversationOut, MessageOut, SavedNoteOut
 
 MESSAGE_PAGE_SIZE = 10
 
@@ -65,7 +65,7 @@ def list_messages(
     messages = load_message_page(db, conversation_id, before)
     message_ids = [message.id for message in messages]
     citations_by_message = load_citations(db, user_id, message_ids)
-    annotations_by_message = load_saved_annotations(db, user_id, message_ids)
+    notes_by_message = load_saved_notes(db, user_id, message_ids)
 
     results = []
     for message in messages:
@@ -78,7 +78,7 @@ def list_messages(
             model=message.model,
             scope=message.scope,
             citations=citations,
-            annotation=annotations_by_message.get(message.id),
+            note=notes_by_message.get(message.id),
             has_quiz=message.quiz_request is not None,
             is_quiz_intro=message.quiz_request is not None and message.prompt_version is None,
             created_at=message.created_at,
@@ -151,22 +151,16 @@ def load_citations(db: Session, user_id: UUID, message_ids: list[UUID]) -> dict[
     return citations_by_message
 
 
-def load_saved_annotations(db: Session, user_id: UUID, message_ids: list[UUID]) -> dict[UUID, SavedAnnotationOut]:
+def load_saved_notes(db: Session, user_id: UUID, message_ids: list[UUID]) -> dict[UUID, SavedNoteOut]:
     query = (
-        select(Annotation, Document.display_name, Document.file_type)
-        .join(Document, Document.id == Annotation.document_id)
-        .where(Annotation.message_id.in_(message_ids), Document.user_id == user_id)
+        select(Note.message_id, Note.id, Course.id, Course.name)
+        .join(Course, Course.id == Note.course_id)
+        .where(Note.message_id.in_(message_ids), Course.user_id == user_id)
     )
-    annotations_by_message = {}
-    for annotation, display_name, file_type in db.execute(query):
-        annotations_by_message[annotation.message_id] = SavedAnnotationOut(
-            id=annotation.id,
-            document_id=annotation.document_id,
-            display_name=display_name,
-            file_type=file_type,
-            page=annotation.page,
-        )
-    return annotations_by_message
+    return {
+        message_id: SavedNoteOut(id=note_id, course_id=course_id, course_name=course_name)
+        for message_id, note_id, course_id, course_name in db.execute(query)
+    }
 
 
 def to_citation_out(citation: Citation, display_name: str | None) -> CitationOut:

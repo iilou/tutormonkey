@@ -4,18 +4,17 @@ import { type ReactNode, useState } from "react";
 
 import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
-import type { ChatModel, FileType, Message, ReaderPassage } from "@/types/api";
+import type { ChatModel, FileType, Message, MessageScope, ReaderPassage } from "@/types/api";
 
 import { useModels } from "../api/get-models";
 import type { ActiveConversation } from "../hooks/use-active-conversation";
 import type { SavedReply } from "../utils/chat-events";
-import { courseScopeId, toChatScope } from "../utils/chat-scope";
 import { ChatContextPreview } from "./chat-context-preview";
 import { ConversationChat } from "./conversation-chat";
 import { ConversationHeader } from "./conversation-header";
 import type { ReturnTarget } from "./conversation-messages";
 import { ModelSelect } from "./model-select";
-import { DEFAULT_SCOPE_ID, type ScopeCourse, ScopeSelect } from "./scope-select";
+import { ScopeSelect } from "./scope-select";
 
 export type ChatReader = {
   selections: ReaderPassage[];
@@ -28,8 +27,7 @@ export type ChatReader = {
 type ChatPanelProps = {
   documentId: string;
   conversation: ActiveConversation;
-  initialCourseId?: string | null;
-  scopeCourses: ScopeCourse[];
+  defaultScope: MessageScope;
   reader: ChatReader;
   questionFocusRequest?: number;
   renderMessageAction: (message: Message) => ReactNode;
@@ -43,8 +41,7 @@ type ChatPanelProps = {
 export function ChatPanel({
   documentId,
   conversation,
-  initialCourseId = null,
-  scopeCourses,
+  defaultScope,
   reader,
   questionFocusRequest = 0,
   renderMessageAction,
@@ -57,7 +54,7 @@ export function ChatPanel({
   const { conversationsQuery, activeConversation } = conversation;
   const modelsQuery = useModels();
   const [selectedModelId, setSelectedModelId] = useState("");
-  const [selectedScopeId, setSelectedScopeId] = useState(() => startingScopeId(initialCourseId));
+  const [chosenScope, setChosenScope] = useState<MessageScope | null>(null);
   const [isPageExcluded, setIsPageExcluded] = useState(false);
   const [handledFocusRequest, setHandledFocusRequest] = useState(0);
   const isFocusPending = questionFocusRequest !== handledFocusRequest;
@@ -66,7 +63,7 @@ export function ChatPanel({
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
   const isPageIncluded = !isPageExcluded;
   const context = chooseContext(reader.selections, reader.currentPassage, isPageIncluded);
-  const scope = toChatScope(selectedScopeId, scopeCourses);
+  const scope = chosenScope ?? defaultScope;
   const hasLoaded = conversationsQuery.isSuccess && modelsQuery.isSuccess;
   const hasNoQuestionBox = hasLoaded && (!activeConversation || !selectedModel);
 
@@ -101,7 +98,7 @@ export function ChatPanel({
   const modelControl = (
     <div className="flex min-w-0 items-center gap-1">
       {modelSelect}
-      <ScopeSelect courses={scopeCourses} selectedScopeId={selectedScopeId} onSelect={setSelectedScopeId} />
+      <ScopeSelect selectedScope={scope} onSelect={setChosenScope} />
     </div>
   );
 
@@ -156,13 +153,6 @@ export function ChatPanel({
       )}
     </div>
   );
-}
-
-function startingScopeId(courseId: string | null) {
-  if (courseId === null) {
-    return DEFAULT_SCOPE_ID;
-  }
-  return courseScopeId(courseId);
 }
 
 function chooseContext(selections: ReaderPassage[], currentPassage: ReaderPassage | null, isPageIncluded: boolean) {

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { API_URL, makeCourse } from "@/testing/mocks/handlers";
+import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Course } from "@/types/api";
@@ -26,6 +26,10 @@ function renderPage() {
   );
 }
 
+async function pickDocument() {
+  await userEvent.click(await screen.findByRole("checkbox", { name: /Biology notes/ }));
+}
+
 const twoDocuments = [
   { id: "doc-1", display_name: "Week 1", file_type: "pdf" as const },
   { id: "doc-2", display_name: "Week 2", file_type: "pdf" as const },
@@ -46,11 +50,14 @@ test("creates a course from the header button", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
   const dialog = screen.getByRole("dialog", { name: "New course" });
+  expect(within(dialog).getByRole("button", { name: "Create" })).toBeDisabled();
   await userEvent.type(within(dialog).getByPlaceholderText("Course name"), "Operating Systems");
+  await pickDocument();
+  expect(within(dialog).getByText("1 selected")).toBeInTheDocument();
   await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText("Operating Systems")).toBeInTheDocument();
-  expect(sentBody).toEqual({ name: "Operating Systems" });
+  expect(sentBody).toEqual({ name: "Operating Systems", document_ids: ["doc-1"], confirm_emptied: false });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
@@ -65,6 +72,7 @@ test("shows the server's duplicate-name message", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
   await userEvent.type(screen.getByPlaceholderText("Course name"), "Operating Systems");
+  await pickDocument();
   await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText("You already have a course called Operating Systems.")).toBeInTheDocument();
@@ -84,6 +92,7 @@ test("refuses a blank name without calling the API", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
   await userEvent.type(screen.getByPlaceholderText("Course name"), "   ");
+  await pickDocument();
   await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
   expect(await screen.findByText("Enter a name.")).toBeInTheDocument();
@@ -97,6 +106,7 @@ test("disables Create while the course is being created", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
   await userEvent.type(screen.getByPlaceholderText("Course name"), "Operating Systems");
+  await pickDocument();
   await userEvent.click(screen.getByRole("button", { name: "Create" }));
 
   expect(await screen.findByRole("button", { name: "Create" })).toBeDisabled();
@@ -112,25 +122,6 @@ test("a course card only offers to delete the course", async () => {
   expect(within(card).getByRole("button", { name: "Delete Linear Algebra" })).toBeInTheDocument();
 });
 
-test("delete confirmation says how many documents stay", async () => {
-  serveCourses([makeCourse({ documents: twoDocuments })]);
-  let wasDeleted = false;
-  server.use(
-    http.delete(`${API_URL}/courses/course-1`, () => {
-      wasDeleted = true;
-      return new HttpResponse(null, { status: 204 });
-    }),
-  );
-  renderPage();
-
-  await userEvent.click(await screen.findByRole("button", { name: "Delete Linear Algebra" }));
-  const dialog = screen.getByRole("dialog", { name: "Delete course?" });
-  expect(dialog).toHaveTextContent("“Linear Algebra” is removed. Its 2 documents stay in your library.");
-  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-
-  await vi.waitFor(() => expect(wasDeleted).toBe(true));
-});
-
 test("shows an error when deletion fails", async () => {
   serveCourses([makeCourse()]);
   server.use(http.delete(`${API_URL}/courses/course-1`, () => HttpResponse.json({}, { status: 500 })));
@@ -142,57 +133,61 @@ test("shows an error when deletion fails", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
 });
 
-test("creates a course with the chosen documents", async () => {
+test("a new course needs a document, so an empty library points to uploading", async () => {
   serveCourses([]);
-  let sentBody: unknown = null;
-  server.use(
-    http.post(`${API_URL}/courses`, () => HttpResponse.json(makeCourse(), { status: 201 })),
-    http.put(`${API_URL}/courses/course-1/documents`, async ({ request }) => {
-      sentBody = await request.json();
-      return HttpResponse.json(makeCourse());
-    }),
-  );
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([])));
   renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "New course" }));
-  const dialog = screen.getByRole("dialog", { name: "New course" });
-  await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "Linear Algebra");
-  await userEvent.click(await within(dialog).findByRole("checkbox", { name: /Biology notes/ }));
-  expect(within(dialog).getByText("1 selected")).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  await userEvent.type(screen.getByPlaceholderText("Course name"), "Operating Systems");
 
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(sentBody).toEqual({ document_ids: ["doc-1"] });
+  expect(await screen.findByRole("link", { name: "Library" })).toHaveAttribute("href", "/library");
+  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
 });
 
-test("retries only the documents when the course was already created", async () => {
-  serveCourses([]);
-  let createCount = 0;
-  let saveCount = 0;
+test("warns when a new course takes another course's last document", async () => {
+  serveCourses([makeCourse({ documents: twoDocuments.slice(0, 1) })]);
+  let sentBody: unknown = null;
   server.use(
-    http.post(`${API_URL}/courses`, () => {
-      createCount += 1;
-      return HttpResponse.json(makeCourse(), { status: 201 });
+    http.post(`${API_URL}/courses`, async ({ request }) => {
+      sentBody = await request.json();
+      return HttpResponse.json(makeCourse({ id: "course-2" }), { status: 201 });
     }),
-    http.put(`${API_URL}/courses/course-1/documents`, () => {
-      saveCount += 1;
-      if (saveCount === 1) {
-        return HttpResponse.json({ detail: "Down" }, { status: 503 });
-      }
-      return HttpResponse.json(makeCourse());
+  );
+  renderPage();
+  await screen.findByText("Linear Algebra");
+
+  await userEvent.click(screen.getByRole("button", { name: "New course" }));
+  await userEvent.type(screen.getByPlaceholderText("Course name"), "Systems");
+  await pickDocument();
+  expect(screen.getByText(/“Linear Algebra” has no other documents/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Create" }));
+
+  await vi.waitFor(() =>
+    expect(sentBody).toEqual({ name: "Systems", document_ids: ["doc-1"], confirm_emptied: true }),
+  );
+});
+
+test.each([
+  { choice: "Move its 2 documents to Unsorted", withDocuments: "false" },
+  { choice: "Delete its 2 documents too", withDocuments: "true" },
+])("deleting a course can: $choice", async ({ choice, withDocuments }) => {
+  serveCourses([makeCourse({ documents: twoDocuments })]);
+  let sentChoice: string | null = null;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json(twoDocuments.map((document) => makeDocument(document)))),
+    http.delete(`${API_URL}/courses/course-1`, ({ request }) => {
+      sentChoice = new URL(request.url).searchParams.get("with_documents");
+      return new HttpResponse(null, { status: 204 });
     }),
   );
   renderPage();
 
-  await userEvent.click(screen.getByRole("button", { name: "New course" }));
-  const dialog = screen.getByRole("dialog", { name: "New course" });
-  await userEvent.type(within(dialog).getByRole("textbox", { name: "Name" }), "Linear Algebra");
-  await userEvent.click(await within(dialog).findByRole("checkbox", { name: /Biology notes/ }));
-  await userEvent.click(within(dialog).getByRole("button", { name: "Create" }));
-  expect(await within(dialog).findByText(/its documents weren’t added/)).toBeInTheDocument();
-  await userEvent.click(within(dialog).getByRole("button", { name: "Add documents" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete Linear Algebra" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete course?" });
+  expect(within(dialog).getByRole("radio", { name: /Move its/ })).toBeChecked();
+  await userEvent.click(within(dialog).getByRole("radio", { name: choice }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-  await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  expect(createCount).toBe(1);
-  expect(saveCount).toBe(2);
+  await vi.waitFor(() => expect(sentChoice).toBe(withDocuments));
 });

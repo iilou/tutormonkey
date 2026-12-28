@@ -47,10 +47,10 @@ export function CoverMenu({
     renameDocument.mutate({ documentId: document.id, data }, { onSuccess: onUndone });
   }
 
-  function deleteConfirmed() {
+  function deleteConfirmed(confirmEmptied: boolean) {
     setIsConfirmOpen(false);
     onRemovingChange(true);
-    deleteDocument.mutate(document.id, { onError: () => onRemovingChange(false) });
+    deleteDocument.mutate({ documentId: document.id, confirmEmptied }, { onError: () => onRemovingChange(false) });
   }
 
   const items: MenuItem[] = [{ label: "Rename", onSelect: onRename }];

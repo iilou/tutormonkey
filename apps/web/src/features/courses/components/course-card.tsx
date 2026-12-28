@@ -18,11 +18,11 @@ const targetStyles = cn(
 type CourseCardProps = {
   name: string;
   documents: CoveredDocument[];
-  target: { href: string } | { onSelect: () => void };
+  href: string;
   action?: ReactNode;
 };
 
-export function CourseCard({ name, documents, target, action }: CourseCardProps) {
+export function CourseCard({ name, documents, href, action }: CourseCardProps) {
   const count = documents.length;
   const isEmpty = count === 0;
   let countLabel = `${count} documents`;
@@ -38,16 +38,9 @@ export function CourseCard({ name, documents, target, action }: CourseCardProps)
       className="relative flex min-h-48 min-w-0 flex-col gap-4 transition-colors duration-150 ease-out hover:bg-hover"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        {"href" in target && (
-          <Link href={target.href} prefetch={false} title={name} className={targetStyles}>
-            {name}
-          </Link>
-        )}
-        {"onSelect" in target && (
-          <button type="button" title={name} onClick={target.onSelect} className={targetStyles}>
-            {name}
-          </button>
-        )}
+        <Link href={href} prefetch={false} title={name} className={targetStyles}>
+          {name}
+        </Link>
         <p className="font-mono text-xs text-fg-muted tabular-nums">{countLabel}</p>
       </div>
       <div className="mt-auto flex items-end justify-between gap-2">

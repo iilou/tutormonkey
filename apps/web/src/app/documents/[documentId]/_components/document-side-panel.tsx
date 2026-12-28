@@ -1,75 +1,62 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
-import { useAnnotations } from "@/features/annotations/api/get-annotations";
-import { AnnotationsPanel } from "@/features/annotations/components/annotations-panel";
-import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
-import { MESSAGES_QUERY_KEY } from "@/features/chat/api/get-messages";
 import type { ChatReader } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
-import { courseOfDocument } from "@/features/courses/utils/course-of-document";
 import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
-import type { DocumentLocation } from "@/types/api";
+import { useNotes } from "@/features/notes/api/get-notes";
+import { SaveNoteButton } from "@/features/notes/components/save-note-button";
+import type { MessageScope } from "@/types/api";
 
 import { DocumentChat } from "./document-chat";
-
-type Tab = "Chat" | "Annotations";
+import type { DocumentTool } from "./use-reader-panels";
+import { useRefreshMessages } from "./use-refresh-messages";
 
 const TAB_PREFIX = "reader";
 
 type DocumentSidePanelProps = {
   documentId: string;
+  courseId: string;
   initialConversationId: string | null;
-  initialChatCourseId: string | null;
   reader: ChatReader;
   questionFocusRequest: number;
-  onUnsavedChange: (hasUnsaved: boolean) => void;
+  activeTool: DocumentTool;
+  onToolChange: (tool: DocumentTool) => void;
+  notes: ReactNode;
   onClose: () => void;
-  onGoToLocation: (location: DocumentLocation) => void;
 };
 
 export function DocumentSidePanel({
   documentId,
+  courseId,
   initialConversationId,
-  initialChatCourseId,
   reader,
   questionFocusRequest,
-  onUnsavedChange,
+  activeTool,
+  onToolChange,
+  notes,
   onClose,
-  onGoToLocation,
 }: DocumentSidePanelProps) {
-  const [activeTab, setActiveTab] = useState<Tab>("Chat");
-  const [seenFocusRequest, setSeenFocusRequest] = useState(questionFocusRequest);
-  if (questionFocusRequest !== seenFocusRequest) {
-    setSeenFocusRequest(questionFocusRequest);
-    setActiveTab("Chat");
-  }
-  const queryClient = useQueryClient();
-  const annotationsQuery = useAnnotations({ documentId });
-  const annotations = annotationsQuery.data ?? [];
+  const notesQuery = useNotes({ courseId });
   const coursesQuery = useCourses();
   const creditsQuery = useCredits();
-  const course = courseOfDocument(coursesQuery.data ?? [], documentId);
-  const scopeCourses = course ? [course] : [];
+  const refreshMessages = useRefreshMessages();
 
-  function refreshMessages() {
-    return queryClient.invalidateQueries({ queryKey: MESSAGES_QUERY_KEY });
+  const isUnsorted = coursesQuery.data?.some((course) => course.id === courseId && course.is_unsorted);
+  let defaultScope: MessageScope = "course";
+  if (isUnsorted) {
+    defaultScope = "document";
   }
 
-  let annotationsBadge: number | undefined;
-  if (annotations.length > 0) {
-    annotationsBadge = annotations.length;
+  const tabs: TabItem<DocumentTool>[] = [{ id: "Chat", label: "Chat" }];
+  if (notes) {
+    tabs.push({ id: "Notes", label: "Notes", badge: notesQuery.data?.length || undefined });
   }
-  const tabs: TabItem<Tab>[] = [
-    { id: "Chat", label: "Chat" },
-    { id: "Annotations", label: "Annotations", badge: annotationsBadge },
-  ];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -80,19 +67,18 @@ export function DocumentSidePanel({
           label="Document tools"
           idPrefix={TAB_PREFIX}
           tabs={tabs}
-          activeTab={activeTab}
-          onChange={setActiveTab}
+          activeTab={activeTool}
+          onChange={onToolChange}
         />
         <IconButton label="Close document tools" size="sm" onClick={onClose}>
           <X />
         </IconButton>
       </div>
-      <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTab} className="min-h-0 flex-1 overflow-auto">
+      <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTool} className="min-h-0 flex-1 overflow-auto">
         <DocumentChat
           documentId={documentId}
           initialConversationId={initialConversationId}
-          initialCourseId={initialChatCourseId}
-          scopeCourses={scopeCourses}
+          defaultScope={defaultScope}
           reader={reader}
           questionFocusRequest={questionFocusRequest}
           modelIcon={<CreditIcon />}
@@ -102,34 +88,21 @@ export function DocumentSidePanel({
               return null;
             }
             return (
-              <SaveAnnotationButton
+              <SaveNoteButton
                 messageId={message.id}
-                savedAnnotation={message.annotation}
+                savedNote={message.note}
                 openDocumentId={documentId}
-                openPage={reader.page}
                 onSaved={refreshMessages}
               />
             );
           }}
         />
       </TabPanel>
-      <TabPanel
-        idPrefix={TAB_PREFIX}
-        tab="Annotations"
-        activeTab={activeTab}
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-6"
-      >
-        <AnnotationsPanel
-          key={documentId}
-          documentId={documentId}
-          fileType={reader.fileType}
-          currentPage={reader.page}
-          onGoToLocation={onGoToLocation}
-          onUnsavedChange={onUnsavedChange}
-          onDeleted={refreshMessages}
-        />
-      </TabPanel>
+      {notes && (
+        <TabPanel idPrefix={TAB_PREFIX} tab="Notes" activeTab={activeTool} className="min-h-0 flex-1">
+          {notes}
+        </TabPanel>
+      )}
     </div>
   );
 }

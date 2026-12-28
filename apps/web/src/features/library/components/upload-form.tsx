@@ -6,7 +6,8 @@ import { type ChangeEvent, useRef, useState } from "react";
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { notifyError } from "@/lib/notifications";
 
-import { type UploadStage, useUploadDocument } from "../api/upload-document";
+import type { UploadStage } from "../api/upload-document";
+import { type UploadProgress, useUploadBatch } from "../hooks/use-upload-batch";
 
 const ACCEPTED_FILES = ".pdf,.pptx";
 
@@ -20,17 +21,11 @@ const stageLabels: Record<UploadStage, string> = {
   checking: "Checking file…",
 };
 
-type BatchPosition = {
-  current: number;
-  total: number;
-};
-
 type UploadFormProps = {
   label?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   courseId?: string;
-  onUploaded?: () => void;
 };
 
 export function UploadForm({
@@ -38,14 +33,10 @@ export function UploadForm({
   variant = "primary",
   size = "lg",
   courseId,
-  onUploaded,
 }: UploadFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [stage, setStage] = useState<UploadStage | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [position, setPosition] = useState<BatchPosition>({ current: 0, total: 0 });
-  const uploadDocument = useUploadDocument();
+  const { uploadBatch, progress } = useUploadBatch(courseId);
 
   async function uploadChosenFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -67,27 +58,13 @@ export function UploadForm({
     }
 
     setIsBusy(true);
-    for (const [index, file] of acceptedFiles.entries()) {
-      setPosition({ current: index + 1, total: acceptedFiles.length });
-      setProgress(0);
-      await uploadOneFile(file);
-    }
-    setStage(null);
+    await uploadBatch(acceptedFiles);
     setIsBusy(false);
   }
 
-  async function uploadOneFile(file: File) {
-    try {
-      await uploadDocument.mutateAsync({ file, courseId, onStageChange: setStage, onProgress: setProgress });
-      onUploaded?.();
-    } catch {
-      return;
-    }
-  }
-
   let buttonLabel = label;
-  if (stage) {
-    buttonLabel = describeProgress(stage, progress, position);
+  if (progress) {
+    buttonLabel = describeProgress(progress);
   }
 
   return (
@@ -111,15 +88,15 @@ export function UploadForm({
   );
 }
 
-function describeProgress(stage: UploadStage, progress: number, position: BatchPosition) {
+function describeProgress({ stage, percent, current, total }: UploadProgress) {
   let label = stageLabels[stage];
   if (stage === "uploading") {
-    label = `Uploading ${progress}%`;
+    label = `Uploading ${percent}%`;
   }
 
-  const isBatch = position.total > 1;
+  const isBatch = total > 1;
   if (isBatch) {
-    label = `${position.current} of ${position.total} · ${label}`;
+    label = `${current} of ${total} · ${label}`;
   }
   return label;
 }

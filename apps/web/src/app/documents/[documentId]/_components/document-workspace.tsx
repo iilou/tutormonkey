@@ -1,14 +1,17 @@
 "use client";
 
 import { Library, PanelRight } from "lucide-react";
-import { type CSSProperties, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { IndexStatus } from "@/features/library/components/index-status";
+import { NotesPanel } from "@/features/notes/components/notes-panel";
+import type { NotesView } from "@/features/notes/components/notes-view-switch";
+import { useNotesEditor } from "@/features/notes/hooks/use-notes-editor";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/api";
 
 import { DocumentSidePanel } from "./document-side-panel";
-import { isSmallScreen, useIsSmallScreen } from "./is-small-screen";
+import { NotesWindow } from "./notes-window";
 import { PanelResizeHandle } from "./panel-resize-handle";
 import { CHAT_ASIDE_STYLES } from "./panel-styles";
 import { PanelToggle } from "./panel-toggle";
@@ -20,10 +23,11 @@ import { LeaveModal } from "./leave-modal";
 import { useCurrentPage } from "./use-current-page";
 import { useFocusReader } from "./use-focus-reader";
 import { useLeaveGuard } from "./use-leave-guard";
+import { useNotesWindow } from "./use-notes-window";
 import { useReaderHotkeys } from "./use-reader-hotkeys";
+import { useReaderPanels } from "./use-reader-panels";
+import { useRefreshMessages } from "./use-refresh-messages";
 import { useSelectedPassages } from "./use-selected-passages";
-import { useShelfPanel } from "./use-shelf-panel";
-import { readStoredChatOpen, useSidePanel } from "./use-side-panel";
 
 const PANEL_ID = "reader-chat";
 
@@ -31,87 +35,70 @@ type DocumentWorkspaceProps = {
   document: DocumentMetadata;
   initialLocation: DocumentLocation | null;
   initialConversationId: string | null;
-  initialChatCourseId: string | null;
+  opensChat: boolean;
 };
 
 export function DocumentWorkspace({
   document,
   initialLocation,
   initialConversationId,
-  initialChatCourseId,
+  opensChat,
 }: DocumentWorkspaceProps) {
-  const { panelRef: shelfPanelRef, toggleRef: shelfToggleRef, ...shelf } = useShelfPanel();
-  let reservedWidth = 0;
-  if (shelf.isOpen) {
-    reservedWidth = shelf.width;
-  }
-  const isChatRequested = initialConversationId !== null || initialChatCourseId !== null;
-  const { containerRef, panelRef: chatPanelRef, toggleRef: chatToggleRef, ...chat } = useSidePanel({
-    startsOpen: isChatRequested || readStoredChatOpen(),
+  const { containerRef, shelfPanelRef, shelfToggleRef, chatPanelRef, chatToggleRef, ...panels } = useReaderPanels({
+    opensChat: opensChat || initialConversationId !== null,
     startsClosedOnSmallScreen: initialLocation !== null,
-    reservedWidth,
   });
+  const { shelf, chat, isChatShown } = panels;
   const passages = useSelectedPassages();
   const [currentPassage, setCurrentPassage] = useState<ReaderPassage | null>(null);
   const [currentPage, setCurrentPage] = useCurrentPage(document.id);
   const [questionFocusRequest, setQuestionFocusRequest] = useState(0);
   const reader = useRef<DocumentReaderHandle>(null);
   const readerColumn = useRef<HTMLDivElement>(null);
-  const isSmallViewport = useIsSmallScreen();
-  const isChatCovered = isSmallViewport && shelf.isOpen;
-  const isChatShown = chat.isOpen && !isChatCovered;
   let focusOnLoadKey: string | null = document.id;
   if (initialConversationId !== null) {
     focusOnLoadKey = null;
   }
   const focusReader = useFocusReader(readerColumn, focusOnLoadKey);
   const course = useCourseNavigation(document.id);
-  const leaveGuard = useLeaveGuard();
-  useReaderHotkeys(readerColumn, { toggleShelf, openChat, refocus, goToNeighbour });
+  const notesEditor = useNotesEditor(document.course_id);
+  const notesWindow = useNotesWindow();
+  const refreshMessages = useRefreshMessages();
+  const leaveGuard = useLeaveGuard(notesEditor.hasUnsaved);
+  useReaderHotkeys(readerColumn, { toggleShelf: panels.toggleShelf, openChat, refocus, goToNeighbour });
 
   function goToNeighbour(step: -1 | 1) {
     leaveGuard.leaveOrAsk(() => course.goToNeighbour(step));
   }
 
-  function toggleShelf() {
-    const isOpeningOnSmallScreen = !shelf.isOpen && isSmallScreen();
-    if (isOpeningOnSmallScreen) {
-      chat.hide();
-    }
-    shelf.toggle();
-  }
-
-  function toggleChat() {
-    const isOpening = !isChatShown;
-    if (isOpening && isSmallScreen()) {
-      shelf.hide();
-    }
-    const isAlreadyOpenUnderShelf = isOpening && chat.isOpen;
-    if (isAlreadyOpenUnderShelf) {
-      return;
-    }
-    chat.toggle();
-  }
-
   function openChat() {
-    if (!isChatShown) {
-      toggleChat();
-    }
+    panels.openTool("Chat");
     setQuestionFocusRequest((request) => request + 1);
   }
 
   function refocus() {
-    if (isSmallScreen()) {
-      shelf.hide();
-      chat.hide();
-    }
+    panels.uncoverReader();
     focusReader();
   }
 
-  const panelWidths = {
-    "--reader-panel-width": `${chat.width}px`,
-    "--reader-shelf-width": `${shelf.width}px`,
-  } as CSSProperties;
+  function changeNotesView(view: NotesView) {
+    if (view === "panel") {
+      panels.openTool("Notes");
+    }
+    notesWindow.changeView(view);
+  }
+
+  const isNotesFloating = notesWindow.view !== "panel" && !panels.isSmallViewport;
+  const notes = (
+    <NotesPanel
+      courseId={document.course_id}
+      documentId={document.id}
+      editor={notesEditor}
+      onDeleted={refreshMessages}
+      view={notesWindow.view}
+      onViewChange={panels.isSmallViewport ? undefined : changeNotesView}
+    />
+  );
 
   return (
     <div className="flex h-dvh flex-col overflow-clip">
@@ -127,7 +114,7 @@ export function DocumentWorkspace({
           icon={<Library />}
           isOpen={shelf.isOpen}
           controls={SHELF_ID}
-          onClick={toggleShelf}
+          onClick={panels.toggleShelf}
         />
         <PanelToggle
           ref={chatToggleRef}
@@ -136,14 +123,14 @@ export function DocumentWorkspace({
           icon={<PanelRight />}
           isOpen={isChatShown}
           controls={PANEL_ID}
-          onClick={toggleChat}
+          onClick={panels.toggleChat}
         />
       </ReaderHeader>
       <main
         ref={containerRef}
         id="main-content"
         tabIndex={-1}
-        style={panelWidths}
+        style={panels.widths}
         className="relative flex min-h-0 flex-1"
       >
         <ShelfAside panelRef={shelfPanelRef} shelf={shelf}>
@@ -155,15 +142,22 @@ export function DocumentWorkspace({
             onClose={shelf.close}
           />
         </ShelfAside>
-        <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-          <DocumentReader
-            ref={reader}
-            document={document}
-            initialLocation={initialLocation}
-            onCapture={passages.capture}
-            onContextChange={setCurrentPassage}
-            onPageChange={setCurrentPage}
-          />
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+            <DocumentReader
+              ref={reader}
+              document={document}
+              initialLocation={initialLocation}
+              onCapture={passages.capture}
+              onContextChange={setCurrentPassage}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+          {isNotesFloating && (
+            <NotesWindow box={notesWindow.box} onBoxChange={notesWindow.changeBox} isFaded={notesWindow.view === "faded"}>
+              {notes}
+            </NotesWindow>
+          )}
         </div>
         <aside
           ref={chatPanelRef}
@@ -185,8 +179,8 @@ export function DocumentWorkspace({
           {chat.hasOpened && (
             <DocumentSidePanel
               documentId={document.id}
+              courseId={document.course_id}
               initialConversationId={initialConversationId}
-              initialChatCourseId={initialChatCourseId}
               reader={{
                 selections: passages.selections,
                 currentPassage,
@@ -194,15 +188,11 @@ export function DocumentWorkspace({
                 fileType: document.file_type,
                 onRemoveSelection: passages.remove,
               }}
-              onUnsavedChange={leaveGuard.setHasUnsaved}
               questionFocusRequest={questionFocusRequest}
+              activeTool={isNotesFloating ? "Chat" : panels.activeTool}
+              onToolChange={panels.setActiveTool}
+              notes={isNotesFloating ? null : notes}
               onClose={chat.close}
-              onGoToLocation={(location) => {
-                reader.current?.goToLocation(location);
-                if (isSmallScreen()) {
-                  refocus();
-                }
-              }}
             />
           )}
         </aside>

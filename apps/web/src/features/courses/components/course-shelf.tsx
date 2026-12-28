@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 
-import { ButtonLink } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { PaperCover } from "@/components/ui/paper-cover";
 import { Surface } from "@/components/ui/surface";
@@ -40,12 +38,8 @@ export function CourseShelf({ documentId }: { documentId: string }) {
   const course = courseOfDocument(coursesQuery.data, documentId);
   if (!course) {
     return (
-      <div className={EDGE_PADDING}>
-        <EmptyState size="panel" title="Not in a course yet" message="Add it to a course to see its other files here.">
-          <ButtonLink href={paths.courses.getHref()} prefetch={false} size="sm">
-            Go to courses
-          </ButtonLink>
-        </EmptyState>
+      <div className={cn("py-4", EDGE_PADDING)}>
+        <LoadError message="Couldn’t find this document’s course." onRetry={coursesQuery.refetch} />
       </div>
     );
   }

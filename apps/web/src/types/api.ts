@@ -30,7 +30,7 @@ export type DocumentMetadata = {
   upload_status: UploadStatus;
   index_status: IndexStatus | null;
   index_error: string | null;
-  course_id: string | null;
+  course_id: string;
   created_at: string;
   cover_url: string | null;
 };
@@ -45,6 +45,8 @@ export type Course = {
   id: string;
   name: string;
   description: string;
+  is_unsorted: boolean;
+  note_count: number;
   created_at: string;
   documents: CourseDocument[];
 };
@@ -76,7 +78,7 @@ export type Message = {
   model: string | null;
   scope: MessageScope | null;
   citations: Citation[];
-  annotation: SavedAnnotation | null;
+  note: SavedNote | null;
   has_quiz: boolean;
   is_quiz_intro: boolean;
   created_at: string;
@@ -104,19 +106,16 @@ export type ChatModel = {
   is_local: boolean;
 };
 
-export type SavedAnnotation = {
+export type SavedNote = {
   id: string;
-  document_id: string;
-  display_name: string;
-  file_type: FileType;
-  page: number;
+  course_id: string;
+  course_name: string;
 };
 
-export type Annotation = {
+export type Note = {
   id: string;
-  document_id: string;
+  course_id: string;
   message_id: string | null;
-  page: number;
   title: string;
   content: string;
   citations: Citation[];

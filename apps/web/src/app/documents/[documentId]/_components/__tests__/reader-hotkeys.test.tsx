@@ -248,7 +248,7 @@ test("on a small screen, i focuses the question box again after the chat was clo
   await waitFor(() => expect(screen.getByLabelText("Question")).toHaveFocus());
 });
 
-test("with no conversations, i still lets the user switch to Annotations", async () => {
+test("with no conversations, i still lets the user switch to Notes", async () => {
   serveWorkspace();
   server.use(http.get(`${API_URL}/conversations`, () => HttpResponse.json([])));
   const reader = await renderWorkspace();
@@ -256,9 +256,9 @@ test("with no conversations, i still lets the user switch to Annotations", async
   await userEvent.keyboard("i");
   await screen.findByText("No chats yet.");
 
-  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+  await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
 
-  expect(screen.getByRole("tab", { name: /annotations/i })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /notes/i })).toHaveAttribute("aria-selected", "true");
 });
 
 test("clicking the reader column outside the page keeps hotkeys working", async () => {

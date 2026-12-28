@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.core.models import Document, DocumentSection
 from app.features.indexing import sections
 from app.features.indexing.service import index_document
+from tests.courses import add_course
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 from tests.pdfs import add_outline, make_pdf, text_stream
@@ -26,6 +27,7 @@ def add_document(session, user_id: UUID, fake_storage, data: bytes, file_type: s
     fake_storage[storage_key] = data
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title="book.pdf",
         display_name="book.pdf",
         file_type=file_type,

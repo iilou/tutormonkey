@@ -36,10 +36,11 @@ test("opens on the shelf, grouping documents by course", async () => {
   expect(screen.getByRole("region", { name: "Documents" })).toBeInTheDocument();
 });
 
-test("puts documents in no course on a row of their own", async () => {
+test("puts Unsorted on a row of its own", async () => {
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ name: "Unsorted", is_unsorted: true })])));
   renderWithQueryClient(<LibraryView />);
 
-  const row = await screen.findByRole("list", { name: "Not in a course" });
+  const row = await screen.findByRole("list", { name: "Unsorted" });
 
   expect(within(row).getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
 });
@@ -67,7 +68,7 @@ test("shows every document when courses fail to load", async () => {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json({ detail: "Down" }, { status: 503 })));
   renderWithQueryClient(<LibraryView />);
 
-  const row = await screen.findByRole("list", { name: "Not in a course" });
+  const row = await screen.findByRole("list", { name: "Documents" });
 
   expect(within(row).getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(await screen.findByText("Couldn’t load your courses.")).toBeInTheDocument();
@@ -177,10 +178,14 @@ test("pressing a file type chip again shows every type", async () => {
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });
 
-test("filters documents to one course, or to those in no course", async () => {
-  const loose = makeDocument({ id: "doc-2", display_name: "Loose page" });
-  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), loose])));
-  serveOneCourse();
+test("filters documents to one course", async () => {
+  const sorted = makeCourse({ documents: [biologyInCourse] });
+  const unsorted = makeCourse({ id: "course-2", name: "Unsorted", is_unsorted: true });
+  const loose = makeDocument({ id: "doc-2", display_name: "Loose page", course_id: "course-2" });
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), loose])),
+    http.get(`${API_URL}/courses`, () => HttpResponse.json([sorted, unsorted])),
+  );
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Loose page");
 
@@ -188,9 +193,36 @@ test("filters documents to one course, or to those in no course", async () => {
   expect(screen.queryByText("Loose page")).not.toBeInTheDocument();
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Not in a course 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unsorted 1" }));
   expect(screen.getByText("Loose page")).toBeInTheDocument();
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
+});
+
+test("deleting a course's last document says the course goes too and clears its filter", async () => {
+  let documents = [makeDocument(), makeDocument({ id: "doc-2", display_name: "Essay", course_id: "course-2" })];
+  let courses = [makeCourse(), makeCourse({ id: "course-2", name: "History" })];
+  let confirmation: string | null = null;
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json(documents)),
+    http.get(`${API_URL}/courses`, () => HttpResponse.json(courses)),
+    http.delete(`${API_URL}/documents/doc-1`, ({ request }) => {
+      confirmation = new URL(request.url).searchParams.get("confirm_emptied");
+      documents = documents.slice(1);
+      courses = courses.slice(1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const list = await openList();
+  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra 1" }));
+
+  await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
+  await userEvent.click(within(list).getByRole("button", { name: "Delete" }));
+  const dialog = screen.getByRole("dialog", { name: "Delete document?" });
+  expect(dialog).toHaveTextContent("“Linear Algebra” has no other documents, so the course is deleted too.");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+  expect(await screen.findByRole("textbox", { name: "Name of Essay" })).toBeInTheDocument();
+  expect(confirmation).toBe("true");
 });
 
 async function openStacks() {
@@ -207,28 +239,6 @@ test("stacks link each course to its page and show its count", async () => {
   expect(within(card).getByRole("link", { name: "Linear Algebra" })).toHaveAttribute("href", "/courses/course-1");
   expect(within(card).getByText("1 document")).toBeInTheDocument();
   expect(within(card).getByTitle("Biology notes.pdf")).toBeInTheDocument();
-});
-
-test("an empty course says so", async () => {
-  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [] })])));
-  await openStacks();
-
-  const cards = within(screen.getByRole("list", { name: "Courses" })).getAllByRole("listitem");
-  const emptyCourse = cards.find((card) => within(card).queryByRole("link", { name: "Linear Algebra" }));
-  expect(within(emptyCourse!).getByText("No documents yet")).toBeInTheDocument();
-});
-
-test("the Not in a course stack switches to the shelf and scrolls to its row", async () => {
-  const scrollIntoView = vi.fn();
-  Element.prototype.scrollIntoView = scrollIntoView;
-  await openStacks();
-
-  await userEvent.click(screen.getByRole("button", { name: /Not in a course/ }));
-
-  expect(screen.getByRole("tab", { name: "Shelf" })).toHaveAttribute("aria-selected", "true");
-  const looseHeading = screen.getByRole("heading", { name: /Not in a course/ });
-  await waitFor(() => expect(scrollIntoView.mock.contexts).toContain(looseHeading));
-  expect(looseHeading).toHaveFocus();
 });
 
 test("opens on the shelf when browser storage is unavailable", async () => {
@@ -266,7 +276,7 @@ test("shows an error when the library can't load", async () => {
 });
 
 test("a course with no documents gets no filter chip", async () => {
-  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [] })])));
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ id: "empty" })])));
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Biology notes");
 

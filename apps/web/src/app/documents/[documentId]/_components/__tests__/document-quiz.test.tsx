@@ -41,7 +41,7 @@ function makeMessage(changes: Partial<Message>): Message {
     model: null,
     scope: null,
     citations: [],
-    annotation: null,
+    note: null,
     has_quiz: false,
     is_quiz_intro: false,
     created_at: "2026-12-01T10:00:00Z",
@@ -96,7 +96,7 @@ function openChat() {
     <DocumentChat
       documentId="doc-1"
       initialConversationId={null}
-      scopeCourses={[]}
+      defaultScope="course"
       reader={{ selections: [], currentPassage: null, page: 1, fileType: "pdf", onRemoveSelection: () => {} }}
       renderMessageAction={() => null}
       onReplyFinished={onReplyFinished}

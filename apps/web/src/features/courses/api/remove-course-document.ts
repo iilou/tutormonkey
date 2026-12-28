@@ -9,10 +9,11 @@ import { getLibraryDocumentsQueryOptions } from "./get-library-documents";
 type RemoveCourseDocumentInput = {
   courseId: string;
   documentId: string;
+  confirmEmptied: boolean;
 };
 
-export function removeCourseDocument({ courseId, documentId }: RemoveCourseDocumentInput): Promise<void> {
-  return api.delete(`/courses/${courseId}/documents/${documentId}`);
+export function removeCourseDocument({ courseId, documentId, confirmEmptied }: RemoveCourseDocumentInput): Promise<void> {
+  return api.delete(`/courses/${courseId}/documents/${documentId}?confirm_emptied=${confirmEmptied}`);
 }
 
 type UseRemoveCourseDocumentOptions = {
@@ -24,10 +25,11 @@ export function useRemoveCourseDocument({ mutationConfig }: UseRemoveCourseDocum
   const { onSuccess, ...restConfig } = mutationConfig ?? {};
 
   return useMutation({
-    onSuccess: async (...args) => {
-      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, exact: true });
-      await queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
-      onSuccess?.(...args);
+    onSuccess: async (data, variables, ...args) => {
+      const refetchType = variables.confirmEmptied ? "none" : "active";
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, refetchType });
+      await queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey, refetchType });
+      onSuccess?.(data, variables, ...args);
     },
     ...restConfig,
     mutationFn: removeCourseDocument,

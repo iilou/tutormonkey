@@ -4,6 +4,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { paths } from "@/config/paths";
 import { sortByName } from "@/utils/sort-by-name";
+import { sortCourses } from "@/utils/sort-courses";
 
 import { useCourses } from "../api/get-courses";
 import { useCoverUrls } from "../hooks/use-cover-urls";
@@ -26,7 +27,7 @@ export function CourseList() {
     return <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />;
   }
 
-  const courses = sortByName(coursesQuery.data, (course) => course.name);
+  const courses = sortCourses(coursesQuery.data);
   if (courses.length === 0) {
     return <EmptyState title="Make your first course" message="Group documents so chat can answer across them." />;
   }
@@ -47,8 +48,8 @@ export function CourseList() {
             key={course.id}
             name={course.name}
             documents={withCovers(sortByName(course.documents, (document) => document.display_name))}
-            target={{ href: paths.course.getHref(course.id) }}
-            action={<DeleteCourseButton course={course} />}
+            href={paths.course.getHref(course.id)}
+            action={!course.is_unsorted && <DeleteCourseButton course={course} />}
           />
         ))}
       </div>

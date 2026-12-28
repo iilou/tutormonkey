@@ -9,12 +9,12 @@ from fastapi.responses import JSONResponse
 from app.core import tracing
 from app.core.config import settings
 from app.core.storage import StorageError
-from app.features.annotations.router import router as annotations_router
 from app.features.chat.router import router as chat_router
 from app.features.conversations.router import router as conversations_router
 from app.features.courses.router import router as courses_router
 from app.features.credits.router import router as credits_router
 from app.features.documents.router import router as documents_router
+from app.features.notes.router import router as notes_router
 from app.features.profile.router import router as profile_router
 from app.features.quizzes.router import router as quizzes_router
 
@@ -47,7 +47,7 @@ app.add_middleware(
 app.include_router(documents_router)
 app.include_router(conversations_router)
 app.include_router(chat_router)
-app.include_router(annotations_router)
+app.include_router(notes_router)
 app.include_router(courses_router)
 app.include_router(profile_router)
 app.include_router(credits_router)

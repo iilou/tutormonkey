@@ -16,8 +16,8 @@ afterEach(() => {
 
 const tabs = [
   { id: "chat", label: "Chat" },
-  { id: "annotations", label: "Annotations" },
   { id: "notes", label: "Notes" },
+  { id: "quizzes", label: "Quizzes" },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -46,10 +46,10 @@ test("shows numbered tabs and selects the first", () => {
 test("clicking a tab selects it and shows its panel", async () => {
   render(<TabsHarness />);
 
-  await userEvent.click(screen.getByRole("tab", { name: "Annotations" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
 
-  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tabpanel", { name: "Annotations" })).toHaveTextContent("Annotations panel");
+  expect(screen.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tabpanel", { name: "Notes" })).toHaveTextContent("Notes panel");
 });
 
 test("arrow keys do not switch tabs", async () => {
@@ -67,9 +67,9 @@ test("every tab is reachable with the tab key", async () => {
   await userEvent.tab();
   expect(screen.getByRole("tab", { name: "Chat" })).toHaveFocus();
   await userEvent.tab();
-  expect(screen.getByRole("tab", { name: "Annotations" })).toHaveFocus();
-  await userEvent.tab();
   expect(screen.getByRole("tab", { name: "Notes" })).toHaveFocus();
+  await userEvent.tab();
+  expect(screen.getByRole("tab", { name: "Quizzes" })).toHaveFocus();
 });
 
 const workspaceTabs = [

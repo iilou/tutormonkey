@@ -8,6 +8,7 @@ from app.features.indexing import cover
 from app.features.indexing.claims import claim_next_document
 from app.features.indexing.cover import COVER_WIDTH, render_first_page
 from app.features.indexing.service import index_document
+from tests.courses import add_course
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 from tests.pdfs import make_pdf, text_stream
@@ -18,6 +19,7 @@ def add_document(session, user_id, file_type: str, data: bytes, fake_storage) ->
     fake_storage[storage_key] = data
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title=f"file.{file_type}",
         display_name=f"file.{file_type}",
         file_type=file_type,
@@ -122,7 +124,7 @@ def test_deleting_a_document_deletes_its_cover(client, create_user, upload_docum
     fake_storage[cover_key] = b"cover"
     set_cover_key(session, document["id"], cover_key)
 
-    response = client.delete(f"/documents/{document['id']}", headers=headers)
+    response = client.delete(f"/documents/{document['id']}?confirm_emptied=true", headers=headers)
 
     assert response.status_code == 204
     assert fake_storage == {}

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { API_URL } from "@/testing/mocks/handlers";
+import { API_URL, makeCourse } from "@/testing/mocks/handlers";
 import { getSectionsQueryOptions } from "@/features/reader/api/get-sections";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
@@ -38,14 +38,18 @@ function tab(name: string) {
   return screen.queryByRole("tab", { name: new RegExp(name) });
 }
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => {
+  window.sessionStorage.clear();
+  const documents = [{ id: "doc-1", display_name: "Biology notes.pdf", file_type: "pdf" as const }];
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents })])));
+});
 
 test("shows only the shelf tab when the document has no sections", async () => {
   const requested = serveSections([]);
   renderPanel();
 
   await waitFor(() => expect(requested).toHaveBeenCalled());
-  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
+  expect(await screen.findByText("Linear Algebra")).toBeInTheDocument();
   expect(tab("Chapters")).not.toBeInTheDocument();
   expect(tab("Shelf")).toHaveAttribute("aria-selected", "true");
 });
@@ -78,7 +82,7 @@ test("falls back to shelf when the remembered chapters tab is unavailable", asyn
   renderPanel();
 
   await waitFor(() => expect(requested).toHaveBeenCalled());
-  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
+  expect(await screen.findByText("Linear Algebra")).toBeInTheDocument();
   expect(tab("Shelf")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -86,7 +90,7 @@ test("does not fetch sections for slides", async () => {
   const requested = serveSections(SECTIONS);
   renderPanel("slides");
 
-  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
+  expect(await screen.findByText("Linear Algebra")).toBeInTheDocument();
   expect(requested).not.toHaveBeenCalled();
   expect(tab("Chapters")).not.toBeInTheDocument();
 });

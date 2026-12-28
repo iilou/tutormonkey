@@ -6,12 +6,11 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { IconButton } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
-import type { ChatModel, Message, ReaderPassage } from "@/types/api";
+import type { ChatModel, Message, MessageScope, ReaderPassage } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
 import { useChatStream } from "../hooks/use-chat-stream";
 import type { SavedReply } from "../utils/chat-events";
-import type { ChatScope } from "../utils/chat-scope";
 import { contextLimitMessage } from "../utils/selected-passages";
 import { ComposerMessages } from "./composer-messages";
 import { ConversationMessages, type ReturnTarget } from "./conversation-messages";
@@ -23,7 +22,7 @@ type ConversationChatProps = {
   documentId: string;
   page: number;
   model: ChatModel | undefined;
-  scope: ChatScope;
+  scope: MessageScope;
   context: ReaderPassage[];
   contextPreview: ReactNode;
   onSent: () => void;
@@ -83,7 +82,7 @@ export function ConversationChat({
       document_id: documentId,
       page,
       context,
-      ...scope,
+      scope,
     });
     setQuestion("");
     onSent();
@@ -93,7 +92,7 @@ export function ConversationChat({
     if (!model) {
       return;
     }
-    void chat.retry(question, { model: model.id, ...scope });
+    void chat.retry(question, { model: model.id, scope });
   }
 
   function sendWithKeyboard(event: KeyboardEvent<HTMLTextAreaElement>) {

@@ -70,7 +70,7 @@ def test_complete_before_file_arrives(client, create_user, fake_storage):
     assert document["upload_status"] == "pending"
 
 
-def test_invalid_file_marks_upload_failed(client, create_user, fake_storage):
+def test_an_invalid_file_is_removed(client, create_user, fake_storage):
     _, headers = create_user()
     content = b"not really a pdf"
     started = client.post("/documents/uploads", json={"title": "fake.pdf", "file_size": len(content)}, headers=headers)
@@ -80,8 +80,8 @@ def test_invalid_file_marks_upload_failed(client, create_user, fake_storage):
     response = client.post(f"/documents/{started.json()['document_id']}/complete", headers=headers)
 
     assert response.status_code == 422
-    document = client.get(f"/documents/{started.json()['document_id']}", headers=headers).json()
-    assert document["upload_status"] == "failed"
+    assert client.get(f"/documents/{started.json()['document_id']}", headers=headers).status_code == 404
+    assert fake_storage == {}
 
 
 def test_other_users_cannot_see_a_document(client, create_user, upload_document):
@@ -294,7 +294,7 @@ def test_delete_document_removes_file_and_row(client, create_user, upload_docume
     document = upload_document(headers)
     client.post("/conversations", json={"title": "Chat"}, headers=headers)
 
-    response = client.delete(f"/documents/{document['id']}", headers=headers)
+    response = client.delete(f"/documents/{document['id']}?confirm_emptied=true", headers=headers)
 
     assert response.status_code == 204
     assert fake_storage == {}

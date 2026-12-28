@@ -127,7 +127,7 @@ test("delete asks first and removes the document", async () => {
 
   await openActions();
   await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-  expect(screen.getByRole("dialog")).toHaveTextContent("“Biology notes.pdf”, its chats and its annotations are removed permanently.");
+  expect(screen.getByRole("dialog")).toHaveTextContent("“Biology notes.pdf” is deleted permanently. Its chats stay.");
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
   await waitFor(() => expect(screen.queryByRole("link", { name: "Biology notes.pdf" })).not.toBeInTheDocument());

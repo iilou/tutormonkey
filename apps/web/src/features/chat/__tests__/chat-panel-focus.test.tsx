@@ -15,7 +15,7 @@ function Panel({ request }: { request: number }) {
     <ChatPanel
       documentId="doc-1"
       conversation={conversation}
-      scopeCourses={[]}
+      defaultScope="course"
       reader={reader}
       questionFocusRequest={request}
       renderMessageAction={() => null}

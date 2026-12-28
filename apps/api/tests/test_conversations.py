@@ -67,7 +67,7 @@ def test_conversations_survive_deleting_a_document(client, session, create_user,
     conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [document["id"]])
 
-    client.delete(f"/documents/{document['id']}", headers=headers)
+    client.delete(f"/documents/{document['id']}?confirm_emptied=true", headers=headers)
 
     assert [item["id"] for item in client.get("/conversations", headers=headers).json()] == [conversation_id]
     messages = client.get(f"/conversations/{conversation_id}/messages", headers=headers).json()
@@ -103,7 +103,7 @@ def test_messages_mark_citations_to_deleted_documents(client, session, create_us
     conversation_id = make_conversation(client, headers)
     add_cited_reply(session, conversation_id, [document["id"], gone_document["id"]])
 
-    client.delete(f"/documents/{gone_document['id']}", headers=headers)
+    client.delete(f"/documents/{gone_document['id']}?confirm_emptied=true", headers=headers)
 
     messages = client.get(f"/conversations/{conversation_id}/messages", headers=headers).json()
     assert [message["role"] for message in messages] == ["user", "assistant"]

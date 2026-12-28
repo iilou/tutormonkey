@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import text
 
 from migrate import MIGRATIONS
+from tests.courses import add_course
 
 MIGRATION = MIGRATIONS / "20261224090000_pdf_and_slides_only.sql"
 ALLOW_TEXT_FILES = """
@@ -20,10 +21,12 @@ def add_document(session, create_user):
     def add(file_type: str):
         return session.scalar(
             text("""
-                insert into documents (user_id, title, display_name, file_type, file_size, storage_key, upload_status)
-                values (:user_id, 'a', 'a', :file_type, 1, gen_random_uuid()::text, 'available') returning id
+                insert into documents
+                    (user_id, course_id, title, display_name, file_type, file_size, storage_key, upload_status)
+                values (:user_id, :course_id, 'a', 'a', :file_type, 1, gen_random_uuid()::text, 'available')
+                returning id
             """),
-            {"user_id": user_id, "file_type": file_type},
+            {"user_id": user_id, "course_id": add_course(session, user_id), "file_type": file_type},
         )
 
     return add

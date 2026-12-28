@@ -18,12 +18,13 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1")
 SAFE_ACCOUNT_COLUMNS = ("id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt")
 
 OWN_DOCUMENTS = "document_id in (select id from public.documents where user_id = {user})"
+OWN_COURSES = "course_id in (select id from public.courses where user_id = {user})"
 OWN_CONVERSATIONS = "conversation_id in (select id from public.conversations where user_id = {user})"
 OWN_CITATIONS = """
     message_id in (select id from public.messages where conversation_id in
         (select id from public.conversations where user_id = {user}))
-    or annotation_id in (select id from public.annotations where document_id in
-        (select id from public.documents where user_id = {user}))
+    or note_id in (select id from public.notes where course_id in
+        (select id from public.courses where user_id = {user}))
 """
 TABLES = [
     ("neon_auth", "user", "id = {user}"),
@@ -35,7 +36,7 @@ TABLES = [
     ("public", "chunks", OWN_DOCUMENTS),
     ("public", "conversations", "user_id = {user}"),
     ("public", "messages", OWN_CONVERSATIONS),
-    ("public", "annotations", OWN_DOCUMENTS),
+    ("public", "notes", OWN_COURSES),
     ("public", "citations", OWN_CITATIONS),
     ("public", "quizzes", "user_id = {user}"),
     ("public", "quiz_questions", "user_id = {user}"),

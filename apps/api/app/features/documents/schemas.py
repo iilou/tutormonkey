@@ -9,6 +9,7 @@ from app.core.file_types import FileType
 from app.core.index_status import IndexStatus
 
 COVER_URL_SECONDS = 3600
+MAX_BATCH_FILES = 10
 
 Title = Annotated[
     str,
@@ -25,6 +26,7 @@ class UploadRequest(BaseModel):
     title: Title
     file_size: int = Field(ge=1)
     course_id: UUID | None = None
+    batch_titles: list[Title] = Field(default=[], max_length=MAX_BATCH_FILES)
 
 
 class RenameRequest(BaseModel):
@@ -42,6 +44,7 @@ class SectionOut(BaseModel):
 
 class UploadResponse(BaseModel):
     document_id: UUID
+    course_id: UUID
     upload_url: str
     headers: dict[str, str]
 
@@ -57,7 +60,7 @@ class DocumentOut(BaseModel):
     upload_status: Literal["pending", "available", "failed"]
     index_status: IndexStatus | None
     index_error: str | None
-    course_id: UUID | None
+    course_id: UUID
     created_at: datetime
     cover_key: str | None = Field(default=None, exclude=True)
 

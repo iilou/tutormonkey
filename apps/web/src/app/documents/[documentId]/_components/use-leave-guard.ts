@@ -1,5 +1,5 @@
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type PendingLeave = { go: () => void };
 
@@ -7,14 +7,14 @@ type HistoryNavigation = Event & { navigationType: string; destination: { key: s
 
 type NavigationApi = EventTarget & { traverseTo: (key: string) => void };
 
-export function useLeaveGuard() {
+export function useLeaveGuard(isUnsaved: boolean) {
   const router = useRouter();
-  const hasUnsaved = useRef(false);
+  const hasUnsaved = useRef(isUnsaved);
   const [pendingLeave, setPendingLeave] = useState<PendingLeave | null>(null);
 
-  const setHasUnsaved = useCallback((nextHasUnsaved: boolean) => {
-    hasUnsaved.current = nextHasUnsaved;
-  }, []);
+  useEffect(() => {
+    hasUnsaved.current = isUnsaved;
+  }, [isUnsaved]);
 
   useEffect(() => {
     const navigation = (window as { navigation?: NavigationApi }).navigation;
@@ -68,7 +68,7 @@ export function useLeaveGuard() {
     pendingLeave?.go();
   }
 
-  return { isAsking: pendingLeave !== null, setHasUnsaved, leaveOrAsk, leave, stay: () => setPendingLeave(null) };
+  return { isAsking: pendingLeave !== null, leaveOrAsk, leave, stay: () => setPendingLeave(null) };
 }
 
 function findInternalHref(event: MouseEvent): string | null {

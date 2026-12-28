@@ -31,7 +31,7 @@ class Document(Base):
     index_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     index_attempts: Mapped[int] = mapped_column(server_default="0")
     toc_status: Mapped[str | None]
-    course_id: Mapped[UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
+    course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id"))
     course_position: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -43,6 +43,7 @@ class Course(Base):
     user_id: Mapped[UUID]
     name: Mapped[str]
     description: Mapped[str] = mapped_column(server_default="")
+    is_unsorted: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -103,13 +104,12 @@ class Message(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp())
 
 
-class Annotation(Base):
-    __tablename__ = "annotations"
+class Note(Base):
+    __tablename__ = "notes"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
-    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    course_id: Mapped[UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"))
     message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
-    page: Mapped[int]
     title: Mapped[str]
     content: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -120,7 +120,7 @@ class Citation(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     message_id: Mapped[UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
-    annotation_id: Mapped[UUID | None] = mapped_column(ForeignKey("annotations.id", ondelete="CASCADE"))
+    note_id: Mapped[UUID | None] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"))
     document_id: Mapped[UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"))
     position: Mapped[int]
     source_id: Mapped[str]

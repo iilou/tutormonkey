@@ -6,10 +6,13 @@ import { FormActions } from "@/components/ui/form-actions";
 import { FormError } from "@/components/ui/form-error";
 import { Modal } from "@/components/ui/modal";
 import type { Course } from "@/types/api";
+import { findEmptiedCourses } from "@/utils/emptied-courses";
 
+import { useCourses } from "../api/get-courses";
 import { useSetCourseDocuments } from "../api/set-course-documents";
 import { useReadableDocuments } from "../hooks/use-readable-documents";
 import { DocumentChoices } from "./document-choices";
+import { EmptiedCoursesWarning } from "./emptied-courses-warning";
 
 type CourseDocumentsPickerProps = {
   course: Course;
@@ -17,7 +20,8 @@ type CourseDocumentsPickerProps = {
 };
 
 export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPickerProps) {
-  const { readableDocuments } = useReadableDocuments();
+  const { documentsQuery, readableDocuments } = useReadableDocuments();
+  const coursesQuery = useCourses();
   const [choices, setChoices] = useState(() => new Map<string, boolean>());
   const setCourseDocuments = useSetCourseDocuments({ mutationConfig: { onSuccess: onClose, meta: { showsErrorInForm: true } } });
 
@@ -26,7 +30,14 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
   const candidateIds = new Set([...originalIds, ...choices.keys()]);
   const selectedIds = Array.from(candidateIds).filter((documentId) => readableIds.has(documentId) && isSelected(documentId));
   const hasChanges = !isSameSelection(selectedIds, originalIds);
-  const canSave = hasChanges && !setCourseDocuments.isPending;
+  const sendsToUnsorted = originalIds.some((documentId) => !selectedIds.includes(documentId));
+  const emptied = findEmptiedCourses({
+    documents: documentsQuery.data ?? [],
+    courses: (coursesQuery.data ?? []).filter((candidate) => !(candidate.is_unsorted && sendsToUnsorted)),
+    leavingIds: selectedIds,
+    targetCourseId: course.id,
+  });
+  const canSave = hasChanges && selectedIds.length > 0 && !coursesQuery.isPending && !setCourseDocuments.isPending;
 
   function toggle(documentId: string) {
     const next = new Map(choices);
@@ -40,7 +51,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
   }
 
   function save() {
-    setCourseDocuments.mutate({ courseId: course.id, documentIds: selectedIds });
+    setCourseDocuments.mutate({ courseId: course.id, documentIds: selectedIds, confirmEmptied: emptied.length > 0 });
   }
 
   return (
@@ -61,6 +72,7 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
     >
       <div className="flex flex-col gap-2">
         <DocumentChoices courseId={course.id} isSelected={isSelected} onToggle={toggle} />
+        <EmptiedCoursesWarning emptied={emptied} />
         <FormError message={setCourseDocuments.error?.message} />
       </div>
     </Modal>

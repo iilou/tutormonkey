@@ -1,9 +1,9 @@
 import { apiRequest } from "@/lib/api-client";
 
 import { type ChatEvent, readChatEvents } from "../utils/chat-events";
-import type { ChatScope } from "../utils/chat-scope";
+import type { MessageScope } from "@/types/api";
 
-export type RetryInput = { model: string } & ChatScope;
+export type RetryInput = { model: string; scope: MessageScope };
 
 type RetryReplyInput = {
   conversationId: string;
