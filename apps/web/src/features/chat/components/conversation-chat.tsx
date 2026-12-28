@@ -2,55 +2,41 @@
 
 import type { ReactNode } from "react";
 
-import type { ChatModel, Message, MessageScope, ReaderPassage } from "@/types/api";
+import type { Message } from "@/types/api";
 
 import { useMessages } from "../api/get-messages";
-import { useChatStream } from "../hooks/use-chat-stream";
-import type { SavedReply } from "../utils/chat-events";
+import { type ReplyCallbacks, useChatStream } from "../hooks/use-chat-stream";
+import type { AskSettings } from "../hooks/use-composer";
+import type { QuestionFocus } from "../hooks/use-question-focus";
 import { contextLimitMessage } from "../utils/selected-passages";
 import { ComposerMessages } from "./composer-messages";
-import { ConversationMessages, type ReturnTarget } from "./conversation-messages";
+import { ConversationMessages, type MessageExtras } from "./conversation-messages";
 import { QuestionForm } from "./question-form";
 
 type ConversationChatProps = {
   conversationId: string;
   documentId: string;
-  page: number;
-  model: ChatModel | undefined;
-  scope: MessageScope;
-  context: ReaderPassage[];
+  settings: AskSettings;
   contextPreview: ReactNode;
-  onSent: () => void;
-  onReplyFinished?: () => void;
-  modelControl: ReactNode;
-  focusQuestion?: boolean;
-  onQuestionFocused?: () => void;
-  onReplySaved?: (reply: SavedReply, model: string) => void;
-  returnTarget?: ReturnTarget | null;
-  renderMessageAction: (message: Message) => ReactNode;
-  renderMessageAddon?: (message: Message) => ReactNode;
+  controls: ReactNode;
+  focus: QuestionFocus;
+  replies?: ReplyCallbacks;
+  messageExtras: MessageExtras;
 };
 
 export function ConversationChat({
   conversationId,
   documentId,
-  page,
-  model,
-  scope,
-  context,
+  settings,
   contextPreview,
-  onSent,
-  onReplyFinished,
-  modelControl,
-  focusQuestion = false,
-  onQuestionFocused = () => {},
-  onReplySaved,
-  returnTarget = null,
-  renderMessageAction,
-  renderMessageAddon,
+  controls,
+  focus,
+  replies,
+  messageExtras,
 }: ConversationChatProps) {
+  const { model, scope, page, context } = settings;
   const messagesQuery = useMessages({ conversationId });
-  const chat = useChatStream(conversationId, { onReplySaved, onReplyFinished });
+  const chat = useChatStream(conversationId, replies);
   const contextError = contextLimitMessage(context);
 
   function ask(question: string) {
@@ -58,7 +44,7 @@ export function ConversationChat({
       return;
     }
     void chat.send({ question, model: model.id, document_id: documentId, page, context, scope });
-    onSent();
+    settings.includePage();
   }
 
   function retry(question: Message) {
@@ -75,11 +61,9 @@ export function ConversationChat({
         liveReply={chat.liveReply}
         isSettling={chat.isSettling}
         onRetry={model && retry}
-        returnTarget={returnTarget}
         documentId={documentId}
         conversationId={conversationId}
-        renderMessageAction={renderMessageAction}
-        renderMessageAddon={renderMessageAddon}
+        extras={messageExtras}
       />
       <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6 short-screen:py-2">
         <ComposerMessages contextError={contextError} notices={[chat.notice]} />
@@ -88,9 +72,9 @@ export function ConversationChat({
           canAsk={model !== undefined && contextError === null && messagesQuery.data !== undefined}
           isStreaming={chat.isStreaming}
           contextPreview={contextPreview}
-          modelControl={modelControl}
-          isFocusRequested={focusQuestion}
-          onFocused={onQuestionFocused}
+          modelControl={controls}
+          isFocusRequested={focus.isRequested}
+          onFocused={focus.onFocused}
           onAsk={ask}
           onStop={chat.stop}
         />

@@ -11,6 +11,7 @@ from app.core.courses import (
     find_emptied_courses,
     lock_courses,
 )
+from app.core.document_files import delete_files, list_file_keys
 from app.core.index_status import can_reindex, queue_for_indexing
 from app.core.models import Document, DocumentSection
 from app.features.documents.schemas import RenameRequest, SectionOut
@@ -63,10 +64,11 @@ def delete_document(db: Session, user_id: UUID, document_id: UUID, confirm_empti
     document = get_owned_document(db, user_id, document_id)
     emptied = find_emptied_courses(db, user_id, [document.id])
     check_emptying_is_confirmed(emptied, confirm_emptied)
-    storage.delete_document_files(document.storage_key, document.cover_key)
+    file_keys = list_file_keys(document)
     db.delete(document)
     delete_emptied_courses(db, emptied)
     db.commit()
+    delete_files(file_keys)
 
 
 def list_sections(db: Session, user_id: UUID, document_id: UUID) -> list[SectionOut]:

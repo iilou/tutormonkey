@@ -213,10 +213,16 @@ def test_the_intro_says_what_the_quiz_covers(changes, file_type, expected):
     assert describe_quiz(build_quiz_request(understanding(**changes), "Quiz me"), file_type) == expected
 
 
+def test_page_zero_becomes_page_one():
+    request = build_quiz_request(understanding(start_page=0, end_page=5), "Quiz me")
+
+    assert (request.start_page, request.end_page) == (1, 5)
+
+
 def test_absurd_pages_are_limited():
     request = build_quiz_request(understanding(start_page=-(10**12), end_page=10**12), "Quiz me")
 
-    assert (request.start_page, request.end_page) == (0, 100_000)
+    assert (request.start_page, request.end_page) == (1, 100_000)
 
 
 def test_other_users_cannot_create_the_offered_quiz(client, reader, chatting, fake_ai, fake_quiz_ai, create_user):

@@ -84,3 +84,14 @@ test("asks for both fields before calling the server", async () => {
   expect(screen.getByText("Enter your password.")).toBeInTheDocument();
   expect(signIn).not.toHaveBeenCalled();
 });
+
+test("a dropped connection is explained in the form and keeps what was typed", async () => {
+  signIn.mockRejectedValue(new TypeError("Failed to fetch"));
+  render(<SignInCard errorMessage={undefined} />);
+
+  await submit("ada_l", "correct horse");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server.");
+  expect(screen.getByLabelText("Username or email")).toHaveValue("ada_l");
+  expect(await screen.findByRole("button", { name: "Sign in" })).toBeEnabled();
+});

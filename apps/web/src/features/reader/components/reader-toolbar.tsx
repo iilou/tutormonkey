@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Surface, SurfaceDivider } from "@/components/ui/surface";
 import { cn } from "@/utils/cn";
 
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
+
 const wording = {
   page: { unit: "page", Unit: "Page", group: "PDF controls", find: "Find in PDF", search: "reader-pdf-search" },
   slide: { unit: "slide", Unit: "Slide", group: "Slide controls", find: "Find in slides", search: "reader-slide-search" },
@@ -75,13 +77,13 @@ export function ReaderToolbar({
       </IconButton>
       <SurfaceDivider />
       <div className="flex items-center gap-0.5">
-        <IconButton label="Zoom out" size="sm" disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}>
+        <IconButton label="Zoom out" size="sm" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - ZOOM_STEP)}>
           <Minus />
         </IconButton>
         <output aria-label="Zoom" className="min-w-11 text-center font-mono text-xs text-fg-muted tabular-nums">
           {zoom}%
         </output>
-        <IconButton label="Zoom in" size="sm" disabled={zoom >= 200} onClick={() => setZoom(zoom + 25)}>
+        <IconButton label="Zoom in" size="sm" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + ZOOM_STEP)}>
           <Plus />
         </IconButton>
         <IconButton

@@ -24,7 +24,7 @@ def build_quiz_request(understanding: Understanding, question: str) -> QuizReque
 def clamp_page(page: int | None) -> int | None:
     if page is None:
         return None
-    return max(0, min(page, MAX_PAGE_NUMBER))
+    return max(1, min(page, MAX_PAGE_NUMBER))
 
 
 def describe_quiz(request: QuizRequest, file_type: FileType) -> str:

@@ -37,14 +37,11 @@ async function openChat() {
       <ConversationChat
         conversationId="conversation-1"
         documentId="doc-1"
-        page={12}
-        model={model}
-        scope="global"
-        context={[]}
+        settings={{ model, scope: "global", page: 12, context: [], includePage: () => {} }}
         contextPreview={null}
-        onSent={() => {}}
-        modelControl={null}
-        renderMessageAction={() => null}
+        controls={null}
+        focus={{ isRequested: false, onFocused: () => {} }}
+        messageExtras={{ renderAction: () => null }}
       />
     </QueryClientProvider>,
   );
@@ -94,14 +91,11 @@ test("typing a question doesn't re-render the replies", async () => {
     <ConversationChat
       conversationId="conversation-1"
       documentId="doc-1"
-      page={12}
-      model={model}
-      scope="global"
-      context={[]}
+      settings={{ model, scope: "global", page: 12, context: [], includePage: () => {} }}
       contextPreview={null}
-      onSent={() => {}}
-      modelControl={null}
-      renderMessageAction={renderMessageAction}
+      controls={null}
+      focus={{ isRequested: false, onFocused: () => {} }}
+      messageExtras={{ renderAction: renderMessageAction }}
     />,
   );
   await screen.findByText("Action for reply-1");

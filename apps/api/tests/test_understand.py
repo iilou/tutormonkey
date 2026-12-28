@@ -62,6 +62,21 @@ def test_a_failed_call_falls_back_to_the_original_question(client, conversation,
     assert "The model call failed: busy" in caplog.text
 
 
+@pytest.mark.parametrize("reply_parts", [[], ["Half an answer"]])
+def test_a_failed_call_is_still_charged(
+    client, conversation, fake_ai, test_settings, monkeypatch, session, reply_parts
+):
+    fake_ai(FakeChatProvider(["OK"]), rewriter=FakeChatProvider(reply_parts, fail_with="timed out"))
+    monkeypatch.setattr(test_settings, "anthropic_api_key", "key")
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal("1"))
+
+    ask(client, conversation, model="claude-haiku-5-5")
+
+    costs = session.scalars(select(AiUsage.cost).where(AiUsage.model == "claude-haiku-5-5")).all()
+    assert len(costs) == 2
+    assert all(cost > 0 for cost in costs)
+
+
 def test_hosted_understanding_usage_is_recorded(client, conversation, fake_ai, test_settings, monkeypatch, session):
     fake_ai(FakeChatProvider(["OK"]))
     monkeypatch.setattr(test_settings, "anthropic_api_key", "key")

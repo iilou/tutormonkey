@@ -61,3 +61,13 @@ test("offers a retry when the document's course is missing from the list", async
   expect(await screen.findByText("Couldn’t find this document’s course.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
+
+test("lists the documents in the course's reading order", async () => {
+  serveCourses([makeCourse({ id: "c1", name: "MAT2141", documents: [other, current, unrelated] })]);
+  renderShelf();
+
+  const course = within(await screen.findByRole("region", { name: "MAT2141" }));
+
+  const titles = course.getAllByRole("listitem").map((item) => item.firstElementChild?.getAttribute("title"));
+  expect(titles).toEqual(["Notes 8", "Notes 7", "Essay"]);
+});

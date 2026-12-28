@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import get_args
@@ -8,7 +9,7 @@ from pydantic import SecretStr
 from app.core.ai.chat import anthropic_chat, openai_chat
 from app.core.ai.chat.anthropic_chat import AnthropicChat
 from app.core.ai.chat.base import ChatRequest, PromptMessage, get_chat_provider
-from app.core.ai.chat.models import CHAT_MODELS, available_chat_models
+from app.core.ai.chat.models import CHAT_MODELS, ChatModel, available_chat_models
 from app.core.ai.chat.ollama_chat import OllamaChat
 from app.core.ai.chat.openai_chat import OpenAIChat
 from app.core.ai.chat.providers import PROVIDERS, Provider
@@ -114,7 +115,7 @@ def send(test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("key"))
     monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("key"))
 
-    def send_request(provider: str, output_schema: dict | None) -> dict:
+    def send_request(provider: str, output_schema: dict | None, model: ChatModel | None = None) -> dict:
         sent = {}
 
         def record(events):
@@ -129,7 +130,8 @@ def send(test_settings, monkeypatch):
             "openai": SimpleNamespace(responses=SimpleNamespace(create=record(openai_events))),
             "ollama": SimpleNamespace(chat=record(ollama_events)),
         }
-        model = next(model for model in CHAT_MODELS if model.provider == provider)
+        if model is None:
+            model = next(model for model in CHAT_MODELS if model.provider == provider)
         adapter = PROVIDERS[provider].create()
         adapter.client = clients[provider]
         request = ChatRequest(
@@ -145,6 +147,20 @@ def send(test_settings, monkeypatch):
     yield send_request
     openai_chat.get_client.cache_clear()
     anthropic_chat.get_client.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("model_id", "thinking_type"),
+    [("claude-haiku-5-5", "disabled"), ("claude-sonnet-5-5", "between_tools")],
+)
+@pytest.mark.parametrize("thinking", [False, True])
+def test_each_claude_model_gets_a_thinking_type_it_accepts(send, model_id, thinking_type, thinking):
+    model = next(model for model in CHAT_MODELS if model.id == model_id)
+
+    sent = send("anthropic", SCHEMA, replace(model, thinking=thinking))
+
+    assert sent["model"] == model_id
+    assert sent["extra_body"] == {"thinking": {"type": thinking_type}}
 
 
 def test_anthropic_receives_the_output_schema(send):

@@ -61,8 +61,8 @@ const course = makeCourse({
   id: "c1",
   name: "MAT2141",
   documents: [
-    { id: "doc-2", display_name: "Notes 8", file_type: "pdf" },
-    { id: "doc-1", display_name: "Notes 7", file_type: "pdf" },
+    { id: "doc-1", display_name: "Notes 8", file_type: "pdf" },
+    { id: "doc-2", display_name: "Notes 7", file_type: "pdf" },
   ],
 });
 

@@ -14,7 +14,7 @@ function renderChatStream(onReplyFinished: () => void) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useChatStream("conversation-1", { onReplyFinished }), { wrapper });
+  return renderHook(() => useChatStream("conversation-1", { onFinished: onReplyFinished }), { wrapper });
 }
 
 test.each([
@@ -37,9 +37,37 @@ test("passes on the saved reply with the model that wrote it", async () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useChatStream("conversation-1", { onReplySaved }), { wrapper });
+  const { result } = renderHook(() => useChatStream("conversation-1", { onSaved: onReplySaved }), { wrapper });
 
   await act(() => result.current.send(input));
 
   expect(onReplySaved).toHaveBeenCalledExactlyOnceWith(saved, "qwen3:4b");
+});
+
+test.each([
+  ["rechecks the messages once after Stop", false, 2],
+  ["doesn't recheck once the chat is closed", true, 1],
+])("%s", async (_, isClosed, refreshes) => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const queryClient = new QueryClient();
+  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+  vi.mocked(streamReply).mockImplementation(
+    ({ signal }) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+  );
+  const { result, unmount } = renderHook(() => useChatStream("conversation-1"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
+  act(() => void result.current.send(input));
+
+  await act(async () => result.current.stop());
+  if (isClosed) {
+    unmount();
+  }
+  await act(() => vi.runAllTimersAsync());
+
+  const messageRefreshes = invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.includes("conversation-1"));
+  expect(messageRefreshes).toHaveLength(refreshes);
 });

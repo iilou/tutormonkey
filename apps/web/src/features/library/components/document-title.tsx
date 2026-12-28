@@ -1,11 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Undo2 } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useRef } from "react";
 import { useForm } from "react-hook-form";
 
-import { IconButton } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { Input } from "@/components/ui/input";
 import type { DocumentMetadata } from "@/types/api";
@@ -21,14 +19,12 @@ const titleStyles = "-ml-1.5 w-full px-1.5 font-semibold text-ellipsis";
 export function DocumentTitle({
   document,
   inputRef,
-  previousName = null,
   onRenamed,
   onClose,
 }: {
   document: DocumentMetadata;
   inputRef: RefObject<HTMLInputElement | null>;
-  previousName?: string | null;
-  onRenamed: (previousName: string | null) => void;
+  onRenamed: (previousName: string) => void;
   onClose?: () => void;
 }) {
   const isCancelling = useRef(false);
@@ -52,17 +48,6 @@ export function DocumentTitle({
     renameDocument.mutate(
       { documentId: document.id, data },
       { onSuccess: () => onRenamed(nameBefore) },
-    );
-  }
-
-  function undoRename() {
-    if (!previousName) {
-      return;
-    }
-    const data = { display_name: previousName };
-    renameDocument.mutate(
-      { documentId: document.id, data },
-      { onSuccess: () => onRenamed(null) },
     );
   }
 
@@ -110,17 +95,6 @@ export function DocumentTitle({
           }}
           onKeyDown={handleKeys}
         />
-        {previousName && (
-          <IconButton
-            label={`Undo rename, back to ${previousName}`}
-            size="sm"
-            disabled={renameDocument.isPending}
-            onClick={undoRename}
-            className="opacity-0 group-focus-within/cell:opacity-100 group-hover/cell:opacity-100 focus-visible:opacity-100"
-          >
-            <Undo2 />
-          </IconButton>
-        )}
       </div>
       <FormError message={errorMessage} />
     </div>

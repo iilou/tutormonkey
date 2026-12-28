@@ -62,7 +62,7 @@ def start_retry(
         stored_context=stored_context,
         history=load_history(db, conversation_id, before=question),
         scope=scope,
-        replaced_reply_id=reply.id if reply else None,
+        retried_question_id=question.id,
     )
     db.commit()
     return chat

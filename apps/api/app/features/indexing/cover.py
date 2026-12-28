@@ -5,6 +5,7 @@ from io import BytesIO
 import pypdfium2 as pdfium
 
 from app.core import storage
+from app.core.document_files import cover_path
 from app.core.file_types import FileType
 from app.core.models import Document
 
@@ -23,7 +24,7 @@ def save_cover(document: Document, data: bytes) -> str | None:
 
     try:
         image = render_cover(data)
-        cover_key = f"covers/{document.user_id}/{document.id}.webp"
+        cover_key = cover_path(document.user_id, document.id)
         storage.write_file(cover_key, image, COVER_CONTENT_TYPE)
     except Exception:
         logger.warning("Could not make a cover for document %s.", document.id, exc_info=True)

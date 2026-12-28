@@ -8,6 +8,7 @@ import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useDocuments } from "@/features/library/api/get-documents";
 import { LIBRARY_VIEW_ID, LibraryToolbar } from "@/features/library/components/library-toolbar";
+import { MAX_FILE_MEGABYTES } from "@/features/library/components/upload-form";
 import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
 
 import { scopeToCourse } from "./course-scope";
@@ -37,13 +38,13 @@ export function LibraryView() {
     );
   }
 
-  if (documentsQuery.isError) {
+  if (!documentsQuery.data) {
     return <LoadError message="Couldn’t load your library." onRetry={documentsQuery.refetch} />;
   }
 
   const allDocuments = documentsQuery.data;
   if (allDocuments.length === 0) {
-    return <EmptyState title="Upload your first document" message="PDF or PowerPoint, up to 25 MB each." />;
+    return <EmptyState title="Upload your first document" message={`PDF or PowerPoint, up to ${MAX_FILE_MEGABYTES} MB each.`} />;
   }
 
   const courses = coursesQuery.data ?? [];
@@ -55,7 +56,7 @@ export function LibraryView() {
   let hasMatches = visibleDocuments.length > 0;
   if (view === "stacks") {
     count = countLabel(stacks.length, "course");
-    hasMatches = stacks.length > 0 || coursesQuery.isError;
+    hasMatches = stacks.length > 0 || !coursesQuery.data;
   }
 
   return (
@@ -76,7 +77,7 @@ export function LibraryView() {
         courseFilter={courseFilter}
         onCourseFilterChange={setCourseFilter}
       />
-      {coursesQuery.isError && <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />}
+      {!coursesQuery.data && <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />}
       <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
       {!hasMatches && <EmptyState title="No matching documents" message="Try another search, or clear the filters." />}
       {hasMatches && (

@@ -1,10 +1,15 @@
 import { act, render, screen } from "@testing-library/react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { createRef } from "react";
+import { createRef, type ReactNode } from "react";
 
 import { PdfPages } from "../components/pdf-pages";
 
-vi.mock("react-pdf", () => ({ Page: ({ pageNumber }: { pageNumber: number }) => <p>Page {pageNumber}</p> }));
+const damagedPages = new Set<number>();
+
+vi.mock("react-pdf", () => ({
+  Page: ({ pageNumber, error }: { pageNumber: number; error: ReactNode }) =>
+    damagedPages.has(pageNumber) ? error : <p>Page {pageNumber}</p>,
+}));
 
 const PAGE_WIDTH = 100;
 
@@ -18,7 +23,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  damagedPages.clear();
+  vi.unstubAllGlobals();
+});
 
 function makePdf(heights: Record<number, number>, numPages: number) {
   const waiting: (() => void)[] = [];
@@ -60,7 +68,7 @@ function renderPages(pdf: PDFDocumentProxy, currentPage = 1) {
         currentPage={currentPage}
         onVisiblePageChange={() => {}}
         onTextLayerRender={() => {}}
-        failure={<p>Failed</p>}
+        onRetry={() => {}}
       />
     </div>,
   );
@@ -89,9 +97,18 @@ test("corrects pages of another size and keeps the current page in place", async
   expect(scrollBy).toHaveBeenCalledWith(0, -50);
 });
 
-test("says so when the pages can't be measured", async () => {
-  const pdf = { numPages: 3, getPage: () => Promise.reject(new Error("broken")) } as unknown as PDFDocumentProxy;
-  renderPages(pdf);
+test.each([1, 2])("a damaged page %i shows its own error and leaves the others readable", async (damaged) => {
+  damagedPages.add(damaged);
+  const pdf = {
+    numPages: 3,
+    getPage: (number: number) =>
+      number === damaged
+        ? Promise.reject(new Error("damaged"))
+        : Promise.resolve({ getViewport: () => ({ width: PAGE_WIDTH, height: 200 }) }),
+  } as unknown as PDFDocumentProxy;
+  const { heightOf } = renderPages(pdf, damaged);
 
-  expect(await screen.findByText("Failed")).toBeInTheDocument();
+  expect(await screen.findByText(`Couldn’t show page ${damaged}.`)).toBeInTheDocument();
+  expect(screen.getByText(`Page ${damaged === 1 ? 2 : 1}`)).toBeInTheDocument();
+  expect(heightOf(3)).toBe("200px");
 });

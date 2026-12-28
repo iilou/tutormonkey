@@ -45,6 +45,12 @@ def write_objects(objects: list[bytes]) -> bytes:
     return output.getvalue()
 
 
+def drop_page(pdf: bytes, page: int) -> bytes:
+    objects_before_pages = 3
+    number = objects_before_pages + 2 * (page - 1) + 1
+    return pdf.replace(b"\n%d 0 obj\n<< /Type /Page " % number, b"\n%d 0 obj\n<< /Type /Gone " % number)
+
+
 def text_stream(*lines: str) -> bytes:
     shown = " 0 -14 Td ".join(f"({line}) Tj" for line in lines)
     return f"BT /F1 12 Tf 72 720 Td {shown} ET".encode()

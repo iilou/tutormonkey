@@ -1,5 +1,7 @@
+from uuid import UUID
+
 from langfuse import get_client, observe
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core import storage
@@ -28,13 +30,9 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     if refusal:
         raise IndexingError(refusal)
 
-    vectors = []
-    tokens = 0
-    for batch_start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
-        batch = chunks[batch_start : batch_start + EMBEDDING_BATCH_SIZE]
-        result = embed_documents(embedder, [chunk.text for chunk in batch])
-        vectors.extend(result.vectors)
-        tokens += result.tokens
+    document_id = document.id
+    vectors, tokens = embed_chunks(db, document.user_id, chunks, embedder)
+    keep_document(db, document_id)
 
     db.execute(delete(Chunk).where(Chunk.document_id == document.id))
     for chunk_index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
@@ -49,15 +47,6 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
             )
         )
 
-    record_usage(
-        db,
-        user_id=document.user_id,
-        kind="embedding",
-        model=embedder.model_name,
-        input_tokens=tokens,
-        output_tokens=0,
-        cost=embedding_cost(embedder, tokens),
-    )
     span_output = {"chunks": len(chunks), "tokens": tokens}
     build_sections = SECTION_BUILDERS[document.file_type]
     if build_sections is not None:
@@ -70,6 +59,35 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
     document.index_error = None
     db.commit()
     get_client().update_current_span(output=span_output)
+
+
+def embed_chunks(
+    db: Session, user_id: UUID, chunks: list[TextChunk], embedder: Embedder
+) -> tuple[list[list[float]], int]:
+    vectors = []
+    tokens = 0
+    for batch_start in range(0, len(chunks), EMBEDDING_BATCH_SIZE):
+        batch = chunks[batch_start : batch_start + EMBEDDING_BATCH_SIZE]
+        result = embed_documents(embedder, [chunk.text for chunk in batch])
+        record_usage(
+            db,
+            user_id=user_id,
+            kind="embedding",
+            model=embedder.model_name,
+            input_tokens=result.tokens,
+            output_tokens=0,
+            cost=embedding_cost(embedder, result.tokens),
+        )
+        db.commit()
+        vectors.extend(result.vectors)
+        tokens += result.tokens
+    return vectors, tokens
+
+
+def keep_document(db: Session, document_id: UUID) -> None:
+    query = select(Document.id).where(Document.id == document_id)
+    if db.scalar(query.with_for_update(read=True, key_share=True)) is None:
+        raise IndexingError("The document was deleted while it was being indexed.")
 
 
 @observe(name="read-file", capture_input=False, capture_output=False)

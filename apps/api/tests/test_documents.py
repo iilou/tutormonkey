@@ -6,7 +6,11 @@ from botocore.exceptions import ClientError
 from pypdf import PdfWriter
 from sqlalchemy import text
 
-from app.core import queue
+from app.core import queue, storage
+from app.features.documents import uploads
+from app.features.documents.file_check import InvalidFile, check_file
+from tests.pdfs import drop_page, text_stream
+from tests.pdfs import make_pdf as pages_pdf
 
 
 def make_pdf() -> bytes:
@@ -49,6 +53,69 @@ def test_upload_pdf(client, create_user, upload_document):
     assert document["upload_status"] == "available"
     assert document["file_type"] == "pdf"
     assert document["index_status"] == "queued"
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda pdf: b"\r\n\r\n" + pdf,
+        lambda pdf: pdf.replace(b"startxref\n", b"startxref\n9"),
+        lambda pdf: drop_page(pdf, 1),
+    ],
+    ids=["bytes-before-header", "wrong-startxref", "damaged-page"],
+)
+def test_pdfs_other_readers_open_are_accepted(client, create_user, upload_document, damage):
+    _, headers = create_user()
+
+    document = upload_document(headers, content=damage(pages_pdf([text_stream("One"), text_stream("Two")])))
+
+    assert document["upload_status"] == "available"
+
+
+def test_a_pdf_that_needs_a_password_is_refused():
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.encrypt("secret", algorithm="RC4-128")
+    output = BytesIO()
+    writer.write(output)
+
+    with pytest.raises(InvalidFile, match="Encrypted PDFs are not supported."):
+        check_file(output.getvalue(), "locked.pdf")
+
+
+def test_finishing_an_upload_twice_at_once_indexes_it_once(
+    client, create_user, upload_document, fake_queue, session, monkeypatch
+):
+    _, headers = create_user()
+    real_check = uploads.check_file
+
+    def check_while_another_request_finishes(data, title):
+        other_request = session.get_bind()
+        other_request.execute(text("update documents set upload_status = 'available', index_status = 'processing'"))
+        return real_check(data, title)
+
+    monkeypatch.setattr(uploads, "check_file", check_while_another_request_finishes)
+
+    document = upload_document(headers)
+
+    assert (document["upload_status"], document["index_status"]) == ("available", "processing")
+    assert fake_queue.sent == []
+
+
+def test_a_storage_failure_still_deletes_the_document(client, create_user, upload_document, monkeypatch, caplog):
+    _, headers = create_user()
+    document = upload_document(headers)
+
+    def broken_delete(key):
+        raise storage.StorageError()
+
+    monkeypatch.setattr(storage, "delete_file", broken_delete)
+
+    response = client.delete(f"/documents/{document['id']}?confirm_emptied=true", headers=headers)
+
+    assert response.status_code == 204
+    assert client.get("/documents", headers=headers).json() == []
+    assert document["id"] in caplog.text
 
 
 def test_upload_too_large_is_rejected(client, create_user, fake_storage):

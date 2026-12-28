@@ -24,5 +24,10 @@ export async function changePassword(input: unknown): Promise<AuthResult> {
   if (error) {
     return { error: describePasswordError(error) };
   }
-  return { notice: "Password updated." };
+
+  const { error: signOutError } = await neonAuth.revokeOtherSessions();
+  if (signOutError) {
+    return { notice: "Password updated, but your other devices are still signed in." };
+  }
+  return { notice: "Password updated. Your other devices were signed out." };
 }

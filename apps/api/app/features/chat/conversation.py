@@ -32,14 +32,14 @@ class NewChat:
     stored_context: list[dict]
     history: list[HistoryTurn]
     scope: SearchScope
-    replaced_reply_id: UUID | None = None
+    retried_question_id: UUID | None = None
 
 
 def get_owned_conversation(db: Session, user_id: UUID, conversation_id: UUID) -> Conversation:
     query = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user_id)
     conversation = db.scalar(query)
     if conversation is None:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
+        raise HTTPException(status_code=404, detail="Chat not found.")
     return conversation
 
 

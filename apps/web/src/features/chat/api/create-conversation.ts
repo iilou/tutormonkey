@@ -31,7 +31,9 @@ export function useCreateConversation({ mutationConfig }: UseCreateConversationO
 
   return useMutation({
     onSuccess: (conversation, ...args) => {
-      queryClient.invalidateQueries({ queryKey: getConversationsQueryOptions().queryKey });
+      const { queryKey } = getConversationsQueryOptions();
+      queryClient.setQueryData(queryKey, (conversations) => conversations && [conversation, ...conversations]);
+      queryClient.invalidateQueries({ queryKey });
       onSuccess?.(conversation, ...args);
     },
     ...restConfig,

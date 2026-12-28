@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 
-import { MAX_ZOOM, MIN_ZOOM, ReaderControls, ZOOM_STEP } from "../components/reader-controls";
+import { ReaderControls } from "../components/reader-controls";
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
 
 beforeAll(() => {
   vi.stubGlobal(

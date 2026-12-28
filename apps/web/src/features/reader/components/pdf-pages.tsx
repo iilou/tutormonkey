@@ -1,17 +1,18 @@
 "use client";
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { growthAbovePage, pagesToMount, pickVisiblePage } from "../utils/pdf-pages";
 import { PdfPage } from "./pdf-page";
 
 const PAGE_GAP = 24;
 const MEASURED_AT_ONCE = 50;
+const DEFAULT_RATIO = Math.SQRT2;
 const VISIBLE_THRESHOLDS = [0, 0.25, 0.5, 0.75, 1];
 
 export function PdfPages({
-  pdf, viewport, width, zoom, currentPage, onVisiblePageChange, onTextLayerRender, failure,
+  pdf, viewport, width, zoom, currentPage, onVisiblePageChange, onTextLayerRender, onRetry,
 }: {
   pdf: PDFDocumentProxy;
   viewport: RefObject<HTMLDivElement | null>;
@@ -20,9 +21,9 @@ export function PdfPages({
   currentPage: number;
   onVisiblePageChange: (page: number) => void;
   onTextLayerRender: () => void;
-  failure: ReactNode;
+  onRetry: () => void;
 }) {
-  const { ratios, hasFailed } = usePageRatios(pdf);
+  const ratios = usePageRatios(pdf);
   const hasRatios = ratios !== null;
   const pages = useRef<HTMLDivElement>(null);
   const shownRatios = useRef<number[] | null>(null);
@@ -81,10 +82,6 @@ export function PdfPages({
     return () => observer.disconnect();
   }, [hasRatios, viewport, onVisiblePageChange]);
 
-  if (hasFailed) {
-    return failure;
-  }
-
   if (!ratios) {
     return <p role="status" className="text-center text-fg-muted">Loading pages…</p>;
   }
@@ -102,7 +99,7 @@ export function PdfPages({
           scale={scale}
           isMounted={mounted.has(index + 1)}
           onTextLayerRender={onTextLayerRender}
-          failure={failure}
+          onRetry={onRetry}
         />
       ))}
     </div>
@@ -124,13 +121,12 @@ export function scrollToPage(viewport: HTMLElement, page: number) {
 
 function usePageRatios(pdf: PDFDocumentProxy) {
   const [ratios, setRatios] = useState<number[] | null>(null);
-  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
 
     async function measure() {
-      const middleRatio = await readPageRatio(pdf, Math.ceil(pdf.numPages / 2));
+      const middleRatio = (await readPageRatio(pdf, Math.ceil(pdf.numPages / 2))) ?? DEFAULT_RATIO;
       const estimate = new Array<number>(pdf.numPages).fill(middleRatio);
       if (isCurrent) {
         setRatios(estimate);
@@ -141,7 +137,8 @@ function usePageRatios(pdf: PDFDocumentProxy) {
         const batchLength = Math.min(MEASURED_AT_ONCE, pdf.numPages - measured.length);
         const firstPage = measured.length + 1;
         const batch = Array.from({ length: batchLength }, (_, index) => readPageRatio(pdf, firstPage + index));
-        measured.push(...(await Promise.all(batch)));
+        const batchRatios = await Promise.all(batch);
+        measured.push(...batchRatios.map((ratio) => ratio ?? middleRatio));
       }
       const isEstimateWrong = measured.some((ratio) => ratio !== middleRatio);
       if (isCurrent && isEstimateWrong) {
@@ -149,23 +146,23 @@ function usePageRatios(pdf: PDFDocumentProxy) {
       }
     }
 
-    measure().catch(() => {
-      if (isCurrent) {
-        setHasFailed(true);
-      }
-    });
+    void measure();
     return () => {
       isCurrent = false;
     };
   }, [pdf]);
 
-  return { ratios, hasFailed };
+  return ratios;
 }
 
 async function readPageRatio(pdf: PDFDocumentProxy, number: number) {
-  const page = await pdf.getPage(number);
-  const { width, height } = page.getViewport({ scale: 1 });
-  return height / width;
+  try {
+    const page = await pdf.getPage(number);
+    const { width, height } = page.getViewport({ scale: 1 });
+    return height / width;
+  } catch {
+    return null;
+  }
 }
 
 function pageOf(element: Element) {

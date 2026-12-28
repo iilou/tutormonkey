@@ -13,10 +13,10 @@ export function CreditsSection() {
   return (
     <SectionCard title="Credits">
       {creditsQuery.isPending && <p className="text-sm text-fg-muted">Loading credits…</p>}
-      {creditsQuery.isError && (
+      {creditsQuery.isError && !creditsQuery.data && (
         <LoadError message="Couldn’t load your credits." onRetry={creditsQuery.refetch} />
       )}
-      {creditsQuery.isSuccess && (
+      {creditsQuery.data && (
         <>
           <CreditMeter label="Chat" balance={creditsQuery.data.chat} cap={creditsQuery.data.cap} />
           <CreditMeter label="Indexing" balance={creditsQuery.data.indexing} cap={creditsQuery.data.cap} />

@@ -1,9 +1,11 @@
-import { screen } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
 
 import { changePassword } from "@/features/auth/account-actions";
 import { API_URL } from "@/testing/mocks/handlers";
+import { createQueryClient } from "@/lib/react-query";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 
@@ -14,10 +16,12 @@ vi.mock("@/features/auth/account-actions", () => ({ changePassword: vi.fn() }));
 const changePasswordAction = vi.mocked(changePassword);
 
 let sentUsernames: unknown[] = [];
+let queryClient = createQueryClient();
 
 beforeEach(() => {
   changePasswordAction.mockReset();
   sentUsernames = [];
+  queryClient = createQueryClient();
   server.use(
     http.get(`${API_URL}/profile`, () => HttpResponse.json({ username: "ada", avatar_url: null })),
     http.put(`${API_URL}/profile/username`, async ({ request }) => {
@@ -29,7 +33,11 @@ beforeEach(() => {
 });
 
 async function renderForm(hasPassword = true) {
-  renderWithQueryClient(<ProfileForm account={{ email: "ada@example.com", hasPassword }} />);
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ProfileForm account={{ email: "ada@example.com", hasPassword }} />
+    </QueryClientProvider>,
+  );
   await screen.findByDisplayValue("ada");
 }
 
@@ -177,4 +185,34 @@ test("checks the fields before sending anything", async () => {
   expect(screen.getByText("Passwords don’t match.")).toBeInTheDocument();
   expect(sentUsernames).toEqual([]);
   expect(changePasswordAction).not.toHaveBeenCalled();
+});
+
+test("a password save that can't reach the server says so and still confirms the username", async () => {
+  changePasswordAction.mockRejectedValue(new TypeError("Failed to fetch"));
+  await renderForm();
+  await userEvent.type(screen.getByLabelText("Username"), "_l");
+  await typeNewPassword("old horse", "correct horse");
+
+  await userEvent.click(saveButton());
+
+  expect(await screen.findByText(/Can't reach the server/)).toBeInTheDocument();
+  expect(screen.getByText("Username saved.")).toBeInTheDocument();
+  expect(screen.getByLabelText("New password")).toHaveValue("correct horse");
+});
+
+test("a failed refresh keeps typed edits", async () => {
+  await renderForm();
+  await userEvent.type(screen.getByLabelText("Username"), "_l");
+  let isRefreshed = false;
+  server.use(
+    http.get(`${API_URL}/profile`, () => {
+      isRefreshed = true;
+      return HttpResponse.json({}, { status: 500 });
+    }),
+  );
+
+  await act(() => queryClient.invalidateQueries());
+
+  expect(isRefreshed).toBe(true);
+  expect(screen.getByLabelText("Username")).toHaveValue("ada_l");
 });

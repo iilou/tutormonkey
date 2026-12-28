@@ -18,7 +18,8 @@ type AccountDetails = { email: string | null; hasPassword: boolean };
 
 export function ProfileForm({ account }: { account: AccountDetails }) {
   const profileQuery = useProfile();
-  if (profileQuery.isError) {
+  const hasProfile = profileQuery.data !== undefined;
+  if (profileQuery.isError && !hasProfile) {
     return <LoadError message="Couldn’t load your profile." onRetry={profileQuery.refetch} />;
   }
 
@@ -30,7 +31,7 @@ export function ProfileForm({ account }: { account: AccountDetails }) {
   };
   return (
     <fieldset disabled={profileQuery.isPending} aria-busy={profileQuery.isPending} className="contents">
-      <ProfileFields key={profileQuery.status} savedValues={savedValues} account={account} />
+      <ProfileFields key={String(hasProfile)} savedValues={savedValues} account={account} />
     </fieldset>
   );
 }

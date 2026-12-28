@@ -45,7 +45,7 @@ test("lists Unsorted last, without a way to delete it", async () => {
   expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Delete Zoology"]);
 });
 
-test("shows the count and fans only the first documents by natural name", async () => {
+test("shows the count and fans only the first documents in reading order", async () => {
   const numbers = Array.from({ length: FANNED_COUNT + 1 }, (_, index) => index + 8);
   const names = numbers.map((number) => `Lecture ${number}`).reverse();
   serveCourses([makeCourse({ documents: makeDocuments(names) })]);
@@ -53,7 +53,7 @@ test("shows the count and fans only the first documents by natural name", async 
 
   expect(await screen.findByText(`${names.length} documents`)).toBeInTheDocument();
   const shownNames = screen.getAllByTestId("course-cover").map((cover) => cover.querySelector("[title]")?.getAttribute("title"));
-  expect(shownNames).toEqual(names.slice().reverse().slice(0, FANNED_COUNT));
+  expect(shownNames).toEqual(names.slice(0, FANNED_COUNT));
 });
 
 test("shows a document's first page as its cover", async () => {

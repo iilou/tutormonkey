@@ -5,12 +5,9 @@ import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, 
 import type { ReaderPassage } from "@/types/api";
 
 import { useReaderKeys } from "../hooks/use-reader-keys";
+import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
 import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
-
-export const ZOOM_STEP = 25;
-export const MIN_ZOOM = 50;
-export const MAX_ZOOM = 200;
 
 type ReaderControlsProps = {
   unit: "page" | "slide";

@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -1866,7 +1866,6 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "pyjwt", extra = ["crypto"] },
-    { name = "pypdf" },
     { name = "pypdfium2" },
     { name = "python-pptx" },
     { name = "sqlalchemy" },
@@ -1877,6 +1876,7 @@ dependencies = [
 dev = [
     { name = "numpy" },
     { name = "openpyxl" },
+    { name = "pypdf" },
     { name = "pytest" },
     { name = "rapidfuzz" },
     { name = "ruff" },
@@ -1897,7 +1897,6 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4,<3" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15,<3" },
-    { name = "pypdf", specifier = ">=6.21.4,<7" },
     { name = "pypdfium2", specifier = ">=5,<6" },
     { name = "python-pptx", specifier = ">=1.0.2,<2" },
     { name = "sqlalchemy", specifier = ">=2.0,<2.1" },
@@ -1908,6 +1907,7 @@ requires-dist = [
 dev = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "openpyxl", specifier = ">=3.1.5" },
+    { name = "pypdf", specifier = ">=6.21.4,<7" },
     { name = "pytest", specifier = ">=9,<10" },
     { name = "rapidfuzz", specifier = ">=3.14.7" },
     { name = "ruff", specifier = ">=0.17.6" },

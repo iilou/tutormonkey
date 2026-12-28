@@ -5,10 +5,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat.base import ChatFinished, ChatProvider, ChatRequest, TextDelta, stream_chat
+from app.core.ai.chat.base import ChatProvider
 from app.core.ai.chat.models import ChatModel
+from app.core.model_calls import call_model
 from app.core.tracing import record_fallback
-from app.core.usage import record_usage
 from app.features.chat.prompt import HistoryTurn, build_understanding_prompt
 from app.features.chat.schemas import MAX_QUESTION_CHARACTERS
 
@@ -58,23 +58,13 @@ def understand_message(
         message.quiz_question,
         Understanding.model_json_schema(),
     )
-    parts: list[str] = []
-    finished: ChatFinished | None = None
+    call = call_model(db, user_id, provider, request)
+    if call.error is not None:
+        return fall_back(message.question, f"The model call failed: {call.error}")
+    if call.was_cut_off:
+        return fall_back(message.question, "The reply was cut off.")
     try:
-        for event in stream_chat(provider, request):
-            if isinstance(event, TextDelta):
-                parts.append(event.text)
-            else:
-                finished = event
-    except Exception as error:
-        return fall_back(message.question, f"The model call failed: {error}")
-
-    if finished is not None:
-        record_understanding_usage(db, user_id, request, finished)
-        if finished.hit_output_limit:
-            return fall_back(message.question, "The reply was cut off.")
-    try:
-        understanding = Understanding.model_validate_json("".join(parts))
+        understanding = Understanding.model_validate_json(call.content)
     except ValidationError:
         return fall_back(message.question, "The reply didn't match the schema.")
     return understanding.model_copy(
@@ -101,16 +91,3 @@ def clean_query(text: str, question: str) -> str:
         record_fallback("understand", "The search query was blank or more than one line.")
         return question
     return cleaned[:MAX_QUESTION_CHARACTERS]
-
-
-def record_understanding_usage(db: Session, user_id: UUID, request: ChatRequest, finished: ChatFinished) -> None:
-    record_usage(
-        db,
-        user_id=user_id,
-        kind="chat",
-        model=request.model.id,
-        input_tokens=finished.input_tokens,
-        output_tokens=finished.output_tokens,
-        cost=request.model.cost(finished.input_tokens, finished.output_tokens),
-    )
-    db.commit()

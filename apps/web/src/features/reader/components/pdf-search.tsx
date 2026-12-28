@@ -39,27 +39,15 @@ export function PdfSearch({
     const controller = new AbortController();
     active.current = controller;
     setStatus("Searching…");
-    const found: number[] = [];
-    try {
-      for (let number = 1; number <= document.numPages; number++) {
-        const text = await readPdfPageText(document, number);
-        if (controller.signal.aborted) {
-          return;
-        }
-        if (!findPdfMatches(text, term).next().done) {
-          found.push(number);
-        }
-      }
-      setMatches(found);
-      setStatus(found.length === 1 ? "1 matching page" : `${found.length} matching pages`);
-      if (found.length > 0) {
-        highlight(term);
-        goToPage(found.find((number) => number >= page) ?? found[0]);
-      }
-    } catch {
-      if (!controller.signal.aborted) {
-        setStatus("Couldn’t search this PDF.");
-      }
+    const { found, unreadable } = await searchPages(document, term, controller.signal);
+    if (controller.signal.aborted) {
+      return;
+    }
+    setMatches(found);
+    setStatus(describeSearch(found.length, unreadable, document.numPages));
+    if (found.length > 0) {
+      highlight(term);
+      goToPage(found.find((number) => number >= page) ?? found[0]);
     }
   }
 
@@ -91,4 +79,30 @@ export function PdfSearch({
       currentKeycap={currentKeycap}
     />
   );
+}
+
+async function searchPages(document: PDFDocumentProxy, term: string, signal: AbortSignal) {
+  const found: number[] = [];
+  let unreadable = 0;
+  for (let number = 1; number <= document.numPages && !signal.aborted; number++) {
+    const text = await readPdfPageText(document, number).catch(() => null);
+    if (text === null) {
+      unreadable += 1;
+    } else if (!findPdfMatches(text, term).next().done) {
+      found.push(number);
+    }
+  }
+  return { found, unreadable };
+}
+
+function describeSearch(matching: number, unreadable: number, total: number) {
+  if (unreadable === total) {
+    return "Couldn’t search this PDF.";
+  }
+  const status = matching === 1 ? "1 matching page" : `${matching} matching pages`;
+  if (unreadable === 0) {
+    return status;
+  }
+  const skipped = unreadable === 1 ? "1 page" : `${unreadable} pages`;
+  return `${status}, ${skipped} couldn’t be read`;
 }

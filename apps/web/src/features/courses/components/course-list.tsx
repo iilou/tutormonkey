@@ -3,7 +3,6 @@
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { paths } from "@/config/paths";
-import { sortByName } from "@/utils/sort-by-name";
 import { sortCourses } from "@/utils/sort-courses";
 
 import { useCourses } from "../api/get-courses";
@@ -23,7 +22,7 @@ export function CourseList() {
     );
   }
 
-  if (coursesQuery.isError) {
+  if (!coursesQuery.data) {
     return <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />;
   }
 
@@ -47,7 +46,7 @@ export function CourseList() {
           <CourseCard
             key={course.id}
             name={course.name}
-            documents={withCovers(sortByName(course.documents, (document) => document.display_name))}
+            documents={withCovers(course.documents)}
             href={paths.course.getHref(course.id)}
             action={!course.is_unsorted && <DeleteCourseButton course={course} />}
           />

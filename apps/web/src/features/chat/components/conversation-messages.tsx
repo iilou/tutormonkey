@@ -23,16 +23,20 @@ export type ReturnTarget = {
   label: string;
 };
 
+export type MessageExtras = {
+  returnTarget?: ReturnTarget | null;
+  renderAction: (message: Message) => ReactNode;
+  renderAddon?: (message: Message) => ReactNode;
+};
+
 type ConversationMessagesProps = {
   messagesQuery: ReturnType<typeof useMessages>;
   liveReply: LiveReply | null;
   isSettling?: boolean;
   onRetry?: (question: Message) => void;
-  returnTarget?: ReturnTarget | null;
   documentId: string;
   conversationId: string;
-  renderMessageAction: (message: Message) => ReactNode;
-  renderMessageAddon?: (message: Message) => ReactNode;
+  extras: MessageExtras;
 };
 
 export function ConversationMessages({
@@ -40,12 +44,11 @@ export function ConversationMessages({
   liveReply,
   isSettling,
   onRetry,
-  returnTarget = null,
   documentId,
   conversationId,
-  renderMessageAction,
-  renderMessageAddon,
+  extras,
 }: ConversationMessagesProps) {
+  const { returnTarget, renderAction, renderAddon } = extras;
   const frame = useRef<HTMLDivElement>(null);
   const scrollArea = useRef<HTMLDivElement>(null);
   const topMarker = useRef<HTMLDivElement>(null);
@@ -53,8 +56,9 @@ export function ConversationMessages({
   const { data: messages, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = messagesQuery;
   const isReplying = liveReply !== null;
   const hasQuiz = messages?.some((message) => message.has_quiz) ?? false;
-  const canLoadOlder = hasNextPage && !messagesQuery.isFetching && !messagesQuery.isError;
+  const canLoadOlder = hasNextPage && !messagesQuery.isFetching && !isFetchNextPageError;
   const hasLoadFailed = messagesQuery.isError && !isFetchNextPageError;
+  const loadErrorMessage = messages ? "Couldn’t load the newest messages." : "Couldn’t load messages.";
 
   useLoadOlderMessages({
     scrollArea,
@@ -108,9 +112,6 @@ export function ConversationMessages({
               Loading messages…
             </p>
           )}
-          {hasLoadFailed && (
-            <LoadError message="Couldn’t load messages." onRetry={messagesQuery.refetch} />
-          )}
           {isFetchingNextPage && (
             <p role="status" className="pb-6 text-fg-muted">
               Loading earlier messages…
@@ -119,7 +120,7 @@ export function ConversationMessages({
           {isFetchNextPageError && (
             <LoadError message="Couldn’t load earlier messages." onRetry={fetchNextPage} className="mb-6" />
           )}
-          {messages && !hasLoadFailed && (
+          {messages && (
             <MessageList
               messages={messages}
               liveReply={liveReply}
@@ -127,9 +128,12 @@ export function ConversationMessages({
               onRetry={onRetry}
               documentId={documentId}
               conversationId={conversationId}
-              renderMessageAction={renderMessageAction}
-              renderMessageAddon={renderMessageAddon}
+              renderMessageAction={renderAction}
+              renderMessageAddon={renderAddon}
             />
+          )}
+          {hasLoadFailed && (
+            <LoadError message={loadErrorMessage} onRetry={messagesQuery.refetch} className={cn(messages && "mt-6")} />
           )}
         </div>
       </div>

@@ -82,7 +82,7 @@ It works when:
 - Anthropic's schemas can't require "exactly 4" or "2 to 4" items, and may return enum values in a different case. Code checks both.
 - A reply that hit the output limit counts as invalid.
 
-**Models.** The model selected in the chat picker does everything: it reads the prompt, writes questions and grades short answers. If the reader switches models mid-quiz, the next call uses the new one, so a question can be written by one model and graded by another. Each question stores both (`model` and `grading_model`). Strictness can differ between models, so a κ result only covers the model it was measured on. Calls use `replace(model, thinking=False, max_output_tokens=…)`, as `rewrite.py` does.
+**Models.** The model selected in the chat picker does everything: it reads the prompt, writes questions and grades short answers. If the reader switches models mid-quiz, the next call uses the new one, so a question can be written by one model and graded by another. Each question stores both (`model` and `grading_model`). Strictness can differ between models, so a κ result only covers the model it was measured on. Calls use `replace(model, thinking=False, max_output_tokens=…)`. `thinking` only affects OpenAI models; each Claude model has its own `anthropic_thinking` value.
 
 **Prompts.** Versions start at `quiz-scope-v1`, `quiz-write-v1` and `quiz-grade-v1`. Passages, answers and the reader's prompt are sent as quoted JSON data. The reader's prompt can only affect the kind, difficulty and focus of questions.
 
