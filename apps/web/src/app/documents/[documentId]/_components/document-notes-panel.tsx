@@ -8,7 +8,6 @@ type DocumentNotesPanelProps = {
   currentPage: number;
   pageCount: number | null;
   notes: DocumentNotes;
-  canChangeView: boolean;
   onDeleted: () => void;
 };
 
@@ -17,7 +16,6 @@ export function DocumentNotesPanel({
   currentPage,
   pageCount,
   notes,
-  canChangeView,
   onDeleted,
 }: DocumentNotesPanelProps) {
   return (
@@ -34,7 +32,7 @@ export function DocumentNotesPanel({
         workspace={notes.workspace}
         onDeleted={onDeleted}
         view={notes.view}
-        onViewChange={canChangeView ? notes.switchView : undefined}
+        onViewChange={notes.switchView}
       />
     </div>
   );

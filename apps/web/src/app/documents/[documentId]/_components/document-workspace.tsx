@@ -64,8 +64,8 @@ export function DocumentWorkspace({
   const course = useCourseNavigation(document.id);
   const documentNotes = useDocumentNotes({
     document,
-    isSmallViewport: panels.isSmallViewport,
     openNotesPanel: () => panels.openTool("Notes"),
+    closeCoveringPanels: panels.closeCoveringPanels,
     onOpenLocation: showLocation,
   });
   const refreshMessages = useRefreshMessages();
@@ -115,7 +115,6 @@ export function DocumentWorkspace({
           currentPage={page}
           pageCount={pageCount}
           notes={documentNotes}
-          canChangeView={!panels.isSmallViewport}
           onDeleted={refreshMessages}
         />
       )}

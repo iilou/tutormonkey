@@ -37,7 +37,7 @@ The switch becomes Panel, Faded, Solid, Full.
 
 - Notes open on the outline. Clicking a section switches to Reading at that section.
 - Reading has a bar that stays at the top while scrolling. It shows the path of the section in view, such as "Storage › Indexes". Clicking it returns to the outline, at the same scroll position, with that section selected.
-- Below 1024px the switch stays hidden and notes are always one column.
+- Below 1024px every view is available. Full is one column when it is too narrow for both.
 
 **Full**
 

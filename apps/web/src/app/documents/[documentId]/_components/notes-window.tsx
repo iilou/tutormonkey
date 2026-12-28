@@ -1,9 +1,10 @@
 import { GripHorizontal } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 
 import { Surface } from "@/components/ui/surface";
 import { cn } from "@/utils/cn";
 
+import { useIsTouched } from "./use-is-touched";
 import { type Bounds, fitBox, moveBox, resizeBox, type WindowBox } from "./window-box";
 import { WindowHandle } from "./window-handle";
 
@@ -39,15 +40,19 @@ export function NotesWindow({ box, onBoxChange, isFaded, children }: NotesWindow
 }
 
 function FittedWindow({ box, bounds, onBoxChange, isFaded, children }: NotesWindowProps & { bounds: Bounds }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const isTouched = useIsTouched(frame, isFaded);
+
   return (
     <Surface
+      ref={frame}
       as="section"
       aria-label="Floating notes"
       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
       className={cn(
         "pointer-events-auto absolute flex flex-col overflow-hidden border-line-strong bg-surface-elevated shadow-floating",
         "transition-opacity duration-150 ease-out",
-        isFaded && "opacity-40 hover:opacity-100 has-focus-visible:opacity-100",
+        isFaded && !isTouched && "opacity-40 hover:opacity-100 has-focus-visible:opacity-100",
       )}
     >
       <WindowHandle

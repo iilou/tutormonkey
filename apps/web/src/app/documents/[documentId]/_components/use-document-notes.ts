@@ -10,25 +10,32 @@ import { useNotesWindow } from "./use-notes-window";
 
 type DocumentNotesOptions = {
   document: DocumentMetadata;
-  isSmallViewport: boolean;
   openNotesPanel: () => void;
+  closeCoveringPanels: () => void;
   onOpenLocation: (location: DocumentLocation) => void;
 };
 
 export type DocumentNotes = ReturnType<typeof useDocumentNotes>;
 
-export function useDocumentNotes({ document, isSmallViewport, openNotesPanel, onOpenLocation }: DocumentNotesOptions) {
+export function useDocumentNotes({
+  document,
+  openNotesPanel,
+  closeCoveringPanels,
+  onOpenLocation,
+}: DocumentNotesOptions) {
   const workspace = useNotesWorkspace(document.course_id);
-  const { view: savedView, box, changeBox, changeView, leaveFull } = useNotesWindow();
-  let view = savedView;
-  if (isSmallViewport) {
-    view = "panel";
+  const { view, box, changeBox, changeView, leaveFull } = useNotesWindow();
+
+  function revealNotes(shownView: NotesView) {
+    if (shownView === "panel") {
+      openNotesPanel();
+    } else {
+      closeCoveringPanels();
+    }
   }
 
   function switchView(nextView: NotesView) {
-    if (nextView === "panel") {
-      openNotesPanel();
-    }
+    revealNotes(nextView);
     changeView(nextView);
   }
 
@@ -40,9 +47,7 @@ export function useDocumentNotes({ document, isSmallViewport, openNotesPanel, on
 
   const showNote = useStableCallback((noteId: string) => {
     workspace.navigation.open(noteId);
-    if (view === "panel") {
-      openNotesPanel();
-    }
+    revealNotes(view);
   });
 
   function followLink(event: MouseEvent<HTMLElement>) {
