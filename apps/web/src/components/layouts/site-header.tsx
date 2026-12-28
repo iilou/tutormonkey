@@ -11,7 +11,7 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 bg-linear-to-b from-canvas from-40% to-transparent">
+    <header className="fixed inset-x-0 top-(--visible-top,0px) z-30 bg-linear-to-b from-canvas from-40% to-transparent">
       <div className="mx-auto grid h-16 max-w-[80rem] grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 sm:px-8 lg:px-12">
         <div className="flex min-w-0 items-center">
           <Wordmark />

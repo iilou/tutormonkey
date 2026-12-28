@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant short-screen (@media (height < 30rem));
+
 :root {
   --bg: #060606;
   --surface: rgb(255 255 255 / 0.05);
@@ -252,6 +254,19 @@
   backdrop-filter: blur(16px);
 }
 
+@utility fills-visible-area {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visible-top, 0px);
+  height: var(--visible-height, 100dvh);
+}
+
+@utility centered-in-visible-area {
+  top: var(--visible-top, 0px);
+  bottom: calc(100% - var(--visible-top, 0px) - var(--visible-height, 100dvh));
+  max-height: calc(var(--visible-height, 100dvh) - 2rem);
+}
+
 @layer base {
   * {
     @apply border-line;
@@ -292,6 +307,10 @@
       animation-delay: 0s !important;
     }
   }
+}
+
+:root:has(.fills-visible-area) {
+  overscroll-behavior: none;
 }
 
 :root:has(.keeps-scrollbar-space) {

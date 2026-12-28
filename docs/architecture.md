@@ -180,6 +180,8 @@ app/layout.tsx                         server  html, font, skip link
 - **Drafts:** a half-written question or note is state of its own form. Typing never re-renders the reader, the replies or the other sections.
 - **Long lists:** PDF pages, replies and note sections are memoised, so handlers passed to them must be stable (`useStableCallback`, `useCallback`). Note sections get formatted text, menus and dragging only once they come near the view; until then they show plain text, which browser search still finds.
 - **Loading:** `usePrefetchWorkspace` asks for the file link and the chat data alongside the document. PDF pages show at the middle page's size first and are corrected once every page is measured.
+- **Phone screens:** the on-screen keyboard covers the page without changing `100dvh`, and iOS slides the page up under it. `useVisibleArea` writes the part that is really visible to `--visible-top` and `--visible-height`. The reader (`fills-visible-area`), dialogs, the site header and notifications are placed with them, so use these instead of `h-dvh` or `top-0` for anything that must stay in view.
+- **Saved files:** `lib/saved-files.ts` keeps each opened file in the browser's cache storage, so it downloads once per device. The API still checks access before the reader opens. Signing out removes them all, and loading the Library removes any that are no longer in it. If storage is full or blocked, the file downloads each time. A download fails only after 30 seconds without data.
 
 ## 4. Data model
 
@@ -406,6 +408,7 @@ experiment-item-run
 | Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
 | Fall back when understanding, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
 | Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
+| Opened files are saved on the device | Reopening uses no mobile data | A file stays on the device until sign-out, or until the Library loads after it is deleted |
 | Browser calls FastAPI directly, not through Next.js | No extra hop or proxy code, and simple SSE streaming | CORS setup, and browser code can read the access token, so an XSS bug could leak it |
 | Replies saved once, when the stream ends | No database connection is held while the model streams | If the API crashes mid-reply, the partial text is lost |
 | Rate limits in API memory | No extra infrastructure | Counts reset on restart and aren't shared between API instances |

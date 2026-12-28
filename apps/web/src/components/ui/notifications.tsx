@@ -32,7 +32,7 @@ export function Notifications() {
     <div
       ref={region}
       popover="manual"
-      className="pointer-events-none fixed inset-x-0 top-4 bottom-auto mx-auto w-[calc(100%-2rem)] max-w-md overflow-visible bg-transparent"
+      className="pointer-events-none fixed inset-x-0 top-[calc(var(--visible-top,0px)+1rem)] bottom-auto mx-auto w-[calc(100%-2rem)] max-w-md overflow-visible bg-transparent"
     >
       <div className="flex flex-col gap-2">
         {visible.map((notification) => (
