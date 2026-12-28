@@ -58,5 +58,6 @@ class CourseOut(BaseModel):
     name: str
     description: str
     is_unsorted: bool
+    note_count: int
     created_at: datetime
     documents: list[CourseDocumentOut]

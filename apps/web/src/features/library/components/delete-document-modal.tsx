@@ -21,7 +21,7 @@ export function DeleteDocumentModal({ document, open, onCancel, onConfirm }: Del
     courses: coursesQuery.data ?? [],
     leavingIds: [document.id],
   });
-  const removed = `“${document.display_name}” and its notes are deleted permanently. Its chats stay.`;
+  const removed = `“${document.display_name}” is deleted permanently. Its chats stay.`;
   const message = [removed, describeEmptiedCourses(emptied)].filter(Boolean).join(" ");
 
   return (

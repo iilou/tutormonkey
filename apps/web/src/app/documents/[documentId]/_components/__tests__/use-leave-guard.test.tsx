@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 
 import { LeaveModal } from "../leave-modal";
 import { useLeaveGuard } from "../use-leave-guard";
@@ -18,10 +19,11 @@ class FakeNavigation extends EventTarget {
 let navigation: FakeNavigation;
 
 function Page() {
-  const guard = useLeaveGuard();
+  const [hasUnsaved, setHasUnsaved] = useState(false);
+  const guard = useLeaveGuard(hasUnsaved);
   return (
     <>
-      <button onClick={() => guard.setHasUnsaved(true)}>Write</button>
+      <button onClick={() => setHasUnsaved(true)}>Write</button>
       <button onClick={() => guard.leaveOrAsk(goNext)}>Next document</button>
       <a href={otherDocument} onClick={(event) => event.preventDefault()}>
         Other

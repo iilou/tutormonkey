@@ -30,9 +30,10 @@ export function CourseDocumentsPicker({ course, onClose }: CourseDocumentsPicker
   const candidateIds = new Set([...originalIds, ...choices.keys()]);
   const selectedIds = Array.from(candidateIds).filter((documentId) => readableIds.has(documentId) && isSelected(documentId));
   const hasChanges = !isSameSelection(selectedIds, originalIds);
+  const sendsToUnsorted = originalIds.some((documentId) => !selectedIds.includes(documentId));
   const emptied = findEmptiedCourses({
     documents: documentsQuery.data ?? [],
-    courses: coursesQuery.data ?? [],
+    courses: (coursesQuery.data ?? []).filter((candidate) => !(candidate.is_unsorted && sendsToUnsorted)),
     leavingIds: selectedIds,
     targetCourseId: course.id,
   });

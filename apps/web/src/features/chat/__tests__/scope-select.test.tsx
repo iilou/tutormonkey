@@ -2,39 +2,29 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
-import { DEFAULT_SCOPE_ID, ScopeSelect } from "../components/scope-select";
+import type { MessageScope } from "@/types/api";
+
+import { ScopeSelect } from "../components/scope-select";
 
 function ScopeHarness() {
-  const [scopeId, setScopeId] = useState(DEFAULT_SCOPE_ID);
-  return (
-    <ScopeSelect
-      courses={[{ id: "c1", name: "MAT2141" }]}
-      selectedScopeId={scopeId}
-      onSelect={setScopeId}
-    />
-  );
+  const [scope, setScope] = useState<MessageScope>("course");
+  return <ScopeSelect selectedScope={scope} onSelect={setScope} />;
 }
 
-test("starts on Global", () => {
+test("offers Course, Global, Self and None, in that order", async () => {
   render(<ScopeHarness />);
 
-  expect(screen.getByRole("button", { name: "Scope: Global" })).toBeInTheDocument();
-});
-
-test("offers Global, Self, None and the document's courses", async () => {
-  render(<ScopeHarness />);
-
-  await userEvent.click(screen.getByRole("button", { name: "Scope: Global" }));
+  await userEvent.click(screen.getByRole("button", { name: "Scope: Course" }));
   const labels = screen.getAllByRole("menuitem").map((item) => item.querySelector(".truncate")?.textContent);
 
-  expect(labels).toEqual(["Global", "Self", "None", "MAT2141"]);
+  expect(labels).toEqual(["Course", "Global", "Self", "None"]);
 });
 
 test("shows the chosen scope on the trigger", async () => {
   render(<ScopeHarness />);
 
-  await userEvent.click(screen.getByRole("button", { name: "Scope: Global" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: /MAT2141/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Scope: Course" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /Self/ }));
 
-  expect(screen.getByRole("button", { name: "Scope: MAT2141" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Scope: Self" })).toBeInTheDocument();
 });

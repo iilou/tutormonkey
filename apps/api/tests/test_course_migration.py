@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from sqlalchemy import text
 
 from migrate import MIGRATIONS
@@ -31,3 +33,27 @@ def test_loose_documents_move_to_unsorted_and_empty_courses_go(session, client, 
     assert [(course["is_unsorted"], len(course["documents"])) for course in courses] == [(False, 1), (True, 2)]
     assert courses[0]["id"] == kept["course_id"]
     assert [course["is_unsorted"] for course in client.get("/courses", headers=tidy_headers).json()] == [False]
+
+
+NOTES_MIGRATION = MIGRATIONS / "20261227110000_course_notes.sql"
+UNDO_NOTES = """
+    delete from notes;
+    alter table notes
+        drop column course_id,
+        add column document_id uuid not null references documents (id) on delete cascade,
+        add column page integer not null;
+"""
+
+
+def test_notes_move_to_the_course_of_their_document(session, client, create_user, upload_document):
+    _, headers = create_user()
+    documents = [upload_document(headers) for _ in range(2)]
+    session.execute(text(UNDO_NOTES))
+    add_note = text("insert into notes (document_id, page, title, content) values (:id, 3, :title, 'Text')")
+    for title, document in zip(["First", "Second"], documents, strict=True):
+        session.execute(add_note, {"id": document["id"], "title": title})
+
+    session.execute(text(NOTES_MIGRATION.read_text(encoding="utf-8")))
+
+    notes = session.execute(text("select title, course_id from notes order by title")).all()
+    assert notes == [("First", UUID(documents[0]["course_id"])), ("Second", UUID(documents[1]["course_id"]))]

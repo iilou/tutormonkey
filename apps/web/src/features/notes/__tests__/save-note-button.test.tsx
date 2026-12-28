@@ -9,13 +9,7 @@ import type { SavedNote } from "@/types/api";
 
 import { SaveNoteButton } from "../components/save-note-button";
 
-const saved: SavedNote = {
-  id: "note-1",
-  document_id: "doc-1",
-  display_name: "Biology.pdf",
-  file_type: "pdf",
-  page: 12,
-};
+const saved: SavedNote = { id: "note-1", course_id: "course-1", course_name: "Biology" };
 
 function button(savedNote: SavedNote | null, onSaved = vi.fn()) {
   return (
@@ -23,13 +17,12 @@ function button(savedNote: SavedNote | null, onSaved = vi.fn()) {
       messageId="message-1"
       savedNote={savedNote}
       openDocumentId="doc-1"
-      openPage={3}
       onSaved={onSaved}
     />
   );
 }
 
-test("saves the reply in one click with the open page as a fallback", async () => {
+test("saves the reply in one click", async () => {
   let body: unknown;
   let finish = () => {};
   const held = new Promise<void>((resolve) => (finish = resolve));
@@ -48,17 +41,13 @@ test("saves the reply in one click with the open page as a fallback", async () =
   finish();
 
   await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
-  expect(body).toEqual({ open_document_id: "doc-1", open_page: 3 });
+  expect(body).toEqual({ open_document_id: "doc-1" });
 });
 
-test.each([
-  [saved, "Saved on page 12"],
-  [{ ...saved, document_id: "doc-2" }, "Saved on page 12 of Biology.pdf"],
-  [{ ...saved, file_type: "slides" as const }, "Saved on slide 12"],
-])("says where the reply was saved", (note, label) => {
-  renderWithQueryClient(button(note));
+test("says which course the reply was saved to", () => {
+  renderWithQueryClient(button(saved));
 
-  expect(screen.getByRole("button", { name: label })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Saved to Biology" })).toBeDisabled();
 });
 
 test("shows why a reply can't be saved", async () => {

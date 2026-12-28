@@ -1,11 +1,10 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from fastapi import HTTPException
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from app.core.models import Chunk, Course, Document
+from app.core.models import Chunk, Document
 from app.features.chat.schemas import RetryInput, Scope
 
 DOCUMENT_NOTICE = "This document isn't indexed yet. Answering from the reader context only."
@@ -23,8 +22,7 @@ def resolve_scope(db: Session, user_id: UUID, reply_input: RetryInput, document:
     if reply_input.scope == "document":
         return SearchScope("document", [document.id], DOCUMENT_NOTICE)
     if reply_input.scope == "course":
-        check_owned_course(db, user_id, reply_input.course_id)
-        document_ids = list_course_document_ids(db, user_id, reply_input.course_id)
+        document_ids = list_course_document_ids(db, user_id, document.course_id)
         return SearchScope("course", document_ids, COURSE_NOTICE)
     return SearchScope(reply_input.scope)
 
@@ -34,12 +32,6 @@ def has_indexed_chunks(db: Session, document_ids: list[UUID]) -> bool:
         return False
     query = select(exists().where(Chunk.document_id.in_(document_ids)))
     return bool(db.scalar(query))
-
-
-def check_owned_course(db: Session, user_id: UUID, course_id: UUID) -> None:
-    course = db.get(Course, course_id)
-    if course is None or course.user_id != user_id:
-        raise HTTPException(status_code=404, detail="Course not found.")
 
 
 def list_course_document_ids(db: Session, user_id: UUID, course_id: UUID) -> list[UUID]:

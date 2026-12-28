@@ -189,7 +189,7 @@ test("sends the open document with each question", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
   await waitFor(() =>
-    expect(sentBody).toMatchObject({ question: "What is this?", document_id: "doc-1", scope: "global" }),
+    expect(sentBody).toMatchObject({ question: "What is this?", document_id: "doc-1", scope: "course" }),
   );
 });
 
@@ -297,7 +297,7 @@ test("on a small screen, closes the shelf when opening another document", async 
   stubScreen(false);
 });
 
-test("sends the chosen course as the chat scope", async () => {
+test("sends the chosen chat scope", async () => {
   useShelfHandlers();
   let sentBody: Record<string, unknown> = {};
   server.use(
@@ -309,20 +309,31 @@ test("sends the chosen course as the chat scope", async () => {
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-new" />);
   await screen.findByText("Question in conv-new");
 
-  await userEvent.click(screen.getByRole("button", { name: "Scope: Global" }));
-  await userEvent.click(await screen.findByRole("menuitem", { name: /MAT2141/ }));
+  await userEvent.click(screen.getByRole("button", { name: "Scope: Course" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: /Global/ }));
   await userEvent.type(screen.getByPlaceholderText("Ask about this document…"), "Hi");
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi", scope: "course", course_id: "course-1" }));
+  await waitFor(() => expect(sentBody).toMatchObject({ question: "Hi", scope: "global" }));
+  expect(sentBody).not.toHaveProperty("course_id");
 });
 
-test("a course chat link opens the chat with that course as its scope", async () => {
+test("a course chat link opens the chat", async () => {
   useShelfHandlers();
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialChatCourseId="course-1" />);
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
 
-  expect(await screen.findByRole("button", { name: "Close chat" })).toBeInTheDocument();
-  expect(await screen.findByRole("button", { name: "Scope: MAT2141" })).toBeInTheDocument();
+  await screen.findByText("Question in conv-new");
+  expect(screen.getByRole("button", { name: "Close chat" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Scope: Course" })).toBeInTheDocument();
+});
+
+test("chat starts on this document only when it is in Unsorted", async () => {
+  useChatHandlers();
+  server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([{ ...shelfCourse, is_unsorted: true }])));
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
+
+  await screen.findByText("Question in conv-new");
+  expect(await screen.findByRole("button", { name: "Scope: Self" })).toBeInTheDocument();
 });
 
 test("when the shelf covers the chat, the chat button shows it closed and brings it back", async () => {
@@ -357,7 +368,7 @@ test("a note draft survives switching to the chat and back", async () => {
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
-  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
+  await userEvent.click(await screen.findByRole("button", { name: "New note" }));
   await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
@@ -365,20 +376,4 @@ test("a note draft survives switching to the chat and back", async () => {
   await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
 
   expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
-});
-
-test.each([
-  [true, "Open chat"],
-  [false, "Close chat"],
-])("a page heading shows the page (small screen: %s)", async (isSmall, toggleName) => {
-  useChatHandlers();
-  stubScreen(isSmall);
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
-  await screen.findByText("Question in conv-old");
-  await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
-
-  await userEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
-
-  expect(screen.getByRole("button", { name: toggleName })).toBeInTheDocument();
-  stubScreen(false);
 });

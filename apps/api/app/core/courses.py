@@ -1,11 +1,11 @@
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import and_, delete, exists, func, not_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.core.models import Course, Document
+from app.core.models import Course, Document, Note
 
 UNSORTED_NAME = "Unsorted"
 UNSORTED_LOCKED_MESSAGE = "Unsorted can't be changed. Add its documents to another course instead."
@@ -49,7 +49,9 @@ def find_emptied_courses(
 ) -> list[Course]:
     leaves = exists().where(Document.course_id == Course.id, Document.id.in_(leaving_ids))
     stays = exists().where(Document.course_id == Course.id, Document.id.not_in(leaving_ids))
-    query = select(Course).where(Course.user_id == user_id, ~Course.is_unsorted, leaves, ~stays).order_by(Course.name)
+    has_notes = exists().where(Note.course_id == Course.id)
+    loses_nothing = and_(Course.is_unsorted, ~has_notes)
+    query = select(Course).where(Course.user_id == user_id, leaves, ~stays, not_(loses_nothing)).order_by(Course.name)
     if target_id is not None:
         query = query.where(Course.id != target_id)
     return list(db.scalars(query))
@@ -64,4 +66,7 @@ def check_emptying_is_confirmed(emptied: list[Course], is_confirmed: bool) -> No
 def delete_emptied_courses(db: Session, emptied: list[Course]) -> None:
     db.flush()
     for course in emptied:
-        db.delete(course)
+        if course.is_unsorted:
+            db.execute(delete(Note).where(Note.course_id == course.id))
+        else:
+            db.delete(course)

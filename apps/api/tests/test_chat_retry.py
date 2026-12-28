@@ -178,7 +178,7 @@ def test_a_saved_note_survives_a_retry(client, conversation, fake_ai, session):
     fake_ai(FakeChatProvider(["Old."]))
     ask(client, conversation)
     reply_id = list_messages(client, conversation)[-1]["id"]
-    note = Note(document_id=conversation["document"]["id"], message_id=reply_id, page=1, title="Kept", content="Old.")
+    note = Note(course_id=conversation["document"]["course_id"], message_id=reply_id, title="Kept", content="Old.")
     session.add(note)
     session.commit()
     fake_ai(FakeChatProvider(["New."]))

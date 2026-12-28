@@ -1,56 +1,31 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef } from "react";
 
 import { FormActions } from "@/components/ui/form-actions";
 import { FormError } from "@/components/ui/form-error";
 import { FormField } from "@/components/ui/form-field";
 import { Label, Textarea } from "@/components/ui/input";
 
+import type { NotesEditor } from "../hooks/use-notes-editor";
+
 const MAX_TITLE_LENGTH = 120;
 const MAX_CONTENT_LENGTH = 20_000;
 
-export type NoteDraft = { title: string; content: string };
-
-type NoteFormProps = {
-  label: string;
-  initialDraft: NoteDraft;
-  isPending: boolean;
-  error: Error | null;
-  onSave: (draft: NoteDraft) => void;
-  onCancel: () => void;
-  onUnsavedChange: (hasUnsaved: boolean) => void;
-};
-
-export function NoteForm({
-  label,
-  initialDraft,
-  isPending,
-  error,
-  onSave,
-  onCancel,
-  onUnsavedChange,
-}: NoteFormProps) {
-  const [title, setTitle] = useState(initialDraft.title);
-  const [content, setContent] = useState(initialDraft.content);
+export function NoteForm({ label, editor }: { label: string; editor: NotesEditor }) {
   const contentField = useRef<HTMLTextAreaElement>(null);
   const titleId = useId();
   const contentId = useId();
-  const isUnsaved = title !== initialDraft.title || content !== initialDraft.content;
-  const isEmpty = content.trim() === "";
+  const { draft, isPending } = editor;
+  const isEmpty = draft.content.trim() === "";
 
   useEffect(() => {
     contentField.current?.focus();
   }, []);
 
-  useEffect(() => {
-    onUnsavedChange(isUnsaved);
-    return () => onUnsavedChange(false);
-  }, [isUnsaved, onUnsavedChange]);
-
   function save(event: FormEvent) {
     event.preventDefault();
-    onSave({ title: title.trim(), content });
+    editor.save();
   }
 
   return (
@@ -58,10 +33,10 @@ export function NoteForm({
       <FormField
         id={titleId}
         label="Title"
-        value={title}
+        value={draft.title}
         maxLength={MAX_TITLE_LENGTH}
         disabled={isPending}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => editor.change({ title: event.target.value })}
       />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={contentId}>Text</Label>
@@ -69,18 +44,18 @@ export function NoteForm({
           ref={contentField}
           id={contentId}
           rows={8}
-          value={content}
+          value={draft.content}
           maxLength={MAX_CONTENT_LENGTH}
           disabled={isPending}
-          onChange={(event) => setContent(event.target.value)}
+          onChange={(event) => editor.change({ content: event.target.value })}
         />
       </div>
-      <FormError message={error?.message} />
+      <FormError message={editor.error?.message} />
       <FormActions
         submitLabel={isPending ? "Saving…" : "Save"}
         isSubmitDisabled={isEmpty || isPending}
         isCancelDisabled={isPending}
-        onCancel={onCancel}
+        onCancel={editor.close}
       />
     </form>
   );

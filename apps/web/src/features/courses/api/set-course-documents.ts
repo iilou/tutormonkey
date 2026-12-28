@@ -31,7 +31,7 @@ export function useSetCourseDocuments({ mutationConfig }: UseSetCourseDocumentsO
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
     },
     onSuccess: (...args) => {
-      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, exact: true });
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey });
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
       onSuccess?.(...args);
     },

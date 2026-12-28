@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { type ComponentProps, useState } from "react";
+import { useState } from "react";
 
 import { API_URL, makeNote } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
@@ -9,6 +9,7 @@ import { renderWithQueryClient } from "@/testing/test-utils";
 import type { Note } from "@/types/api";
 
 import { NotesPanel } from "../components/notes-panel";
+import { useNotesEditor } from "../hooks/use-notes-editor";
 
 type Sent = { method: string; body: unknown };
 
@@ -16,8 +17,8 @@ function serveNotes(initial: Note[]) {
   let notes = initial;
   const sent: Sent[] = [];
   server.use(
-    http.get(`${API_URL}/documents/doc-1/notes`, () => HttpResponse.json(notes)),
-    http.post(`${API_URL}/documents/doc-1/notes`, async ({ request }) => {
+    http.get(`${API_URL}/courses/course-1/notes`, () => HttpResponse.json(notes)),
+    http.post(`${API_URL}/courses/course-1/notes`, async ({ request }) => {
       const body = (await request.json()) as Partial<Note>;
       sent.push({ method: "POST", body });
       const created = makeNote({
@@ -26,7 +27,7 @@ function serveNotes(initial: Note[]) {
         ...body,
         title: body.title || "Written title",
       });
-      notes = [...notes, created];
+      notes = [created, ...notes];
       return HttpResponse.json(created, { status: 201 });
     }),
     http.patch(`${API_URL}/notes/:id`, async ({ request, params }) => {
@@ -43,26 +44,15 @@ function serveNotes(initial: Note[]) {
   return sent;
 }
 
-function panel(props: Partial<ComponentProps<typeof NotesPanel>> = {}) {
-  return (
-    <NotesPanel
-      documentId="doc-1"
-      fileType="pdf"
-      currentPage={4}
-      onGoToLocation={vi.fn()}
-      onUnsavedChange={vi.fn()}
-      onDeleted={vi.fn()}
-      {...props}
-    />
-  );
-}
-
-function TurningPanel() {
-  const [page, setPage] = useState(4);
+function Panel({ onDeleted = () => {} }: { onDeleted?: () => void }) {
+  const editor = useNotesEditor("course-1");
+  const [isElsewhere, setIsElsewhere] = useState(false);
+  const notes = <NotesPanel courseId="course-1" documentId="doc-1" editor={editor} onDeleted={onDeleted} />;
   return (
     <>
-      <button onClick={() => setPage(9)}>Turn the page</button>
-      {panel({ currentPage: page })}
+      <button onClick={() => setIsElsewhere(!isElsewhere)}>Move the notes</button>
+      <output>{editor.hasUnsaved ? "Unsaved" : "Saved"}</output>
+      {isElsewhere ? <aside>{notes}</aside> : notes}
     </>
   );
 }
@@ -71,38 +61,18 @@ async function expand(title: string) {
   await userEvent.click(await screen.findByRole("button", { name: `Expand ${title}` }));
 }
 
-test("lists notes from every page in one list, in reading order", async () => {
-  serveNotes([
-    makeNote({ id: "a", page: 12, title: "Late" }),
-    makeNote({ id: "b", page: 4, title: "Early" }),
-    makeNote({ id: "c", page: 12, title: "Later" }),
-  ]);
-  renderWithQueryClient(panel());
+test("lists the course's notes in the order the server gives", async () => {
+  serveNotes([makeNote({ id: "a", title: "Newest" }), makeNote({ id: "b", title: "Oldest" })]);
+  renderWithQueryClient(<Panel />);
 
   const list = await screen.findByRole("list");
   const titles = within(list).getAllByRole("heading").map((heading) => heading.textContent);
-  expect(titles).toEqual(["Early", "Late", "Later"]);
-  const pages = within(list).getAllByRole("button", { name: /^Go to page/ }).map((button) => button.textContent);
-  expect(pages).toEqual(["p 4", "p 12", "p 12"]);
-});
-
-test.each([
-  ["pdf", "Go to page 2", { kind: "pdf", page: 2 }],
-  ["slides", "Go to slide 2", { kind: "slide", slide: 2 }],
-] as const)("the page keycap jumps the %s reader without expanding", async (fileType, name, location) => {
-  serveNotes([makeNote()]);
-  const onGoToLocation = vi.fn();
-  renderWithQueryClient(panel({ fileType, onGoToLocation }));
-
-  await userEvent.click(await screen.findByRole("button", { name }));
-
-  expect(onGoToLocation).toHaveBeenCalledWith(location);
-  expect(screen.getByRole("button", { name: "Expand Cell energy" })).toHaveAttribute("aria-expanded", "false");
+  expect(titles).toEqual(["Newest", "Oldest"]);
 });
 
 test("opens to the text and actions, and closes them off again", async () => {
   serveNotes([makeNote()]);
-  renderWithQueryClient(panel());
+  renderWithQueryClient(<Panel />);
   const toggle = await screen.findByRole("button", { name: "Expand Cell energy" });
   const body = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
   expect(body).toHaveAttribute("inert");
@@ -124,20 +94,21 @@ test("opens to the text and actions, and closes them off again", async () => {
   expect(screen.queryByRole("button", { name: "Edit Cell energy" })).not.toBeInTheDocument();
 });
 
-test("adds a note to the page it was started on", async () => {
+test("a half-written note survives moving the notes somewhere else", async () => {
   const sent = serveNotes([]);
-  renderWithQueryClient(<TurningPanel />);
-  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
+  renderWithQueryClient(<Panel />);
+  await screen.findByText("No notes yet");
+  await userEvent.click(screen.getByRole("button", { name: "New note" }));
   const form = screen.getByRole("form", { name: "New note" });
   expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Text"), "**Key** idea");
 
-  await userEvent.click(screen.getByRole("button", { name: "Turn the page" }));
-  expect(screen.getByLabelText("Text")).toHaveValue("**Key** idea");
+  await userEvent.click(screen.getByRole("button", { name: "Move the notes" }));
+  expect(within(screen.getByRole("complementary")).getByLabelText("Text")).toHaveValue("**Key** idea");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("heading", { name: "Written title" })).toBeInTheDocument();
-  expect(sent).toEqual([{ method: "POST", body: { page: 4, title: "", content: "**Key** idea" } }]);
+  expect(sent).toEqual([{ method: "POST", body: { title: "", content: "**Key** idea" } }]);
   expect(screen.getByText("Key").tagName).toBe("STRONG");
   expect(screen.queryByRole("form")).not.toBeInTheDocument();
 });
@@ -145,12 +116,13 @@ test("adds a note to the page it was started on", async () => {
 test("keeps the draft when saving fails", async () => {
   serveNotes([]);
   server.use(
-    http.post(`${API_URL}/documents/doc-1/notes`, () =>
+    http.post(`${API_URL}/courses/course-1/notes`, () =>
       HttpResponse.json({ detail: "Too many requests." }, { status: 429 }),
     ),
   );
-  renderWithQueryClient(panel());
-  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
+  renderWithQueryClient(<Panel />);
+  await screen.findByText("No notes yet");
+  await userEvent.click(screen.getByRole("button", { name: "New note" }));
   await userEvent.type(screen.getByLabelText("Text"), "Mine");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -160,10 +132,10 @@ test("keeps the draft when saving fails", async () => {
 
 test("edits the title and text", async () => {
   const sent = serveNotes([makeNote({ content: "Old", citations: [] })]);
-  renderWithQueryClient(panel());
+  renderWithQueryClient(<Panel />);
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
-  expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "New note" })).toBeDisabled();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), "ATP");
   await userEvent.clear(screen.getByLabelText("Text"));
@@ -177,24 +149,23 @@ test("edits the title and text", async () => {
 
 test("reports unsaved text and clears it on cancel", async () => {
   serveNotes([makeNote({ content: "Old", citations: [] })]);
-  const onUnsavedChange = vi.fn();
-  renderWithQueryClient(panel({ onUnsavedChange }));
+  renderWithQueryClient(<Panel />);
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
-  expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+  expect(screen.getByRole("status")).toHaveTextContent("Saved");
 
   await userEvent.type(screen.getByLabelText("Text"), "!");
-  expect(onUnsavedChange).toHaveBeenLastCalledWith(true);
+  expect(screen.getByRole("status")).toHaveTextContent("Unsaved");
 
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(onUnsavedChange).toHaveBeenLastCalledWith(false);
+  expect(screen.getByRole("status")).toHaveTextContent("Saved");
   expect(screen.getByText("Old")).toBeInTheDocument();
 });
 
 test("deletes a note after confirming", async () => {
   serveNotes([makeNote()]);
   const onDeleted = vi.fn();
-  renderWithQueryClient(panel({ onDeleted }));
+  renderWithQueryClient(<Panel onDeleted={onDeleted} />);
 
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
@@ -206,7 +177,7 @@ test("deletes a note after confirming", async () => {
 
 test("keeps the note when deleting is cancelled", async () => {
   serveNotes([makeNote()]);
-  renderWithQueryClient(panel());
+  renderWithQueryClient(<Panel />);
 
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
@@ -217,8 +188,8 @@ test("keeps the note when deleting is cancelled", async () => {
 });
 
 test("offers a retry when loading fails", async () => {
-  server.use(http.get(`${API_URL}/documents/doc-1/notes`, () => new HttpResponse(null, { status: 500 })));
-  renderWithQueryClient(panel());
+  server.use(http.get(`${API_URL}/courses/course-1/notes`, () => new HttpResponse(null, { status: 500 })));
+  renderWithQueryClient(<Panel />);
   const retry = await screen.findByRole("button", { name: "Try again" });
   serveNotes([makeNote()]);
 

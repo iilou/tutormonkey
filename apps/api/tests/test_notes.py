@@ -3,7 +3,6 @@ from uuid import uuid4
 import pytest
 
 from app.core.models import Citation, Message
-from app.features.notes import service
 from tests.fakes import FakeChatProvider
 
 
@@ -44,25 +43,25 @@ def add_reply(session, student):
     return add
 
 
-def save_reply(client, student, reply, open_document=None, open_page=1, headers=None):
+def save_reply(client, student, reply, open_document=None, headers=None):
     open_document = open_document or student["document"]
     return client.post(
         f"/messages/{reply.id}/note",
-        json={"open_document_id": open_document["id"], "open_page": open_page},
+        json={"open_document_id": open_document["id"]},
         headers=headers or student["headers"],
     )
 
 
 def write(client, student, headers=None, **changes):
-    body = {"page": 1, "title": "Mine", "content": "My words", **changes}
+    body = {"title": "Mine", "content": "My words", **changes}
     return client.post(
-        f"/documents/{student['document']['id']}/notes", json=body, headers=headers or student["headers"]
+        f"/courses/{student['document']['course_id']}/notes", json=body, headers=headers or student["headers"]
     )
 
 
 def notes_of(client, student, document=None):
     document = document or student["document"]
-    return client.get(f"/documents/{document['id']}/notes", headers=student["headers"]).json()
+    return client.get(f"/courses/{document['course_id']}/notes", headers=student["headers"]).json()
 
 
 def saved_in_chat(client, student):
@@ -71,11 +70,11 @@ def saved_in_chat(client, student):
 
 
 def test_write_list_edit_and_delete(client, student):
-    written = write(client, student, page=3, title=" Chain \n rule ", content="**Outer** first")
+    written = write(client, student, title=" Chain \n rule ", content="**Outer** first")
 
     assert written.status_code == 201
     note = written.json()
-    assert (note["page"], note["title"], note["content"]) == (3, "Chain rule", "**Outer** first")
+    assert (note["title"], note["content"]) == ("Chain rule", "**Outer** first")
     assert note["message_id"] is None
 
     edited = client.patch(f"/notes/{note['id']}", json={"title": "Rule", "content": "New"}, headers=student["headers"])
@@ -86,26 +85,86 @@ def test_write_list_edit_and_delete(client, student):
     assert notes_of(client, student) == []
 
 
-def test_the_page_cannot_be_changed(client, student):
-    note = write(client, student, page=3).json()
+def test_notes_are_listed_newest_first(client, student):
+    for title in ["First", "Second", "Third"]:
+        write(client, student, title=title)
 
-    edited = client.patch(
-        f"/notes/{note['id']}", json={"title": "T", "content": "C", "page": 9}, headers=student["headers"]
-    )
-
-    assert edited.json()["page"] == 3
+    assert [item["title"] for item in notes_of(client, student)] == ["Third", "Second", "First"]
 
 
-def test_notes_are_listed_in_page_order(client, student):
-    for page, title in [(12, "Late"), (3, "First"), (3, "Second")]:
-        write(client, student, page=page, title=title)
+def test_every_document_in_a_course_shares_its_notes(client, student, upload_document):
+    neighbour = upload_document(student["headers"], course_id=student["document"]["course_id"])
 
-    assert [item["title"] for item in notes_of(client, student)] == ["First", "Second", "Late"]
+    note = write(client, student).json()
+
+    assert notes_of(client, student, neighbour) == [note]
+    assert note["course_id"] == neighbour["course_id"]
+
+
+def test_a_reply_is_saved_to_the_course_of_the_open_document(client, student, add_reply, upload_document):
+    chemistry = upload_document(student["headers"], title="Chemistry.pdf")
+    reply = add_reply(asked_in=student["document"]["id"], page=12)
+
+    saved = save_reply(client, student, reply, open_document=chemistry)
+
+    assert saved.status_code == 201
+    assert (saved.json()["title"], saved.json()["content"]) == ("Cell energy", "An answer.")
+    assert notes_of(client, student, chemistry) == [saved.json()]
+    assert notes_of(client, student) == []
+
+
+def test_a_reply_about_a_deleted_document_can_still_be_saved(client, student, add_reply, upload_document):
+    gone = upload_document(student["headers"], title="Gone.pdf")
+    reply = add_reply(asked_in=gone["id"], page=4)
+    client.delete(f"/documents/{gone['id']}?confirm_emptied=true", headers=student["headers"])
+
+    assert save_reply(client, student, reply).status_code == 201
+
+
+def test_a_moved_document_leaves_the_notes_behind(client, student, upload_document):
+    old_course = student["document"]["course_id"]
+    upload_document(student["headers"], title="stays.pdf", course_id=old_course)
+    write(client, student)
+
+    url = f"/courses/{old_course}/documents/{student['document']['id']}"
+    assert client.delete(url, headers=student["headers"]).status_code == 204
+
+    moved = client.get(f"/documents/{student['document']['id']}", headers=student["headers"]).json()
+    assert notes_of(client, student, moved) == []
+    assert len(notes_of(client, student)) == 1
+
+
+def test_notes_go_with_their_course(client, student):
+    write(client, student)
+    course_id = student["document"]["course_id"]
+    assert client.get("/courses", headers=student["headers"]).json()[0]["note_count"] == 1
+
+    client.delete(f"/courses/{course_id}", headers=student["headers"])
+
+    assert client.get(f"/courses/{course_id}/notes", headers=student["headers"]).status_code == 404
+    unsorted = client.get("/courses", headers=student["headers"]).json()[0]
+    assert (unsorted["is_unsorted"], unsorted["note_count"]) == (True, 0)
+
+
+def test_emptying_unsorted_deletes_its_notes_once_confirmed(client, student):
+    headers = student["headers"]
+    client.delete(f"/courses/{student['document']['course_id']}", headers=headers)
+    document = client.get(f"/documents/{student['document']['id']}", headers=headers).json()
+    client.post(f"/courses/{document['course_id']}/notes", json={"title": "T", "content": "C"}, headers=headers)
+    body = {"name": "Biology", "document_ids": [document["id"]]}
+
+    refused = client.post("/courses", json=body, headers=headers)
+    assert refused.status_code == 409
+    assert "Unsorted" in refused.json()["detail"]
+    assert len(notes_of(client, student, document)) == 1
+
+    assert client.post("/courses", json={**body, "confirm_emptied": True}, headers=headers).status_code == 201
+    assert notes_of(client, student, document) == []
 
 
 @pytest.mark.parametrize(
     "changes",
-    [{"page": 0}, {"page": 10**9}, {"content": "  \n "}, {"content": "\x00"}, {"title": "x" * 121}],
+    [{"content": "  \n "}, {"content": "\x00"}, {"title": "x" * 121}],
 )
 def test_invalid_notes_are_refused(client, student, changes):
     assert write(client, student, **changes).status_code == 422
@@ -130,36 +189,6 @@ def test_clearing_a_title_writes_a_new_one(client, student):
     edited = client.patch(f"/notes/{note['id']}", json={"title": "", "content": "Text"}, headers=student["headers"])
 
     assert edited.json()["title"] == "Cell energy"
-
-
-def test_a_reply_is_saved_where_it_was_asked(client, student, add_reply, upload_document):
-    chemistry = upload_document(student["headers"], title="Chemistry.pdf")
-    biology = student["document"]
-    reply = add_reply(asked_in=biology["id"], page=12)
-
-    saved = save_reply(client, student, reply, open_document=chemistry, open_page=2)
-
-    assert saved.status_code == 201
-    assert (saved.json()["document_id"], saved.json()["page"]) == (biology["id"], 12)
-    assert (saved.json()["title"], saved.json()["content"]) == ("Cell energy", "An answer.")
-    assert notes_of(client, student, chemistry) == []
-
-
-def test_an_old_reply_without_a_page_uses_the_open_document(client, student, add_reply):
-    saved = save_reply(client, student, add_reply(), open_page=7)
-
-    assert (saved.json()["document_id"], saved.json()["page"]) == (student["document"]["id"], 7)
-
-
-def test_a_reply_about_a_deleted_document_cannot_be_saved(client, student, add_reply, upload_document):
-    gone = upload_document(student["headers"], title="Gone.pdf")
-    reply = add_reply(asked_in=gone["id"], page=4)
-    client.delete(f"/documents/{gone['id']}?confirm_emptied=true", headers=student["headers"])
-
-    response = save_reply(client, student, reply)
-
-    assert response.status_code == 409
-    assert response.json()["detail"] == service.DELETED_DOCUMENT_MESSAGE
 
 
 def test_a_reply_is_saved_once_until_its_note_is_deleted(client, student, add_reply):
@@ -202,13 +231,12 @@ def test_the_chat_shows_where_a_reply_was_saved(client, student, add_reply):
     assert saved_in_chat(client, student) is None
 
     note = save_reply(client, student, reply).json()
+    course = client.get("/courses", headers=student["headers"]).json()[0]
 
     assert saved_in_chat(client, student) == {
         "id": note["id"],
-        "document_id": student["document"]["id"],
-        "display_name": "notes.pdf",
-        "file_type": "pdf",
-        "page": 5,
+        "course_id": student["document"]["course_id"],
+        "course_name": course["name"],
     }
 
 
@@ -253,7 +281,7 @@ def test_other_users_cannot_reach_notes(client, create_user, upload_document, st
     note = write(client, student).json()
     change = {"title": "Stolen", "content": "Stolen"}
 
-    base = f"/documents/{student['document']['id']}/notes"
+    base = f"/courses/{student['document']['course_id']}/notes"
     assert client.get(base, headers=stranger).status_code == 404
     assert write(client, student, headers=stranger).status_code == 404
     assert save_reply(client, student, reply, stranger_document, headers=stranger).status_code == 404
@@ -273,7 +301,9 @@ def test_an_old_reply_cannot_be_saved_into_someone_elses_document(
 
 
 def test_missing_notes_and_replies_are_not_found(client, student):
-    body = {"open_document_id": student["document"]["id"], "open_page": 1}
+    body = {
+        "open_document_id": student["document"]["id"],
+    }
 
     assert client.delete(f"/notes/{uuid4()}", headers=student["headers"]).status_code == 404
     assert client.post(f"/messages/{uuid4()}/note", json=body, headers=student["headers"]).status_code == 404

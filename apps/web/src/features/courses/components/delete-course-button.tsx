@@ -7,6 +7,7 @@ import { IconButton } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/modal";
 import { RadioGroup } from "@/components/ui/radio-group";
 import type { Course } from "@/types/api";
+import { countNotes } from "@/utils/emptied-courses";
 
 import { useDeleteCourse } from "../api/delete-course";
 import { useLibraryDocuments } from "../api/get-library-documents";
@@ -46,7 +47,7 @@ export function DeleteCourseButton({ course }: { course: Course }) {
         title="Delete course?"
         message={
           <div className="flex flex-col gap-3">
-            <p>“{course.name}” is deleted permanently.</p>
+            <p>{describeDeletion(course)}</p>
             <RadioGroup
               label="What happens to its documents"
               options={describeChoices(members.length)}
@@ -62,6 +63,13 @@ export function DeleteCourseButton({ course }: { course: Course }) {
       />
     </div>
   );
+}
+
+function describeDeletion(course: Course) {
+  if (course.note_count === 0) {
+    return `“${course.name}” is deleted permanently.`;
+  }
+  return `“${course.name}” and its ${countNotes(course)} are deleted permanently.`;
 }
 
 function describeChoices(documentCount: number) {

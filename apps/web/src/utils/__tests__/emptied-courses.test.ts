@@ -27,8 +27,18 @@ test("the course that receives the documents is never emptied", () => {
   expect(findEmptiedCourses({ documents, courses, leavingIds: ["b1"], targetCourseId: "bio" })).toEqual([]);
 });
 
-test("names every course that goes", () => {
+test("Unsorted counts once it has notes to lose", () => {
+  const withNotes = { ...unsorted, note_count: 2 };
+
+  expect(findEmptiedCourses({ documents, courses: [withNotes], leavingIds: ["u1"] })).toEqual([withNotes]);
+  expect(describeEmptiedCourses([withNotes])).toBe("“Unsorted” has no other documents, so its 2 notes will be deleted.");
+});
+
+test("says what goes with each course", () => {
   expect(describeEmptiedCourses([])).toBeNull();
-  expect(describeEmptiedCourses([algebra])).toContain("“Algebra” has no other documents");
-  expect(describeEmptiedCourses([algebra, biology])).toContain("“Algebra” and “Biology” have no other documents");
+  expect(describeEmptiedCourses([algebra, { ...biology, note_count: 3 }])).toBe(
+    "“Algebra” has no other documents, so the course is deleted too. " +
+      "“Biology” has no other documents, so the course and its 3 notes are deleted too.",
+  );
+  expect(describeEmptiedCourses([{ ...algebra, note_count: 1 }])).toContain("the course and its 1 note are deleted too");
 });

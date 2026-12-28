@@ -27,7 +27,7 @@ export function useRemoveCourseDocument({ mutationConfig }: UseRemoveCourseDocum
   return useMutation({
     onSuccess: async (data, variables, ...args) => {
       const refetchType = variables.confirmEmptied ? "none" : "active";
-      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, exact: true, refetchType });
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, refetchType });
       await queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey, refetchType });
       onSuccess?.(data, variables, ...args);
     },

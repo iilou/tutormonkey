@@ -1,7 +1,5 @@
 import type { Course, DocumentMetadata } from "@/types/api";
 
-const nameList = new Intl.ListFormat("en", { type: "conjunction" });
-
 type LeavingDocuments = {
   documents: DocumentMetadata[];
   courses: Course[];
@@ -12,7 +10,8 @@ type LeavingDocuments = {
 export function findEmptiedCourses({ documents, courses, leavingIds, targetCourseId }: LeavingDocuments): Course[] {
   const leaving = new Set(leavingIds);
   return courses.filter((course) => {
-    if (course.is_unsorted || course.id === targetCourseId) {
+    const losesNothing = course.is_unsorted && course.note_count === 0;
+    if (losesNothing || course.id === targetCourseId) {
       return false;
     }
     const members = documents.filter((document) => document.course_id === course.id);
@@ -21,12 +20,23 @@ export function findEmptiedCourses({ documents, courses, leavingIds, targetCours
 }
 
 export function describeEmptiedCourses(emptied: Course[]): string | null {
-  if (emptied.length === 0) {
-    return null;
+  return emptied.map(describeEmptied).join(" ") || null;
+}
+
+export function countNotes(course: Course): string {
+  if (course.note_count === 1) {
+    return "1 note";
   }
-  const names = nameList.format(emptied.map((course) => `“${course.name}”`));
-  if (emptied.length === 1) {
-    return `${names} has no other documents, so the course is deleted too.`;
+  return `${course.note_count} notes`;
+}
+
+function describeEmptied(course: Course) {
+  const reason = `“${course.name}” has no other documents, so`;
+  if (course.is_unsorted) {
+    return `${reason} its ${countNotes(course)} will be deleted.`;
   }
-  return `${names} have no other documents, so those courses are deleted too.`;
+  if (course.note_count === 0) {
+    return `${reason} the course is deleted too.`;
+  }
+  return `${reason} the course and its ${countNotes(course)} are deleted too.`;
 }

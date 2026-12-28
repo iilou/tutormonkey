@@ -46,6 +46,7 @@ export type Course = {
   name: string;
   description: string;
   is_unsorted: boolean;
+  note_count: number;
   created_at: string;
   documents: CourseDocument[];
 };
@@ -107,17 +108,14 @@ export type ChatModel = {
 
 export type SavedNote = {
   id: string;
-  document_id: string;
-  display_name: string;
-  file_type: FileType;
-  page: number;
+  course_id: string;
+  course_name: string;
 };
 
 export type Note = {
   id: string;
-  document_id: string;
+  course_id: string;
   message_id: string | null;
-  page: number;
   title: string;
   content: string;
   citations: Citation[];

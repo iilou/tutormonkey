@@ -16,7 +16,7 @@ from app.core.courses import (
     lock_courses,
     move_to_unsorted,
 )
-from app.core.models import Course, Document
+from app.core.models import Course, Document, Note
 from app.features.courses.schemas import (
     CourseCreateRequest,
     CourseDocumentOut,
@@ -35,8 +35,7 @@ def list_courses(db: Session, user_id: UUID) -> list[CourseOut]:
         .order_by(Course.is_unsorted, func.lower(Course.name))
     )
     courses = list(db.scalars(courses_query))
-    documents_by_course = load_course_documents(db, [course.id for course in courses])
-    return [build_course_out(course, documents_by_course[course.id]) for course in courses]
+    return build_courses_out(db, courses)
 
 
 def create_course(db: Session, user_id: UUID, request: CourseCreateRequest) -> CourseOut:
@@ -167,8 +166,7 @@ def check_available_documents(db: Session, user_id: UUID, document_ids: list[UUI
 
 
 def course_out(db: Session, course: Course) -> CourseOut:
-    documents_by_course = load_course_documents(db, [course.id])
-    return build_course_out(course, documents_by_course[course.id])
+    return build_courses_out(db, [course])[0]
 
 
 def flush_name(db: Session, name: str) -> None:
@@ -192,12 +190,24 @@ def load_course_documents(db: Session, course_ids: list[UUID]) -> dict[UUID, lis
     return documents_by_course
 
 
-def build_course_out(course: Course, documents: list[CourseDocumentOut]) -> CourseOut:
-    return CourseOut(
-        id=course.id,
-        name=course.name,
-        description=course.description,
-        is_unsorted=course.is_unsorted,
-        created_at=course.created_at,
-        documents=documents,
-    )
+def count_notes(db: Session, course_ids: list[UUID]) -> dict[UUID, int]:
+    query = select(Note.course_id, func.count(Note.id)).where(Note.course_id.in_(course_ids)).group_by(Note.course_id)
+    return {course_id: count for course_id, count in db.execute(query)}
+
+
+def build_courses_out(db: Session, courses: list[Course]) -> list[CourseOut]:
+    course_ids = [course.id for course in courses]
+    documents_by_course = load_course_documents(db, course_ids)
+    note_counts = count_notes(db, course_ids)
+    return [
+        CourseOut(
+            id=course.id,
+            name=course.name,
+            description=course.description,
+            is_unsorted=course.is_unsorted,
+            note_count=note_counts.get(course.id, 0),
+            created_at=course.created_at,
+            documents=documents_by_course[course.id],
+        )
+        for course in courses
+    ]

@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.models import Conversation, Document, Message, Note
+from app.core.courses import get_owned_course
+from app.core.models import Conversation, Course, Document, Message, Note
 from app.core.schemas import CitationOut
 from app.core.titles import TitleAi
 from app.features.notes.citations import copy_message_citations, load_citations
@@ -17,13 +18,12 @@ from app.features.notes.schemas import (
 )
 from app.features.notes.titles import write_title
 
-DELETED_DOCUMENT_MESSAGE = "The document you asked this in was deleted, so the reply can't be saved."
 REPLY_NOT_FOUND_MESSAGE = "Only finished replies can be saved."
 
 
-def list_notes(db: Session, user_id: UUID, document_id: UUID) -> list[NoteOut]:
-    check_document_is_owned(db, user_id, document_id)
-    query = select(Note).where(Note.document_id == document_id).order_by(Note.page, Note.created_at, Note.id)
+def list_notes(db: Session, user_id: UUID, course_id: UUID) -> list[NoteOut]:
+    get_owned_course(db, user_id, course_id)
+    query = select(Note).where(Note.course_id == course_id).order_by(Note.created_at.desc(), Note.id)
     notes = list(db.scalars(query))
     citations_by_note = load_citations(db, user_id, [note.id for note in notes])
     return [to_note_out(note, citations_by_note) for note in notes]
@@ -33,18 +33,18 @@ def create_note(
     db: Session,
     ai: TitleAi,
     user_id: UUID,
-    document_id: UUID,
+    course_id: UUID,
     body: CreateNoteInput,
 ) -> NoteOut:
-    check_document_is_owned(db, user_id, document_id)
+    get_owned_course(db, user_id, course_id)
     title = body.title or write_title(db, user_id, ai, body.content)
-    note = Note(document_id=document_id, page=body.page, title=title, content=body.content)
+    note = Note(course_id=course_id, title=title, content=body.content)
     db.add(note)
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=404, detail="Document not found.") from None
+        raise HTTPException(status_code=404, detail="Course not found.") from None
     return to_note_out(note, {})
 
 
@@ -60,10 +60,11 @@ def save_reply(
     if existing is not None:
         return with_citations(db, user_id, existing)
 
-    document_id, page = place_reply(db, user_id, message, body)
+    find_open_course(db, user_id, body.open_document_id)
     content = message.content
     title = write_title(db, user_id, ai, content)
-    note = Note(document_id=document_id, message_id=message_id, page=page, title=title, content=content)
+    course_id = find_open_course(db, user_id, body.open_document_id)
+    note = Note(course_id=course_id, message_id=message_id, title=title, content=content)
     try:
         db.add(note)
         db.flush()
@@ -99,13 +100,12 @@ def delete_note(db: Session, user_id: UUID, note_id: UUID) -> None:
     db.commit()
 
 
-def place_reply(db: Session, user_id: UUID, message: Message, body: SaveReplyInput) -> tuple[UUID, int]:
-    if message.page is None:
-        check_document_is_owned(db, user_id, body.open_document_id)
-        return body.open_document_id, body.open_page
-    if message.document_id is None:
-        raise HTTPException(status_code=409, detail=DELETED_DOCUMENT_MESSAGE)
-    return message.document_id, message.page
+def find_open_course(db: Session, user_id: UUID, open_document_id: UUID) -> UUID:
+    query = select(Document.course_id).where(Document.id == open_document_id, Document.user_id == user_id)
+    course_id = db.scalar(query)
+    if course_id is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return course_id
 
 
 def find_saved_reply(db: Session, message_id: UUID) -> Note | None:
@@ -130,21 +130,11 @@ def get_completed_reply(db: Session, user_id: UUID, message_id: UUID) -> Message
 
 
 def get_owned_note(db: Session, user_id: UUID, note_id: UUID) -> Note:
-    query = (
-        select(Note)
-        .join(Document, Document.id == Note.document_id)
-        .where(Note.id == note_id, Document.user_id == user_id)
-    )
+    query = select(Note).join(Course, Course.id == Note.course_id).where(Note.id == note_id, Course.user_id == user_id)
     note = db.scalar(query)
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note
-
-
-def check_document_is_owned(db: Session, user_id: UUID, document_id: UUID) -> None:
-    document = db.get(Document, document_id)
-    if document is None or document.user_id != user_id:
-        raise HTTPException(status_code=404, detail="Document not found.")
 
 
 def with_citations(db: Session, user_id: UUID, note: Note) -> NoteOut:
@@ -154,9 +144,8 @@ def with_citations(db: Session, user_id: UUID, note: Note) -> NoteOut:
 def to_note_out(note: Note, citations_by_note: dict[UUID, list[CitationOut]]) -> NoteOut:
     return NoteOut(
         id=note.id,
-        document_id=note.document_id,
+        course_id=note.course_id,
         message_id=note.message_id,
-        page=note.page,
         title=note.title,
         content=note.content,
         citations=citations_by_note.get(note.id, []),

@@ -25,7 +25,7 @@ export function useUpdateNote({ mutationConfig }: UseUpdateNoteOptions = {}) {
 
   return useMutation({
     onSuccess: async (note, ...args) => {
-      const { queryKey } = getNotesQueryOptions(note.document_id);
+      const { queryKey } = getNotesQueryOptions(note.course_id);
       await Promise.all([queryClient.invalidateQueries({ queryKey }), onSuccess?.(note, ...args)]);
     },
     ...restConfig,

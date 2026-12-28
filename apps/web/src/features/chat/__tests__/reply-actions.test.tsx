@@ -40,7 +40,7 @@ test("trying again sends the chosen model and scope, then shows the new reply", 
       documentId="doc-1"
       page={12}
       model={model}
-      scope={{ scope: "document" }}
+      scope="document"
       context={[]}
       contextPreview={null}
       onSent={() => {}}

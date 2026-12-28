@@ -6,7 +6,7 @@ import type { MutationConfig } from "@/lib/react-query";
 import { getNotesQueryOptions } from "./get-notes";
 
 type DeleteNoteInput = {
-  documentId: string;
+  courseId: string;
   noteId: string;
 };
 
@@ -24,7 +24,7 @@ export function useDeleteNote({ mutationConfig }: UseDeleteNoteOptions = {}) {
 
   return useMutation({
     onSuccess: (result, input, ...args) => {
-      queryClient.invalidateQueries({ queryKey: getNotesQueryOptions(input.documentId).queryKey });
+      queryClient.invalidateQueries({ queryKey: getNotesQueryOptions(input.courseId).queryKey });
       onSuccess?.(result, input, ...args);
     },
     ...restConfig,

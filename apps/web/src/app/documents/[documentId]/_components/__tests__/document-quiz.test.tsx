@@ -96,7 +96,7 @@ function openChat() {
     <DocumentChat
       documentId="doc-1"
       initialConversationId={null}
-      scopeCourses={[]}
+      defaultScope="course"
       reader={{ selections: [], currentPassage: null, page: 1, fileType: "pdf", onRemoveSelection: () => {} }}
       renderMessageAction={() => null}
       onReplyFinished={onReplyFinished}

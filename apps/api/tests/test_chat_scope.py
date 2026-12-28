@@ -35,11 +35,6 @@ def two_documents(conversation, upload_document, add_chunk):
     return other_document
 
 
-def create_course(client, headers, document_ids: list[str]) -> str:
-    body = {"name": "Biology", "document_ids": document_ids, "confirm_emptied": True}
-    return client.post("/courses", json=body, headers=headers).json()["id"]
-
-
 def evidence_texts(provider: FakeChatProvider) -> list[str]:
     prompt = json.loads(provider.requests[0].messages[-1].content)
     return [item["text"] for item in prompt["library_evidence"]]
@@ -79,13 +74,19 @@ def test_document_scope_only_searches_the_open_document(client, conversation, tw
     assert reply_scope(client, conversation) == "document"
 
 
-def test_course_scope_only_searches_the_course_documents(client, conversation, two_documents, fake_ai):
+def test_course_scope_searches_every_document_in_the_open_documents_course(
+    client, conversation, two_documents, upload_document, add_chunk, fake_ai
+):
     provider = fake_ai(FakeChatProvider(["OK"]), FakeEmbedder(query_position=3))
-    course_id = create_course(client, conversation["headers"], [two_documents["id"]])
+    neighbour = upload_document(conversation["headers"], course_id=conversation["document"]["course_id"])
+    add_chunk(neighbour, "Same course: mitochondria have two membranes.")
 
-    ask(client, conversation, scope="course", course_id=course_id)
+    ask(client, conversation, scope="course")
 
-    assert evidence_texts(provider) == ["Other document: mitochondria in plants."]
+    assert sorted(evidence_texts(provider)) == [
+        "Open document: mitochondria make energy.",
+        "Same course: mitochondria have two membranes.",
+    ]
     assert reply_scope(client, conversation) == "course"
 
 
@@ -116,43 +117,12 @@ def test_unindexed_document_scope_sends_a_notice_and_still_replies(client, conve
 
 def test_course_without_indexed_documents_sends_a_notice(client, conversation, fake_ai):
     fake_ai(FakeChatProvider(["OK"]))
-    course_id = create_course(client, conversation["headers"], [conversation["document"]["id"]])
 
-    response = ask(client, conversation, scope="course", course_id=course_id)
+    response = ask(client, conversation, scope="course")
 
     events = parse_events(response.text)
     assert events[0] == ("notice", {"detail": COURSE_NOTICE})
     assert events[-1][1]["status"] == "completed"
-
-
-def test_chat_refuses_another_users_course(client, conversation, create_user, upload_document, fake_ai):
-    fake_ai(FakeChatProvider(["OK"]))
-    _, other_headers = create_user()
-    other_document = upload_document(other_headers)
-    other_course_id = create_course(client, other_headers, [other_document["id"]])
-
-    response = ask(client, conversation, scope="course", course_id=other_course_id)
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Course not found."
-
-
-def test_course_scope_needs_a_course_id(client, conversation, fake_ai):
-    fake_ai(FakeChatProvider(["OK"]))
-
-    response = ask(client, conversation, scope="course")
-
-    assert response.status_code == 422
-
-
-@pytest.mark.parametrize("scope", ["global", "document", "none"])
-def test_other_scopes_refuse_a_course_id(client, conversation, fake_ai, scope):
-    fake_ai(FakeChatProvider(["OK"]))
-    course_id = create_course(client, conversation["headers"], [conversation["document"]["id"]])
-
-    response = ask(client, conversation, scope=scope, course_id=course_id)
-
-    assert response.status_code == 422
 
 
 def test_unknown_scope_is_rejected(client, conversation, fake_ai):

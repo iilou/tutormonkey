@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, StringConstraints
 
-from app.core.schemas import CitationOut, PageNumber
+from app.core.schemas import CitationOut
 
 MAX_TITLE_CHARACTERS = 120
 MAX_CONTENT_CHARACTERS = 20_000
@@ -31,7 +31,6 @@ Content = Annotated[
 
 
 class CreateNoteInput(BaseModel):
-    page: PageNumber
     title: Title = ""
     content: Content
 
@@ -43,14 +42,12 @@ class UpdateNoteInput(BaseModel):
 
 class SaveReplyInput(BaseModel):
     open_document_id: UUID
-    open_page: PageNumber
 
 
 class NoteOut(BaseModel):
     id: UUID
-    document_id: UUID
+    course_id: UUID
     message_id: UUID | None
-    page: int
     title: str
     content: str
     citations: list[CitationOut]

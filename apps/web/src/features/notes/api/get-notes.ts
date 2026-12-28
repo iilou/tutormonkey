@@ -4,22 +4,22 @@ import { api } from "@/lib/api-client";
 import type { QueryConfig } from "@/lib/react-query";
 import type { Note } from "@/types/api";
 
-export function getNotes(documentId: string): Promise<Note[]> {
-  return api.get(`/documents/${documentId}/notes`);
+export function getNotes(courseId: string): Promise<Note[]> {
+  return api.get(`/courses/${courseId}/notes`);
 }
 
-export function getNotesQueryOptions(documentId: string) {
+export function getNotesQueryOptions(courseId: string) {
   return queryOptions({
-    queryKey: ["notes", documentId],
-    queryFn: () => getNotes(documentId),
+    queryKey: ["notes", courseId],
+    queryFn: () => getNotes(courseId),
   });
 }
 
 type UseNotesOptions = {
-  documentId: string;
+  courseId: string;
   queryConfig?: QueryConfig<typeof getNotesQueryOptions>;
 };
 
-export function useNotes({ documentId, queryConfig }: UseNotesOptions) {
-  return useQuery({ ...getNotesQueryOptions(documentId), ...queryConfig });
+export function useNotes({ courseId, queryConfig }: UseNotesOptions) {
+  return useQuery({ ...getNotesQueryOptions(courseId), ...queryConfig });
 }

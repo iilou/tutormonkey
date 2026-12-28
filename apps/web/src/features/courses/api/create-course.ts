@@ -44,7 +44,7 @@ export function useCreateCourse({ mutationConfig }: UseCreateCourseOptions = {})
   return useMutation({
     onSettled: (...args) => {
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
-      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, exact: true });
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey });
       onSettled?.(...args);
     },
     ...restConfig,

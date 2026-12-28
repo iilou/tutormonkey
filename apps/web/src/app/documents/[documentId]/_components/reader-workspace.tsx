@@ -16,14 +16,14 @@ type ReaderWorkspaceProps = {
   documentId: string;
   initialLocation: DocumentLocation | null;
   initialConversationId?: string | null;
-  initialChatCourseId?: string | null;
+  opensChat?: boolean;
 };
 
 export function ReaderWorkspace({
   documentId,
   initialLocation,
   initialConversationId = null,
-  initialChatCourseId = null,
+  opensChat = false,
 }: ReaderWorkspaceProps) {
   const documentQuery = useDocument({ documentId });
 
@@ -57,7 +57,7 @@ export function ReaderWorkspace({
       document={document}
       initialLocation={initialLocation}
       initialConversationId={initialConversationId}
-      initialChatCourseId={initialChatCourseId}
+      opensChat={opensChat}
     />
   );
 }

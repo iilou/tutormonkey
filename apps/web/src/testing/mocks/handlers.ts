@@ -24,9 +24,8 @@ export function makeDocument(changes: Partial<DocumentMetadata> = {}): DocumentM
 export function makeNote(changes: Partial<Note> = {}): Note {
   return {
     id: "note-1",
-    document_id: "doc-1",
+    course_id: "course-1",
     message_id: "message-1",
-    page: 2,
     title: "Cell energy",
     content: "Mitochondria make energy [[S1]].",
     citations: [
@@ -49,6 +48,7 @@ export function makeCourse(changes: Partial<Course> = {}): Course {
     name: "Linear Algebra",
     description: "",
     is_unsorted: false,
+    note_count: 0,
     created_at: "2026-12-01T10:00:00Z",
     documents: [],
     ...changes,
@@ -99,7 +99,7 @@ export const handlers = [
   http.get(`${API_URL}/courses`, () => HttpResponse.json([])),
   http.get(`${API_URL}/profile`, () => HttpResponse.json({ username: "ada", avatar_url: null })),
   http.get(`${API_URL}/credits`, () => HttpResponse.json({ chat: 1.4, indexing: 1.4, cap: 1.4 })),
-  http.get(`${API_URL}/documents/:documentId/notes`, () => HttpResponse.json([makeNote()])),
+  http.get(`${API_URL}/courses/:courseId/notes`, () => HttpResponse.json([makeNote()])),
   http.get(`${API_URL}/documents/:documentId/sections`, () => HttpResponse.json([])),
   http.get(`${API_URL}/conversations/:conversationId/quizzes`, () => HttpResponse.json([])),
 ];

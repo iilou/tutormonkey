@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.core.models import Citation, Conversation, Document, Message, Note, QuizQuestion
+from app.core.models import Citation, Conversation, Course, Document, Message, Note, QuizQuestion
 from app.core.schemas import CitationOut
 from app.features.conversations.schemas import ConversationOut, MessageOut, SavedNoteOut
 
@@ -153,20 +153,14 @@ def load_citations(db: Session, user_id: UUID, message_ids: list[UUID]) -> dict[
 
 def load_saved_notes(db: Session, user_id: UUID, message_ids: list[UUID]) -> dict[UUID, SavedNoteOut]:
     query = (
-        select(Note, Document.display_name, Document.file_type)
-        .join(Document, Document.id == Note.document_id)
-        .where(Note.message_id.in_(message_ids), Document.user_id == user_id)
+        select(Note.message_id, Note.id, Course.id, Course.name)
+        .join(Course, Course.id == Note.course_id)
+        .where(Note.message_id.in_(message_ids), Course.user_id == user_id)
     )
-    notes_by_message = {}
-    for note, display_name, file_type in db.execute(query):
-        notes_by_message[note.message_id] = SavedNoteOut(
-            id=note.id,
-            document_id=note.document_id,
-            display_name=display_name,
-            file_type=file_type,
-            page=note.page,
-        )
-    return notes_by_message
+    return {
+        message_id: SavedNoteOut(id=note_id, course_id=course_id, course_name=course_name)
+        for message_id, note_id, course_id, course_name in db.execute(query)
+    }
 
 
 def to_citation_out(citation: Citation, display_name: str | None) -> CitationOut:

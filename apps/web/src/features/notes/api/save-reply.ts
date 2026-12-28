@@ -9,11 +9,10 @@ import { getNotesQueryOptions } from "./get-notes";
 type SaveReplyInput = {
   messageId: string;
   openDocumentId: string;
-  openPage: number;
 };
 
-export function saveReply({ messageId, openDocumentId, openPage }: SaveReplyInput): Promise<Note> {
-  return api.post(`/messages/${messageId}/note`, { open_document_id: openDocumentId, open_page: openPage });
+export function saveReply({ messageId, openDocumentId }: SaveReplyInput): Promise<Note> {
+  return api.post(`/messages/${messageId}/note`, { open_document_id: openDocumentId });
 }
 
 type UseSaveReplyOptions = {
@@ -26,7 +25,7 @@ export function useSaveReply({ mutationConfig }: UseSaveReplyOptions = {}) {
 
   return useMutation({
     onSuccess: async (note, ...args) => {
-      const { queryKey } = getNotesQueryOptions(note.document_id);
+      const { queryKey } = getNotesQueryOptions(note.course_id);
       await Promise.all([queryClient.invalidateQueries({ queryKey }), onSuccess?.(note, ...args)]);
     },
     ...restConfig,

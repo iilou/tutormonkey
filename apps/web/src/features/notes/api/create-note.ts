@@ -7,12 +7,12 @@ import type { Note } from "@/types/api";
 import { getNotesQueryOptions } from "./get-notes";
 
 type CreateNoteInput = {
-  documentId: string;
-  data: { page: number; title: string; content: string };
+  courseId: string;
+  data: { title: string; content: string };
 };
 
-export function createNote({ documentId, data }: CreateNoteInput): Promise<Note> {
-  return api.post(`/documents/${documentId}/notes`, data);
+export function createNote({ courseId, data }: CreateNoteInput): Promise<Note> {
+  return api.post(`/courses/${courseId}/notes`, data);
 }
 
 type UseCreateNoteOptions = {
@@ -25,7 +25,7 @@ export function useCreateNote({ mutationConfig }: UseCreateNoteOptions = {}) {
 
   return useMutation({
     onSuccess: async (note, ...args) => {
-      const { queryKey } = getNotesQueryOptions(note.document_id);
+      const { queryKey } = getNotesQueryOptions(note.course_id);
       await Promise.all([queryClient.invalidateQueries({ queryKey }), onSuccess?.(note, ...args)]);
     },
     ...restConfig,

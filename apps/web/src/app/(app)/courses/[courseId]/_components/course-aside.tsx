@@ -50,14 +50,12 @@ export function CourseAside({ course, documents, activeSection, onSectionChange 
               <BookOpen />
               Open in reader
             </ButtonLink>
-            <ButtonLink
-              href={paths.document.getCourseChatHref(firstDocument.id, course.id)}
-              prefetch={false}
-              size="lg"
-            >
-              <MessageSquare />
-              Chat with this course
-            </ButtonLink>
+            {!course.is_unsorted && (
+              <ButtonLink href={paths.document.getChatHref(firstDocument.id)} prefetch={false} size="lg">
+                <MessageSquare />
+                Chat with this course
+              </ButtonLink>
+            )}
           </>
         )}
         <ReindexFailedButton documents={members} />

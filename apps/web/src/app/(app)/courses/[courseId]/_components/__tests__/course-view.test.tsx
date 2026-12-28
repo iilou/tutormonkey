@@ -175,6 +175,7 @@ test("Unsorted can only be read and reordered", async () => {
   for (const name of ["Add from library", "Upload", "Remove from course"]) {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   }
+  expect(screen.queryByRole("link", { name: "Chat with this course" })).not.toBeInTheDocument();
 });
 
 test("shows indexing and failed documents, and reindexes only the failed ones", async () => {
@@ -216,7 +217,7 @@ test("links to the reader and to chat scoped to this course", async () => {
   expect(screen.getByRole("link", { name: "Open in reader" })).toHaveAttribute("href", "/documents/week-2");
   expect(screen.getByRole("link", { name: "Chat with this course" })).toHaveAttribute(
     "href",
-    "/documents/week-2?chatCourse=course-1",
+    "/documents/week-2?chat=open",
   );
   expect(screen.getByRole("link", { name: "Back to courses" })).toHaveAttribute("href", "/courses");
 });

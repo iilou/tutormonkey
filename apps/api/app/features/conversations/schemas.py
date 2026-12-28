@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from app.core.file_types import FileType
 from app.core.schemas import CitationOut
 
 Title = Annotated[
@@ -33,10 +32,8 @@ class ConversationOut(BaseModel):
 
 class SavedNoteOut(BaseModel):
     id: UUID
-    document_id: UUID
-    display_name: str
-    file_type: FileType
-    page: int
+    course_id: UUID
+    course_name: str
 
 
 class MessageOut(BaseModel):

@@ -37,7 +37,7 @@ async function openChat() {
         documentId="doc-1"
         page={12}
         model={model}
-        scope={{ scope: "global" }}
+        scope="global"
         context={[]}
         contextPreview={null}
         onSent={() => {}}

@@ -70,8 +70,8 @@ export function parseConversationId(params: SearchParams): string | null {
   return readFirst(params.conversation);
 }
 
-export function parseChatCourseId(params: SearchParams): string | null {
-  return readFirst(params.chatCourse);
+export function parseOpensChat(params: SearchParams): boolean {
+  return readFirst(params.chat) === "open";
 }
 
 function readFirst(value: string | string[] | undefined): string | null {

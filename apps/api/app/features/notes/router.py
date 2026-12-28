@@ -19,20 +19,20 @@ router = APIRouter(tags=["notes"])
 limit_title_calls = rate_limit("note", "chat_requests_per_minute", window_seconds=60)
 
 
-@router.get("/documents/{document_id}/notes")
-def list_notes(document_id: UUID, user_id: CurrentUserId, db: Db) -> list[NoteOut]:
-    return service.list_notes(db, user_id, document_id)
+@router.get("/courses/{course_id}/notes")
+def list_notes(course_id: UUID, user_id: CurrentUserId, db: Db) -> list[NoteOut]:
+    return service.list_notes(db, user_id, course_id)
 
 
-@router.post("/documents/{document_id}/notes", status_code=201, dependencies=[limit_title_calls])
+@router.post("/courses/{course_id}/notes", status_code=201, dependencies=[limit_title_calls])
 def create_note(
-    document_id: UUID,
+    course_id: UUID,
     body: CreateNoteInput,
     user_id: CurrentUserId,
     db: Db,
     ai: TitleAiDependency,
 ) -> NoteOut:
-    return service.create_note(db, ai, user_id, document_id, body)
+    return service.create_note(db, ai, user_id, course_id, body)
 
 
 @router.post("/messages/{message_id}/note", status_code=201, dependencies=[limit_title_calls])
