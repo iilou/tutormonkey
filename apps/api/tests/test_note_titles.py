@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.models import AiUsage, Profile
-from app.features.annotations.ai import AnnotationAi
-from app.features.annotations.titles import TITLE_OUTPUT_TOKENS, TITLE_TIMEOUT_SECONDS, title_from_text, write_title
+from app.features.notes.ai import NoteAi
+from app.features.notes.titles import TITLE_OUTPUT_TOKENS, TITLE_TIMEOUT_SECONDS, title_from_text, write_title
 from tests.fakes import FakeChatProvider
 
 CONTENT = "## Outer **times** inner [[S1]]\n\nDifferentiate both."
@@ -23,7 +23,7 @@ def title_for(session, create_user):
     user_id, _ = create_user()
 
     def ask(provider: FakeChatProvider) -> str:
-        return write_title(session, user_id, AnnotationAi(provider_for=lambda model: provider), CONTENT)
+        return write_title(session, user_id, NoteAi(provider_for=lambda model: provider), CONTENT)
 
     ask.user_id = user_id
     return ask

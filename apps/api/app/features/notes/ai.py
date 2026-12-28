@@ -9,12 +9,12 @@ from app.core.ai.chat.models import ChatModel
 
 
 @dataclass(frozen=True)
-class AnnotationAi:
+class NoteAi:
     provider_for: Callable[[ChatModel], ChatProvider]
 
 
-def get_annotation_ai() -> AnnotationAi:
-    return AnnotationAi(provider_for=get_chat_provider)
+def get_note_ai() -> NoteAi:
+    return NoteAi(provider_for=get_chat_provider)
 
 
-AnnotationAiDependency = Annotated[AnnotationAi, Depends(get_annotation_ai)]
+NoteAiDependency = Annotated[NoteAi, Depends(get_note_ai)]

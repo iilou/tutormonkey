@@ -8,17 +8,17 @@ import { keycapStyles } from "@/components/ui/keycap";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 import { ConfirmModal } from "@/components/ui/modal";
 import { Surface } from "@/components/ui/surface";
-import type { Annotation, DocumentLocation } from "@/types/api";
+import type { Note, DocumentLocation } from "@/types/api";
 import { cn } from "@/utils/cn";
 import { locationLabel, pageKeycapLabel } from "@/utils/locations";
 
-import { useDeleteAnnotation } from "../api/delete-annotation";
-import { useUpdateAnnotation } from "../api/update-annotation";
+import { useDeleteNote } from "../api/delete-note";
+import { useUpdateNote } from "../api/update-note";
 import { useFocusAfter } from "../hooks/use-focus-after";
-import { AnnotationForm } from "./annotation-form";
+import { NoteForm } from "./note-form";
 
-type AnnotationItemProps = {
-  annotation: Annotation;
+type NoteItemProps = {
+  note: Note;
   location: DocumentLocation;
   startsExpanded: boolean;
   isEditing: boolean;
@@ -30,8 +30,8 @@ type AnnotationItemProps = {
   onDeleted: () => void;
 };
 
-export function AnnotationItem({
-  annotation,
+export function NoteItem({
+  note,
   location,
   startsExpanded,
   isEditing,
@@ -41,11 +41,11 @@ export function AnnotationItem({
   onCloseEditor,
   onUnsavedChange,
   onDeleted,
-}: AnnotationItemProps) {
+}: NoteItemProps) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(startsExpanded);
-  const updateAnnotation = useUpdateAnnotation({ mutationConfig: { onSuccess: closeEditor, meta: { showsErrorInForm: true } } });
-  const deleteAnnotation = useDeleteAnnotation({ mutationConfig: { onSuccess: onDeleted } });
+  const updateNote = useUpdateNote({ mutationConfig: { onSuccess: closeEditor, meta: { showsErrorInForm: true } } });
+  const deleteNote = useDeleteNote({ mutationConfig: { onSuccess: onDeleted } });
   const toggle = useFocusAfter<HTMLButtonElement>(isEditing);
   const bodyId = useId();
 
@@ -55,24 +55,24 @@ export function AnnotationItem({
   }
 
   function startEditing() {
-    updateAnnotation.reset();
+    updateNote.reset();
     onEdit();
   }
 
   function deleteConfirmed() {
     setIsConfirmOpen(false);
-    deleteAnnotation.mutate({ documentId: annotation.document_id, annotationId: annotation.id });
+    deleteNote.mutate({ documentId: note.document_id, noteId: note.id });
   }
 
   if (isEditing) {
     return (
       <Surface as="li" padding="md">
-        <AnnotationForm
-          label={`Edit ${annotation.title}`}
-          initialDraft={{ title: annotation.title, content: annotation.content }}
-          isPending={updateAnnotation.isPending}
-          error={updateAnnotation.error}
-          onSave={(data) => updateAnnotation.mutate({ annotationId: annotation.id, data })}
+        <NoteForm
+          label={`Edit ${note.title}`}
+          initialDraft={{ title: note.title, content: note.content }}
+          isPending={updateNote.isPending}
+          error={updateNote.error}
+          onSave={(data) => updateNote.mutate({ noteId: note.id, data })}
           onCancel={onCloseEditor}
           onUnsavedChange={onUnsavedChange}
         />
@@ -81,9 +81,9 @@ export function AnnotationItem({
   }
 
   const pageName = locationLabel(location);
-  let toggleLabel = `Expand ${annotation.title}`;
+  let toggleLabel = `Expand ${note.title}`;
   if (isExpanded) {
-    toggleLabel = `Collapse ${annotation.title}`;
+    toggleLabel = `Collapse ${note.title}`;
   }
 
   return (
@@ -103,7 +103,7 @@ export function AnnotationItem({
             {pageKeycapLabel(location)}
           </button>
         </span>
-        <h3 className="min-w-0 flex-1 py-1 text-sm wrap-anywhere">{annotation.title}</h3>
+        <h3 className="min-w-0 flex-1 py-1 text-sm wrap-anywhere">{note.title}</h3>
         <button
           ref={toggle}
           type="button"
@@ -115,14 +115,14 @@ export function AnnotationItem({
         />
         {isExpanded && (
           <div className="relative flex animate-fade-in items-center gap-1">
-            <IconButton label={`Edit ${annotation.title}`} size="sm" disabled={!canEdit} onClick={startEditing}>
+            <IconButton label={`Edit ${note.title}`} size="sm" disabled={!canEdit} onClick={startEditing}>
               <Pencil />
             </IconButton>
             <IconButton
-              label={`Delete ${annotation.title}`}
+              label={`Delete ${note.title}`}
               size="sm"
               className="hover:text-danger"
-              disabled={deleteAnnotation.isPending}
+              disabled={deleteNote.isPending}
               onClick={() => setIsConfirmOpen(true)}
             >
               <Trash2 />
@@ -150,17 +150,17 @@ export function AnnotationItem({
         <div className="min-h-0 min-w-0 overflow-hidden">
           <div className="px-4 pt-1 pb-4">
             <MarkdownContent
-              content={annotation.content}
-              citations={annotation.citations}
-              currentDocumentId={annotation.document_id}
+              content={note.content}
+              citations={note.citations}
+              currentDocumentId={note.document_id}
             />
           </div>
         </div>
       </div>
       <ConfirmModal
         open={isConfirmOpen}
-        title="Delete annotation?"
-        message={`“${annotation.title}” is removed from the document. This cannot be undone.`}
+        title="Delete note?"
+        message={`“${note.title}” is removed from the document. This cannot be undone.`}
         confirmLabel="Delete"
         onCancel={() => setIsConfirmOpen(false)}
         onConfirm={deleteConfirmed}

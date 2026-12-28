@@ -3,34 +3,34 @@
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
 import { IconButton } from "@/components/ui/button";
-import type { SavedAnnotation } from "@/types/api";
+import type { SavedNote } from "@/types/api";
 import { locationLabel, pageLocation } from "@/utils/locations";
 
 import { useSaveReply } from "../api/save-reply";
 
-type SaveAnnotationButtonProps = {
+type SaveNoteButtonProps = {
   messageId: string;
-  savedAnnotation: SavedAnnotation | null;
+  savedNote: SavedNote | null;
   openDocumentId: string;
   openPage: number;
   onSaved: () => Promise<unknown>;
 };
 
-export function SaveAnnotationButton({
+export function SaveNoteButton({
   messageId,
-  savedAnnotation,
+  savedNote,
   openDocumentId,
   openPage,
   onSaved,
-}: SaveAnnotationButtonProps) {
+}: SaveNoteButtonProps) {
   const saveReply = useSaveReply({ mutationConfig: { onSuccess: onSaved } });
-  const isSaved = savedAnnotation !== null;
+  const isSaved = savedNote !== null;
 
-  let label = "Save as annotation";
-  if (savedAnnotation) {
-    label = describePlace(savedAnnotation, openDocumentId);
+  let label = "Save as note";
+  if (savedNote) {
+    label = describePlace(savedNote, openDocumentId);
   } else if (saveReply.isPending) {
-    label = "Saving annotation…";
+    label = "Saving note…";
   }
 
   return (
@@ -47,10 +47,10 @@ export function SaveAnnotationButton({
   );
 }
 
-function describePlace(annotation: SavedAnnotation, openDocumentId: string) {
-  const page = locationLabel(pageLocation(annotation.file_type, annotation.page)).toLowerCase();
-  if (annotation.document_id === openDocumentId) {
+function describePlace(note: SavedNote, openDocumentId: string) {
+  const page = locationLabel(pageLocation(note.file_type, note.page)).toLowerCase();
+  if (note.document_id === openDocumentId) {
     return `Saved on ${page}`;
   }
-  return `Saved on ${page} of ${annotation.display_name}`;
+  return `Saved on ${page} of ${note.display_name}`;
 }

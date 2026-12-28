@@ -41,7 +41,7 @@ function makeMessage(changes: Partial<Message>): Message {
     model: null,
     scope: null,
     citations: [],
-    annotation: null,
+    note: null,
     has_quiz: false,
     is_quiz_intro: false,
     created_at: "2026-12-01T10:00:00Z",

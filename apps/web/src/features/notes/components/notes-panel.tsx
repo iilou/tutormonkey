@@ -10,15 +10,15 @@ import { Surface } from "@/components/ui/surface";
 import type { DocumentLocation, FileType } from "@/types/api";
 import { locationLabel, pageLocation } from "@/utils/locations";
 
-import { useCreateAnnotation } from "../api/create-annotation";
-import { useAnnotations } from "../api/get-annotations";
+import { useCreateNote } from "../api/create-note";
+import { useNotes } from "../api/get-notes";
 import { useFocusAfter } from "../hooks/use-focus-after";
-import { AnnotationForm } from "./annotation-form";
-import { AnnotationItem } from "./annotation-item";
+import { NoteForm } from "./note-form";
+import { NoteItem } from "./note-item";
 
-type Editor = { kind: "new"; page: number } | { kind: "edit"; annotationId: string };
+type Editor = { kind: "new"; page: number } | { kind: "edit"; noteId: string };
 
-type AnnotationsPanelProps = {
+type NotesPanelProps = {
   documentId: string;
   fileType: FileType;
   currentPage: number;
@@ -27,21 +27,21 @@ type AnnotationsPanelProps = {
   onDeleted: () => void;
 };
 
-export function AnnotationsPanel({
+export function NotesPanel({
   documentId,
   fileType,
   currentPage,
   onGoToLocation,
   onUnsavedChange,
   onDeleted,
-}: AnnotationsPanelProps) {
-  const annotationsQuery = useAnnotations({ documentId });
+}: NotesPanelProps) {
+  const notesQuery = useNotes({ documentId });
   const [editor, setEditor] = useState<Editor | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
-  const createAnnotation = useCreateAnnotation({
+  const createNote = useCreateNote({
     mutationConfig: {
-      onSuccess: (annotation) => {
-        setCreatedId(annotation.id);
+      onSuccess: (note) => {
+        setCreatedId(note.id);
         setEditor(null);
       },
       meta: { showsErrorInForm: true },
@@ -49,58 +49,58 @@ export function AnnotationsPanel({
   });
   const addButton = useFocusAfter<HTMLButtonElement>(editor?.kind === "new");
 
-  if (annotationsQuery.isPending) {
-    return <p role="status" className="text-fg-muted">Loading annotations…</p>;
+  if (notesQuery.isPending) {
+    return <p role="status" className="text-fg-muted">Loading notes…</p>;
   }
 
-  if (!annotationsQuery.data) {
-    return <LoadError message="Couldn’t load annotations." onRetry={annotationsQuery.refetch} />;
+  if (!notesQuery.data) {
+    return <LoadError message="Couldn’t load notes." onRetry={notesQuery.refetch} />;
   }
 
-  const annotations = annotationsQuery.data.toSorted((a, b) => a.page - b.page);
+  const notes = notesQuery.data.toSorted((a, b) => a.page - b.page);
 
   function startNew() {
-    createAnnotation.reset();
+    createNote.reset();
     setEditor({ kind: "new", page: currentPage });
   }
 
   return (
-    <section aria-labelledby="annotations-heading" className="flex flex-col gap-2">
-      <h2 id="annotations-heading" className="sr-only">
-        Annotations
+    <section aria-labelledby="notes-heading" className="flex flex-col gap-2">
+      <h2 id="notes-heading" className="sr-only">
+        Notes
       </h2>
       {editor?.kind !== "new" && (
         <Button ref={addButton} className="w-full" disabled={editor !== null} onClick={startNew}>
           <Plus />
-          Add annotation
+          Add note
         </Button>
       )}
       {editor?.kind === "new" && (
         <Surface padding="md" className="flex flex-col gap-3">
           <h3 className="text-xs text-fg-muted">New on {locationLabel(pageLocation(fileType, editor.page)).toLowerCase()}</h3>
-          <AnnotationForm
-            label="New annotation"
+          <NoteForm
+            label="New note"
             initialDraft={{ title: "", content: "" }}
-            isPending={createAnnotation.isPending}
-            error={createAnnotation.error}
-            onSave={(draft) => createAnnotation.mutate({ documentId, data: { page: editor.page, ...draft } })}
+            isPending={createNote.isPending}
+            error={createNote.error}
+            onSave={(draft) => createNote.mutate({ documentId, data: { page: editor.page, ...draft } })}
             onCancel={() => setEditor(null)}
             onUnsavedChange={onUnsavedChange}
           />
         </Surface>
       )}
-      {annotations.length > 0 && (
+      {notes.length > 0 && (
         <ul role="list" className="flex flex-col gap-2">
-          {annotations.map((annotation) => (
-            <AnnotationItem
-              key={annotation.id}
-              annotation={annotation}
-              location={pageLocation(fileType, annotation.page)}
-              startsExpanded={annotation.id === createdId}
-              isEditing={editor?.kind === "edit" && editor.annotationId === annotation.id}
+          {notes.map((note) => (
+            <NoteItem
+              key={note.id}
+              note={note}
+              location={pageLocation(fileType, note.page)}
+              startsExpanded={note.id === createdId}
+              isEditing={editor?.kind === "edit" && editor.noteId === note.id}
               canEdit={editor === null}
               onGoToLocation={onGoToLocation}
-              onEdit={() => setEditor({ kind: "edit", annotationId: annotation.id })}
+              onEdit={() => setEditor({ kind: "edit", noteId: note.id })}
               onCloseEditor={() => setEditor(null)}
               onUnsavedChange={onUnsavedChange}
               onDeleted={onDeleted}
@@ -108,11 +108,11 @@ export function AnnotationsPanel({
           ))}
         </ul>
       )}
-      {annotations.length === 0 && editor === null && (
+      {notes.length === 0 && editor === null && (
         <EmptyState
           size="panel"
           headingLevel="h3"
-          title="No annotations yet"
+          title="No notes yet"
           message="Add one to the page you’re reading, or save a reply from the Chat tab."
         />
       )}

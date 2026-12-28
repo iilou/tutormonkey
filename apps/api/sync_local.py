@@ -22,7 +22,7 @@ OWN_CONVERSATIONS = "conversation_id in (select id from public.conversations whe
 OWN_CITATIONS = """
     message_id in (select id from public.messages where conversation_id in
         (select id from public.conversations where user_id = {user}))
-    or annotation_id in (select id from public.annotations where document_id in
+    or note_id in (select id from public.notes where document_id in
         (select id from public.documents where user_id = {user}))
 """
 TABLES = [
@@ -35,7 +35,7 @@ TABLES = [
     ("public", "chunks", OWN_DOCUMENTS),
     ("public", "conversations", "user_id = {user}"),
     ("public", "messages", OWN_CONVERSATIONS),
-    ("public", "annotations", OWN_DOCUMENTS),
+    ("public", "notes", OWN_DOCUMENTS),
     ("public", "citations", OWN_CITATIONS),
     ("public", "quizzes", "user_id = {user}"),
     ("public", "quiz_questions", "user_id = {user}"),

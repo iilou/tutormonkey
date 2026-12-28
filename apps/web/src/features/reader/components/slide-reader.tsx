@@ -111,7 +111,7 @@ export function SlideReader({
             <SlideSearch deck={deck} slide={slide} goToSlide={goToSlide} stage={stage} inputRef={inputRef} />
           )}
           toolbarExtra={
-            <IconButton label="Notes" size="sm" aria-pressed={showNotes} onClick={() => setShowNotes(!showNotes)}>
+            <IconButton label="Speaker notes" size="sm" aria-pressed={showNotes} onClick={() => setShowNotes(!showNotes)}>
               <NotebookText />
             </IconButton>
           }

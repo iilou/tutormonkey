@@ -3,49 +3,49 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { type ComponentProps, useState } from "react";
 
-import { API_URL, makeAnnotation } from "@/testing/mocks/handlers";
+import { API_URL, makeNote } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
-import type { Annotation } from "@/types/api";
+import type { Note } from "@/types/api";
 
-import { AnnotationsPanel } from "../components/annotations-panel";
+import { NotesPanel } from "../components/notes-panel";
 
 type Sent = { method: string; body: unknown };
 
-function serveAnnotations(initial: Annotation[]) {
-  let annotations = initial;
+function serveNotes(initial: Note[]) {
+  let notes = initial;
   const sent: Sent[] = [];
   server.use(
-    http.get(`${API_URL}/documents/doc-1/annotations`, () => HttpResponse.json(annotations)),
-    http.post(`${API_URL}/documents/doc-1/annotations`, async ({ request }) => {
-      const body = (await request.json()) as Partial<Annotation>;
+    http.get(`${API_URL}/documents/doc-1/notes`, () => HttpResponse.json(notes)),
+    http.post(`${API_URL}/documents/doc-1/notes`, async ({ request }) => {
+      const body = (await request.json()) as Partial<Note>;
       sent.push({ method: "POST", body });
-      const created = makeAnnotation({
-        id: "annotation-new",
+      const created = makeNote({
+        id: "note-new",
         citations: [],
         ...body,
         title: body.title || "Written title",
       });
-      annotations = [...annotations, created];
+      notes = [...notes, created];
       return HttpResponse.json(created, { status: 201 });
     }),
-    http.patch(`${API_URL}/annotations/:id`, async ({ request, params }) => {
-      const body = (await request.json()) as Partial<Annotation>;
+    http.patch(`${API_URL}/notes/:id`, async ({ request, params }) => {
+      const body = (await request.json()) as Partial<Note>;
       sent.push({ method: "PATCH", body });
-      annotations = annotations.map((item) => (item.id === params.id ? { ...item, ...body } : item));
-      return HttpResponse.json(annotations.find((item) => item.id === params.id));
+      notes = notes.map((item) => (item.id === params.id ? { ...item, ...body } : item));
+      return HttpResponse.json(notes.find((item) => item.id === params.id));
     }),
-    http.delete(`${API_URL}/annotations/:id`, ({ params }) => {
-      annotations = annotations.filter((item) => item.id !== params.id);
+    http.delete(`${API_URL}/notes/:id`, ({ params }) => {
+      notes = notes.filter((item) => item.id !== params.id);
       return new HttpResponse(null, { status: 204 });
     }),
   );
   return sent;
 }
 
-function panel(props: Partial<ComponentProps<typeof AnnotationsPanel>> = {}) {
+function panel(props: Partial<ComponentProps<typeof NotesPanel>> = {}) {
   return (
-    <AnnotationsPanel
+    <NotesPanel
       documentId="doc-1"
       fileType="pdf"
       currentPage={4}
@@ -71,11 +71,11 @@ async function expand(title: string) {
   await userEvent.click(await screen.findByRole("button", { name: `Expand ${title}` }));
 }
 
-test("lists annotations from every page in one list, in reading order", async () => {
-  serveAnnotations([
-    makeAnnotation({ id: "a", page: 12, title: "Late" }),
-    makeAnnotation({ id: "b", page: 4, title: "Early" }),
-    makeAnnotation({ id: "c", page: 12, title: "Later" }),
+test("lists notes from every page in one list, in reading order", async () => {
+  serveNotes([
+    makeNote({ id: "a", page: 12, title: "Late" }),
+    makeNote({ id: "b", page: 4, title: "Early" }),
+    makeNote({ id: "c", page: 12, title: "Later" }),
   ]);
   renderWithQueryClient(panel());
 
@@ -90,7 +90,7 @@ test.each([
   ["pdf", "Go to page 2", { kind: "pdf", page: 2 }],
   ["slides", "Go to slide 2", { kind: "slide", slide: 2 }],
 ] as const)("the page keycap jumps the %s reader without expanding", async (fileType, name, location) => {
-  serveAnnotations([makeAnnotation()]);
+  serveNotes([makeNote()]);
   const onGoToLocation = vi.fn();
   renderWithQueryClient(panel({ fileType, onGoToLocation }));
 
@@ -101,7 +101,7 @@ test.each([
 });
 
 test("opens to the text and actions, and closes them off again", async () => {
-  serveAnnotations([makeAnnotation()]);
+  serveNotes([makeNote()]);
   renderWithQueryClient(panel());
   const toggle = await screen.findByRole("button", { name: "Expand Cell energy" });
   const body = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
@@ -124,11 +124,11 @@ test("opens to the text and actions, and closes them off again", async () => {
   expect(screen.queryByRole("button", { name: "Edit Cell energy" })).not.toBeInTheDocument();
 });
 
-test("adds an annotation to the page it was started on", async () => {
-  const sent = serveAnnotations([]);
+test("adds a note to the page it was started on", async () => {
+  const sent = serveNotes([]);
   renderWithQueryClient(<TurningPanel />);
-  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
-  const form = screen.getByRole("form", { name: "New annotation" });
+  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
+  const form = screen.getByRole("form", { name: "New note" });
   expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Text"), "**Key** idea");
 
@@ -143,14 +143,14 @@ test("adds an annotation to the page it was started on", async () => {
 });
 
 test("keeps the draft when saving fails", async () => {
-  serveAnnotations([]);
+  serveNotes([]);
   server.use(
-    http.post(`${API_URL}/documents/doc-1/annotations`, () =>
+    http.post(`${API_URL}/documents/doc-1/notes`, () =>
       HttpResponse.json({ detail: "Too many requests." }, { status: 429 }),
     ),
   );
   renderWithQueryClient(panel());
-  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
   await userEvent.type(screen.getByLabelText("Text"), "Mine");
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -159,11 +159,11 @@ test("keeps the draft when saving fails", async () => {
 });
 
 test("edits the title and text", async () => {
-  const sent = serveAnnotations([makeAnnotation({ content: "Old", citations: [] })]);
+  const sent = serveNotes([makeNote({ content: "Old", citations: [] })]);
   renderWithQueryClient(panel());
   await expand("Cell energy");
   await userEvent.click(screen.getByRole("button", { name: "Edit Cell energy" }));
-  expect(screen.getByRole("button", { name: "Add annotation" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Add note" })).toBeDisabled();
   await userEvent.clear(screen.getByLabelText("Title"));
   await userEvent.type(screen.getByLabelText("Title"), "ATP");
   await userEvent.clear(screen.getByLabelText("Text"));
@@ -176,7 +176,7 @@ test("edits the title and text", async () => {
 });
 
 test("reports unsaved text and clears it on cancel", async () => {
-  serveAnnotations([makeAnnotation({ content: "Old", citations: [] })]);
+  serveNotes([makeNote({ content: "Old", citations: [] })]);
   const onUnsavedChange = vi.fn();
   renderWithQueryClient(panel({ onUnsavedChange }));
   await expand("Cell energy");
@@ -191,8 +191,8 @@ test("reports unsaved text and clears it on cancel", async () => {
   expect(screen.getByText("Old")).toBeInTheDocument();
 });
 
-test("deletes an annotation after confirming", async () => {
-  serveAnnotations([makeAnnotation()]);
+test("deletes a note after confirming", async () => {
+  serveNotes([makeNote()]);
   const onDeleted = vi.fn();
   renderWithQueryClient(panel({ onDeleted }));
 
@@ -200,12 +200,12 @@ test("deletes an annotation after confirming", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Delete Cell energy" }));
   await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByText("No annotations yet")).toBeInTheDocument();
+  expect(await screen.findByText("No notes yet")).toBeInTheDocument();
   await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
 });
 
-test("keeps the annotation when deleting is cancelled", async () => {
-  serveAnnotations([makeAnnotation()]);
+test("keeps the note when deleting is cancelled", async () => {
+  serveNotes([makeNote()]);
   renderWithQueryClient(panel());
 
   await expand("Cell energy");
@@ -217,10 +217,10 @@ test("keeps the annotation when deleting is cancelled", async () => {
 });
 
 test("offers a retry when loading fails", async () => {
-  server.use(http.get(`${API_URL}/documents/doc-1/annotations`, () => new HttpResponse(null, { status: 500 })));
+  server.use(http.get(`${API_URL}/documents/doc-1/notes`, () => new HttpResponse(null, { status: 500 })));
   renderWithQueryClient(panel());
   const retry = await screen.findByRole("button", { name: "Try again" });
-  serveAnnotations([makeAnnotation()]);
+  serveNotes([makeNote()]);
 
   await userEvent.click(retry);
 

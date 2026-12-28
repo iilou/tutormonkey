@@ -4,7 +4,11 @@ from migrate import MIGRATIONS
 
 MIGRATION = MIGRATIONS / "20261224100000_annotation_pages.sql"
 UNDO = """
+    alter table notes rename to annotations;
+    alter table annotations rename constraint notes_message_key to annotations_message_key;
+    alter table citations rename column note_id to annotation_id;
     alter table messages drop column document_id, drop column page;
+    alter index notes_document_idx rename to annotations_document_idx;
     drop index annotations_document_idx;
     alter table annotations
         drop constraint annotations_message_key,

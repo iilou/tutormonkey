@@ -30,13 +30,13 @@ Content = Annotated[
 ]
 
 
-class CreateAnnotationInput(BaseModel):
+class CreateNoteInput(BaseModel):
     page: PageNumber
     title: Title = ""
     content: Content
 
 
-class UpdateAnnotationInput(BaseModel):
+class UpdateNoteInput(BaseModel):
     title: Title = ""
     content: Content
 
@@ -46,7 +46,7 @@ class SaveReplyInput(BaseModel):
     open_page: PageNumber
 
 
-class AnnotationOut(BaseModel):
+class NoteOut(BaseModel):
     id: UUID
     document_id: UUID
     message_id: UUID | None

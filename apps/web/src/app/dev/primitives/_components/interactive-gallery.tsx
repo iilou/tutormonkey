@@ -16,7 +16,7 @@ import { GallerySection } from "./gallery-section";
 
 const tabs = [
   { id: "chat", label: "Chat" },
-  { id: "annotations", label: "Annotations", badge: 3 },
+  { id: "notes", label: "Notes", badge: 3 },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -42,8 +42,8 @@ export function InteractiveGallery() {
           <TabPanel idPrefix="gallery" tab="chat" activeTab={activeTab} className="py-4">
             Chat panel content.
           </TabPanel>
-          <TabPanel idPrefix="gallery" tab="annotations" activeTab={activeTab} className="py-4">
-            Annotations panel content.
+          <TabPanel idPrefix="gallery" tab="notes" activeTab={activeTab} className="py-4">
+            Notes panel content.
           </TabPanel>
         </div>
       </GallerySection>
@@ -71,7 +71,7 @@ export function InteractiveGallery() {
           <ConfirmModal
             open={isConfirmOpen}
             title="Delete document?"
-            message="The document, its chats and its annotations are removed. This cannot be undone."
+            message="The document, its chats and its notes are removed. This cannot be undone."
             confirmLabel="Delete"
             onConfirm={() => setIsConfirmOpen(false)}
             onCancel={() => setIsConfirmOpen(false)}

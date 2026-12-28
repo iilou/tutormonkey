@@ -13,7 +13,7 @@ export function DeleteDocumentModal({ document, open, onCancel, onConfirm }: Del
     <ConfirmModal
       open={open}
       title="Delete document?"
-      message={`“${document.display_name}”, its chats and its annotations are removed permanently.`}
+      message={`“${document.display_name}”, its chats and its notes are removed permanently.`}
       confirmLabel="Delete"
       onCancel={onCancel}
       onConfirm={onConfirm}

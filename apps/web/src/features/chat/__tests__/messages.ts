@@ -9,7 +9,7 @@ export function makeQuestion(id: string, changes: Partial<Message> = {}): Messag
     model: null,
     scope: null,
     citations: [],
-    annotation: null,
+    note: null,
     has_quiz: false,
     is_quiz_intro: false,
     created_at: "2026-12-01T10:00:00Z",

@@ -6,9 +6,9 @@ import { useState } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
-import { useAnnotations } from "@/features/annotations/api/get-annotations";
-import { AnnotationsPanel } from "@/features/annotations/components/annotations-panel";
-import { SaveAnnotationButton } from "@/features/annotations/components/save-annotation-button";
+import { useNotes } from "@/features/notes/api/get-notes";
+import { NotesPanel } from "@/features/notes/components/notes-panel";
+import { SaveNoteButton } from "@/features/notes/components/save-note-button";
 import { MESSAGES_QUERY_KEY } from "@/features/chat/api/get-messages";
 import type { ChatReader } from "@/features/chat/components/chat-panel";
 import { useCourses } from "@/features/courses/api/get-courses";
@@ -19,7 +19,7 @@ import type { DocumentLocation } from "@/types/api";
 
 import { DocumentChat } from "./document-chat";
 
-type Tab = "Chat" | "Annotations";
+type Tab = "Chat" | "Notes";
 
 const TAB_PREFIX = "reader";
 
@@ -51,8 +51,8 @@ export function DocumentSidePanel({
     setActiveTab("Chat");
   }
   const queryClient = useQueryClient();
-  const annotationsQuery = useAnnotations({ documentId });
-  const annotations = annotationsQuery.data ?? [];
+  const notesQuery = useNotes({ documentId });
+  const notes = notesQuery.data ?? [];
   const coursesQuery = useCourses();
   const creditsQuery = useCredits();
   const course = courseOfDocument(coursesQuery.data ?? [], documentId);
@@ -62,13 +62,13 @@ export function DocumentSidePanel({
     return queryClient.invalidateQueries({ queryKey: MESSAGES_QUERY_KEY });
   }
 
-  let annotationsBadge: number | undefined;
-  if (annotations.length > 0) {
-    annotationsBadge = annotations.length;
+  let notesBadge: number | undefined;
+  if (notes.length > 0) {
+    notesBadge = notes.length;
   }
   const tabs: TabItem<Tab>[] = [
     { id: "Chat", label: "Chat" },
-    { id: "Annotations", label: "Annotations", badge: annotationsBadge },
+    { id: "Notes", label: "Notes", badge: notesBadge },
   ];
 
   return (
@@ -102,9 +102,9 @@ export function DocumentSidePanel({
               return null;
             }
             return (
-              <SaveAnnotationButton
+              <SaveNoteButton
                 messageId={message.id}
-                savedAnnotation={message.annotation}
+                savedNote={message.note}
                 openDocumentId={documentId}
                 openPage={reader.page}
                 onSaved={refreshMessages}
@@ -115,12 +115,12 @@ export function DocumentSidePanel({
       </TabPanel>
       <TabPanel
         idPrefix={TAB_PREFIX}
-        tab="Annotations"
+        tab="Notes"
         activeTab={activeTab}
         tabIndex={0}
         className="min-h-0 flex-1 overflow-auto px-4 py-4 sm:px-6"
       >
-        <AnnotationsPanel
+        <NotesPanel
           key={documentId}
           documentId={documentId}
           fileType={reader.fileType}

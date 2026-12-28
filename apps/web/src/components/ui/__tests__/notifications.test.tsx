@@ -59,11 +59,11 @@ test.each([
   ["hovered", fireEvent.pointerEnter, fireEvent.pointerLeave],
   ["focused", fireEvent.focus, fireEvent.blur],
 ])("an error stays while it is %s", (_, start, stop) => {
-  notify("Annotation not found.");
+  notify("Note not found.");
   start(screen.getByRole("alert"));
 
   wait(NOTIFICATION_MS * 2);
-  expect(shownMessages()).toEqual(["Annotation not found."]);
+  expect(shownMessages()).toEqual(["Note not found."]);
 
   stop(screen.getByRole("alert"));
   wait(NOTIFICATION_MS);

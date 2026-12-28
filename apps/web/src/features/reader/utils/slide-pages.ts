@@ -27,7 +27,7 @@ export function attachNotes(item: HTMLElement, notes: string, isShown: boolean) 
 
   const label = document.createElement("p");
   label.className = "mb-1 text-2xs font-medium tracking-[0.04em] text-document-fg/60 uppercase";
-  label.textContent = "Notes";
+  label.textContent = "Speaker notes";
 
   const text = document.createElement("p");
   text.className = "whitespace-pre-line";

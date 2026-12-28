@@ -106,7 +106,7 @@ function useChatHandlers() {
           model: null,
           scope: null,
           citations: [],
-          annotation: null,
+          note: null,
           has_quiz: false,
           is_quiz_intro: false,
           created_at: "2026-11-29T10:00:00Z",
@@ -352,17 +352,17 @@ function stubScreen(matches: boolean) {
   act(() => screenListeners.forEach((listener) => listener()));
 }
 
-test("an annotation draft survives switching to the chat and back", async () => {
+test("a note draft survives switching to the chat and back", async () => {
   useChatHandlers();
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
-  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
-  await userEvent.click(await screen.findByRole("button", { name: "Add annotation" }));
+  await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add note" }));
   await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
   expect(screen.getByLabelText("Text")).not.toBeVisible();
-  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+  await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
 
   expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
 });
@@ -375,7 +375,7 @@ test.each([
   stubScreen(isSmall);
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
-  await userEvent.click(screen.getByRole("tab", { name: /annotations/i }));
+  await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
 
   await userEvent.click(await screen.findByRole("button", { name: "Go to page 2" }));
 

@@ -10,19 +10,19 @@ import { Label, Textarea } from "@/components/ui/input";
 const MAX_TITLE_LENGTH = 120;
 const MAX_CONTENT_LENGTH = 20_000;
 
-export type AnnotationDraft = { title: string; content: string };
+export type NoteDraft = { title: string; content: string };
 
-type AnnotationFormProps = {
+type NoteFormProps = {
   label: string;
-  initialDraft: AnnotationDraft;
+  initialDraft: NoteDraft;
   isPending: boolean;
   error: Error | null;
-  onSave: (draft: AnnotationDraft) => void;
+  onSave: (draft: NoteDraft) => void;
   onCancel: () => void;
   onUnsavedChange: (hasUnsaved: boolean) => void;
 };
 
-export function AnnotationForm({
+export function NoteForm({
   label,
   initialDraft,
   isPending,
@@ -30,7 +30,7 @@ export function AnnotationForm({
   onSave,
   onCancel,
   onUnsavedChange,
-}: AnnotationFormProps) {
+}: NoteFormProps) {
   const [title, setTitle] = useState(initialDraft.title);
   const [content, setContent] = useState(initialDraft.content);
   const contentField = useRef<HTMLTextAreaElement>(null);

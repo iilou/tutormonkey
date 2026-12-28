@@ -11,7 +11,7 @@ export function LeaveModal({ isOpen, onStay, onLeave }: LeaveModalProps) {
     <ConfirmModal
       open={isOpen}
       title="Discard your changes?"
-      message="The annotation you’re writing hasn’t been saved."
+      message="The note you’re writing hasn’t been saved."
       confirmLabel="Discard"
       onCancel={onStay}
       onConfirm={onLeave}

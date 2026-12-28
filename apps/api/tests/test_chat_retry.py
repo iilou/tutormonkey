@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select, update
 
-from app.core.models import AiUsage, Annotation, Message
+from app.core.models import AiUsage, Message, Note
 from app.features.chat import reply_events, retry
 from app.features.chat.schemas import RetryInput
 from tests.fakes import FakeChatProvider, fake_chat_ai
@@ -174,21 +174,19 @@ def test_a_question_about_a_deleted_document_cannot_be_retried(client, conversat
     assert contents(client, conversation)[-1] == ("Answer.", "completed")
 
 
-def test_a_saved_annotation_survives_a_retry(client, conversation, fake_ai, session):
+def test_a_saved_note_survives_a_retry(client, conversation, fake_ai, session):
     fake_ai(FakeChatProvider(["Old."]))
     ask(client, conversation)
     reply_id = list_messages(client, conversation)[-1]["id"]
-    annotation = Annotation(
-        document_id=conversation["document"]["id"], message_id=reply_id, page=1, title="Kept", content="Old."
-    )
-    session.add(annotation)
+    note = Note(document_id=conversation["document"]["id"], message_id=reply_id, page=1, title="Kept", content="Old.")
+    session.add(note)
     session.commit()
     fake_ai(FakeChatProvider(["New."]))
 
     retry_reply(client, conversation)
 
-    session.refresh(annotation)
-    assert (annotation.content, annotation.message_id) == ("Old.", None)
+    session.refresh(note)
+    assert (note.content, note.message_id) == ("Old.", None)
 
 
 @pytest.mark.parametrize("is_own_conversation", [False, True])

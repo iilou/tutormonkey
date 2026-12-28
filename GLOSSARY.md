@@ -4,9 +4,17 @@ A private document reader where students read their own files, chat with an AI a
 
 ## Language
 
-**Annotation**:
-A titled piece of the student's own editable text, attached to one **Page** of a document for good. It may start as a saved chat reply or be written from scratch, and a **Page** can have many.
-_Avoid_: Note, saved response, comment
+**Course**:
+A named group of one or more documents, with its own **Notes**. Every document is in exactly one course, and a course that loses its last document stops existing.
+_Avoid_: Folder, collection, stack
+
+**Unsorted**:
+The one built-in **Course** per student, holding documents whose course was deleted or that were taken out of one. Unlike other courses it can be empty, and it can't be renamed, described or deleted.
+_Avoid_: Orphanage, not in a course, loose documents
+
+**Note**:
+A titled piece of the student's own editable text that belongs to one **Course**, not to any document in it. It may start as a saved chat reply or be written from scratch.
+_Avoid_: Annotation, saved response, comment
 
 **Chat**:
 One titled thread of questions and AI replies. It belongs to the student, not to a document, so it outlives the documents it talks about.
@@ -21,7 +29,7 @@ One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
 
 **Speaker notes**:
-The presenter's text stored inside a slide deck file. Unrelated to an **Annotation**.
+The presenter's text stored inside a slide deck file. Unrelated to a **Note**, and always called by the full name.
 _Avoid_: Notes
 
 **Quiz**:

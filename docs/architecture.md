@@ -74,7 +74,7 @@ apps/api/app/
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
     quizzes/           fulfil a reply's quiz request, pick passages, write a question, check the answer, summary
-    annotations/       write, save a reply, edit, list, delete; AI titles
+    notes/             write, save a reply, edit, list, delete; AI titles
     courses/           group documents into courses
     profile/           username and profile picture
     credits/           the signed-in user's chat and indexing credit
@@ -109,10 +109,10 @@ The frontend follows bulletproof-react's `apps/nextjs-app`: code flows one way, 
 
 ```
 apps/web/src/
-  app/                 routes; documents/[documentId]/_components composes reader + chat + quiz + annotations
+  app/                 routes; documents/[documentId]/_components composes reader + chat + quiz + notes
   components/          shared UI, layouts, error fallback
   config/              env.ts, paths.ts
-  features/            annotations, auth, chat, courses, credits, library, profile, quiz, reader
+  features/            auth, chat, courses, credits, library, notes, profile, quiz, reader
     <feature>/api/     one file per API call: fetcher + query options + hook
   lib/                 api-client.ts, react-query.ts, notifications.ts, neon-auth, auth-client, database, auth
   types/api.ts         API shapes
@@ -165,7 +165,7 @@ app/layout.tsx                         server  html, font, skip link
     │       └── DocumentWorkspace
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
-    │           └── DocumentSidePanel  DocumentChat, SaveAnnotationButton, AnnotationsPanel
+    │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, NotesPanel
     │               └── DocumentChat   ChatPanel; MessageQuiz puts a QuizCard under each reply that carries a quiz
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
@@ -179,15 +179,15 @@ erDiagram
     DOCUMENTS ||--o{ CHUNKS : "split into"
     COURSES |o--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
-    DOCUMENTS ||--o{ ANNOTATIONS : has
+    DOCUMENTS ||--o{ NOTES : has
     DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
     MESSAGES |o--o| QUIZZES : offers
     DOCUMENTS ||--o{ QUIZZES : "quizzed on"
     QUIZZES ||--o{ QUIZ_QUESTIONS : asks
-    MESSAGES |o--o| ANNOTATIONS : "saved as"
+    MESSAGES |o--o| NOTES : "saved as"
     MESSAGES |o--o{ CITATIONS : cites
-    ANNOTATIONS |o--o{ CITATIONS : cites
+    NOTES |o--o{ CITATIONS : cites
     DOCUMENTS |o--o{ CITATIONS : "cited by"
 
     DOCUMENTS {
@@ -235,7 +235,7 @@ erDiagram
         jsonb reader_context
         jsonb quiz_request
     }
-    ANNOTATIONS {
+    NOTES {
         uuid id PK
         uuid document_id FK
         uuid message_id FK
@@ -246,7 +246,7 @@ erDiagram
     CITATIONS {
         uuid id PK
         uuid message_id FK
-        uuid annotation_id FK
+        uuid note_id FK
         uuid document_id FK
         int position
         text source_id
@@ -299,8 +299,8 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
 - **Retrying a reply:** `POST /conversations/{id}/messages/{question_id}/retry` streams like a new message, with the question's saved document, page and passages, and the model and scope sent with the retry. Only the newest question can be retried, and never when its reply carries a quiz. The old reply is deleted when the new one is saved. If the retry fails or is stopped, an old reply with text is kept, and the usage is still recorded.
-- **annotations:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the annotation leaves the reply alone, and deleting the chat keeps the annotation.
-- **citations:** belong to one message or one annotation. If the cited document is deleted, the row stays with a null `document_id`.
+- **notes:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the note leaves the reply alone, and deleting the chat keeps the note.
+- **citations:** belong to one message or one note. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.
 - **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages. Chat is given the conversation's most recently used quiz as separate data.
 - **ai_usage:** one row per recorded model call (`chat`, `embedding` or `rerank`). Today's total across all users is checked against `GLOBAL_DAILY_LIMIT_USD`.
@@ -312,7 +312,7 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (understand, search, rerank, annotation title) add a `<step>-fallback` warning event.
+- Silent fallbacks (understand, search, rerank, note title) add a `<step>-fallback` warning event.
 - If Langfuse is down, the app keeps working.
 
 **Chat**, one trace per reply, grouped by user and conversation:
@@ -343,7 +343,7 @@ quiz-grade
 
 Both carry the quiz and question ids. `quiz-question` also records the page scope, the topic, the question kind and each decision; `quiz-grade` records the verdict.
 
-**Annotation title**, one trace per title written, `annotation-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a reply is saved or a title is left blank.
+**Note title**, one trace per title written, `note-title`, grouped by user. The cheapest available chat model writes it, on chat credit, when a reply is saved or a title is left blank.
 
 **Indexing**, one trace per document:
 
@@ -387,5 +387,5 @@ experiment-item-run
 | Credit and global caps checked before each call | Balances on `profiles`, global total from `ai_usage` | Parallel requests can go slightly over |
 | The quiz model returns its decision as structured output, not tool calls | Three possible decisions and at most a few steps; the same code works for every provider, and code checks each decision | A new kind of decision means changing the schema and the code that carries it out |
 | The model the reader picked also checks short answers | One choice, one cost level | How strict the marking is varies by model |
-| Saving an annotation waits up to about 5 seconds for its title | The title is there when the annotation appears, with no background job | A slow model delays the save; on failure or no credit the first line is the title |
-| Citations in their own table | Old replies keep their citations after a document is deleted | Saving an annotation copies its message's citation rows |
+| Saving a note waits up to about 5 seconds for its title | The title is there when the note appears, with no background job | A slow model delays the save; on failure or no credit the first line is the title |
+| Citations in their own table | Old replies keep their citations after a document is deleted | Saving a note copies its message's citation rows |

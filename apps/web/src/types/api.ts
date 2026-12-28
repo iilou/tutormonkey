@@ -76,7 +76,7 @@ export type Message = {
   model: string | null;
   scope: MessageScope | null;
   citations: Citation[];
-  annotation: SavedAnnotation | null;
+  note: SavedNote | null;
   has_quiz: boolean;
   is_quiz_intro: boolean;
   created_at: string;
@@ -104,7 +104,7 @@ export type ChatModel = {
   is_local: boolean;
 };
 
-export type SavedAnnotation = {
+export type SavedNote = {
   id: string;
   document_id: string;
   display_name: string;
@@ -112,7 +112,7 @@ export type SavedAnnotation = {
   page: number;
 };
 
-export type Annotation = {
+export type Note = {
   id: string;
   document_id: string;
   message_id: string | null;
