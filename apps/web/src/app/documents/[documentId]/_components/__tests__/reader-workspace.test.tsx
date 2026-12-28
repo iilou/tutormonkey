@@ -207,7 +207,11 @@ function useShelfHandlers() {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([shelfCourse])));
 }
 
-afterEach(() => window.sessionStorage.clear());
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+});
 
 test("opens the shelf with the document's course", async () => {
   useShelfHandlers();
@@ -377,3 +381,95 @@ test("a note draft survives switching to the chat and back", async () => {
 
   expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
 });
+
+function setReaderSize(width: number, height: number) {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+}
+
+async function openNotesPanel() {
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
+  await userEvent.click(await screen.findByRole("tab", { name: /^Notes/ }));
+  await screen.findByRole("heading", { name: "Cell energy" });
+}
+
+function floatingNotes() {
+  return screen.getByRole("region", { name: "Floating notes" });
+}
+
+test("notes float over the reader and keep a half-written note both ways", async () => {
+  useChatHandlers();
+  setReaderSize(900, 700);
+  await openNotesPanel();
+  await userEvent.click(screen.getByRole("button", { name: "New note" }));
+  await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
+
+  await userEvent.click(screen.getByRole("tab", { name: "Faded" }));
+
+  expect(within(floatingNotes()).getByLabelText("Text")).toHaveValue("Half a thought");
+  expect(floatingNotes()).toHaveClass("opacity-40", "hover:opacity-100", "has-focus-visible:opacity-100");
+  expect(screen.queryByRole("tab", { name: /^Notes/ })).not.toBeInTheDocument();
+  await screen.findByText("Question in conv-new");
+
+  await userEvent.click(screen.getByRole("tab", { name: "Solid" }));
+  expect(floatingNotes()).not.toHaveClass("opacity-40");
+
+  await userEvent.click(screen.getByRole("button", { name: "Close chat" }));
+  expect(floatingNotes()).toBeVisible();
+
+  await userEvent.click(screen.getByRole("tab", { name: "Panel" }));
+  expect(screen.queryByRole("region", { name: "Floating notes" })).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
+  expect(screen.getByLabelText("Text")).toBeVisible();
+});
+
+test("the notes window moves and resizes with the arrow keys, and stays put on the next document", async () => {
+  useChatHandlers();
+  setReaderSize(900, 700);
+  window.localStorage.setItem(
+    "tutormonkey:notes-window",
+    JSON.stringify({ view: "solid", box: { x: 100, y: 100, width: 360, height: 300 } }),
+  );
+  const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  const move = await screen.findByRole("button", { name: "Move notes" });
+  fireEvent.keyDown(move, { key: "ArrowRight" });
+  fireEvent.keyDown(move, { key: "ArrowUp", shiftKey: true });
+  expect(floatingNotes()).toHaveStyle({ left: "120px", top: "20px" });
+  fireEvent.keyDown(screen.getByRole("button", { name: "Resize notes from the right" }), { key: "ArrowDown" });
+  expect(floatingNotes()).toHaveStyle({ width: "360px", height: "320px" });
+  first.unmount();
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await screen.findByRole("button", { name: "Move notes" });
+  expect(floatingNotes()).toHaveStyle({ left: "120px", top: "20px", height: "320px" });
+});
+
+test("on a small screen, floating notes go back to the panel until the screen grows", async () => {
+  useChatHandlers();
+  setReaderSize(900, 700);
+  window.localStorage.setItem(
+    "tutormonkey:notes-window",
+    JSON.stringify({ view: "faded", box: { x: 100, y: 100, width: 360, height: 300 } }),
+  );
+  stubScreen(true);
+  await openNotesPanel();
+
+  expect(screen.queryByRole("region", { name: "Floating notes" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tablist", { name: "Notes view" })).not.toBeInTheDocument();
+
+  stubScreen(false);
+  expect(floatingNotes()).toBeInTheDocument();
+});
+
+test.each(["not json", '{"view":"sideways"}', '{"view":"solid","box":{"x":null}}'])(
+  "ignores a broken saved notes view: %s",
+  async (saved) => {
+    useChatHandlers();
+    window.localStorage.setItem("tutormonkey:notes-window", saved);
+    await openNotesPanel();
+
+    expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
+  },
+);

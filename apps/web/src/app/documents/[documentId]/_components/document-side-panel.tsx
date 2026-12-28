@@ -53,10 +53,10 @@ export function DocumentSidePanel({
     defaultScope = "document";
   }
 
-  const tabs: TabItem<DocumentTool>[] = [
-    { id: "Chat", label: "Chat" },
-    { id: "Notes", label: "Notes", badge: notesQuery.data?.length || undefined },
-  ];
+  const tabs: TabItem<DocumentTool>[] = [{ id: "Chat", label: "Chat" }];
+  if (notes) {
+    tabs.push({ id: "Notes", label: "Notes", badge: notesQuery.data?.length || undefined });
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -98,9 +98,11 @@ export function DocumentSidePanel({
           }}
         />
       </TabPanel>
-      <TabPanel idPrefix={TAB_PREFIX} tab="Notes" activeTab={activeTool} className="min-h-0 flex-1">
-        {notes}
-      </TabPanel>
+      {notes && (
+        <TabPanel idPrefix={TAB_PREFIX} tab="Notes" activeTab={activeTool} className="min-h-0 flex-1">
+          {notes}
+        </TabPanel>
+      )}
     </div>
   );
 }

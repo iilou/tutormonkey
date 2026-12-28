@@ -5,11 +5,13 @@ import { useRef, useState } from "react";
 
 import { IndexStatus } from "@/features/library/components/index-status";
 import { NotesPanel } from "@/features/notes/components/notes-panel";
+import type { NotesView } from "@/features/notes/components/notes-view-switch";
 import { useNotesEditor } from "@/features/notes/hooks/use-notes-editor";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
 import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/api";
 
 import { DocumentSidePanel } from "./document-side-panel";
+import { NotesWindow } from "./notes-window";
 import { PanelResizeHandle } from "./panel-resize-handle";
 import { CHAT_ASIDE_STYLES } from "./panel-styles";
 import { PanelToggle } from "./panel-toggle";
@@ -21,6 +23,7 @@ import { LeaveModal } from "./leave-modal";
 import { useCurrentPage } from "./use-current-page";
 import { useFocusReader } from "./use-focus-reader";
 import { useLeaveGuard } from "./use-leave-guard";
+import { useNotesWindow } from "./use-notes-window";
 import { useReaderHotkeys } from "./use-reader-hotkeys";
 import { useReaderPanels } from "./use-reader-panels";
 import { useRefreshMessages } from "./use-refresh-messages";
@@ -59,6 +62,7 @@ export function DocumentWorkspace({
   const focusReader = useFocusReader(readerColumn, focusOnLoadKey);
   const course = useCourseNavigation(document.id);
   const notesEditor = useNotesEditor(document.course_id);
+  const notesWindow = useNotesWindow();
   const refreshMessages = useRefreshMessages();
   const leaveGuard = useLeaveGuard(notesEditor.hasUnsaved);
   useReaderHotkeys(readerColumn, { toggleShelf: panels.toggleShelf, openChat, refocus, goToNeighbour });
@@ -77,12 +81,22 @@ export function DocumentWorkspace({
     focusReader();
   }
 
+  function changeNotesView(view: NotesView) {
+    if (view === "panel") {
+      panels.openTool("Notes");
+    }
+    notesWindow.changeView(view);
+  }
+
+  const isNotesFloating = notesWindow.view !== "panel" && !panels.isSmallViewport;
   const notes = (
     <NotesPanel
       courseId={document.course_id}
       documentId={document.id}
       editor={notesEditor}
       onDeleted={refreshMessages}
+      view={notesWindow.view}
+      onViewChange={panels.isSmallViewport ? undefined : changeNotesView}
     />
   );
 
@@ -128,15 +142,22 @@ export function DocumentWorkspace({
             onClose={shelf.close}
           />
         </ShelfAside>
-        <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
-          <DocumentReader
-            ref={reader}
-            document={document}
-            initialLocation={initialLocation}
-            onCapture={passages.capture}
-            onContextChange={setCurrentPassage}
-            onPageChange={setCurrentPage}
-          />
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <div ref={readerColumn} className="flex min-h-0 min-w-0 flex-1 flex-col bg-canvas">
+            <DocumentReader
+              ref={reader}
+              document={document}
+              initialLocation={initialLocation}
+              onCapture={passages.capture}
+              onContextChange={setCurrentPassage}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+          {isNotesFloating && (
+            <NotesWindow box={notesWindow.box} onBoxChange={notesWindow.changeBox} isFaded={notesWindow.view === "faded"}>
+              {notes}
+            </NotesWindow>
+          )}
         </div>
         <aside
           ref={chatPanelRef}
@@ -168,9 +189,9 @@ export function DocumentWorkspace({
                 onRemoveSelection: passages.remove,
               }}
               questionFocusRequest={questionFocusRequest}
-              activeTool={panels.activeTool}
+              activeTool={isNotesFloating ? "Chat" : panels.activeTool}
               onToolChange={panels.setActiveTool}
-              notes={notes}
+              notes={isNotesFloating ? null : notes}
               onClose={chat.close}
             />
           )}
