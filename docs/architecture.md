@@ -159,13 +159,14 @@ app/layout.tsx                         server  html, font, skip link
     │       ├── ProfileForm            client  one Save: username via API, password via a Neon Auth server action; email is read-only
     │       │   └── AvatarEditor       client  saves on its own
     │       └── CreditsSection         client
-    ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and chat course from the URL
+    ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and whether to open chat from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader
     │       └── DocumentWorkspace
     │           ├── IndexStatus
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
-    │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, NotesPanel
+    │           ├── NotesWindow        NotesPanel floating over the reader, when the student chose Faded or Solid
+    │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, and NotesPanel unless it floats
     │               └── DocumentChat   ChatPanel; MessageQuiz puts a QuizCard under each reply that carries a quiz
     ├── ○ /dev/primitives              static  primitive gallery; notFound() in production builds
     └── ○ /_not-found                  static  SiteLayout
@@ -177,9 +178,9 @@ app/layout.tsx                         server  html, font, skip link
 ```mermaid
 erDiagram
     DOCUMENTS ||--o{ CHUNKS : "split into"
-    COURSES |o--o{ DOCUMENTS : groups
+    COURSES ||--o{ DOCUMENTS : groups
     CONVERSATIONS ||--o{ MESSAGES : contains
-    DOCUMENTS ||--o{ NOTES : has
+    COURSES ||--o{ NOTES : has
     DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
     MESSAGES |o--o| QUIZZES : offers
@@ -216,6 +217,7 @@ erDiagram
         uuid user_id
         text name
         text description
+        boolean is_unsorted
     }
     CONVERSATIONS {
         uuid id PK
@@ -237,9 +239,8 @@ erDiagram
     }
     NOTES {
         uuid id PK
-        uuid document_id FK
+        uuid course_id FK
         uuid message_id FK
-        int page
         text title
         text content
     }
@@ -295,11 +296,11 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
 - **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
-- **courses:** a document is in exactly one course, `documents.course_id`. Every student can have one built-in course, Unsorted (`courses.is_unsorted`), created when a document first loses its course: it can't be renamed, deleted or added to. A course can't be empty, so losing its last document deletes it; the API answers 409 unless the request confirms that. The rules live in `core/courses.py`, because both `courses` and `documents` can empty a course, and an advisory lock per student keeps two changes from racing. A Library upload makes one course for its batch, titled by the chat model from the file names. `documents.course_position` is the reading order; documents uploaded into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name.
+- **courses:** a document is in exactly one course, `documents.course_id`. Every student can have one built-in course, Unsorted (`courses.is_unsorted`), created when a document first loses its course: it can't be renamed, deleted or added to ([ADR 0003](adr/0003-unsorted-is-a-real-course.md)). A course can't be empty, so losing its last document deletes it; the API answers 409 unless the request confirms that. The rules live in `core/courses.py`, because both `courses` and `documents` can empty a course, and an advisory lock per student keeps two changes from racing. A Library upload makes one course for its batch, titled by the chat model from the file names. `documents.course_position` is the reading order; documents uploaded into a course have no position and come last, oldest first. Only the course page uses this order so far; the reader still goes by name.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
 - **Retrying a reply:** `POST /conversations/{id}/messages/{question_id}/retry` streams like a new message, with the question's saved document, page and passages, and the model and scope sent with the retry. Only the newest question can be retried, and never when its reply carries a quiz. The old reply is deleted when the new one is saved. If the retry fails or is stopped, an old reply with text is kept, and the usage is still recorded.
-- **notes:** Markdown on one page of a document, or one slide, that never changes. Written by the user or copied from a chat reply. A reply is saved at most once, to the page it was asked on; editing the note leaves the reply alone, and deleting the chat keeps the note.
+- **notes:** Markdown that belongs to a course, not to a document or page ([ADR 0002](adr/0002-notes-belong-to-courses.md)). Written by the user or copied from a chat reply. A reply is saved at most once, to the course of the document open at that moment; editing the note leaves the reply alone, and deleting the chat keeps the note. Notes are deleted with their course. Unsorted stays when its last document leaves, but its notes go.
 - **citations:** belong to one message or one note. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.
 - **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages. Chat is given the conversation's most recently used quiz as separate data.
@@ -329,7 +330,7 @@ chat-reply
 └── save-reply
 ```
 
-The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or a course's documents (`course`). With `none`, retrieve is skipped. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or the documents in the open document's course (`course`). The reader starts on `course`, or on `document` in Unsorted. With `none`, retrieve is skipped. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
 
 **Quiz**, one trace per question written and one per short answer checked, grouped by user and conversation. Multiple choice, "I don't know" and Skip make no model call, so they have no trace.
 

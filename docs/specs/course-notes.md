@@ -1,6 +1,6 @@
 # Course notes
 
-Status: draft on 2026-12-27, not built. Written against `dev` at `0652c34`.
+Status: built on 2026-12-27. Written against `dev` at `0652c34`.
 Renames annotations to notes, ties them to courses, and makes every document belong to exactly one course. Structure only: notes get a visual revamp later.
 
 Terms: `GLOSSARY.md` (Course, Unsorted, Note, Speaker notes).
