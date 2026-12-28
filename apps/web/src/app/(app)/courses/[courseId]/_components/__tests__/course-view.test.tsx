@@ -9,6 +9,10 @@ import type { Course, DocumentMetadata } from "@/types/api";
 
 import { CourseView } from "../course-view";
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
 let course: Course;
 let documents: DocumentMetadata[];
 
@@ -22,9 +26,10 @@ beforeEach(() => {
     makeDocument({ id: "week-2", display_name: "Week 2" }),
     makeDocument({ id: "week-1", display_name: "Week 1" }),
     makeDocument({ id: "essay", display_name: "Essay", file_type: "slides" }),
-    makeDocument({ id: "loose", display_name: "Loose" }),
+    makeDocument({ id: "loose", display_name: "Loose", course_id: "course-2" }),
   ];
   course = makeCourse();
+  router.push.mockClear();
   setCourseDocuments(["week-2", "week-1", "essay"]);
   server.use(
     http.get(`${API_URL}/courses`, () => HttpResponse.json([course])),
@@ -121,13 +126,55 @@ test("removes a document and puts it back where it was", async () => {
 
   await userEvent.click(screen.getByRole("button", { name: "Expand Week 1" }));
   await userEvent.click(screen.getByRole("button", { name: "Remove from course" }));
-  await screen.findByText(/still in your library/);
+  await screen.findByText(/Moved from this course/);
   expect(shownNames()).toEqual(["Week 2", "Essay"]);
 
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(shownNames()).toEqual(["Week 2", "Week 1", "Essay"]));
   expect(restoredIds).toEqual(["week-2", "week-1", "essay"]);
   await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument());
+});
+
+test("removing the last document asks first, then leaves the deleted course", async () => {
+  documents = documents.filter((document) => document.id === "week-1");
+  setCourseDocuments(["week-1"]);
+  const confirmations: (string | null)[] = [];
+  server.use(
+    http.delete(`${API_URL}/courses/course-1/documents/week-1`, ({ request }) => {
+      confirmations.push(new URL(request.url).searchParams.get("confirm_emptied"));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  await renderCourse();
+  await userEvent.click(screen.getByRole("button", { name: "Expand Week 1" }));
+
+  await userEvent.click(screen.getByRole("button", { name: "Remove from course" }));
+  const dialog = screen.getByRole("dialog", { name: "Remove the last document?" });
+  expect(dialog).toHaveTextContent("“Linear Algebra” has no other documents, so the course is deleted too.");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(confirmations).toEqual([]);
+
+  await userEvent.click(screen.getByRole("button", { name: "Remove from course" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove" }));
+
+  await waitFor(() => expect(router.push).toHaveBeenCalledWith("/courses"));
+  expect(confirmations).toEqual(["true"]);
+  expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+});
+
+test("Unsorted can only be read and reordered", async () => {
+  course = { ...course, name: "Unsorted", is_unsorted: true };
+  await renderCourse();
+  await userEvent.click(screen.getByRole("button", { name: "Expand Week 1" }));
+
+  expect(screen.getByRole("heading", { level: 1, name: "Unsorted" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reorder Week 1" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Open" })).toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Course name" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Course description" })).not.toBeInTheDocument();
+  for (const name of ["Add from library", "Upload", "Remove from course"]) {
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+  }
 });
 
 test("shows indexing and failed documents, and reindexes only the failed ones", async () => {

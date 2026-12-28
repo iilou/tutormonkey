@@ -13,6 +13,7 @@ from app.core.index_status import MAX_ATTEMPTS
 from app.core.models import Document
 from app.features.indexing import lambda_handler
 from app.features.indexing.lambda_handler import DocumentBusy, handle_dead_letters, handle_index_jobs
+from tests.courses import add_course
 from tests.fakes import FakeEmbedder
 from tests.pdfs import text_pdf
 
@@ -46,6 +47,7 @@ def stored_document(session, create_user, fake_storage):
         fake_storage[storage_key] = content
         document = Document(
             user_id=user_id,
+            course_id=add_course(session, user_id),
             title="notes.pdf",
             display_name="notes.pdf",
             file_type="pdf",

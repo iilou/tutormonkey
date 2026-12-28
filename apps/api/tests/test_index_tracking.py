@@ -4,11 +4,13 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 
 from app.core.models import Document
+from tests.courses import add_course
 
 
 def add_document(session, user_id: UUID) -> Document:
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title="notes.pdf",
         display_name="notes.pdf",
         file_type="pdf",

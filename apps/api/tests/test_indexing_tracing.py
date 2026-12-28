@@ -7,6 +7,7 @@ from app.core.ai.embeddings.base import EmbeddingError, embed_documents
 from app.core.models import Document
 from app.features.indexing.processing import process_document
 from app.features.indexing.worker import index_or_mark_failed
+from tests.courses import add_course
 from tests.fakes import FakeEmbedder
 from tests.pdfs import text_pdf
 
@@ -43,6 +44,7 @@ def named(all_spans: list, name: str) -> list:
 def add_document(session, user_id: UUID, storage_key: str, size: int) -> Document:
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title="cell notes.pdf",
         display_name="cell notes.pdf",
         file_type="pdf",

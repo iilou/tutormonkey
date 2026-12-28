@@ -13,8 +13,8 @@ import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/l
 import { scopeToCourse } from "./course-scope";
 import { LibraryFilters } from "./library-filters";
 import { ListView } from "./list-view";
-import { buildShelfRows, LOOSE_ROW_ID } from "./shelf-rows";
-import { shelfRowHeadingId, ShelfView } from "./shelf-view";
+import { buildShelfRows } from "./shelf-rows";
+import { ShelfView } from "./shelf-view";
 import { buildStacks } from "./stack-rows";
 import { StacksView } from "./stacks-view";
 import { useSavedView } from "./use-saved-view";
@@ -54,19 +54,8 @@ export function LibraryView() {
   let count = countLabel(visibleDocuments.length, "document");
   let hasMatches = visibleDocuments.length > 0;
   if (view === "stacks") {
-    const courseStacks = stacks.filter((stack) => stack.courseId);
-    count = countLabel(courseStacks.length, "course");
-    hasMatches = stacks.length > 0;
-  }
-
-  function showUncategorised() {
-    setView("shelf");
-    setCourseFilter(null);
-    requestAnimationFrame(() => {
-      const looseHeading = document.getElementById(shelfRowHeadingId(LOOSE_ROW_ID));
-      looseHeading?.scrollIntoView({ block: "start" });
-      looseHeading?.focus({ preventScroll: true });
-    });
+    count = countLabel(stacks.length, "course");
+    hasMatches = stacks.length > 0 || coursesQuery.isError;
   }
 
   return (
@@ -94,7 +83,7 @@ export function LibraryView() {
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
           {view === "shelf" && <ShelfView rows={rows} />}
           {view === "list" && <ListView documents={visibleDocuments} />}
-          {view === "stacks" && <StacksView stacks={stacks} onShowUncategorised={showUncategorised} />}
+          {view === "stacks" && <StacksView stacks={stacks} />}
         </TabPanel>
       )}
     </div>

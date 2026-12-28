@@ -6,6 +6,7 @@ import type { MutationConfig } from "@/lib/react-query";
 import type { Course } from "@/types/api";
 
 import { getCoursesQueryOptions } from "./get-courses";
+import { getLibraryDocumentsQueryOptions } from "./get-library-documents";
 
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
@@ -22,8 +23,14 @@ export const courseNameSchema = z.object({
 
 export type CourseNameInput = z.infer<typeof courseNameSchema>;
 
-export function createCourse(data: CourseNameInput): Promise<Course> {
-  return api.post("/courses", data);
+type CreateCourseInput = {
+  name: string;
+  documentIds: string[];
+  confirmEmptied: boolean;
+};
+
+export function createCourse({ name, documentIds, confirmEmptied }: CreateCourseInput): Promise<Course> {
+  return api.post("/courses", { name, document_ids: documentIds, confirm_emptied: confirmEmptied });
 }
 
 type UseCreateCourseOptions = {
@@ -32,12 +39,13 @@ type UseCreateCourseOptions = {
 
 export function useCreateCourse({ mutationConfig }: UseCreateCourseOptions = {}) {
   const queryClient = useQueryClient();
-  const { onSuccess, ...restConfig } = mutationConfig ?? {};
+  const { onSettled, ...restConfig } = mutationConfig ?? {};
 
   return useMutation({
-    onSuccess: (...args) => {
+    onSettled: (...args) => {
       queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
-      onSuccess?.(...args);
+      queryClient.invalidateQueries({ queryKey: getLibraryDocumentsQueryOptions().queryKey, exact: true });
+      onSettled?.(...args);
     },
     ...restConfig,
     mutationFn: createCourse,

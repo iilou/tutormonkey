@@ -1,8 +1,12 @@
 import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
 import type { Course, DocumentMetadata } from "@/types/api";
-import { sortByName } from "@/utils/sort-by-name";
+import { sortCourses } from "@/utils/sort-courses";
 
-import { LOOSE_ROW_ID, NOT_IN_A_COURSE, type ShelfRow } from "./shelf-rows";
+export type CourseStack = {
+  courseId: string;
+  name: string;
+  documents: DocumentMetadata[];
+};
 
 export function buildStacks(
   allDocuments: DocumentMetadata[],
@@ -10,31 +14,19 @@ export function buildStacks(
   search: string,
   fileType: FileTypeFilter,
   sortOrder: SortOrder,
-): ShelfRow[] {
+): CourseStack[] {
   const query = search.trim().toLocaleLowerCase("en");
-  const coursedIds = new Set(courses.flatMap((course) => course.documents.map((member) => member.id)));
 
-  const courseStacks = sortByName(courses, (course) => course.name).flatMap((course) => {
-    const memberIds = new Set(course.documents.map((member) => member.id));
-    const members = allDocuments.filter((document) => memberIds.has(document.id));
+  return sortCourses(courses).flatMap((course) => {
+    const members = allDocuments.filter((document) => document.course_id === course.id);
     const nameMatches = course.name.toLocaleLowerCase("en").includes(query);
     let documents = filterAndSort(members, search, fileType, sortOrder);
     if (nameMatches) {
       documents = filterAndSort(members, "", fileType, sortOrder);
     }
-    const isUnfilteredMatch = fileType === "all" && nameMatches;
-    const isKept = documents.length > 0 || isUnfilteredMatch;
-    if (!isKept) {
+    if (documents.length === 0) {
       return [];
     }
-    return [{ id: course.id, name: course.name, courseId: course.id, documents }];
+    return [{ courseId: course.id, name: course.name, documents }];
   });
-
-  const looseDocuments = allDocuments.filter((document) => !coursedIds.has(document.id));
-  const visibleLoose = filterAndSort(looseDocuments, search, fileType, sortOrder);
-  if (visibleLoose.length === 0) {
-    return courseStacks;
-  }
-  const looseStack = { id: LOOSE_ROW_ID, name: NOT_IN_A_COURSE, courseId: null, documents: visibleLoose };
-  return [...courseStacks, looseStack];
 }

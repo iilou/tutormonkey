@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.models import Conversation, Document, Message, Note
 from app.core.schemas import CitationOut
-from app.features.notes.ai import NoteAi
+from app.core.titles import TitleAi
 from app.features.notes.citations import copy_message_citations, load_citations
 from app.features.notes.schemas import (
     CreateNoteInput,
@@ -31,7 +31,7 @@ def list_notes(db: Session, user_id: UUID, document_id: UUID) -> list[NoteOut]:
 
 def create_note(
     db: Session,
-    ai: NoteAi,
+    ai: TitleAi,
     user_id: UUID,
     document_id: UUID,
     body: CreateNoteInput,
@@ -50,7 +50,7 @@ def create_note(
 
 def save_reply(
     db: Session,
-    ai: NoteAi,
+    ai: TitleAi,
     user_id: UUID,
     message_id: UUID,
     body: SaveReplyInput,
@@ -79,7 +79,7 @@ def save_reply(
 
 def update_note(
     db: Session,
-    ai: NoteAi,
+    ai: TitleAi,
     user_id: UUID,
     note_id: UUID,
     body: UpdateNoteInput,

@@ -36,9 +36,8 @@ def two_documents(conversation, upload_document, add_chunk):
 
 
 def create_course(client, headers, document_ids: list[str]) -> str:
-    course_id = client.post("/courses", json={"name": "Biology"}, headers=headers).json()["id"]
-    client.put(f"/courses/{course_id}/documents", json={"document_ids": document_ids}, headers=headers)
-    return course_id
+    body = {"name": "Biology", "document_ids": document_ids, "confirm_emptied": True}
+    return client.post("/courses", json=body, headers=headers).json()["id"]
 
 
 def evidence_texts(provider: FakeChatProvider) -> list[str]:
@@ -149,7 +148,7 @@ def test_course_scope_needs_a_course_id(client, conversation, fake_ai):
 @pytest.mark.parametrize("scope", ["global", "document", "none"])
 def test_other_scopes_refuse_a_course_id(client, conversation, fake_ai, scope):
     fake_ai(FakeChatProvider(["OK"]))
-    course_id = create_course(client, conversation["headers"], [])
+    course_id = create_course(client, conversation["headers"], [conversation["document"]["id"]])
 
     response = ask(client, conversation, scope=scope, course_id=course_id)
 

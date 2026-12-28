@@ -23,7 +23,7 @@ function mockUploadEndpoints(storageStatus: number) {
     http.post(`${API_URL}/documents/uploads`, async ({ request }) => {
       const body = (await request.json()) as { title: string };
       startedTitles.push(body.title);
-      return HttpResponse.json({ document_id: "doc-1", upload_url: STORAGE_URL, headers: {} });
+      return HttpResponse.json({ document_id: "doc-1", course_id: "course-1", upload_url: STORAGE_URL, headers: {} });
     }),
     http.options(STORAGE_URL, () => new HttpResponse(null, { status: 204, headers: corsHeaders })),
     http.put(STORAGE_URL, () => new HttpResponse(null, { status: storageStatus, headers: corsHeaders })),
@@ -134,21 +134,56 @@ test("keeps uploading the other files when one fails", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Broken.pdf: The upload was interrupted. Try again.");
 });
 
-test("uploads into a course and reports each finished file", async () => {
-  mockUploadEndpoints(200);
-  let courseId: unknown = null;
+type UploadBody = { title: string; course_id?: string; batch_titles?: string[] };
+
+function mockCourseUploads(completeStatuses: number[]) {
+  const bodies: UploadBody[] = [];
   server.use(
     http.post(`${API_URL}/documents/uploads`, async ({ request }) => {
-      courseId = ((await request.json()) as { course_id: string }).course_id;
-      return HttpResponse.json({ document_id: "doc-1", upload_url: STORAGE_URL, headers: {} });
+      const body = (await request.json()) as UploadBody;
+      bodies.push(body);
+      const courseId = body.course_id ?? `new-course-${bodies.length}`;
+      return HttpResponse.json({ document_id: "doc-1", course_id: courseId, upload_url: STORAGE_URL, headers: {} });
+    }),
+    http.post(`${API_URL}/documents/doc-1/complete`, () => {
+      const status = completeStatuses.shift() ?? 200;
+      if (status !== 200) {
+        return HttpResponse.json({ detail: "This file can't be read." }, { status });
+      }
+      return HttpResponse.json(makeDocument());
     }),
   );
-  const onUploaded = vi.fn();
-  renderWithQueryClient(<UploadForm label="Upload" courseId="course-1" onUploaded={onUploaded} />);
+  return bodies;
+}
 
-  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), [makeFile("One.pdf"), makeFile("Two.pdf")]);
+const threeFiles = ["One.pdf", "Two.pdf", "Three.pdf"];
 
-  await vi.waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(2));
-  expect(courseId).toBe("course-1");
-  expect(await screen.findByRole("button", { name: "Upload" })).toBeEnabled();
+test.each([
+  { name: "one new course for the whole batch", statuses: [200], courseIds: [undefined, "new-course-1", "new-course-1"] },
+  { name: "a new course after the first file is rejected", statuses: [422], courseIds: [undefined, undefined, "new-course-2"] },
+  { name: "the same course after a later file is rejected", statuses: [200, 422], courseIds: [undefined, "new-course-1", "new-course-1"] },
+  { name: "the same course after an unfinished check", statuses: [409], courseIds: [undefined, "new-course-1", "new-course-1"] },
+])("a library upload uses $name", async ({ statuses, courseIds }) => {
+  mockUploadEndpoints(200);
+  const bodies = mockCourseUploads(statuses);
+  renderWithQueryClient(<UploadForm />);
+
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), threeFiles.map(makeFile));
+  await screen.findByRole("button", { name: "Upload documents" });
+
+  expect(bodies.map((body) => body.course_id)).toEqual(courseIds);
+  const titleRequests = bodies.map((body) => body.batch_titles);
+  expect(titleRequests).toEqual(courseIds.map((id, index) => (id ? undefined : threeFiles.slice(index))));
+});
+
+test("uploads into the given course, even after a rejected file", async () => {
+  mockUploadEndpoints(200);
+  const bodies = mockCourseUploads([422]);
+  renderWithQueryClient(<UploadForm label="Upload" courseId="course-1" />);
+
+  await userEvent.upload(screen.getByLabelText(INPUT_LABEL), threeFiles.slice(0, 2).map(makeFile));
+  await screen.findByRole("button", { name: "Upload" });
+
+  expect(bodies.map((body) => body.course_id)).toEqual(["course-1", "course-1"]);
+  expect(screen.getByRole("alert")).toHaveTextContent("One.pdf: This file can't be read.");
 });

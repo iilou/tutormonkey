@@ -54,10 +54,10 @@ test("does not make course names clickable", async () => {
   expect(screen.queryByRole("link", { name: /MAT2141/ })).not.toBeInTheDocument();
 });
 
-test("points to the courses page when the document is in no course", async () => {
+test("offers a retry when the document's course is missing from the list", async () => {
   serveCourses([makeCourse({ documents: [unrelated] })]);
   renderShelf();
 
-  expect(await screen.findByText("Not in a course yet")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Go to courses" })).toHaveAttribute("href", "/courses");
+  expect(await screen.findByText("Couldn’t find this document’s course.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });

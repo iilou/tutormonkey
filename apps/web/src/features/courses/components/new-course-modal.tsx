@@ -8,22 +8,21 @@ import { FormActions } from "@/components/ui/form-actions";
 import { FormError } from "@/components/ui/form-error";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
-import type { Course } from "@/types/api";
+import { findEmptiedCourses } from "@/utils/emptied-courses";
 
 import { type CourseNameInput, courseNameSchema, useCreateCourse } from "../api/create-course";
-import { useSetCourseDocuments } from "../api/set-course-documents";
+import { useCourses } from "../api/get-courses";
 import { useReadableDocuments } from "../hooks/use-readable-documents";
 import { DocumentChoices } from "./document-choices";
+import { EmptiedCoursesWarning } from "./emptied-courses-warning";
 
 export function NewCourseModal({ onClose }: { onClose: () => void }) {
   const formId = useId();
   const inputId = useId();
-  const { readableDocuments } = useReadableDocuments();
+  const { documentsQuery, readableDocuments } = useReadableDocuments();
   const [chosenIds, setChosenIds] = useState<string[]>([]);
-  const [createdCourse, setCreatedCourse] = useState<Course | null>(null);
-  const mutationConfig = { meta: { showsErrorInForm: true } };
-  const createCourse = useCreateCourse({ mutationConfig });
-  const setCourseDocuments = useSetCourseDocuments({ mutationConfig });
+  const coursesQuery = useCourses();
+  const createCourse = useCreateCourse({ mutationConfig: { onSuccess: onClose, meta: { showsErrorInForm: true } } });
   const form = useForm<CourseNameInput>({
     resolver: zodResolver(courseNameSchema),
     defaultValues: { name: "" },
@@ -31,16 +30,14 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
 
   const readableIds = new Set(readableDocuments.map((document) => document.id));
   const selectedIds = chosenIds.filter((documentId) => readableIds.has(documentId));
-  const isPending = createCourse.isPending || setCourseDocuments.isPending;
+  const emptied = findEmptiedCourses({
+    documents: documentsQuery.data ?? [],
+    courses: coursesQuery.data ?? [],
+    leavingIds: selectedIds,
+  });
+  const isPending = createCourse.isPending;
+  const canCreate = selectedIds.length > 0 && !coursesQuery.isPending && !isPending;
   const nameError = form.formState.errors.name?.message;
-  let documentsError: string | null = null;
-  if (setCourseDocuments.isError) {
-    documentsError = "The course was created, but its documents weren’t added. Try again.";
-  }
-  let submitLabel = "Create";
-  if (createdCourse) {
-    submitLabel = "Add documents";
-  }
 
   function toggle(documentId: string) {
     if (chosenIds.includes(documentId)) {
@@ -50,17 +47,8 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
     setChosenIds([...chosenIds, documentId]);
   }
 
-  async function save(data: CourseNameInput) {
-    try {
-      const course = createdCourse ?? (await createCourse.mutateAsync(data));
-      setCreatedCourse(course);
-      if (selectedIds.length > 0) {
-        await setCourseDocuments.mutateAsync({ courseId: course.id, documentIds: selectedIds });
-      }
-      onClose();
-    } catch {
-      return;
-    }
+  function save({ name }: CourseNameInput) {
+    createCourse.mutate({ name, documentIds: selectedIds, confirmEmptied: emptied.length > 0 });
   }
 
   return (
@@ -71,9 +59,9 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
       footer={
         <FormActions
           note={`${selectedIds.length} selected`}
-          submitLabel={submitLabel}
+          submitLabel="Create"
           formId={formId}
-          isSubmitDisabled={isPending}
+          isSubmitDisabled={!canCreate}
           isCancelDisabled={isPending}
           onCancel={onClose}
         />
@@ -86,16 +74,16 @@ export function NewCourseModal({ onClose }: { onClose: () => void }) {
             label="Name"
             placeholder="Course name"
             error={nameError}
-            readOnly={isPending || createdCourse !== null}
+            readOnly={isPending}
             {...form.register("name")}
           />
           <FormError message={createCourse.error?.message} />
         </form>
         <fieldset disabled={isPending} className="min-w-0">
-          <legend className="mb-1.5 text-sm text-fg-secondary">Documents (optional)</legend>
+          <legend className="mb-1.5 text-sm text-fg-secondary">Documents</legend>
           <DocumentChoices isSelected={(documentId) => chosenIds.includes(documentId)} onToggle={toggle} />
         </fieldset>
-        <FormError message={documentsError} />
+        <EmptiedCoursesWarning emptied={emptied} />
       </div>
     </Modal>
   );

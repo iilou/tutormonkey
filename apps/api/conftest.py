@@ -36,12 +36,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core import auth, db, queue, rate_limit, storage, tracing
 from app.core.config import settings
-from app.features.notes.ai import NoteAi, get_note_ai
+from app.core.titles import TitleAi, get_title_ai
 from app.features.chat.ai import get_chat_ai
 from app.features.quizzes.ai import get_quiz_ai
 from app.main import app
 from evals.loaders import golden as dataset
 from migrate import apply_migrations
+from tests.courses import add_course
 from tests.fakes import (
     FakeChatProvider,
     FakeEmbedder,
@@ -169,6 +170,11 @@ def make_token(private_key, user_id: UUID, **changes) -> str:
     return jwt.encode(claims, private_key, algorithm="EdDSA", headers={"kid": "test"})
 
 
+def signed_in_user(headers: dict) -> UUID:
+    token = headers["Authorization"].removeprefix("Bearer ")
+    return UUID(jwt.decode(token, options={"verify_signature": False})["sub"])
+
+
 @pytest.fixture
 def create_user(session, signing_key):
     def create() -> tuple[UUID, dict]:
@@ -208,9 +214,14 @@ def fake_queue(monkeypatch) -> FakeQueue:
 
 
 @pytest.fixture
-def upload_document(client, fake_storage):
-    def upload(headers: dict, title: str = "notes.pdf", content: bytes = SAMPLE_PDF) -> dict:
-        started = client.post("/documents/uploads", json={"title": title, "file_size": len(content)}, headers=headers)
+def upload_document(client, session, fake_storage):
+    def upload(
+        headers: dict, title: str = "notes.pdf", content: bytes = SAMPLE_PDF, course_id: str | None = None
+    ) -> dict:
+        if course_id is None:
+            course_id = str(add_course(session, signed_in_user(headers)))
+        body = {"title": title, "file_size": len(content), "course_id": course_id}
+        started = client.post("/documents/uploads", json=body, headers=headers)
         assert started.status_code == 201, started.text
         document_id = started.json()["document_id"]
         storage_key = started.json()["upload_url"].removeprefix("https://upload.test/")
@@ -253,12 +264,12 @@ def fake_quiz_ai() -> Iterator:
 @pytest.fixture(autouse=True)
 def title_ai() -> Iterator:
     def use(provider: FakeChatProvider) -> FakeChatProvider:
-        app.dependency_overrides[get_note_ai] = lambda: NoteAi(provider_for=lambda model: provider)
+        app.dependency_overrides[get_title_ai] = lambda: TitleAi(provider_for=lambda model: provider)
         return provider
 
     use(FakeChatProvider(["Cell energy"]))
     yield use
-    app.dependency_overrides.pop(get_note_ai, None)
+    app.dependency_overrides.pop(get_title_ai, None)
 
 
 @pytest.fixture

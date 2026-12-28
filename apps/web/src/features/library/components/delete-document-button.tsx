@@ -13,9 +13,9 @@ export function DeleteDocumentButton({ document }: { document: DocumentMetadata 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const deleteDocument = useDeleteDocument();
 
-  function deleteConfirmed() {
+  function deleteConfirmed(confirmEmptied: boolean) {
     setIsConfirmOpen(false);
-    deleteDocument.mutate(document.id);
+    deleteDocument.mutate({ documentId: document.id, confirmEmptied });
   }
 
   return (

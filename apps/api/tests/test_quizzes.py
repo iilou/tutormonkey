@@ -109,7 +109,7 @@ def test_slides_can_be_quizzed(reader, fake_quiz_ai):
 def test_deleting_things_while_a_question_is_written_is_a_404(reader, fake_quiz_ai, model):
     conversation_id = reader.add_conversation()
     paths = {
-        "document": f"/documents/{reader.document_id}",
+        "document": f"/documents/{reader.document_id}?confirm_emptied=true",
         "conversation": f"/conversations/{conversation_id}",
     }
 

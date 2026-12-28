@@ -15,7 +15,7 @@ type SortableDocumentRowProps = {
   isOpen: boolean;
   isRemoving: boolean;
   onOpenChange: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 };
 
 export function SortableDocumentRow({
@@ -46,7 +46,7 @@ export function SortableDocumentRow({
     </>
   );
 
-  const removeButton = (
+  const removeButton = onRemove && (
     <Button variant="ghost" size="md" disabled={isRemoving} onClick={onRemove}>
       <X />
       Remove from course

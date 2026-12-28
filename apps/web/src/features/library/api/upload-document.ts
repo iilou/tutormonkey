@@ -1,17 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import type { MutationConfig } from "@/lib/react-query";
 import type { DocumentMetadata } from "@/types/api";
 import { errorMessage } from "@/utils/error-message";
 
 import { completeUpload } from "./complete-upload";
+import { getCoursesQueryOptions } from "./get-courses";
 import { getDocumentsQueryOptions } from "./get-documents";
 
 const UPLOAD_TIMEOUT_MS = 300_000;
+const REJECTED_FILE_STATUS = 422;
 
 type UploadAuthorization = {
   document_id: string;
+  course_id: string;
   upload_url: string;
   headers: Record<string, string>;
 };
@@ -21,6 +24,9 @@ export type UploadStage = "preparing" | "uploading" | "checking";
 type UploadDocumentInput = {
   file: File;
   courseId?: string;
+  batchTitles?: string[];
+  onStarted?: (courseId: string) => void;
+  onRejected?: () => void;
   onStageChange: (stage: UploadStage) => void;
   onProgress: (percent: number) => void;
 };
@@ -36,6 +42,9 @@ export async function uploadDocument(input: UploadDocumentInput): Promise<Docume
 async function sendDocument({
   file,
   courseId,
+  batchTitles,
+  onStarted,
+  onRejected,
   onStageChange,
   onProgress,
 }: UploadDocumentInput): Promise<DocumentMetadata> {
@@ -44,13 +53,23 @@ async function sendDocument({
     title: file.name,
     file_size: file.size,
     course_id: courseId,
+    batch_titles: courseId ? undefined : batchTitles,
   });
+  onStarted?.(authorization.course_id);
 
   onStageChange("uploading");
   await sendFileToStorage(authorization, file, onProgress);
 
   onStageChange("checking");
-  return completeUpload(authorization.document_id);
+  try {
+    return await completeUpload(authorization.document_id);
+  } catch (error) {
+    const isRejectedFile = error instanceof ApiError && error.status === REJECTED_FILE_STATUS;
+    if (isRejectedFile) {
+      onRejected?.();
+    }
+    throw error;
+  }
 }
 
 function sendFileToStorage(authorization: UploadAuthorization, file: File, onProgress: (percent: number) => void) {
@@ -95,6 +114,7 @@ export function useUploadDocument({ mutationConfig }: UseUploadDocumentOptions =
   return useMutation({
     onSettled: (...args) => {
       queryClient.invalidateQueries({ queryKey: getDocumentsQueryOptions().queryKey });
+      queryClient.invalidateQueries({ queryKey: getCoursesQueryOptions().queryKey });
       onSettled?.(...args);
     },
     ...restConfig,

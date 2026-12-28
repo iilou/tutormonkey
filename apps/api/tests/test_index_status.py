@@ -8,11 +8,13 @@ from app.core.index_status import can_reindex, queue_for_indexing
 from app.core.models import Document
 from app.features.indexing.claims import claim_document
 from app.features.indexing.sweeper import find_stuck_documents
+from tests.courses import add_course
 
 
 def add_document(session, user_id: UUID, index_status: str, updated_minutes_ago: int = 0) -> Document:
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title="notes.pdf",
         display_name="notes.pdf",
         file_type="pdf",

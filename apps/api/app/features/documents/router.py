@@ -5,7 +5,8 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.core.rate_limit import rate_limit
-from app.features.documents import service
+from app.core.titles import TitleAiDependency
+from app.features.documents import service, uploads
 from app.features.documents.schemas import (
     ContentUrlOut,
     DocumentOut,
@@ -28,13 +29,13 @@ def list_documents(user_id: CurrentUserId, db: Db) -> list[DocumentOut]:
     status_code=201,
     dependencies=[rate_limit("upload", "uploads_per_hour", window_seconds=3600)],
 )
-def start_upload(upload: UploadRequest, user_id: CurrentUserId, db: Db) -> UploadResponse:
-    return service.start_upload(db, user_id, upload)
+def start_upload(upload: UploadRequest, user_id: CurrentUserId, db: Db, ai: TitleAiDependency) -> UploadResponse:
+    return uploads.start_upload(db, ai, user_id, upload)
 
 
 @router.post("/{document_id}/complete")
 def complete_upload(document_id: UUID, user_id: CurrentUserId, db: Db) -> DocumentOut:
-    return service.complete_upload(db, user_id, document_id)
+    return uploads.complete_upload(db, user_id, document_id)
 
 
 @router.get("/{document_id}")
@@ -62,8 +63,8 @@ def retry_indexing(document_id: UUID, user_id: CurrentUserId, db: Db) -> Documen
 
 
 @router.delete("/{document_id}", status_code=204)
-def delete_document(document_id: UUID, user_id: CurrentUserId, db: Db) -> None:
-    service.delete_document(db, user_id, document_id)
+def delete_document(document_id: UUID, user_id: CurrentUserId, db: Db, confirm_emptied: bool = False) -> None:
+    service.delete_document(db, user_id, document_id, confirm_emptied)
 
 
 @router.get("/{document_id}/sections")

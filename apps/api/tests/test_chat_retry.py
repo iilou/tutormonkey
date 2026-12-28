@@ -166,7 +166,7 @@ def test_a_reply_with_a_quiz_cannot_be_replaced(client, conversation, fake_ai, s
 def test_a_question_about_a_deleted_document_cannot_be_retried(client, conversation, fake_ai):
     fake_ai(FakeChatProvider(["Answer."]))
     ask(client, conversation)
-    client.delete(f"/documents/{conversation['document']['id']}", headers=conversation["headers"])
+    client.delete(f"/documents/{conversation['document']['id']}?confirm_emptied=true", headers=conversation["headers"])
 
     response = retry_reply(client, conversation)
 

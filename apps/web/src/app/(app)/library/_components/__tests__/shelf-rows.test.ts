@@ -2,53 +2,40 @@ import { makeCourse, makeDocument } from "@/testing/mocks/handlers";
 
 import { buildShelfRows } from "../shelf-rows";
 
-function courseDocument(id: string) {
-  return { id, display_name: id, file_type: "pdf" as const };
-}
+test("groups documents by course, with numbers in order and Unsorted last", () => {
+  const courses = [
+    makeCourse({ id: "unsorted", name: "Unsorted", is_unsorted: true }),
+    makeCourse({ id: "z", name: "Zoology" }),
+    makeCourse({ id: "c10", name: "MAT 10" }),
+    makeCourse({ id: "c9", name: "mat 9" }),
+  ];
+  const documents = courses.map((course) => makeDocument({ id: `in-${course.id}`, course_id: course.id }));
 
-test("puts a document in every course that holds it", () => {
-  const doc = makeDocument();
-  const rows = buildShelfRows(
-    [doc],
-    [
-      makeCourse({ id: "a", name: "Graphs", documents: [courseDocument("doc-1")] }),
-      makeCourse({ id: "b", name: "Algorithms", documents: [courseDocument("doc-1")] }),
-    ],
-  );
+  const rows = buildShelfRows(documents, courses);
 
-  expect(rows.map((row) => row.name)).toEqual(["Algorithms", "Graphs"]);
-  expect(rows.map((row) => row.courseId)).toEqual(["b", "a"]);
-  expect(rows.every((row) => row.documents[0] === doc)).toBe(true);
+  expect(rows.map((row) => row.name)).toEqual(["mat 9", "MAT 10", "Zoology", "Unsorted"]);
+  expect(rows.map((row) => row.documents.map((document) => document.id))).toEqual([
+    ["in-c9"],
+    ["in-c10"],
+    ["in-z"],
+    ["in-unsorted"],
+  ]);
 });
 
-test("collects documents in no course into a last row", () => {
-  const rows = buildShelfRows([makeDocument()], [makeCourse()]);
+test("keeps documents whose course has not loaded", () => {
+  const document = makeDocument();
 
-  expect(rows).toEqual([{ id: "none", name: "Not in a course", courseId: null, documents: [makeDocument()] }]);
+  expect(buildShelfRows([document], [])).toEqual([
+    { id: "unknown", name: "Documents", courseId: null, documents: [document] },
+  ]);
 });
 
-test("skips course documents missing from the documents list", () => {
-  const course = makeCourse({ documents: [courseDocument("gone")] });
-
-  expect(buildShelfRows([], [course])).toEqual([]);
+test("leaves out courses without a matching document", () => {
+  expect(buildShelfRows([], [makeCourse()])).toEqual([]);
 });
 
 test("keeps the incoming order inside a row", () => {
-  const first = makeDocument({ id: "b" });
-  const second = makeDocument({ id: "a" });
-  const course = makeCourse({ documents: [courseDocument("a"), courseDocument("b")] });
-
-  const rows = buildShelfRows([first, second], [course]);
+  const rows = buildShelfRows([makeDocument({ id: "b" }), makeDocument({ id: "a" })], [makeCourse()]);
 
   expect(rows[0].documents.map((document) => document.id)).toEqual(["b", "a"]);
-});
-
-test("orders course rows by name with numbers in order", () => {
-  const doc = makeDocument();
-  const courses = [
-    makeCourse({ id: "c10", name: "MAT 10", documents: [courseDocument("doc-1")] }),
-    makeCourse({ id: "c9", name: "mat 9", documents: [courseDocument("doc-1")] }),
-  ];
-
-  expect(buildShelfRows([doc], courses).map((row) => row.name)).toEqual(["mat 9", "MAT 10"]);
 });

@@ -30,7 +30,7 @@ export type DocumentMetadata = {
   upload_status: UploadStatus;
   index_status: IndexStatus | null;
   index_error: string | null;
-  course_id: string | null;
+  course_id: string;
   created_at: string;
   cover_url: string | null;
 };
@@ -45,6 +45,7 @@ export type Course = {
   id: string;
   name: string;
   description: string;
+  is_unsorted: boolean;
   created_at: string;
   documents: CourseDocument[];
 };

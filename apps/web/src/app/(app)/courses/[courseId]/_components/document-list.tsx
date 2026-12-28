@@ -30,7 +30,7 @@ type DocumentListProps = {
   documents: DocumentMetadata[];
   isRemoving: boolean;
   onReorder: (documentIds: string[]) => void;
-  onRemove: (documentId: string) => void;
+  onRemove?: (documentId: string) => void;
 };
 
 export function DocumentList({ documents, isRemoving, onReorder, onRemove }: DocumentListProps) {
@@ -74,7 +74,7 @@ export function DocumentList({ documents, isRemoving, onReorder, onRemove }: Doc
               isOpen={document.id === openDocumentId}
               isRemoving={isRemoving}
               onOpenChange={() => toggle(document.id)}
-              onRemove={() => onRemove(document.id)}
+              onRemove={onRemove && (() => onRemove(document.id))}
             />
           ))}
         </ol>

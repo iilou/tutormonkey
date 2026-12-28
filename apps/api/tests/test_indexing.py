@@ -18,6 +18,7 @@ from app.features.indexing.claims import (
     seconds_until_stale,
 )
 from app.features.indexing.service import index_document
+from tests.courses import add_course
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
 from tests.pdfs import text_pdf
@@ -58,6 +59,7 @@ def add_document(
 ) -> Document:
     document = Document(
         user_id=user_id,
+        course_id=add_course(session, user_id),
         title="notes.pdf",
         display_name="notes.pdf",
         file_type="pdf",

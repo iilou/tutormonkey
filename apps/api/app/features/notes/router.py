@@ -5,8 +5,8 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.core.rate_limit import rate_limit
+from app.core.titles import TitleAiDependency
 from app.features.notes import service
-from app.features.notes.ai import NoteAiDependency
 from app.features.notes.schemas import (
     CreateNoteInput,
     NoteOut,
@@ -30,7 +30,7 @@ def create_note(
     body: CreateNoteInput,
     user_id: CurrentUserId,
     db: Db,
-    ai: NoteAiDependency,
+    ai: TitleAiDependency,
 ) -> NoteOut:
     return service.create_note(db, ai, user_id, document_id, body)
 
@@ -41,7 +41,7 @@ def save_reply(
     body: SaveReplyInput,
     user_id: CurrentUserId,
     db: Db,
-    ai: NoteAiDependency,
+    ai: TitleAiDependency,
 ) -> NoteOut:
     return service.save_reply(db, ai, user_id, message_id, body)
 
@@ -52,7 +52,7 @@ def update_note(
     body: UpdateNoteInput,
     user_id: CurrentUserId,
     db: Db,
-    ai: NoteAiDependency,
+    ai: TitleAiDependency,
 ) -> NoteOut:
     return service.update_note(db, ai, user_id, note_id, body)
 

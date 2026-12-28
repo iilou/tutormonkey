@@ -154,7 +154,7 @@ def test_an_old_reply_without_a_page_uses_the_open_document(client, student, add
 def test_a_reply_about_a_deleted_document_cannot_be_saved(client, student, add_reply, upload_document):
     gone = upload_document(student["headers"], title="Gone.pdf")
     reply = add_reply(asked_in=gone["id"], page=4)
-    client.delete(f"/documents/{gone['id']}", headers=student["headers"])
+    client.delete(f"/documents/{gone['id']}?confirm_emptied=true", headers=student["headers"])
 
     response = save_reply(client, student, reply)
 
@@ -237,7 +237,7 @@ def test_citations_follow_renames_and_deletions(client, student, add_reply, uplo
     save_reply(client, student, add_reply(cited_document_ids=[renamed["id"], deleted["id"]]))
 
     client.patch(f"/documents/{renamed['id']}", json={"display_name": "Cell biology"}, headers=student["headers"])
-    client.delete(f"/documents/{deleted['id']}", headers=student["headers"])
+    client.delete(f"/documents/{deleted['id']}?confirm_emptied=true", headers=student["headers"])
 
     citations = notes_of(client, student)[0]["citations"]
     assert [(item["source_id"], item["display_name"], item["available"]) for item in citations] == [

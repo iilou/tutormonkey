@@ -1,421 +1,411 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+
+from app.core.courses import UNSORTED_LOCKED_MESSAGE, lock_courses
+from app.core.models import Course, Document
 from app.features.courses.schemas import MAX_COURSE_DOCUMENTS
 from conftest import SAMPLE_PDF
 
 
-def create_course(client, headers, name="Linear Algebra"):
-    response = client.post("/courses", json={"name": name}, headers=headers)
-    assert response.status_code == 201, response.text
-    return response.json()
-
-
-def test_create_list_rename_delete(client, create_user):
+@pytest.fixture
+def student(client, create_user, upload_document):
     _, headers = create_user()
-
-    created = client.post("/courses", json={"name": "Linear Algebra"}, headers=headers)
-    assert created.status_code == 201
-    assert created.json()["name"] == "Linear Algebra"
-    assert created.json()["documents"] == []
-    course_id = created.json()["id"]
-
-    listed = client.get("/courses", headers=headers).json()
-    assert [course["id"] for course in listed] == [course_id]
-
-    renamed = client.patch(f"/courses/{course_id}", json={"name": "Linear Algebra II"}, headers=headers)
-    assert renamed.status_code == 200
-    assert renamed.json()["name"] == "Linear Algebra II"
-
-    assert client.delete(f"/courses/{course_id}", headers=headers).status_code == 204
-    assert client.get("/courses", headers=headers).json() == []
+    return Student(client, headers, upload_document)
 
 
-def test_name_is_trimmed_and_validated(client, create_user):
+@pytest.fixture
+def stranger(client, create_user, upload_document):
     _, headers = create_user()
-
-    assert create_course(client, headers, "  OS  ")["name"] == "OS"
-    for bad_name in ["   ", "", "x" * 101, "a\tb"]:
-        response = client.post("/courses", json={"name": bad_name}, headers=headers)
-        assert response.status_code == 422, bad_name
+    return Student(client, headers, upload_document)
 
 
-def test_duplicate_names_are_refused_ignoring_case(client, create_user):
-    _, headers = create_user()
-    create_course(client, headers, "Linear Algebra")
-    other = create_course(client, headers, "Operating Systems")
+class Student:
+    def __init__(self, client, headers, upload_document):
+        self.client = client
+        self.headers = headers
+        self.upload_document = upload_document
 
-    duplicate = client.post("/courses", json={"name": "linear algebra"}, headers=headers)
+    def upload(self, title="a.pdf", course_id=None) -> str:
+        return self.upload_document(self.headers, title=title, course_id=course_id)["id"]
+
+    def post_course(self, name="Linear Algebra", document_ids=(), **extra):
+        body = {"name": name, "document_ids": list(document_ids), **extra}
+        return self.client.post("/courses", json=body, headers=self.headers)
+
+    def add_course(self, name="Linear Algebra", titles=("a.pdf",)) -> dict:
+        document_ids = [self.upload(title) for title in titles]
+        created = self.post_course(name, document_ids, confirm_emptied=True)
+        assert created.status_code == 201, created.text
+        return created.json()
+
+    def set_documents(self, course_id, document_ids, **extra):
+        body = {"document_ids": document_ids, **extra}
+        return self.client.put(f"/courses/{course_id}/documents", json=body, headers=self.headers)
+
+    def reorder(self, course_id, document_ids):
+        body = {"document_ids": document_ids}
+        return self.client.put(f"/courses/{course_id}/documents/order", json=body, headers=self.headers)
+
+    def edit(self, course_id, **changes):
+        return self.client.patch(f"/courses/{course_id}", json=changes, headers=self.headers)
+
+    def remove(self, course_id, document_id, **params):
+        url = f"/courses/{course_id}/documents/{document_id}"
+        return self.client.delete(url, params=params, headers=self.headers)
+
+    def delete_course(self, course_id, **params):
+        return self.client.delete(f"/courses/{course_id}", params=params, headers=self.headers)
+
+    def delete_document(self, document_id, **params):
+        return self.client.delete(f"/documents/{document_id}", params=params, headers=self.headers)
+
+    def shelves(self) -> dict[str, list[str]]:
+        courses = self.client.get("/courses", headers=self.headers).json()
+        return {course["name"]: [item["display_name"] for item in course["documents"]] for course in courses}
+
+    def unsorted_id(self) -> str:
+        courses = self.client.get("/courses", headers=self.headers).json()
+        return next(course["id"] for course in courses if course["is_unsorted"])
+
+    def start_upload(self, course_id, title="new.pdf"):
+        body = {"title": title, "file_size": len(SAMPLE_PDF), "course_id": course_id}
+        return self.client.post("/documents/uploads", json=body, headers=self.headers)
+
+    def finish_upload(self, fake_storage, started, content=SAMPLE_PDF):
+        fake_storage[started.json()["upload_url"].removeprefix("https://upload.test/")] = content
+        return self.client.post(f"/documents/{started.json()['document_id']}/complete", headers=self.headers)
+
+
+def ids_of(course: dict) -> list[str]:
+    return [document["id"] for document in course["documents"]]
+
+
+def test_create_rename_and_describe(student):
+    course = student.add_course("  Linear Algebra  ", titles=["b.pdf", "a.pdf"])
+    assert (course["name"], course["description"], course["is_unsorted"]) == ("Linear Algebra", "", False)
+
+    described = student.edit(course["id"], description="  Vectors first.  ").json()
+    renamed = student.edit(course["id"], name="Algebra").json()
+    cleared = student.edit(course["id"], description="").json()
+
+    assert (described["name"], described["description"]) == ("Linear Algebra", "Vectors first.")
+    assert (renamed["name"], renamed["description"]) == ("Algebra", "Vectors first.")
+    assert cleared["description"] == ""
+    assert student.shelves() == {"Algebra": ["b.pdf", "a.pdf"]}
+
+
+def test_a_course_needs_a_document(student):
+    assert student.post_course(document_ids=[]).status_code == 422
+    course = student.add_course()
+
+    assert student.set_documents(course["id"], []).status_code == 422
+    assert student.shelves() == {"Linear Algebra": ["a.pdf"]}
+
+
+@pytest.mark.parametrize("name", ["   ", "", "x" * 101, "a\tb"])
+def test_bad_names_are_refused(student, name):
+    assert student.post_course(name, [student.upload()], confirm_emptied=True).status_code == 422
+
+
+@pytest.mark.parametrize("description", ["x" * 501, "a\nb"])
+def test_bad_descriptions_are_refused(student, description):
+    assert student.edit(student.add_course()["id"], description=description).status_code == 422
+
+
+def test_duplicate_names_are_refused_ignoring_case(student):
+    student.add_course("Linear Algebra")
+    other = student.add_course("Operating Systems", titles=["b.pdf"])
+    document_id = student.upload("c.pdf")
+
+    duplicate = student.post_course("linear algebra", [document_id], confirm_emptied=True)
+    renamed = student.edit(other["id"], name="LINEAR ALGEBRA")
+
     assert duplicate.status_code == 409
     assert duplicate.json()["detail"] == "You already have a course called linear algebra."
-
-    renamed = client.patch(f"/courses/{other['id']}", json={"name": "LINEAR ALGEBRA"}, headers=headers)
     assert renamed.status_code == 409
-    assert len(client.get("/courses", headers=headers).json()) == 2
+    assert len(student.shelves()) == 3
+    assert {"Linear Algebra", "Operating Systems"} < set(student.shelves())
 
 
-def test_renaming_a_course_to_new_capitalisation_is_allowed(client, create_user):
-    _, headers = create_user()
-    course = create_course(client, headers, "linear algebra")
+def test_a_course_can_change_capitalisation(student):
+    course = student.add_course("linear algebra")
 
-    response = client.patch(f"/courses/{course['id']}", json={"name": "Linear Algebra"}, headers=headers)
-
-    assert response.status_code == 200
-    assert response.json()["name"] == "Linear Algebra"
+    assert student.edit(course["id"], name="Linear Algebra").json()["name"] == "Linear Algebra"
 
 
-def test_two_users_can_use_the_same_name(client, create_user):
-    _, first_headers = create_user()
-    _, second_headers = create_user()
-
-    create_course(client, first_headers, "Linear Algebra")
-    create_course(client, second_headers, "Linear Algebra")
+def test_two_students_can_use_the_same_name(student, stranger):
+    student.add_course("Linear Algebra")
+    stranger.add_course("Linear Algebra")
 
 
-def test_courses_are_private(client, create_user):
-    _, owner_headers = create_user()
-    _, other_headers = create_user()
-    course = create_course(client, owner_headers)
+def test_setting_documents_replaces_them_and_keeps_the_rest_in_unsorted(student):
+    course = student.add_course(titles=["a.pdf", "b.pdf"])
+    _, second = ids_of(course)
+    third = student.upload("c.pdf")
 
-    assert client.get("/courses", headers=other_headers).json() == []
-    renamed = client.patch(f"/courses/{course['id']}", json={"name": "Mine"}, headers=other_headers)
-    deleted = client.delete(f"/courses/{course['id']}", headers=other_headers)
+    changed = student.set_documents(course["id"], [third, second, third], confirm_emptied=True)
 
-    assert renamed.status_code == 404
-    assert renamed.json()["detail"] == "Course not found."
-    assert deleted.status_code == 404
-    assert client.get("/courses", headers=owner_headers).json()[0]["name"] == "Linear Algebra"
+    assert changed.status_code == 200
+    assert ids_of(changed.json()) == [third, second]
+    assert student.shelves() == {"Linear Algebra": ["c.pdf", "b.pdf"], "Unsorted": ["a.pdf"]}
 
 
-def test_deleting_a_course_keeps_its_documents(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    client.put(f"/courses/{course['id']}/documents", json={"document_ids": [document["id"]]}, headers=headers)
+def test_taking_some_documents_from_another_course_needs_no_confirmation(student):
+    algebra = student.add_course("Algebra", titles=["a.pdf", "b.pdf"])
+    biology = student.add_course("Biology", titles=["c.pdf"])
 
-    client.delete(f"/courses/{course['id']}", headers=headers)
+    moved = student.set_documents(biology["id"], [*ids_of(biology), ids_of(algebra)[0]])
 
-    assert client.get(f"/documents/{document['id']}", headers=headers).status_code == 200
-
-
-def set_documents(client, headers, course_id, document_ids):
-    return client.put(f"/courses/{course_id}/documents", json={"document_ids": document_ids}, headers=headers)
+    assert moved.status_code == 200
+    assert student.shelves() == {"Algebra": ["b.pdf"], "Biology": ["c.pdf", "a.pdf"]}
 
 
-def document_names(response):
-    return [document["display_name"] for document in response.json()["documents"]]
+def test_emptying_other_courses_is_refused_until_confirmed(student):
+    algebra = student.add_course("Algebra", titles=["a.pdf"])
+    biology = student.add_course("Biology", titles=["b.pdf"])
+    chemistry = student.add_course("Chemistry", titles=["c.pdf"])
+    before = student.shelves()
+    everything = [*ids_of(chemistry), *ids_of(algebra), *ids_of(biology)]
+
+    refused = student.set_documents(chemistry["id"], everything)
+    assert refused.status_code == 409
+    assert "Algebra, Biology" in refused.json()["detail"]
+    assert student.shelves() == before
+
+    assert student.set_documents(chemistry["id"], everything, confirm_emptied=True).status_code == 200
+    assert student.shelves() == {"Chemistry": ["c.pdf", "a.pdf", "b.pdf"]}
 
 
-def test_set_documents_adds_removes_and_replaces(client, create_user, upload_document):
-    _, headers = create_user()
-    second = upload_document(headers, title="b.pdf")
-    first = upload_document(headers, title="a.pdf")
-    course = create_course(client, headers)
+def test_a_refused_new_course_is_not_left_behind(student):
+    algebra = student.add_course("Algebra")
 
-    both = set_documents(client, headers, course["id"], [second["id"], first["id"]])
-    assert both.status_code == 200
-    assert document_names(both) == ["b.pdf", "a.pdf"]
+    refused = student.post_course("New", ids_of(algebra))
 
-    assert document_names(set_documents(client, headers, course["id"], [first["id"]])) == ["a.pdf"]
-    assert document_names(set_documents(client, headers, course["id"], [])) == []
+    assert refused.status_code == 409
+    assert student.shelves() == {"Algebra": ["a.pdf"]}
 
 
-def test_duplicate_ids_are_collapsed(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
+def test_removing_the_last_document_deletes_the_course_once_confirmed(student):
+    course = student.add_course()
+    document_id = ids_of(course)[0]
 
-    response = set_documents(client, headers, course["id"], [document["id"], document["id"]])
+    assert student.remove(course["id"], document_id).status_code == 409
+    assert student.shelves() == {"Linear Algebra": ["a.pdf"]}
 
-    assert response.status_code == 200
-    assert len(response.json()["documents"]) == 1
-
-
-def test_adding_a_document_moves_it_from_its_old_course(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    first = create_course(client, headers, "Linear Algebra")
-    second = create_course(client, headers, "Operating Systems")
-
-    set_documents(client, headers, first["id"], [document["id"]])
-    set_documents(client, headers, second["id"], [document["id"]])
-
-    courses = client.get("/courses", headers=headers).json()
-    assert [len(course["documents"]) for course in courses] == [0, 1]
-    assert course_of(client, headers, document["id"]) == second["id"]
+    assert student.remove(course["id"], document_id, confirm_emptied=True).status_code == 204
+    assert student.shelves() == {"Unsorted": ["a.pdf"]}
 
 
-def test_pending_uploads_cannot_be_added(client, create_user):
-    _, headers = create_user()
-    started = client.post("/documents/uploads", json={"title": "draft.pdf", "file_size": 5}, headers=headers)
-    course = create_course(client, headers)
+def test_removing_a_document_twice_is_harmless(student):
+    course = student.add_course(titles=["a.pdf", "b.pdf", "c.pdf"])
+    middle = ids_of(course)[1]
 
-    response = set_documents(client, headers, course["id"], [started.json()["document_id"]])
+    assert student.remove(course["id"], middle).status_code == 204
+    assert student.remove(course["id"], middle).status_code == 204
 
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Document not found."
-
-
-def test_set_documents_is_all_or_nothing(client, create_user, upload_document):
-    _, headers = create_user()
-    kept = upload_document(headers, title="a.pdf")
-    other = upload_document(headers, title="b.pdf")
-    deleted = upload_document(headers, title="c.pdf")
-    client.delete(f"/documents/{deleted['id']}", headers=headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [kept["id"]])
-
-    response = set_documents(client, headers, course["id"], [other["id"], deleted["id"]])
-
-    assert response.status_code == 404
-    assert document_names_of_first_course(client, headers) == ["a.pdf"]
+    assert student.shelves() == {"Linear Algebra": ["a.pdf", "c.pdf"], "Unsorted": ["b.pdf"]}
 
 
-def document_names_of_first_course(client, headers):
-    course = client.get("/courses", headers=headers).json()[0]
-    return [document["display_name"] for document in course["documents"]]
+def test_deleting_the_last_document_deletes_the_course_once_confirmed(student):
+    course = student.add_course()
+    document_id = ids_of(course)[0]
+
+    assert student.delete_document(document_id).status_code == 409
+    assert student.shelves() == {"Linear Algebra": ["a.pdf"]}
+
+    assert student.delete_document(document_id, confirm_emptied=True).status_code == 204
+    assert student.shelves() == {}
 
 
-def test_deleting_a_document_removes_it_from_courses(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [document["id"]])
+def test_an_upload_in_progress_counts_as_a_document(student, fake_storage):
+    course = student.add_course()
+    started = student.start_upload(course["id"])
 
-    client.delete(f"/documents/{document['id']}", headers=headers)
+    assert student.remove(course["id"], ids_of(course)[0]).status_code == 204
+    assert student.finish_upload(fake_storage, started).status_code == 200
 
-    assert document_names_of_first_course(client, headers) == []
-
-
-def test_renamed_documents_show_their_new_name(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [document["id"]])
-
-    client.patch(f"/documents/{document['id']}", json={"display_name": "Week 1"}, headers=headers)
-
-    assert document_names_of_first_course(client, headers) == ["Week 1"]
+    assert student.shelves() == {"Linear Algebra": ["new.pdf"], "Unsorted": ["a.pdf"]}
 
 
-def test_other_users_documents_and_courses_are_refused(client, create_user, upload_document):
-    _, owner_headers = create_user()
-    _, other_headers = create_user()
-    owner_document = upload_document(owner_headers)
-    owner_course = create_course(client, owner_headers)
-    other_document = upload_document(other_headers)
-    other_course = create_course(client, other_headers)
+def test_deleting_only_the_course_moves_its_documents_to_unsorted(student):
+    algebra = student.add_course("Algebra", titles=["a.pdf"])
+    biology = student.add_course("Biology", titles=["b.pdf"])
 
-    stolen_document = set_documents(client, other_headers, other_course["id"], [owner_document["id"]])
-    foreign_course = set_documents(client, other_headers, owner_course["id"], [other_document["id"]])
+    assert student.delete_course(algebra["id"]).status_code == 204
+    assert student.delete_course(biology["id"]).status_code == 204
 
-    assert stolen_document.status_code == 404
-    assert stolen_document.json()["detail"] == "Document not found."
-    assert foreign_course.status_code == 404
-    assert foreign_course.json()["detail"] == "Course not found."
-    assert document_names_of_first_course(client, owner_headers) == []
+    assert list(student.shelves()) == ["Unsorted"]
+    assert sorted(student.shelves()["Unsorted"]) == ["a.pdf", "b.pdf"]
 
 
-def test_too_many_ids_are_refused(client, create_user):
-    _, headers = create_user()
-    course = create_course(client, headers)
+def test_deleting_a_course_with_its_documents_removes_their_files(student, session, fake_storage):
+    kept = student.add_course("Kept", titles=["kept.pdf"])
+    course = student.add_course("Gone", titles=["a.pdf", "b.pdf"])
+    document = session.get(Document, UUID(ids_of(course)[0]))
+    document.cover_key = "cover-key"
+    fake_storage["cover-key"] = b"cover"
+    session.commit()
 
-    at_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS)])
-    over_limit = set_documents(client, headers, course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS + 1)])
+    assert student.delete_course(course["id"], with_documents=True).status_code == 204
 
-    assert at_limit.status_code != 422
+    assert student.shelves() == {"Kept": ["kept.pdf"]}
+    assert len(fake_storage) == 1
+    assert ids_of(kept)[0] in next(iter(fake_storage))
+
+
+def test_unsorted_is_hidden_without_documents_and_listed_last(student):
+    course = student.add_course("Zoology", titles=["a.pdf", "b.pdf"])
+    student.remove(course["id"], ids_of(course)[0])
+    assert list(student.shelves()) == ["Zoology", "Unsorted"]
+
+    student.set_documents(course["id"], ids_of(course))
+
+    assert list(student.shelves()) == ["Zoology"]
+
+
+def test_unsorted_cannot_be_changed(student):
+    student.delete_course(student.add_course()["id"])
+    unsorted = student.unsorted_id()
+    other = student.upload("b.pdf")
+    member = student.client.get("/documents", headers=student.headers).json()[-1]["id"]
+
+    refused = [
+        student.edit(unsorted, name="Mine"),
+        student.edit(unsorted, description="Mine"),
+        student.delete_course(unsorted),
+        student.delete_course(unsorted, with_documents=True),
+        student.set_documents(unsorted, [other], confirm_emptied=True),
+        student.remove(unsorted, member, confirm_emptied=True),
+        student.start_upload(unsorted),
+    ]
+
+    assert [response.status_code for response in refused] == [409] * len(refused)
+    assert {response.json()["detail"] for response in refused} == {UNSORTED_LOCKED_MESSAGE}
+    assert student.shelves()["Unsorted"] == ["a.pdf"]
+
+
+def test_a_course_of_your_own_can_be_called_unsorted(student):
+    student.delete_course(student.add_course()["id"])
+    mine = student.add_course("Unsorted", titles=["b.pdf"])
+
+    assert mine["is_unsorted"] is False
+    assert student.unsorted_id() != mine["id"]
+
+
+def test_missing_and_pending_documents_change_nothing(student):
+    course = student.add_course()
+    deleted = student.upload("b.pdf")
+    student.delete_document(deleted, confirm_emptied=True)
+    pending = student.start_upload(None).json()["document_id"]
+    before = student.shelves()
+
+    for document_id in [deleted, pending]:
+        response = student.set_documents(course["id"], [document_id], confirm_emptied=True)
+        assert response.status_code == 404
+        assert response.json()["detail"] == "Document not found."
+    assert student.shelves() == before
+
+
+def test_too_many_ids_are_refused(student):
+    course = student.add_course()
+
+    at_limit = student.set_documents(course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS)])
+    over_limit = student.set_documents(course["id"], [str(uuid4()) for _ in range(MAX_COURSE_DOCUMENTS + 1)])
+
+    assert at_limit.status_code == 404
     assert over_limit.status_code == 422
 
 
-def course_of(client, headers, document_id):
-    return client.get(f"/documents/{document_id}", headers=headers).json()["course_id"]
+def test_renamed_documents_show_their_new_name(student):
+    course = student.add_course()
+
+    student.client.patch(f"/documents/{ids_of(course)[0]}", json={"display_name": "Week 1"}, headers=student.headers)
+
+    assert student.shelves() == {"Linear Algebra": ["Week 1"]}
 
 
-def test_document_course_follows_set_documents(client, create_user, upload_document):
-    _, headers = create_user()
-    removed = upload_document(headers, title="a.pdf")
-    kept = upload_document(headers, title="b.pdf")
-    course = create_course(client, headers)
+def test_reordering_keeps_documents_it_does_not_mention(student):
+    course = student.add_course(titles=["a.pdf", "b.pdf", "c.pdf"])
+    ids = ids_of(course)
 
-    assert course_of(client, headers, kept["id"]) is None
+    reordered = student.reorder(course["id"], [ids[2], ids[1]])
+    empty = student.reorder(course["id"], [])
 
-    set_documents(client, headers, course["id"], [removed["id"], kept["id"]])
-    set_documents(client, headers, course["id"], [kept["id"]])
-
-    assert course_of(client, headers, removed["id"]) is None
-    assert course_of(client, headers, kept["id"]) == course["id"]
+    assert ids_of(reordered.json()) == [ids[2], ids[1], ids[0]]
+    assert ids_of(empty.json()) == [ids[2], ids[1], ids[0]]
 
 
-def test_deleting_a_course_clears_its_documents_course(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [document["id"]])
+def test_reordering_refuses_documents_from_outside_the_course(student):
+    course = student.add_course()
+    outsider = student.upload("b.pdf")
 
-    client.delete(f"/courses/{course['id']}", headers=headers)
-
-    assert course_of(client, headers, document["id"]) is None
-
-
-def test_description_starts_empty_and_can_be_edited_alone(client, create_user):
-    _, headers = create_user()
-    course = create_course(client, headers)
-    assert course["description"] == ""
-
-    url = f"/courses/{course['id']}"
-    described = client.patch(url, json={"description": "  Vectors first.  "}, headers=headers)
-    renamed = client.patch(url, json={"name": "Algebra"}, headers=headers)
-    cleared = client.patch(url, json={"description": ""}, headers=headers)
-
-    assert described.json()["description"] == "Vectors first."
-    assert described.json()["name"] == "Linear Algebra"
-    assert renamed.json()["description"] == "Vectors first."
-    assert cleared.json()["description"] == ""
-
-
-def test_description_is_validated(client, create_user):
-    _, headers = create_user()
-    course = create_course(client, headers)
-
-    for bad_description in ["x" * 501, "a\nb"]:
-        response = client.patch(f"/courses/{course['id']}", json={"description": bad_description}, headers=headers)
-        assert response.status_code == 422, bad_description
-
-
-def reorder(client, headers, course_id, document_ids):
-    return client.put(f"/courses/{course_id}/documents/order", json={"document_ids": document_ids}, headers=headers)
-
-
-def test_documents_keep_the_order_they_are_given(client, create_user, upload_document):
-    _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], ids)
-
-    reordered = reorder(client, headers, course["id"], [ids[2], ids[0], ids[1]])
-
-    assert reordered.status_code == 200
-    assert document_names(reordered) == ["c.pdf", "a.pdf", "b.pdf"]
-    assert document_names_of_first_course(client, headers) == ["c.pdf", "a.pdf", "b.pdf"]
-
-
-def test_reordering_keeps_documents_it_does_not_mention(client, create_user, upload_document):
-    _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], ids)
-
-    reordered = reorder(client, headers, course["id"], [ids[2], ids[1]])
-    empty = reorder(client, headers, course["id"], [])
-
-    assert document_names(reordered) == ["c.pdf", "b.pdf", "a.pdf"]
-    assert document_names(empty) == ["c.pdf", "b.pdf", "a.pdf"]
-
-
-def test_reordering_refuses_documents_from_outside_the_course(client, create_user, upload_document):
-    _, headers = create_user()
-    member = upload_document(headers, title="a.pdf")
-    outsider = upload_document(headers, title="b.pdf")
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [member["id"]])
-
-    response = reorder(client, headers, course["id"], [outsider["id"], member["id"]])
+    response = student.reorder(course["id"], [outsider, *ids_of(course)])
 
     assert response.status_code == 409
     assert response.json()["detail"] == "This course has changed. Try again."
-    assert course_of(client, headers, outsider["id"]) is None
 
 
-def test_removing_a_document_keeps_it_in_the_library(client, create_user, upload_document):
-    _, headers = create_user()
-    ids = [upload_document(headers, title=title)["id"] for title in ["a.pdf", "b.pdf", "c.pdf"]]
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], ids)
+def test_uploading_into_a_course_adds_the_document_last(student, fake_storage):
+    course = student.add_course(titles=["z.pdf"])
 
-    first = client.delete(f"/courses/{course['id']}/documents/{ids[1]}", headers=headers)
-    again = client.delete(f"/courses/{course['id']}/documents/{ids[1]}", headers=headers)
+    started = student.start_upload(course["id"])
+    assert started.json()["course_id"] == course["id"]
+    assert student.shelves() == {"Linear Algebra": ["z.pdf"]}
+    student.set_documents(course["id"], ids_of(course))
+    student.finish_upload(fake_storage, started)
 
-    assert first.status_code == 204
-    assert again.status_code == 204
-    assert document_names_of_first_course(client, headers) == ["a.pdf", "c.pdf"]
-    assert course_of(client, headers, ids[1]) is None
+    assert student.shelves() == {"Linear Algebra": ["z.pdf", "new.pdf"]}
 
 
-def test_removing_leaves_a_document_that_is_in_another_course(client, create_user, upload_document):
-    _, headers = create_user()
-    document = upload_document(headers)
-    first = create_course(client, headers, "Linear Algebra")
-    second = create_course(client, headers, "Operating Systems")
-    set_documents(client, headers, first["id"], [document["id"]])
+def test_other_students_cannot_reach_a_course(student, stranger):
+    course = student.add_course(titles=["a.pdf", "b.pdf"])
+    own = stranger.add_course("Mine", titles=["c.pdf"])
+    before = student.shelves()
 
-    client.delete(f"/courses/{second['id']}/documents/{document['id']}", headers=headers)
+    on_the_course = [
+        stranger.edit(course["id"], name="Stolen"),
+        stranger.edit(course["id"], description="Stolen"),
+        stranger.delete_course(course["id"]),
+        stranger.delete_course(course["id"], with_documents=True),
+        stranger.set_documents(course["id"], ids_of(own), confirm_emptied=True),
+        stranger.reorder(course["id"], ids_of(course)[::-1]),
+        stranger.remove(course["id"], ids_of(course)[0]),
+        stranger.start_upload(course["id"]),
+    ]
+    on_its_documents = [
+        stranger.set_documents(own["id"], [ids_of(course)[0]]),
+        stranger.post_course("Stolen", [ids_of(course)[0]]),
+        stranger.delete_document(ids_of(course)[0]),
+    ]
 
-    assert course_of(client, headers, document["id"]) == first["id"]
-
-
-def test_other_users_cannot_change_a_course_or_its_documents(client, create_user, upload_document):
-    _, owner_headers = create_user()
-    _, other_headers = create_user()
-    ids = [upload_document(owner_headers, title=title)["id"] for title in ["a.pdf", "b.pdf"]]
-    course = create_course(client, owner_headers)
-    set_documents(client, owner_headers, course["id"], ids)
-
-    described = client.patch(f"/courses/{course['id']}", json={"description": "Mine"}, headers=other_headers)
-    reordered = reorder(client, other_headers, course["id"], ids[::-1])
-    removed = client.delete(f"/courses/{course['id']}/documents/{ids[0]}", headers=other_headers)
-
-    for response in [described, reordered, removed]:
-        assert response.status_code == 404
-        assert response.json()["detail"] == "Course not found."
-    assert client.get("/courses", headers=owner_headers).json()[0]["description"] == ""
-    assert document_names_of_first_course(client, owner_headers) == ["a.pdf", "b.pdf"]
+    assert [response.status_code for response in on_the_course + on_its_documents] == [404] * 11
+    assert {response.json()["detail"] for response in on_the_course} == {"Course not found."}
+    assert {response.json()["detail"] for response in on_its_documents} == {"Document not found."}
+    assert student.shelves() == before
+    assert stranger.shelves() == {"Mine": ["c.pdf"]}
 
 
-def start_course_upload(client, headers, course_id, title="new.pdf"):
-    upload = {"title": title, "file_size": len(SAMPLE_PDF), "course_id": course_id}
-    return client.post("/documents/uploads", json=upload, headers=headers)
+def test_course_changes_of_one_student_wait_for_each_other(database_engine):
+    user_id = uuid4()
+    with database_engine.connect() as first, database_engine.connect() as second:
+        lock_courses(first, user_id)
+        second.execute(text("set local lock_timeout = '50ms'"))
+        lock_courses(second, uuid4())
+
+        with pytest.raises(OperationalError, match="lock timeout"):
+            lock_courses(second, user_id)
 
 
-def finish_upload(client, headers, fake_storage, started):
-    storage_key = started.json()["upload_url"].removeprefix("https://upload.test/")
-    fake_storage[storage_key] = SAMPLE_PDF
-    completed = client.post(f"/documents/{started.json()['document_id']}/complete", headers=headers)
-    assert completed.status_code == 200, completed.text
-
-
-def test_uploading_into_a_course_adds_the_document_last(client, create_user, upload_document, fake_storage):
-    _, headers = create_user()
-    existing = upload_document(headers, title="z.pdf")
-    course = create_course(client, headers)
-    set_documents(client, headers, course["id"], [existing["id"]])
-
-    started = start_course_upload(client, headers, course["id"])
-    assert started.status_code == 201
-    assert document_names_of_first_course(client, headers) == ["z.pdf"]
-    finish_upload(client, headers, fake_storage, started)
-
-    assert document_names_of_first_course(client, headers) == ["z.pdf", "new.pdf"]
-
-
-def test_editing_documents_keeps_an_upload_in_progress(client, create_user, upload_document, fake_storage):
-    _, headers = create_user()
-    existing = upload_document(headers, title="z.pdf")
-    course = create_course(client, headers)
-    started = start_course_upload(client, headers, course["id"])
-
-    set_documents(client, headers, course["id"], [existing["id"]])
-    reorder(client, headers, course["id"], [existing["id"]])
-    finish_upload(client, headers, fake_storage, started)
-
-    assert document_names_of_first_course(client, headers) == ["z.pdf", "new.pdf"]
-
-
-def test_uploading_into_another_users_course_is_refused(client, create_user, fake_storage):
-    _, owner_headers = create_user()
-    _, other_headers = create_user()
-    course = create_course(client, owner_headers)
-
-    response = start_course_upload(client, other_headers, course["id"])
-
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Course not found."
-    assert client.get("/documents", headers=other_headers).json() == []
+def test_a_document_cannot_exist_without_a_course(session):
+    assert Document.__table__.c.course_id.nullable is False
+    is_nullable = session.scalar(
+        text("""
+            select is_nullable from information_schema.columns
+            where table_schema = 'public' and table_name = 'documents' and column_name = 'course_id'
+        """)
+    )
+    assert is_nullable == "NO"
+    assert Course.__table__.c.is_unsorted.nullable is False

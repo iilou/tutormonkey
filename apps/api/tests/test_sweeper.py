@@ -8,6 +8,7 @@ from app.core.index_status import MAX_ATTEMPTS
 from app.core.models import Document
 from app.features.indexing.lambda_handler import handle_sweep
 from app.features.indexing.sweeper import SWEEP_LIMIT, sweep_stuck_documents
+from tests.courses import add_course
 
 
 @pytest.fixture
@@ -20,6 +21,7 @@ def add_document(session, create_user):
         count += 1
         document = Document(
             user_id=user_id,
+            course_id=add_course(session, user_id),
             title="notes.pdf",
             display_name="notes.pdf",
             file_type="pdf",

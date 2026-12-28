@@ -7,10 +7,7 @@ import { FilterChips, type FilterGroup } from "@/components/ui/filter-chips";
 import { fileTypeIds, fileTypes as fileTypeConfigs } from "@/config/file-types";
 import type { FileTypeFilter } from "@/features/library/utils/filter-documents";
 import type { Course, DocumentMetadata, FileType } from "@/types/api";
-import { sortByName } from "@/utils/sort-by-name";
-
-import { countLoose } from "./course-scope";
-import { LOOSE_ROW_ID, NOT_IN_A_COURSE } from "./shelf-rows";
+import { sortCourses } from "@/utils/sort-courses";
 
 const fileTypeIcons: Record<FileType, ReactNode> = {
   pdf: <FileText />,
@@ -40,17 +37,14 @@ export function LibraryFilters({
     .map((type) => ({ ...type, count: documents.filter((document) => document.file_type === type.id).length }))
     .filter((chip) => chip.count > 0);
 
-  const coursesWithDocuments = courses.filter((course) => course.documents.length > 0);
-  const courseChips = sortByName(coursesWithDocuments, (course) => course.name).map((course) => ({
-    id: course.id,
-    label: course.name,
-    count: course.documents.length,
-    icon: <FolderOpen />,
-  }));
-  const looseCount = countLoose(documents, courses);
-  if (looseCount > 0 && coursesWithDocuments.length > 0) {
-    courseChips.push({ id: LOOSE_ROW_ID, label: NOT_IN_A_COURSE, count: looseCount, icon: <Inbox /> });
-  }
+  const courseChips = sortCourses(courses)
+    .map((course) => ({
+      id: course.id,
+      label: course.name,
+      count: documents.filter((document) => document.course_id === course.id).length,
+      icon: course.is_unsorted ? <Inbox /> : <FolderOpen />,
+    }))
+    .filter((chip) => chip.count > 0);
 
   let selectedType: string | null = fileType;
   if (fileType === "all") {

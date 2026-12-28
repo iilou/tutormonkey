@@ -5,6 +5,7 @@ from sqlalchemy import text
 
 from conftest import TEST_DATABASE_URL
 from migrate import MIGRATIONS, apply_migrations
+from tests.courses import add_course
 
 
 def insert_user(session, username: str | None = None):
@@ -56,10 +57,11 @@ def insert_document(session, user_id):
     document_id = uuid4()
     session.execute(
         text("""
-            insert into documents (id, user_id, title, display_name, file_type, file_size, storage_key, upload_status)
-            values (:id, :user_id, 'notes.pdf', 'notes.pdf', 'pdf', 10, cast(:id as text), 'available')
+            insert into documents
+                (id, user_id, course_id, title, display_name, file_type, file_size, storage_key, upload_status)
+            values (:id, :user_id, :course_id, 'notes.pdf', 'notes.pdf', 'pdf', 10, cast(:id as text), 'available')
         """),
-        {"id": document_id, "user_id": user_id},
+        {"id": document_id, "user_id": user_id, "course_id": add_course(session, user_id)},
     )
     return document_id
 

@@ -84,3 +84,9 @@ def delete_file(key: str) -> None:
         client.delete_object(Bucket=settings.r2_bucket_name, Key=key)
     except (BotoCoreError, ClientError):
         raise StorageError() from None
+
+
+def delete_document_files(storage_key: str, cover_key: str | None) -> None:
+    delete_file(storage_key)
+    if cover_key is not None:
+        delete_file(cover_key)
