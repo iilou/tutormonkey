@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import { ThemeProvider } from "@/components/layouts/theme-provider";
+import { readSavedFile, saveFile } from "@/lib/saved-files";
+import { stubCacheStorage } from "@/testing/fake-cache-storage";
 import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
@@ -138,4 +140,21 @@ test("sign out runs the sign-out action", async () => {
 
   expect(signOutAction).toHaveBeenCalledOnce();
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+});
+
+test("sign out removes saved files from the device first", async () => {
+  stubCacheStorage();
+  await saveFile("doc-1", new Uint8Array(4));
+  serveProfile({ username: "ada", avatar_url: null });
+  let savedAtSignOut: Uint8Array | null = new Uint8Array(4);
+  const signOutAction = vi.fn(async () => {
+    savedAtSignOut = await readSavedFile("doc-1", 4);
+  });
+  renderMenu(signOutAction);
+  await openMenu();
+
+  await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+  await vi.waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
+  expect(savedAtSignOut).toBeNull();
 });

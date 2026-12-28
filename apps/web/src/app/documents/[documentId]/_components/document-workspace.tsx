@@ -110,7 +110,7 @@ export function DocumentWorkspace({
   );
 
   return (
-    <div className="flex h-dvh flex-col overflow-clip">
+    <div className="fills-visible-area flex flex-col overflow-clip">
       <ReaderHeader
         title={document.display_name}
         fileType={document.file_type}

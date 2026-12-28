@@ -9,6 +9,7 @@ import { MenuDivider } from "@/components/ui/menu-divider";
 import { MenuRow } from "@/components/ui/menu-row";
 import { useMenu } from "@/components/ui/use-menu";
 import { paths } from "@/config/paths";
+import { forgetSavedFiles } from "@/lib/saved-files";
 import { cn } from "@/utils/cn";
 
 import { useProfile } from "../api/get-profile";
@@ -47,6 +48,7 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
   function signOut() {
     menu.closeAndRefocus();
     startSignOut(async () => {
+      await forgetSavedFiles();
       await signOutAction();
     });
   }

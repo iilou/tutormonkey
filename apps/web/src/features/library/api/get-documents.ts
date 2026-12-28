@@ -2,12 +2,15 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/lib/api-client";
 import type { QueryConfig } from "@/lib/react-query";
+import { keepOnlySavedFiles } from "@/lib/saved-files";
 import type { DocumentMetadata } from "@/types/api";
 
 const POLL_WHILE_INDEXING_MS = 5000;
 
-export function getDocuments(): Promise<DocumentMetadata[]> {
-  return api.get("/documents");
+export async function getDocuments(): Promise<DocumentMetadata[]> {
+  const documents = await api.get<DocumentMetadata[]>("/documents");
+  void keepOnlySavedFiles(documents.map((document) => document.id));
+  return documents;
 }
 
 export function getDocumentsQueryOptions() {

@@ -81,7 +81,7 @@ export function ConversationChat({
         renderMessageAction={renderMessageAction}
         renderMessageAddon={renderMessageAddon}
       />
-      <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6">
+      <div className="shrink-0 space-y-2 px-4 py-4 sm:px-6 short-screen:py-2">
         <ComposerMessages contextError={contextError} notices={[chat.notice]} />
         <QuestionForm
           hasModel={model !== undefined}

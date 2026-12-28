@@ -89,7 +89,7 @@ export function ConversationMessages({
   }
 
   return (
-    <div ref={frame} className="relative flex min-h-24 flex-1 flex-col">
+    <div ref={frame} className="relative flex min-h-24 flex-1 flex-col short-screen:min-h-0">
       {pinnedQuestion && <PinnedQuestion question={pinnedQuestion} onShow={showPinnedTurn} />}
       <div
         ref={scrollArea}

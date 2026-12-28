@@ -25,7 +25,7 @@ export function WorkspaceLoading({ documentId }: { documentId: string }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-clip">
+    <div className="fills-visible-area flex flex-col overflow-clip">
       <ReaderHeader title="Document" />
       <main id="main-content" tabIndex={-1} style={panelWidths} className="relative flex min-h-0 flex-1">
         {isShelfOpen && (

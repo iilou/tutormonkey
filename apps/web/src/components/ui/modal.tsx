@@ -80,7 +80,7 @@ export function Modal({ open, onClose, title, children, footer, className }: Mod
       className={surfaceStyles({
         variant: "floating",
         className: cn(
-          "m-auto w-[calc(100%-2rem)] max-w-md text-fg-secondary backdrop:bg-canvas/70 open:animate-rise-in",
+          "centered-in-visible-area m-auto w-[calc(100%-2rem)] max-w-md text-fg-secondary backdrop:bg-canvas/70 open:animate-rise-in",
           className,
         ),
       })}
