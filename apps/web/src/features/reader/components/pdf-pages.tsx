@@ -2,11 +2,12 @@
 
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Page } from "react-pdf";
 
-import { pagesToMount, pickVisiblePage } from "../utils/pdf-pages";
+import { growthAbovePage, pagesToMount, pickVisiblePage } from "../utils/pdf-pages";
+import { PdfPage } from "./pdf-page";
 
 const PAGE_GAP = 24;
+const MEASURED_AT_ONCE = 50;
 const VISIBLE_THRESHOLDS = [0, 0.25, 0.5, 0.75, 1];
 
 export function PdfPages({
@@ -21,25 +22,35 @@ export function PdfPages({
   onTextLayerRender: () => void;
   failure: ReactNode;
 }) {
-  const ratios = usePageRatios(pdf);
-  const holders = useRef(new Map<number, HTMLDivElement>());
+  const { ratios, hasFailed } = usePageRatios(pdf);
+  const hasRatios = ratios !== null;
+  const pages = useRef<HTMLDivElement>(null);
+  const shownRatios = useRef<number[] | null>(null);
   const anchorPage = useRef(currentPage);
   const [nearby, setNearby] = useState(() => new Set([currentPage]));
   const scale = zoom / 100;
+  const pageWidth = width * scale;
 
   useLayoutEffect(() => {
     anchorPage.current = currentPage;
   }, [currentPage]);
 
   useLayoutEffect(() => {
-    if (ratios && viewport.current) {
+    if (hasRatios && viewport.current) {
       scrollToPage(viewport.current, anchorPage.current);
     }
-  }, [ratios, viewport, width, zoom]);
+  }, [hasRatios, viewport, width, zoom]);
+
+  useLayoutEffect(() => {
+    if (ratios && shownRatios.current && viewport.current) {
+      viewport.current.scrollBy(0, growthAbovePage(shownRatios.current, ratios, anchorPage.current) * pageWidth);
+    }
+    shownRatios.current = ratios;
+  }, [ratios, viewport, pageWidth]);
 
   useEffect(() => {
     const root = viewport.current;
-    if (!ratios || !root) return;
+    if (!hasRatios || !root) return;
     const observer = new IntersectionObserver((entries) => {
       setNearby((previous) => {
         const next = new Set(previous);
@@ -51,13 +62,13 @@ export function PdfPages({
         return next;
       });
     }, { root, rootMargin: "100% 0px" });
-    holders.current.forEach((holder) => observer.observe(holder));
+    observePages(observer, pages.current);
     return () => observer.disconnect();
-  }, [ratios, viewport]);
+  }, [hasRatios, viewport]);
 
   useEffect(() => {
     const root = viewport.current;
-    if (!ratios || !root) return;
+    if (!hasRatios || !root) return;
     const shares = new Map<number, number>();
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -66,55 +77,42 @@ export function PdfPages({
       const visible = pickVisiblePage(shares);
       if (visible !== null) onVisiblePageChange(visible);
     }, { root, threshold: VISIBLE_THRESHOLDS });
-    holders.current.forEach((holder) => observer.observe(holder));
+    observePages(observer, pages.current);
     return () => observer.disconnect();
-  }, [ratios, viewport, onVisiblePageChange]);
+  }, [hasRatios, viewport, onVisiblePageChange]);
 
-  if (!ratios) {
-    return <p role="status" className="text-fg-muted">Loading pages…</p>;
-  }
-
-  const sizesFailed = ratios.length === 0;
-  if (sizesFailed) {
+  if (hasFailed) {
     return failure;
   }
 
+  if (!ratios) {
+    return <p role="status" className="text-center text-fg-muted">Loading pages…</p>;
+  }
+
   const mounted = pagesToMount(nearby, pdf.numPages, 1);
-  const pageWidth = width * scale;
 
   return (
-    <div className="flex flex-col items-center" style={{ gap: PAGE_GAP }}>
-      {ratios.map((ratio, index) => {
-        const number = index + 1;
-        return (
-          <div
-            key={number}
-            data-page={number}
-            ref={(holder) => {
-              if (holder) holders.current.set(number, holder);
-              else holders.current.delete(number);
-            }}
-            className="bg-document"
-            style={{ width: pageWidth, height: pageWidth * ratio }}
-          >
-            {mounted.has(number) && (
-              <Page
-                pageNumber={number}
-                width={width}
-                scale={scale}
-                className="document-page bg-document"
-                devicePixelRatio={Math.min(window.devicePixelRatio, 2)}
-                renderAnnotationLayer={false}
-                onRenderTextLayerSuccess={onTextLayerRender}
-                loading={null}
-                error={failure}
-              />
-            )}
-          </div>
-        );
-      })}
+    <div ref={pages} className="flex flex-col items-center" style={{ gap: PAGE_GAP }}>
+      {ratios.map((ratio, index) => (
+        <PdfPage
+          key={index}
+          number={index + 1}
+          ratio={ratio}
+          width={width}
+          scale={scale}
+          isMounted={mounted.has(index + 1)}
+          onTextLayerRender={onTextLayerRender}
+          failure={failure}
+        />
+      ))}
     </div>
   );
+}
+
+function observePages(observer: IntersectionObserver, pages: HTMLElement | null) {
+  for (const page of pages?.children ?? []) {
+    observer.observe(page);
+  }
 }
 
 export function scrollToPage(viewport: HTMLElement, page: number) {
@@ -126,30 +124,48 @@ export function scrollToPage(viewport: HTMLElement, page: number) {
 
 function usePageRatios(pdf: PDFDocumentProxy) {
   const [ratios, setRatios] = useState<number[] | null>(null);
+  const [hasFailed, setHasFailed] = useState(false);
 
   useEffect(() => {
-    let current = true;
-    void readPageRatios(pdf).then(
-      (loaded) => {
-        if (current) setRatios(loaded);
-      },
-      () => {
-        if (current) setRatios([]);
-      },
-    );
-    return () => { current = false; };
+    let isCurrent = true;
+
+    async function measure() {
+      const middleRatio = await readPageRatio(pdf, Math.ceil(pdf.numPages / 2));
+      const estimate = new Array<number>(pdf.numPages).fill(middleRatio);
+      if (isCurrent) {
+        setRatios(estimate);
+      }
+
+      const measured: number[] = [];
+      while (isCurrent && measured.length < pdf.numPages) {
+        const batchLength = Math.min(MEASURED_AT_ONCE, pdf.numPages - measured.length);
+        const firstPage = measured.length + 1;
+        const batch = Array.from({ length: batchLength }, (_, index) => readPageRatio(pdf, firstPage + index));
+        measured.push(...(await Promise.all(batch)));
+      }
+      const isEstimateWrong = measured.some((ratio) => ratio !== middleRatio);
+      if (isCurrent && isEstimateWrong) {
+        setRatios(measured);
+      }
+    }
+
+    measure().catch(() => {
+      if (isCurrent) {
+        setHasFailed(true);
+      }
+    });
+    return () => {
+      isCurrent = false;
+    };
   }, [pdf]);
 
-  return ratios;
+  return { ratios, hasFailed };
 }
 
-async function readPageRatios(pdf: PDFDocumentProxy) {
-  const numbers = Array.from({ length: pdf.numPages }, (_, index) => index + 1);
-  return Promise.all(numbers.map(async (number) => {
-    const page = await pdf.getPage(number);
-    const { width, height } = page.getViewport({ scale: 1 });
-    return height / width;
-  }));
+async function readPageRatio(pdf: PDFDocumentProxy, number: number) {
+  const page = await pdf.getPage(number);
+  const { width, height } = page.getViewport({ scale: 1 });
+  return height / width;
 }
 
 function pageOf(element: Element) {

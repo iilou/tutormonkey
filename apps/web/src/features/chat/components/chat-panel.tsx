@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 
 import { LoadError } from "@/components/ui/load-error";
 import { Surface } from "@/components/ui/surface";
@@ -61,6 +61,10 @@ export function ChatPanel({
 
   const models = modelsQuery.data ?? [];
   const selectedModel = models.find((item) => item.id === selectedModelId) ?? models[0];
+  const renderAddon = useCallback(
+    (message: Message) => renderMessageAddon?.(message, selectedModel),
+    [renderMessageAddon, selectedModel],
+  );
   const isPageIncluded = !isPageExcluded;
   const context = chooseContext(reader.selections, reader.currentPassage, isPageIncluded);
   const scope = chosenScope ?? defaultScope;
@@ -140,7 +144,7 @@ export function ChatPanel({
           focusQuestion={isFocusPending}
           onQuestionFocused={() => setHandledFocusRequest(questionFocusRequest)}
           renderMessageAction={renderMessageAction}
-          renderMessageAddon={(message) => renderMessageAddon?.(message, selectedModel)}
+          renderMessageAddon={renderAddon}
         />
       )}
       {!activeConversation && (

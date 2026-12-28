@@ -10,6 +10,8 @@ import type { DocumentLocation, DocumentMetadata } from "@/types/api";
 
 import { DocumentWorkspace } from "./document-workspace";
 import { ReaderHeader } from "./reader-header";
+import { ReaderPositionProvider } from "./reader-position";
+import { usePrefetchWorkspace } from "./use-prefetch-workspace";
 import { WorkspaceLoading } from "./workspace-loading";
 
 type ReaderWorkspaceProps = {
@@ -26,6 +28,7 @@ export function ReaderWorkspace({
   opensChat = false,
 }: ReaderWorkspaceProps) {
   const documentQuery = useDocument({ documentId });
+  usePrefetchWorkspace(documentId, opensChat || initialConversationId !== null);
 
   if (documentQuery.isPending) {
     return <WorkspaceLoading documentId={documentId} />;
@@ -53,12 +56,14 @@ export function ReaderWorkspace({
   }
 
   return (
-    <DocumentWorkspace
-      document={document}
-      initialLocation={initialLocation}
-      initialConversationId={initialConversationId}
-      opensChat={opensChat}
-    />
+    <ReaderPositionProvider documentId={document.id}>
+      <DocumentWorkspace
+        document={document}
+        initialLocation={initialLocation}
+        initialConversationId={initialConversationId}
+        opensChat={opensChat}
+      />
+    </ReaderPositionProvider>
   );
 }
 

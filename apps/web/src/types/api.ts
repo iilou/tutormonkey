@@ -112,13 +112,22 @@ export type SavedNote = {
   course_name: string;
 };
 
+export type PageLink = {
+  id: string;
+  document_id: string;
+  display_name: string;
+  location: DocumentLocation;
+};
+
 export type Note = {
   id: string;
   course_id: string;
   message_id: string | null;
+  parent_id: string | null;
   title: string;
   content: string;
   citations: Citation[];
+  page_links: PageLink[];
   created_at: string;
 };
 

@@ -18,20 +18,21 @@ type AccountDetails = { email: string | null; hasPassword: boolean };
 
 export function ProfileForm({ account }: { account: AccountDetails }) {
   const profileQuery = useProfile();
-  if (profileQuery.isPending) {
-    return <p className="text-sm text-fg-muted">Loading profile…</p>;
-  }
   if (profileQuery.isError) {
     return <LoadError message="Couldn’t load your profile." onRetry={profileQuery.refetch} />;
   }
 
   const savedValues = {
-    username: profileQuery.data.username ?? "",
+    username: profileQuery.data?.username ?? "",
     currentPassword: "",
     password: "",
     confirmPassword: "",
   };
-  return <ProfileFields savedValues={savedValues} account={account} />;
+  return (
+    <fieldset disabled={profileQuery.isPending} aria-busy={profileQuery.isPending} className="contents">
+      <ProfileFields key={profileQuery.status} savedValues={savedValues} account={account} />
+    </fieldset>
+  );
 }
 
 function ProfileFields({ savedValues, account }: { savedValues: ProfileValues; account: AccountDetails }) {

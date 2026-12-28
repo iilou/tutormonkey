@@ -1,6 +1,6 @@
 import "katex/dist/katex.min.css";
 
-import { type ReactNode, useMemo } from "react";
+import { memo, type ReactNode, useMemo } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
@@ -28,7 +28,12 @@ type MarkdownContentProps = {
   conversationId?: string;
 };
 
-export function MarkdownContent({ content, citations, currentDocumentId, conversationId }: MarkdownContentProps) {
+export const MarkdownContent = memo(function MarkdownContent({
+  content,
+  citations,
+  currentDocumentId,
+  conversationId,
+}: MarkdownContentProps) {
   const elements = useMemo<Components>(() => {
     function InlineCitation({ children }: { children?: ReactNode }) {
       const sourceId = String(children);
@@ -57,4 +62,4 @@ export function MarkdownContent({ content, citations, currentDocumentId, convers
       </ReactMarkdown>
     </div>
   );
-}
+});

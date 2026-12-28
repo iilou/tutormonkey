@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { memo } from "react";
 
 import { LoadError } from "@/components/ui/load-error";
 import { PaperCover } from "@/components/ui/paper-cover";
@@ -16,7 +17,7 @@ import { courseOfDocument } from "../utils/course-of-document";
 
 const EDGE_PADDING = "px-3 sm:px-4";
 
-export function CourseShelf({ documentId }: { documentId: string }) {
+export const CourseShelf = memo(function CourseShelf({ documentId }: { documentId: string }) {
   const coursesQuery = useCourses();
 
   if (coursesQuery.isPending) {
@@ -49,7 +50,7 @@ export function CourseShelf({ documentId }: { documentId: string }) {
       <ShelfCourse course={course} documentId={documentId} />
     </nav>
   );
-}
+});
 
 function ShelfCourse({ course, documentId }: { course: Course; documentId: string }) {
   const headingId = `shelf-course-${course.id}`;

@@ -6,6 +6,8 @@ import { readStoredChatOpen, useSidePanel } from "./use-side-panel";
 
 export type DocumentTool = "Chat" | "Notes";
 
+const TOOL_STORAGE_KEY = "tutormonkey:document-tool";
+
 type ReaderPanelsOptions = {
   opensChat: boolean;
   startsClosedOnSmallScreen: boolean;
@@ -18,7 +20,7 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     startsClosedOnSmallScreen,
     reservedWidth: shelf.isOpen ? shelf.width : 0,
   });
-  const [activeTool, setActiveTool] = useState<DocumentTool>("Chat");
+  const [activeTool, setActiveTool] = useState<DocumentTool>(() => (opensChat ? "Chat" : readStoredTool()));
   const isSmallViewport = useIsSmallScreen();
   const isChatCovered = isSmallViewport && shelf.isOpen;
   const isChatShown = chat.isOpen && !isChatCovered;
@@ -43,8 +45,13 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     chat.toggle();
   }
 
-  function openTool(tool: DocumentTool) {
+  function changeTool(tool: DocumentTool) {
     setActiveTool(tool);
+    window.sessionStorage.setItem(TOOL_STORAGE_KEY, tool);
+  }
+
+  function openTool(tool: DocumentTool) {
+    changeTool(tool);
     if (!isChatShown) {
       toggleChat();
     }
@@ -68,7 +75,7 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     isChatShown,
     isSmallViewport,
     activeTool,
-    setActiveTool,
+    changeTool,
     widths,
     toggleShelf,
     toggleChat,
@@ -80,4 +87,8 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     chatPanelRef,
     chatToggleRef,
   };
+}
+
+function readStoredTool(): DocumentTool {
+  return window.sessionStorage.getItem(TOOL_STORAGE_KEY) === "Notes" ? "Notes" : "Chat";
 }

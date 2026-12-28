@@ -31,3 +31,11 @@ export function pageOfNode(node: Node) {
   }
   return Number(holder.dataset.page);
 }
+
+export function growthAbovePage(before: number[], after: number[], page: number) {
+  let growth = 0;
+  for (let index = 0; index < page - 1; index++) {
+    growth += after[index] - before[index];
+  }
+  return growth;
+}

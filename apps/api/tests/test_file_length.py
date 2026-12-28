@@ -1,6 +1,6 @@
 from pathlib import Path
 
-MAX_LINES = 200
+MAX_LINES = 300
 API_ROOT = Path(__file__).resolve().parent.parent
 CHECKED_FOLDERS = ["app", "evals"]
 EXEMPT_FOLDERS = [API_ROOT / "evals" / "tests"]

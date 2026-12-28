@@ -40,6 +40,21 @@ if (typeof ResizeObserver === "undefined") {
   };
 }
 
+if (typeof IntersectionObserver === "undefined") {
+  window.IntersectionObserver = class implements IntersectionObserver {
+    readonly root = null;
+    readonly rootMargin = "";
+    readonly scrollMargin = "";
+    readonly thresholds = [];
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  };
+}
+
 vi.mock("@/lib/auth-client", () => ({
   authClient: { signIn: { social: vi.fn() } },
   getAccessToken: async () => "test-token",

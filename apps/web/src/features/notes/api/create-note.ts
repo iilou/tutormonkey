@@ -8,7 +8,7 @@ import { getNotesQueryOptions } from "./get-notes";
 
 type CreateNoteInput = {
   courseId: string;
-  data: { title: string; content: string };
+  data: { title: string; content: string; parent_id: string | null; after_id: string | null };
 };
 
 export function createNote({ courseId, data }: CreateNoteInput): Promise<Note> {

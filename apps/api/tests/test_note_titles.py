@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.models import AiUsage, Profile
-from app.core.titles import TITLE_OUTPUT_TOKENS, TITLE_TIMEOUT_SECONDS, TitleAi
+from app.core.small_model import TIMEOUT_SECONDS, SmallModelAi
+from app.core.titles import TITLE_OUTPUT_TOKENS
 from app.features.notes.titles import title_from_text, write_title
 from tests.fakes import FakeChatProvider
 
@@ -23,7 +24,7 @@ def title_for(session, create_user):
     user_id, _ = create_user()
 
     def ask(provider: FakeChatProvider) -> str:
-        return write_title(session, user_id, TitleAi(provider_for=lambda model: provider), CONTENT)
+        return write_title(session, user_id, SmallModelAi(provider_for=lambda model: provider), CONTENT)
 
     ask.user_id = user_id
     return ask
@@ -37,7 +38,7 @@ def test_the_cheap_model_writes_a_short_title(title_for, paid_models, session):
     request = provider.requests[0]
     assert request.model.id == "gpt-6-luna"
     assert request.model.max_output_tokens == TITLE_OUTPUT_TOKENS
-    assert request.timeout_seconds == TITLE_TIMEOUT_SECONDS
+    assert request.timeout_seconds == TIMEOUT_SECONDS
     usage = session.scalars(select(AiUsage).where(AiUsage.user_id == title_for.user_id)).all()
     assert [(row.kind, row.input_tokens, row.output_tokens) for row in usage] == [("chat", 100, 20)]
     assert session.get(Profile, title_for.user_id).llm_credit < Decimal("1.40")

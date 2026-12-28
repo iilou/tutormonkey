@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from app.core.auth import CurrentUserId
 from app.core.db import Db
 from app.core.rate_limit import rate_limit
-from app.core.titles import TitleAiDependency
+from app.core.small_model import SmallModelDependency
 from app.features.documents import service, uploads
 from app.features.documents.schemas import (
     ContentUrlOut,
@@ -29,7 +29,7 @@ def list_documents(user_id: CurrentUserId, db: Db) -> list[DocumentOut]:
     status_code=201,
     dependencies=[rate_limit("upload", "uploads_per_hour", window_seconds=3600)],
 )
-def start_upload(upload: UploadRequest, user_id: CurrentUserId, db: Db, ai: TitleAiDependency) -> UploadResponse:
+def start_upload(upload: UploadRequest, user_id: CurrentUserId, db: Db, ai: SmallModelDependency) -> UploadResponse:
     return uploads.start_upload(db, ai, user_id, upload)
 
 

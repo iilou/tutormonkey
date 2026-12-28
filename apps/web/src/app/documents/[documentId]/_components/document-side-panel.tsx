@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
@@ -11,7 +11,7 @@ import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
 import { useNotes } from "@/features/notes/api/get-notes";
 import { SaveNoteButton } from "@/features/notes/components/save-note-button";
-import type { MessageScope } from "@/types/api";
+import type { Message, MessageScope } from "@/types/api";
 
 import { DocumentChat } from "./document-chat";
 import type { DocumentTool } from "./use-reader-panels";
@@ -28,6 +28,7 @@ type DocumentSidePanelProps = {
   activeTool: DocumentTool;
   onToolChange: (tool: DocumentTool) => void;
   notes: ReactNode;
+  onShowNote: (noteId: string) => void;
   onClose: () => void;
 };
 
@@ -40,12 +41,32 @@ export function DocumentSidePanel({
   activeTool,
   onToolChange,
   notes,
+  onShowNote,
   onClose,
 }: DocumentSidePanelProps) {
   const notesQuery = useNotes({ courseId });
   const coursesQuery = useCourses();
   const creditsQuery = useCredits();
   const refreshMessages = useRefreshMessages();
+
+  const renderSaveButton = useCallback(
+    (message: Message) => {
+      if (message.is_quiz_intro) {
+        return null;
+      }
+      return (
+        <SaveNoteButton
+          messageId={message.id}
+          savedNote={message.note}
+          openDocumentId={documentId}
+          courseId={courseId}
+          onChanged={refreshMessages}
+          onShow={onShowNote}
+        />
+      );
+    },
+    [documentId, courseId, refreshMessages, onShowNote],
+  );
 
   const isUnsorted = coursesQuery.data?.some((course) => course.id === courseId && course.is_unsorted);
   let defaultScope: MessageScope = "course";
@@ -83,19 +104,7 @@ export function DocumentSidePanel({
           questionFocusRequest={questionFocusRequest}
           modelIcon={<CreditIcon />}
           onReplyFinished={() => creditsQuery.refetch()}
-          renderMessageAction={(message) => {
-            if (message.is_quiz_intro) {
-              return null;
-            }
-            return (
-              <SaveNoteButton
-                messageId={message.id}
-                savedNote={message.note}
-                openDocumentId={documentId}
-                onSaved={refreshMessages}
-              />
-            );
-          }}
+          renderMessageAction={renderSaveButton}
         />
       </TabPanel>
       {notes && (

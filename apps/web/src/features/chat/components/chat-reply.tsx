@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/ui/markdown-content";
@@ -27,7 +27,7 @@ type ChatReplyProps = ReplyContext & {
   onRetry?: () => void;
 };
 
-export function ChatReply({
+export const ChatReply = memo(function ChatReply({
   message,
   documentId,
   conversationId,
@@ -57,7 +57,7 @@ export function ChatReply({
         </div>
       )}
       {(canUse || onRetry) && (
-        <div className="-ml-1.5 flex items-center gap-1">
+        <div className="-ml-1.5 flex flex-wrap items-center gap-1">
           {canUse && <CopyReplyButton message={message} documentId={documentId} />}
           {onRetry && (
             <IconButton label="Try again" size="sm" onClick={onRetry}>
@@ -69,4 +69,4 @@ export function ChatReply({
       )}
     </div>
   );
-}
+});

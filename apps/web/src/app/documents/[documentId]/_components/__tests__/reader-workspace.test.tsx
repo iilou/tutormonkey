@@ -20,6 +20,8 @@ vi.mock("@/features/reader/components/document-reader", () => ({
   DocumentReader: () => null,
 }));
 
+beforeAll(() => import("../document-side-panel"));
+
 beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
@@ -72,6 +74,20 @@ test("offers to retry failed indexing from the header", async () => {
   const header = within(screen.getByRole("banner"));
   expect(header.getByText("No text could be found in this file.")).toBeInTheDocument();
   expect(header.getByRole("button", { name: "Reindex" })).toBeInTheDocument();
+});
+
+test("asks for the file link while the document is still loading", async () => {
+  const askedForLink = vi.fn();
+  server.use(
+    http.get(`${API_URL}/documents/doc-1`, () => delay("infinite")),
+    http.get(`${API_URL}/documents/doc-1/content-url`, () => {
+      askedForLink();
+      return HttpResponse.json({ content_url: "https://files.example.com/doc-1" });
+    }),
+  );
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+
+  await waitFor(() => expect(askedForLink).toHaveBeenCalledOnce());
 });
 
 const conversations = [
@@ -372,7 +388,7 @@ test("a note draft survives switching to the chat and back", async () => {
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   await screen.findByText("Question in conv-old");
   await userEvent.click(screen.getByRole("tab", { name: /notes/i }));
-  await userEvent.click(await screen.findByRole("button", { name: "New note" }));
+  await userEvent.click(await screen.findByRole("button", { name: "New section" }));
   await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: /chat/i }));
@@ -390,7 +406,7 @@ function setReaderSize(width: number, height: number) {
 async function openNotesPanel() {
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
   await userEvent.click(await screen.findByRole("tab", { name: /^Notes/ }));
-  await screen.findByRole("heading", { name: "Cell energy" });
+  await screen.findByRole("list", { name: "Outline" });
 }
 
 function floatingNotes() {
@@ -401,7 +417,7 @@ test("notes float over the reader and keep a half-written note both ways", async
   useChatHandlers();
   setReaderSize(900, 700);
   await openNotesPanel();
-  await userEvent.click(screen.getByRole("button", { name: "New note" }));
+  await userEvent.click(screen.getByRole("button", { name: "New section" }));
   await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
 
   await userEvent.click(screen.getByRole("tab", { name: "Faded" }));
@@ -473,3 +489,47 @@ test.each(["not json", '{"view":"sideways"}', '{"view":"solid","box":{"x":null}}
     expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
   },
 );
+
+test("Full covers the reader until a page link is followed", async () => {
+  useChatHandlers();
+  setReaderSize(900, 700);
+  window.localStorage.removeItem("tutormonkey:notes-window");
+  await openNotesPanel();
+
+  await userEvent.click(screen.getByRole("tab", { name: "Full" }));
+
+  const full = screen.getByRole("region", { name: "Full notes" });
+  expect(within(full).getByRole("heading", { name: "Cell energy" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: /^Notes/ })).not.toBeInTheDocument();
+
+  await userEvent.click(within(full).getByRole("link", { name: "[S1] Biology notes.pdf · P2" }));
+
+  expect(screen.queryByRole("region", { name: "Full notes" })).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Panel" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a page link to the open document keeps a half-written section", async () => {
+  useChatHandlers();
+  window.history.replaceState(null, "", "/documents/doc-1");
+  await openNotesPanel();
+  await userEvent.click(screen.getByRole("button", { name: "New section" }));
+  await userEvent.type(screen.getByLabelText("Text"), "Half a thought");
+
+  await userEvent.click(screen.getByRole("link", { name: "[S1] Biology notes.pdf · P2" }));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Text")).toHaveValue("Half a thought");
+});
+
+test("Notes stays open on the next document, unless a chat was asked for", async () => {
+  useChatHandlers();
+  window.sessionStorage.setItem("tutormonkey:document-tool", "Notes");
+  window.sessionStorage.setItem("tutormonkey:chat-open", "true");
+  const first = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  expect(await screen.findByRole("tab", { name: /^Notes/ })).toHaveAttribute("aria-selected", "true");
+  first.unmount();
+
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
+  expect(await screen.findByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+});

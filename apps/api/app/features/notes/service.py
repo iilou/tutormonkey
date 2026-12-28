@@ -2,85 +2,45 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.courses import get_owned_course
-from app.core.models import Conversation, Course, Document, Message, Note
-from app.core.schemas import CitationOut
-from app.core.titles import TitleAi
-from app.features.notes.citations import copy_message_citations, load_citations
-from app.features.notes.schemas import (
-    CreateNoteInput,
-    NoteOut,
-    SaveReplyInput,
-    UpdateNoteInput,
-)
+from app.core.models import Course, Note
+from app.core.small_model import SmallModelAi
+from app.features.notes.outputs import to_note_out, to_notes_out
+from app.features.notes.page_links import add_page_link, delete_page_link
+from app.features.notes.schemas import CreateNoteInput, LinkPageInput, NoteOut, PlaceNoteInput, UpdateNoteInput
 from app.features.notes.titles import write_title
-
-REPLY_NOT_FOUND_MESSAGE = "Only finished replies can be saved."
+from app.features.notes.tree import NoteTree, add_to_tree, load_notes, lock_tree, move_in_tree, save_order
 
 
 def list_notes(db: Session, user_id: UUID, course_id: UUID) -> list[NoteOut]:
     get_owned_course(db, user_id, course_id)
-    query = select(Note).where(Note.course_id == course_id).order_by(Note.created_at.desc(), Note.id)
-    notes = list(db.scalars(query))
-    citations_by_note = load_citations(db, user_id, [note.id for note in notes])
-    return [to_note_out(note, citations_by_note) for note in notes]
+    notes = load_notes(db, course_id)
+    notes_by_id = {note.id: note for note in notes}
+    in_reading_order = [notes_by_id[note_id] for note_id in NoteTree(notes).reading_order()]
+    return to_notes_out(db, user_id, in_reading_order)
 
 
 def create_note(
     db: Session,
-    ai: TitleAi,
+    ai: SmallModelAi,
     user_id: UUID,
     course_id: UUID,
     body: CreateNoteInput,
 ) -> NoteOut:
     get_owned_course(db, user_id, course_id)
     title = body.title or write_title(db, user_id, ai, body.content)
-    note = Note(course_id=course_id, title=title, content=body.content)
-    db.add(note)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=404, detail="Course not found.") from None
-    return to_note_out(note, {})
-
-
-def save_reply(
-    db: Session,
-    ai: TitleAi,
-    user_id: UUID,
-    message_id: UUID,
-    body: SaveReplyInput,
-) -> NoteOut:
-    message = get_completed_reply(db, user_id, message_id)
-    existing = find_saved_reply(db, message_id)
-    if existing is not None:
-        return with_citations(db, user_id, existing)
-
-    find_open_course(db, user_id, body.open_document_id)
-    content = message.content
-    title = write_title(db, user_id, ai, content)
-    course_id = find_open_course(db, user_id, body.open_document_id)
-    note = Note(course_id=course_id, message_id=message_id, title=title, content=content)
-    try:
-        db.add(note)
-        db.flush()
-        copy_message_citations(db, message_id, note.id)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        note = find_saved_reply(db, message_id)
-        if note is None:
-            raise HTTPException(status_code=404, detail=REPLY_NOT_FOUND_MESSAGE) from None
-    return with_citations(db, user_id, note)
+    tree = lock_tree(db, course_id)
+    note = Note(course_id=course_id, parent_id=body.parent_id, title=title, content=body.content)
+    add_to_tree(db, tree, note, body.after_id)
+    db.commit()
+    return to_note_out(db, user_id, note)
 
 
 def update_note(
     db: Session,
-    ai: TitleAi,
+    ai: SmallModelAi,
     user_id: UUID,
     note_id: UUID,
     body: UpdateNoteInput,
@@ -91,42 +51,36 @@ def update_note(
     note.title = title
     note.content = body.content
     db.commit()
-    return with_citations(db, user_id, note)
+    return to_note_out(db, user_id, note)
+
+
+def place_note(db: Session, user_id: UUID, note_id: UUID, body: PlaceNoteInput) -> NoteOut:
+    tree = lock_tree(db, get_owned_note(db, user_id, note_id).course_id)
+    note = get_owned_note(db, user_id, note_id)
+    move_in_tree(db, tree, note, body.parent_id, body.before_id)
+    db.commit()
+    return to_note_out(db, user_id, note)
 
 
 def delete_note(db: Session, user_id: UUID, note_id: UUID) -> None:
+    tree = lock_tree(db, get_owned_note(db, user_id, note_id).course_id)
     note = get_owned_note(db, user_id, note_id)
+    siblings = [sibling_id for sibling_id in tree.siblings_in(note.parent_id) if sibling_id != note.id]
     db.delete(note)
+    db.flush()
+    save_order(db, siblings)
     db.commit()
 
 
-def find_open_course(db: Session, user_id: UUID, open_document_id: UUID) -> UUID:
-    query = select(Document.course_id).where(Document.id == open_document_id, Document.user_id == user_id)
-    course_id = db.scalar(query)
-    if course_id is None:
-        raise HTTPException(status_code=404, detail="Document not found.")
-    return course_id
+def link_page(db: Session, user_id: UUID, note_id: UUID, body: LinkPageInput) -> NoteOut:
+    note = get_owned_note(db, user_id, note_id)
+    add_page_link(db, user_id, note_id, body)
+    return to_note_out(db, user_id, note)
 
 
-def find_saved_reply(db: Session, message_id: UUID) -> Note | None:
-    return db.scalar(select(Note).where(Note.message_id == message_id))
-
-
-def get_completed_reply(db: Session, user_id: UUID, message_id: UUID) -> Message:
-    query = (
-        select(Message)
-        .join(Conversation, Conversation.id == Message.conversation_id)
-        .where(
-            Message.id == message_id,
-            Message.role == "assistant",
-            Message.status == "completed",
-            Conversation.user_id == user_id,
-        )
-    )
-    message = db.scalar(query)
-    if message is None or not message.content.strip():
-        raise HTTPException(status_code=404, detail=REPLY_NOT_FOUND_MESSAGE)
-    return message
+def unlink_page(db: Session, user_id: UUID, note_id: UUID, link_id: UUID) -> None:
+    get_owned_note(db, user_id, note_id)
+    delete_page_link(db, note_id, link_id)
 
 
 def get_owned_note(db: Session, user_id: UUID, note_id: UUID) -> Note:
@@ -135,19 +89,3 @@ def get_owned_note(db: Session, user_id: UUID, note_id: UUID) -> Note:
     if note is None:
         raise HTTPException(status_code=404, detail="Note not found.")
     return note
-
-
-def with_citations(db: Session, user_id: UUID, note: Note) -> NoteOut:
-    return to_note_out(note, load_citations(db, user_id, [note.id]))
-
-
-def to_note_out(note: Note, citations_by_note: dict[UUID, list[CitationOut]]) -> NoteOut:
-    return NoteOut(
-        id=note.id,
-        course_id=note.course_id,
-        message_id=note.message_id,
-        title=note.title,
-        content=note.content,
-        citations=citations_by_note.get(note.id, []),
-        created_at=note.created_at,
-    )

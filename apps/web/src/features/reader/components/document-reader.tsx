@@ -1,6 +1,7 @@
 "use client";
 
-import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { memo, type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 import { LoadError } from "@/components/ui/load-error";
 import { notifyError } from "@/lib/notifications";
@@ -9,7 +10,7 @@ import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
 import { type ApplyReaderJump, type ReaderTarget, startingJump, toReaderTarget } from "../utils/reader-jump";
-import { type LoadedDocument, ReaderView, toLoadedDocument } from "./reader-view";
+import { type LoadedDocument, preloadReader, ReaderView, toLoadedDocument } from "./reader-view";
 
 const LOCATION_UNAVAILABLE = "This source location is unavailable.";
 
@@ -25,18 +26,21 @@ type DocumentReaderProps = {
   initialLocation: DocumentLocation | null;
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
-  onPageChange?: (page: number) => void;
+  onPageChange?: (page: number, pageCount: number | null) => void;
 };
 
-export function DocumentReader({
+export const DocumentReader = memo(function DocumentReader({
   ref, document, initialLocation, onCapture, onContextChange, onPageChange,
 }: DocumentReaderProps) {
   const { id, file_type, file_size } = document;
+  const queryClient = useQueryClient();
   const [state, setState] = useState<ReaderState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [jump, setJump] = useState<ReaderTarget | null>(() => startingJump(initialLocation, file_type));
   const startsAtWrongKind = initialLocation !== null && initialLocation.kind !== locationKindFor(file_type);
   const lastAppliedTarget = useRef<ReaderTarget | null>(null);
+
+  useEffect(() => preloadReader(file_type), [file_type]);
 
   useEffect(() => {
     if (startsAtWrongKind) {
@@ -75,7 +79,7 @@ export function DocumentReader({
 
   useEffect(() => {
     const controller = new AbortController();
-    downloadDocument(id, file_size, controller.signal).then(
+    downloadDocument({ queryClient, documentId: id, size: file_size, signal: controller.signal }).then(
       (bytes) => {
         if (controller.signal.aborted) {
           return;
@@ -89,7 +93,7 @@ export function DocumentReader({
       },
     );
     return () => controller.abort();
-  }, [id, file_type, file_size, attempt]);
+  }, [queryClient, id, file_type, file_size, attempt]);
 
   function retry() {
     onContextChange(null);
@@ -120,4 +124,4 @@ export function DocumentReader({
       applyJump={applyJump}
     />
   );
-}
+});

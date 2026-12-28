@@ -16,6 +16,10 @@ _Avoid_: Orphanage, not in a course, loose documents
 A titled piece of the student's own editable text that belongs to one **Course**, not to any document in it. It may start as a saved chat reply or be written from scratch.
 _Avoid_: Annotation, saved response, comment
 
+**Section**:
+A **Note** seen as part of its course's notes: a heading with its text, possibly inside another section and with others inside it. The student sees "section" for one piece and "notes" for the whole.
+_Avoid_: Heading, block, subnote
+
 **Chat**:
 One titled thread of questions and AI replies. It belongs to the student, not to a document, so it outlives the documents it talks about.
 _Avoid_: Conversation, thread, session

@@ -4,9 +4,11 @@ import { http, HttpResponse } from "msw";
 
 import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
-import type { ChatModel } from "@/types/api";
+import { renderWithQueryClient } from "@/testing/test-utils";
+import type { ChatModel, Message } from "@/types/api";
 
 import { ConversationChat } from "../components/conversation-chat";
+import { makeReply } from "./messages";
 
 const model: ChatModel = {
   id: "qwen3:4b",
@@ -80,4 +82,33 @@ test("ctrl+enter does nothing when the question is blank", async () => {
 
   expect(questionBox).toHaveValue("  ");
   expect(sentQuestions).toEqual([]);
+});
+
+test("typing a question doesn't re-render the replies", async () => {
+  const reply = makeReply("reply-1");
+  server.use(
+    http.get(`${API_URL}/conversations/:conversationId/messages`, () => HttpResponse.json([reply])),
+  );
+  const renderMessageAction = vi.fn((message: Message) => <span>Action for {message.id}</span>);
+  renderWithQueryClient(
+    <ConversationChat
+      conversationId="conversation-1"
+      documentId="doc-1"
+      page={12}
+      model={model}
+      scope="global"
+      context={[]}
+      contextPreview={null}
+      onSent={() => {}}
+      modelControl={null}
+      renderMessageAction={renderMessageAction}
+    />,
+  );
+  await screen.findByText("Action for reply-1");
+  renderMessageAction.mockClear();
+
+  fireEvent.change(screen.getByLabelText("Question"), { target: { value: "What is a cell?" } });
+
+  expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  expect(renderMessageAction).not.toHaveBeenCalled();
 });
