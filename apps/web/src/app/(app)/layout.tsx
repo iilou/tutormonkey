@@ -7,6 +7,8 @@ import { CreditRow } from "@/features/credits/components/credit-row";
 import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { requireSignedIn } from "@/lib/auth";
 
+import { SavedFilesCleanup } from "./_components/saved-files-cleanup";
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireSignedIn();
 
@@ -19,6 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh">
+      <SavedFilesCleanup />
       <SiteHeader actions={headerActions} />
       <main
         id="main-content"

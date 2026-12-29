@@ -163,7 +163,7 @@ export function PdfReader({
                   currentPage={page}
                   onVisiblePageChange={showPage}
                   onTextLayerRender={syncHighlights}
-                  failure={failure}
+                  onRetry={onRetry}
                 />
               )}
             </Document>

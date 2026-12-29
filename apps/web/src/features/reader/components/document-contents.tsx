@@ -18,7 +18,7 @@ export function DocumentContents({ document }: { document: DocumentMetadata }) {
   if (sectionsQuery.isLoading) {
     return <ContentsNote>Loading contents…</ContentsNote>;
   }
-  if (sectionsQuery.isError) {
+  if (sectionsQuery.isError && !sectionsQuery.data) {
     return <LoadError message="Couldn’t load the contents." onRetry={sectionsQuery.refetch} />;
   }
   if (sections.length === 0) {

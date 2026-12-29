@@ -4,8 +4,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from app.core.courses import UNSORTED_LOCKED_MESSAGE, lock_courses
+from app.core import storage
+from app.core.courses import UNSORTED_LOCKED_MESSAGE, lock_courses, move_to_unsorted
+from app.core.document_files import cover_path
 from app.core.models import Course, Document
+from app.features.courses import service
 from app.features.courses.schemas import MAX_COURSE_DOCUMENTS
 from conftest import SAMPLE_PDF
 
@@ -245,8 +248,8 @@ def test_deleting_a_course_with_its_documents_removes_their_files(student, sessi
     kept = student.add_course("Kept", titles=["kept.pdf"])
     course = student.add_course("Gone", titles=["a.pdf", "b.pdf"])
     document = session.get(Document, UUID(ids_of(course)[0]))
-    document.cover_key = "cover-key"
-    fake_storage["cover-key"] = b"cover"
+    document.cover_key = cover_path(document.user_id, document.id)
+    fake_storage[document.cover_key] = b"cover"
     session.commit()
 
     assert student.delete_course(course["id"], with_documents=True).status_code == 204
@@ -254,6 +257,20 @@ def test_deleting_a_course_with_its_documents_removes_their_files(student, sessi
     assert student.shelves() == {"Kept": ["kept.pdf"]}
     assert len(fake_storage) == 1
     assert ids_of(kept)[0] in next(iter(fake_storage))
+
+
+def test_a_storage_failure_still_deletes_the_course_and_logs_each_file(student, monkeypatch, caplog):
+    course = student.add_course("Gone", titles=["a.pdf", "b.pdf"])
+
+    def broken_delete(key):
+        raise storage.StorageError()
+
+    monkeypatch.setattr(storage, "delete_file", broken_delete)
+
+    assert student.delete_course(course["id"], with_documents=True).status_code == 204
+
+    assert student.shelves() == {}
+    assert all(f"/{document_id}" in caplog.text for document_id in ids_of(course))
 
 
 def test_unsorted_is_hidden_without_documents_and_listed_last(student):
@@ -336,6 +353,18 @@ def test_reordering_keeps_documents_it_does_not_mention(student):
 
     assert ids_of(reordered.json()) == [ids[2], ids[1], ids[0]]
     assert ids_of(empty.json()) == [ids[2], ids[1], ids[0]]
+
+
+def test_reordering_waits_for_other_course_changes(student, session, monkeypatch):
+    course = student.add_course(titles=["a.pdf", "b.pdf"])
+    first, second = ids_of(course)
+
+    def finish_other_change(db, user_id):
+        move_to_unsorted(db, user_id, [UUID(second)])
+
+    monkeypatch.setattr(service, "lock_courses", finish_other_change)
+
+    assert student.reorder(course["id"], [second, first]).status_code == 409
 
 
 def test_reordering_refuses_documents_from_outside_the_course(student):

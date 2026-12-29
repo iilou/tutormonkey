@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import queue, storage
@@ -83,6 +84,10 @@ def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
         discard_upload(db, user_id, document)
         raise HTTPException(status_code=422, detail=str(error)) from None
 
+    document = lock_document(db, user_id, document_id)
+    if document.upload_status != "pending":
+        db.commit()
+        return document
     document.file_type = file_type
     document.upload_status = "available"
     queue_for_indexing(document)
@@ -91,10 +96,19 @@ def complete_upload(db: Session, user_id: UUID, document_id: UUID) -> Document:
     return document
 
 
+def lock_document(db: Session, user_id: UUID, document_id: UUID) -> Document:
+    query = select(Document).where(Document.id == document_id, Document.user_id == user_id)
+    document = db.scalar(query.with_for_update().execution_options(populate_existing=True))
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found.")
+    return document
+
+
 def discard_upload(db: Session, user_id: UUID, document: Document) -> None:
     lock_courses(db, user_id)
     emptied = find_emptied_courses(db, user_id, [document.id])
-    storage.delete_file(document.storage_key)
+    storage_key = document.storage_key
     db.delete(document)
     delete_emptied_courses(db, emptied)
     db.commit()
+    storage.delete_quietly(storage_key)

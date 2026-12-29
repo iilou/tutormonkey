@@ -74,7 +74,7 @@ export function UploadForm({
         type="file"
         multiple
         accept={ACCEPTED_FILES}
-        aria-label="Choose up to 10 PDF or PowerPoint files"
+        aria-label={`Choose up to ${MAX_FILES} PDF or PowerPoint files`}
         className="hidden"
         onChange={uploadChosenFiles}
       />

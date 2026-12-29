@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { createQueryClient } from "@/lib/react-query";
 import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
@@ -354,4 +356,25 @@ test("a list row with an unfinished upload can be checked but not opened", async
 
   expect(within(list).getByRole("button", { name: "Check upload" })).toBeInTheDocument();
   expect(within(list).queryByRole("link")).not.toBeInTheDocument();
+});
+
+test("a failed refresh keeps the library on screen", async () => {
+  serveOneCourse();
+  const queryClient = createQueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <LibraryView />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("list", { name: "Linear Algebra" });
+  server.use(
+    http.get(`${API_URL}/documents`, () => HttpResponse.json({}, { status: 503 })),
+    http.get(`${API_URL}/courses`, () => HttpResponse.json({}, { status: 503 })),
+  );
+
+  await act(() => queryClient.invalidateQueries());
+
+  expect(queryClient.getQueryState(["documents"])?.status).toBe("error");
+  expect(screen.getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });

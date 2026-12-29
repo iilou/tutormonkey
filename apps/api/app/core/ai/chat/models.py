@@ -5,6 +5,7 @@ from typing import Literal
 from app.core.ai.chat.providers import PROVIDERS, Provider, is_provider_available
 
 CostLevel = Literal["free", "cheap", "pricey"]
+AnthropicThinking = Literal["disabled", "between_tools"]
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class ChatModel:
     max_input_tokens: int = 24_576
     max_output_tokens: int = 1_024
     thinking: bool = False
+    anthropic_thinking: AnthropicThinking = "disabled"
 
     @property
     def is_local(self) -> bool:
@@ -67,7 +69,7 @@ CHAT_MODELS = [
         cost_level="pricey",
         input_usd_per_million=Decimal("2.00"),
         output_usd_per_million=Decimal("10.00"),
-        thinking=True,
+        anthropic_thinking="between_tools",
     ),
     ChatModel(
         id="qwen3:4b",

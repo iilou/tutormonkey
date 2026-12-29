@@ -272,3 +272,18 @@ test("a divider separates items that start a new group, and arrows skip it", asy
   await userEvent.keyboard("{ArrowDown}");
   expect(screen.getByRole("menuitem", { name: "Rename chat" })).toHaveFocus();
 });
+
+test("a menu stays above the phone keyboard", () => {
+  const visibleHeight = 300;
+  vi.stubGlobal("visualViewport", { offsetTop: 0, height: visibleHeight });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const size = { width: 200, height: 120 };
+  const menu = document.createElement("div");
+  const trigger = document.createElement("button");
+  vi.spyOn(menu, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, size.width, size.height));
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 240, 80, 24));
+
+  placeMenu(menu, trigger, "start");
+
+  expect(boxOf(menu, size).bottom).toBeLessThanOrEqual(240);
+});

@@ -1,5 +1,7 @@
-import { memo, type ReactNode } from "react";
+import { memo } from "react";
 import { Page } from "react-pdf";
+
+import { LoadError } from "@/components/ui/load-error";
 
 type PdfPageProps = {
   number: number;
@@ -8,7 +10,7 @@ type PdfPageProps = {
   scale: number;
   isMounted: boolean;
   onTextLayerRender: () => void;
-  failure: ReactNode;
+  onRetry: () => void;
 };
 
 export const PdfPage = memo(function PdfPage({
@@ -18,7 +20,7 @@ export const PdfPage = memo(function PdfPage({
   scale,
   isMounted,
   onTextLayerRender,
-  failure,
+  onRetry,
 }: PdfPageProps) {
   const pageWidth = width * scale;
 
@@ -34,7 +36,7 @@ export const PdfPage = memo(function PdfPage({
           renderAnnotationLayer={false}
           onRenderTextLayerSuccess={onTextLayerRender}
           loading={null}
-          error={failure}
+          error={<LoadError message={`Couldn’t show page ${number}.`} onRetry={onRetry} className="light m-5" />}
         />
       )}
     </div>

@@ -72,7 +72,7 @@ test("the cancel event closes and calls onCancel", async () => {
   expect(onCancel).toHaveBeenCalledOnce();
 });
 
-test("stays open when mounted open in strict mode", async () => {
+test("stays open when mounted open in strict mode", () => {
   const closeLater = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function close(this: HTMLDialogElement) {
     const wasOpen = this.hasAttribute("open");
     this.removeAttribute("open");
@@ -80,7 +80,11 @@ test("stays open when mounted open in strict mode", async () => {
       setTimeout(() => this.dispatchEvent(new Event("close")));
     }
   });
-  onTestFinished(() => closeLater.mockRestore());
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    closeLater.mockRestore();
+    vi.useRealTimers();
+  });
   const onClose = vi.fn();
 
   render(
@@ -90,7 +94,7 @@ test("stays open when mounted open in strict mode", async () => {
       </Modal>
     </StrictMode>,
   );
-  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  act(() => vi.runAllTimers());
 
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog", { name: "Rename document" })).toBeInTheDocument();

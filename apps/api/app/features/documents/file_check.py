@@ -1,9 +1,11 @@
 import zipfile
 from collections.abc import Callable
 from io import BytesIO
+from threading import Lock
 
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 from pptx import Presentation
-from pypdf import PdfReader
 
 from app.core.file_types import FileType, guess_file_type
 
@@ -16,7 +18,14 @@ MEDIA_FOLDER = "ppt/media/"
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
 PRESENTATION_CONTENT_TYPE = b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
 UNSUPPORTED_FILE_MESSAGE = "Upload a PDF or a PowerPoint (.pptx) file."
+UNREADABLE_PDF_MESSAGE = "The file is not a readable PDF."
+PDF_ERRORS = {
+    pdfium_c.FPDF_ERR_SUCCESS: "The PDF has no pages.",
+    pdfium_c.FPDF_ERR_PASSWORD: "Encrypted PDFs are not supported.",
+}
 UNREADABLE_SLIDES_MESSAGE = "The file is not a readable PowerPoint file."
+
+pdfium_lock = Lock()
 
 
 class InvalidFile(Exception):
@@ -32,17 +41,11 @@ def check_file(data: bytes, title: str) -> FileType:
 
 
 def check_pdf(data: bytes) -> None:
-    try:
-        reader = PdfReader(BytesIO(data), strict=True)
-        is_encrypted = reader.is_encrypted
-        page_count = len(reader.pages)
-    except Exception:
-        raise InvalidFile("The file is not a readable PDF.") from None
-
-    if is_encrypted:
-        raise InvalidFile("Encrypted PDFs are not supported.")
-    if page_count == 0:
-        raise InvalidFile("The PDF has no pages.")
+    with pdfium_lock:
+        try:
+            pdfium.PdfDocument(data).close()
+        except pdfium.PdfiumError as error:
+            raise InvalidFile(PDF_ERRORS.get(error.err_code, UNREADABLE_PDF_MESSAGE)) from None
 
 
 def check_slides(data: bytes) -> None:

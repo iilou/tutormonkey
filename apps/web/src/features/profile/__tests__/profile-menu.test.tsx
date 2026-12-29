@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -16,7 +16,8 @@ const push = vi.fn();
 
 let pathname = "/library";
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
   usePathname: () => pathname,
   useRouter: () => ({ push }),
 }));
@@ -157,4 +158,15 @@ test("sign out removes saved files from the device first", async () => {
 
   await vi.waitFor(() => expect(signOutAction).toHaveBeenCalledOnce());
   expect(savedAtSignOut).toBeNull();
+});
+
+test("a failed sign out says so and leaves the menu usable", async () => {
+  serveProfile({ username: "ada", avatar_url: null });
+  renderMenu(vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+  const trigger = await openMenu();
+
+  await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+  expect(await screen.findByText(/Can't reach the server/)).toBeInTheDocument();
+  await waitFor(() => expect(trigger).toBeEnabled());
 });

@@ -1,3 +1,4 @@
+import logging
 from contextlib import closing
 
 import boto3
@@ -8,6 +9,8 @@ from app.core.config import settings
 
 UPLOAD_HEADERS = {"Content-Type": "application/octet-stream", "If-None-Match": "*"}
 DOWNLOAD_URL_SECONDS = 60
+
+logger = logging.getLogger(__name__)
 
 
 class StorageError(Exception):
@@ -86,7 +89,8 @@ def delete_file(key: str) -> None:
         raise StorageError() from None
 
 
-def delete_document_files(storage_key: str, cover_key: str | None) -> None:
-    delete_file(storage_key)
-    if cover_key is not None:
-        delete_file(cover_key)
+def delete_quietly(key: str) -> None:
+    try:
+        delete_file(key)
+    except StorageError:
+        logger.warning("Couldn't delete the stored file %s.", key)

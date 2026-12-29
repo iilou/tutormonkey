@@ -38,14 +38,11 @@ test("trying again sends the chosen model and scope, then shows the new reply", 
     <ConversationChat
       conversationId="conv-1"
       documentId="doc-1"
-      page={12}
-      model={model}
-      scope="document"
-      context={[]}
+      settings={{ model, scope: "document", page: 12, context: [], includePage: () => {} }}
       contextPreview={null}
-      onSent={() => {}}
-      modelControl={null}
-      renderMessageAction={() => null}
+      controls={null}
+      focus={{ isRequested: false, onFocused: () => {} }}
+      messageExtras={{ renderAction: () => null }}
     />,
   );
 

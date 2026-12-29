@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from itertools import pairwise
 from uuid import UUID, uuid4
 
@@ -6,7 +7,8 @@ import pytest
 from sqlalchemy import func, select, update
 
 from app.core import storage
-from app.core.models import AiUsage, Chunk, Document
+from app.core.ai.embeddings.base import EmbeddingError
+from app.core.models import AiUsage, Chunk, Document, Profile
 from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, split_into_ranges
 from app.features.indexing.claims import (
     claim_document,
@@ -21,7 +23,7 @@ from app.features.indexing.service import index_document
 from tests.courses import add_course
 from tests.decks import make_deck
 from tests.fakes import FakeEmbedder
-from tests.pdfs import text_pdf
+from tests.pdfs import drop_page, make_pdf, text_pdf, text_stream
 
 
 def test_short_page_is_one_chunk():
@@ -114,6 +116,40 @@ def test_chunks_are_embedded_in_large_batches(session, create_user, fake_storage
     assert len(embedder.batch_sizes) > 1
     assert all(size == 128 for size in embedder.batch_sizes[:-1])
     assert embedder.batch_sizes[-1] <= 128
+
+
+def test_batches_embedded_before_a_failure_are_charged(session, create_user, fake_storage, test_settings, monkeypatch):
+    class FailsOnThirdBatch(FakeEmbedder):
+        usd_per_million_tokens = Decimal(1)
+        calls = 0
+
+        def embed_documents(self, texts):
+            self.calls += 1
+            if self.calls == 3:
+                raise EmbeddingError("The provider is down.")
+            return super().embed_documents(texts)
+
+    user_id, _ = create_user()
+    fake_storage["key"] = text_pdf(" ".join(f"word{index}" for index in range(60000)))
+    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
+    credit = select(Profile.embedding_credit).where(Profile.user_id == user_id)
+    credit_before = session.scalar(credit)
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", 1)
+
+    with pytest.raises(EmbeddingError):
+        index_document(session, document, FailsOnThirdBatch())
+    session.rollback()
+
+    usage = session.scalars(select(AiUsage).where(AiUsage.user_id == user_id)).all()
+    assert [row.input_tokens for row in usage] == [1280, 1280]
+    assert credit_before - session.scalar(credit) == Decimal("0.00256")
+    assert session.scalar(select(func.count()).select_from(Chunk)) == 0
+
+
+def test_a_damaged_page_is_skipped():
+    chunks = chunk_file(drop_page(make_pdf([text_stream("One"), text_stream("Two"), text_stream("Three")]), 2), "pdf")
+
+    assert [(chunk.text, chunk.location["page"]) for chunk in chunks] == [("One", 1), ("Three", 3)]
 
 
 def test_reindexing_replaces_old_chunks(session, create_user, fake_storage):

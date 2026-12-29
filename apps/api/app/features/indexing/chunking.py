@@ -83,7 +83,10 @@ def read_pdf_pages(data: bytes) -> list[str]:
 
 
 def read_page_text(document: pdfium.PdfDocument, page_number: int) -> str:
-    page = document[page_number - 1]
+    try:
+        page = document[page_number - 1]
+    except pdfium.PdfiumError:
+        return ""
     text_page = page.get_textpage()
     raw_text = text_page.get_text_range()
     text_page.close()

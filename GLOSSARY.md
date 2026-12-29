@@ -8,6 +8,10 @@ A private document reader where students read their own files, chat with an AI a
 A named group of one or more documents, with its own **Notes**. Every document is in exactly one course, and a course that loses its last document stops existing.
 _Avoid_: Folder, collection, stack
 
+**Reading order**:
+The order a student gives the documents of a **Course**. Documents they haven't placed come last, oldest first.
+_Avoid_: Sort order, position, sequence
+
 **Unsorted**:
 The one built-in **Course** per student, holding documents whose course was deleted or that were taken out of one. Unlike other courses it can be empty, and it can't be renamed, described or deleted.
 _Avoid_: Orphanage, not in a course, loose documents

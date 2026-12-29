@@ -34,7 +34,7 @@ export function MessageQuiz({ messageId, conversationId, model, currentDocumentI
   if (quizzesQuery.isPending) {
     return <QuizStatus text="Loading the quiz…" />;
   }
-  if (quizzesQuery.isError) {
+  if (!quizzesQuery.data) {
     return <LoadError message="Couldn’t load the quiz." onRetry={quizzesQuery.refetch} />;
   }
   return (

@@ -6,7 +6,6 @@ from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import storage
 from app.core.courses import (
     check_emptying_is_confirmed,
     delete_emptied_courses,
@@ -16,6 +15,7 @@ from app.core.courses import (
     lock_courses,
     move_to_unsorted,
 )
+from app.core.document_files import delete_files, list_file_keys
 from app.core.models import Course, Document, Note
 from app.features.courses.schemas import (
     CourseCreateRequest,
@@ -66,14 +66,16 @@ def delete_course(db: Session, user_id: UUID, course_id: UUID, with_documents: b
     lock_courses(db, user_id)
     course = get_editable_course(db, user_id, course_id)
     documents = list(db.scalars(select(Document).where(Document.course_id == course.id)))
+    file_keys: list[str] = []
     if with_documents:
         for document in documents:
-            storage.delete_document_files(document.storage_key, document.cover_key)
+            file_keys.extend(list_file_keys(document))
             db.delete(document)
     else:
         move_to_unsorted(db, user_id, [document.id for document in documents])
     delete_emptied_courses(db, [course])
     db.commit()
+    delete_files(file_keys)
 
 
 def set_course_documents(
@@ -114,6 +116,7 @@ def reorder_course_documents(
     course_id: UUID,
     request: CourseOrderRequest,
 ) -> CourseOut:
+    lock_courses(db, user_id)
     course = get_owned_course(db, user_id, course_id)
     document_ids = list(dict.fromkeys(request.document_ids))
     if not document_ids:

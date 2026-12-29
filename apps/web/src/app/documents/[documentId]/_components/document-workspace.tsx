@@ -2,7 +2,7 @@
 
 import { Library, PanelRight } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 
 import { IndexStatus } from "@/features/library/components/index-status";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
@@ -10,6 +10,7 @@ import type { DocumentLocation, DocumentMetadata } from "@/types/api";
 
 import { DocumentNotesPanel } from "./document-notes-panel";
 import { NotesOverReader } from "./notes-over-reader";
+import { findClickedLink, readPageInDocument } from "./page-link";
 import { PanelResizeHandle } from "./panel-resize-handle";
 import { CHAT_ASIDE_STYLES } from "./panel-styles";
 import { PanelToggle } from "./panel-toggle";
@@ -65,14 +66,26 @@ export function DocumentWorkspace({
     document,
     isSmallViewport: panels.isSmallViewport,
     openNotesPanel: () => panels.openTool("Notes"),
-    onOpenLocation: (location) => {
-      panels.uncoverReader();
-      reader.current?.goToLocation(location);
-    },
+    onOpenLocation: showLocation,
   });
   const refreshMessages = useRefreshMessages();
   const leaveGuard = useLeaveGuard(documentNotes.workspace.editor.hasUnsaved);
   useReaderHotkeys(readerColumn, { toggleShelf: panels.toggleShelf, openChat, refocus, goToNeighbour });
+
+  function showLocation(location: DocumentLocation) {
+    panels.uncoverReader();
+    reader.current?.goToLocation(location);
+  }
+
+  function followCitation(event: MouseEvent<HTMLElement>) {
+    const link = findClickedLink(event);
+    const location = link && readPageInDocument(link, document.id);
+    if (location) {
+      event.preventDefault();
+      documentNotes.uncoverReader();
+      showLocation(location);
+    }
+  }
 
   function goToNeighbour(step: -1 | 1) {
     leaveGuard.leaveOrAsk(() => course.goToNeighbour(step));
@@ -204,6 +217,7 @@ export function DocumentWorkspace({
                   onToolChange={panels.changeTool}
                   notes={isNotesInPanel ? notes : null}
                   onShowNote={documentNotes.showNote}
+                  onChatClick={followCitation}
                   onClose={chat.close}
                 />
               )}

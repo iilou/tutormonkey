@@ -14,7 +14,6 @@ const noCrossFeatureImports = features.map((feature) => ({
 const sharedFolders = ["./src/components", "./src/config", "./src/hooks", "./src/lib", "./src/testing", "./src/types", "./src/utils"];
 
 const overComplexityLimit = [
-  "src/features/chat/components/chat-panel.tsx",
   "src/features/chat/components/conversation-messages.tsx",
   "src/features/quiz/components/quiz-card.tsx",
 ];

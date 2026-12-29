@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 import { API_URL } from "@/testing/mocks/handlers";
 import { server } from "@/testing/mocks/server";
 
-import { ChatPanel, type ChatReader } from "../components/chat-panel";
+import { ChatPanel } from "../components/chat-panel";
 import { useActiveConversation } from "../hooks/use-active-conversation";
+import type { ChatReader } from "../hooks/use-composer";
 
 function Panel({ request }: { request: number }) {
   const conversation = useActiveConversation(null);
@@ -18,7 +19,7 @@ function Panel({ request }: { request: number }) {
       defaultScope="course"
       reader={reader}
       questionFocusRequest={request}
-      renderMessageAction={() => null}
+      messageExtras={{ renderAction: () => null }}
     />
   );
 }

@@ -4,11 +4,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
 
-from app.core import storage
 from app.core.file_types import FileType
 from app.core.index_status import IndexStatus
+from app.features.documents.cover_url import sign_cover_url
 
-COVER_URL_SECONDS = 3600
 MAX_BATCH_FILES = 10
 
 Title = Annotated[
@@ -69,7 +68,7 @@ class DocumentOut(BaseModel):
     def cover_url(self) -> str | None:
         if self.cover_key is None:
             return None
-        return storage.sign_download_url(self.cover_key, expires_in=COVER_URL_SECONDS)
+        return sign_cover_url(self.cover_key)
 
 
 class ContentUrlOut(BaseModel):

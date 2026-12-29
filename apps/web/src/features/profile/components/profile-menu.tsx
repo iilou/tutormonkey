@@ -1,7 +1,7 @@
 "use client";
 
 import { LogOut, UserRound } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { unstable_rethrow, usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
 
 import { buttonStyles } from "@/components/ui/button";
@@ -9,8 +9,10 @@ import { MenuDivider } from "@/components/ui/menu-divider";
 import { MenuRow } from "@/components/ui/menu-row";
 import { useMenu } from "@/components/ui/use-menu";
 import { paths } from "@/config/paths";
+import { notifyError } from "@/lib/notifications";
 import { forgetSavedFiles } from "@/lib/saved-files";
 import { cn } from "@/utils/cn";
+import { actionErrorMessage } from "@/utils/error-message";
 
 import { useProfile } from "../api/get-profile";
 import { Avatar } from "./avatar";
@@ -49,7 +51,12 @@ export function ProfileMenu({ signOutAction, creditRow }: ProfileMenuProps) {
     menu.closeAndRefocus();
     startSignOut(async () => {
       await forgetSavedFiles();
-      await signOutAction();
+      try {
+        await signOutAction();
+      } catch (error) {
+        unstable_rethrow(error);
+        notifyError(actionErrorMessage(error));
+      }
     });
   }
 

@@ -1,4 +1,3 @@
-import logging
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
@@ -21,8 +20,6 @@ from app.features.profile.schemas import (
 AVATAR_MAX_BYTES = 2 * 1024 * 1024
 AVATAR_URL_SECONDS = 3600
 USERNAME_TAKEN = "That username is taken."
-
-logger = logging.getLogger(__name__)
 
 
 def get_profile(db: Session, user_id: UUID) -> ProfileOut:
@@ -72,14 +69,14 @@ def set_avatar(db: Session, user_id: UUID, request: AvatarRequest) -> ProfileOut
 
     is_valid_picture = len(data) <= AVATAR_MAX_BYTES and is_image(data)
     if not is_valid_picture:
-        delete_quietly(new_key)
+        storage.delete_quietly(new_key)
         raise HTTPException(status_code=422, detail="Choose a PNG, JPEG, WebP or GIF picture up to 2 MB.")
 
     old_key = profile.avatar_key
     profile.avatar_key = new_key
     db.commit()
     if old_key:
-        delete_quietly(old_key)
+        storage.delete_quietly(old_key)
     return profile_out(profile)
 
 
@@ -89,7 +86,7 @@ def remove_avatar(db: Session, user_id: UUID) -> ProfileOut:
     profile.avatar_key = None
     db.commit()
     if old_key:
-        delete_quietly(old_key)
+        storage.delete_quietly(old_key)
     return profile_out(profile)
 
 
@@ -111,10 +108,3 @@ def profile_out(profile: Profile) -> ProfileOut:
 
 def avatar_key(user_id: UUID, upload_id: UUID) -> str:
     return f"avatars/{user_id}/{upload_id}"
-
-
-def delete_quietly(key: str) -> None:
-    try:
-        storage.delete_file(key)
-    except storage.StorageError:
-        logger.warning("Couldn't delete old avatar %s", key)

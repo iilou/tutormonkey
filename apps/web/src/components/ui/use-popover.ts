@@ -87,21 +87,8 @@ export function usePopover({ align, onShown }: UsePopoverOptions) {
 }
 
 export function placeMenuAtPoint(menu: HTMLElement, point: PopoverPoint) {
-  const menuHeight = menu.getBoundingClientRect().height;
-  const menuWidth = menu.getBoundingClientRect().width;
-  const spaceBelow = window.innerHeight - point.y;
-  const opensAbove = spaceBelow < menuHeight + 8 && point.y > spaceBelow;
-  if (opensAbove) {
-    menu.style.top = "auto";
-    menu.style.bottom = `${window.innerHeight - point.y + 4}px`;
-  } else {
-    menu.style.top = `${point.y + 4}px`;
-    menu.style.bottom = "auto";
-  }
-  const rightmostLeft = window.innerWidth - menuWidth - 8;
-  const left = Math.max(8, Math.min(point.x, rightmostLeft));
-  menu.style.left = `${left}px`;
-  menu.style.right = "auto";
+  placeVertically(menu, point.y, point.y);
+  placeHorizontally(menu, point.x);
 }
 
 export function followTrigger(menu: HTMLElement, trigger: HTMLElement, align: PopoverAlign) {
@@ -111,31 +98,43 @@ export function followTrigger(menu: HTMLElement, trigger: HTMLElement, align: Po
 
   place();
   window.addEventListener("resize", place);
+  window.visualViewport?.addEventListener("resize", place);
   window.addEventListener("scroll", place, { capture: true, passive: true });
   return () => {
     window.removeEventListener("resize", place);
+    window.visualViewport?.removeEventListener("resize", place);
     window.removeEventListener("scroll", place, { capture: true });
   };
 }
 
 export function placeMenu(menu: HTMLElement, trigger: HTMLElement, align: PopoverAlign) {
   const rect = trigger.getBoundingClientRect();
-  const menuHeight = menu.getBoundingClientRect().height;
-  const menuWidth = menu.getBoundingClientRect().width;
-  const spaceBelow = window.innerHeight - rect.bottom;
-  const opensAbove = spaceBelow < menuHeight + 8 && rect.top > spaceBelow;
-  if (opensAbove) {
-    menu.style.top = "auto";
-    menu.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-  } else {
-    menu.style.top = `${rect.bottom + 4}px`;
-    menu.style.bottom = "auto";
-  }
+  placeVertically(menu, rect.top, rect.bottom);
   let wantedLeft = rect.left;
   if (align === "end") {
-    wantedLeft = rect.right - menuWidth;
+    wantedLeft = rect.right - menu.getBoundingClientRect().width;
   }
-  const rightmostLeft = window.innerWidth - menuWidth - 8;
+  placeHorizontally(menu, wantedLeft);
+}
+
+function placeVertically(menu: HTMLElement, anchorTop: number, anchorBottom: number) {
+  const menuHeight = menu.getBoundingClientRect().height;
+  const visibleTop = window.visualViewport?.offsetTop ?? 0;
+  const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+  const spaceAbove = anchorTop - visibleTop;
+  const spaceBelow = visibleTop + visibleHeight - anchorBottom;
+  const opensAbove = spaceBelow < menuHeight + 8 && spaceAbove > spaceBelow;
+  if (opensAbove) {
+    menu.style.top = "auto";
+    menu.style.bottom = `${window.innerHeight - anchorTop + 4}px`;
+  } else {
+    menu.style.top = `${anchorBottom + 4}px`;
+    menu.style.bottom = "auto";
+  }
+}
+
+function placeHorizontally(menu: HTMLElement, wantedLeft: number) {
+  const rightmostLeft = window.innerWidth - menu.getBoundingClientRect().width - 8;
   const left = Math.max(8, Math.min(wantedLeft, rightmostLeft));
   menu.style.left = `${left}px`;
   menu.style.right = "auto";

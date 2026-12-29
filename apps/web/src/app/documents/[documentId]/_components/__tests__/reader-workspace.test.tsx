@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
+import { type Ref, useImperativeHandle } from "react";
 
 import type { DocumentMetadata } from "@/types/api";
 import { API_URL, makeCourse, makeDocument } from "@/testing/mocks/handlers";
@@ -16,8 +17,13 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
 
+const goToLocation = vi.fn();
+
 vi.mock("@/features/reader/components/document-reader", () => ({
-  DocumentReader: () => null,
+  DocumentReader: ({ ref }: { ref: Ref<{ goToLocation: typeof goToLocation }> }) => {
+    useImperativeHandle(ref, () => ({ goToLocation }));
+    return null;
+  },
 }));
 
 beforeAll(() => import("../document-side-panel"));
@@ -532,4 +538,63 @@ test("Notes stays open on the next document, unless a chat was asked for", async
 
   renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} initialConversationId="conv-old" />);
   expect(await screen.findByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
+});
+
+function serveCitedReply(documentId: string) {
+  server.use(
+    http.get(`${API_URL}/conversations/:conversationId/messages`, () =>
+      HttpResponse.json([
+        {
+          id: "reply-1",
+          role: "assistant",
+          content: "Cells make energy [[S1]].",
+          status: "completed",
+          model: "qwen3:4b",
+          scope: "course",
+          citations: [
+            {
+              source_id: "S1",
+              document_id: documentId,
+              display_name: "Biology notes.pdf",
+              location: { kind: "pdf", page: 12 },
+              available: true,
+            },
+          ],
+          note: null,
+          has_quiz: false,
+          is_quiz_intro: false,
+          created_at: "2026-11-29T10:00:00Z",
+        },
+      ]),
+    ),
+  );
+}
+
+test.each([
+  ["the open document moves the reader and keeps the drafted question", "doc-1", 1],
+  ["another document is left to open as a link", "doc-2", 0],
+])("a chat citation of %s", async (_, documentId, moves) => {
+  useChatHandlers();
+  serveCitedReply(documentId);
+  goToLocation.mockClear();
+  window.history.replaceState(null, "", "/documents/doc-1");
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
+  const citation = await screen.findByRole("link", { name: "[S1] Biology notes.pdf · P12" });
+  const question = screen.getByPlaceholderText("Ask about this document…");
+  await userEvent.type(question, "Half a question");
+  const wasLeftToTheBrowser = vi.fn((event: Event) => event.preventDefault());
+  citation.addEventListener("click", (event) => {
+    if (!event.defaultPrevented) {
+      wasLeftToTheBrowser(event);
+    }
+  });
+
+  await userEvent.click(citation);
+
+  expect(goToLocation).toHaveBeenCalledTimes(moves);
+  expect(wasLeftToTheBrowser).toHaveBeenCalledTimes(1 - moves);
+  expect(question).toHaveValue("Half a question");
+  if (moves > 0) {
+    expect(goToLocation).toHaveBeenCalledWith({ kind: "pdf", page: 12 });
+  }
 });

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -89,11 +90,13 @@ function Conversation({ liveReply = null, returnTo }: { liveReply?: LiveReply | 
     <ConversationMessages
       messagesQuery={messagesQuery}
       liveReply={liveReply}
-      returnTarget={returnTo ? { messageId: returnTo, label: "Back to quiz" } : null}
       documentId="doc-1"
       conversationId="conv-1"
-      renderMessageAction={() => null}
-      renderMessageAddon={(message) => <p>Quiz on {message.id}</p>}
+      extras={{
+        returnTarget: returnTo ? { messageId: returnTo, label: "Back to quiz" } : null,
+        renderAction: () => null,
+        renderAddon: (message) => <p>Quiz on {message.id}</p>,
+      }}
     />
   );
 }
@@ -219,4 +222,32 @@ describe("the way back to a quiz", () => {
     expect(requests).toEqual([null, `message-${OLDER_COUNT}`]);
     expect(scrolledTo).toEqual(["message-0"]);
   });
+});
+
+function RefreshButton() {
+  const queryClient = useQueryClient();
+  return <button onClick={() => void queryClient.invalidateQueries()}>Refresh</button>;
+}
+
+test("a failed refresh keeps the loaded messages and offers a retry", async () => {
+  serveHistory();
+  renderWithQueryClient(
+    <>
+      <Conversation />
+      <RefreshButton />
+    </>,
+  );
+  await screen.findByText(newestQuestion);
+  server.use(
+    http.get(`${API_URL}/conversations/conv-1/messages`, () => HttpResponse.json({}, { status: 500 }), { once: true }),
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+
+  expect(await screen.findByText("Couldn’t load the newest messages.")).toBeInTheDocument();
+  expect(screen.getByText(newestQuestion)).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(screen.queryByText("Couldn’t load the newest messages.")).not.toBeInTheDocument());
 });

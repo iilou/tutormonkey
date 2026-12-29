@@ -1,11 +1,11 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useCallback } from "react";
+import { type MouseEvent, type ReactNode, useCallback } from "react";
 
 import { IconButton } from "@/components/ui/button";
 import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
-import type { ChatReader } from "@/features/chat/components/chat-panel";
+import type { ChatReader } from "@/features/chat/hooks/use-composer";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useCredits } from "@/features/credits/api/get-credits";
 import { CreditIcon } from "@/features/credits/components/credit-icon";
@@ -29,6 +29,7 @@ type DocumentSidePanelProps = {
   onToolChange: (tool: DocumentTool) => void;
   notes: ReactNode;
   onShowNote: (noteId: string) => void;
+  onChatClick: (event: MouseEvent<HTMLElement>) => void;
   onClose: () => void;
 };
 
@@ -42,6 +43,7 @@ export function DocumentSidePanel({
   onToolChange,
   notes,
   onShowNote,
+  onChatClick,
   onClose,
 }: DocumentSidePanelProps) {
   const notesQuery = useNotes({ courseId });
@@ -96,16 +98,18 @@ export function DocumentSidePanel({
         </IconButton>
       </div>
       <TabPanel idPrefix={TAB_PREFIX} tab="Chat" activeTab={activeTool} className="min-h-0 flex-1 overflow-auto">
-        <DocumentChat
-          documentId={documentId}
-          initialConversationId={initialConversationId}
-          defaultScope={defaultScope}
-          reader={reader}
-          questionFocusRequest={questionFocusRequest}
-          modelIcon={<CreditIcon />}
-          onReplyFinished={() => creditsQuery.refetch()}
-          renderMessageAction={renderSaveButton}
-        />
+        <div data-pages-open-in-place onClickCapture={onChatClick} className="h-full">
+          <DocumentChat
+            documentId={documentId}
+            initialConversationId={initialConversationId}
+            defaultScope={defaultScope}
+            reader={reader}
+            questionFocusRequest={questionFocusRequest}
+            modelIcon={<CreditIcon />}
+            onReplyFinished={() => creditsQuery.refetch()}
+            renderMessageAction={renderSaveButton}
+          />
+        </div>
       </TabPanel>
       {notes && (
         <TabPanel idPrefix={TAB_PREFIX} tab="Notes" activeTab={activeTool} className="min-h-0 flex-1">

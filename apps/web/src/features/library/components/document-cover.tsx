@@ -46,7 +46,7 @@ export function DocumentCover({ document, index = 0 }: DocumentCoverProps) {
     }
   }, [isRenaming]);
 
-  function finishRename(nameBefore: string | null) {
+  function finishRename(nameBefore: string) {
     setPreviousName(nameBefore);
     setIsRenaming(false);
   }

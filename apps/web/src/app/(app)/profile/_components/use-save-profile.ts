@@ -1,9 +1,10 @@
+import { unstable_rethrow } from "next/navigation";
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
 import { changePassword } from "@/features/auth/account-actions";
 import { useUpdateUsername } from "@/features/profile/api/update-username";
-import { errorMessage } from "@/utils/error-message";
+import { actionErrorMessage, errorMessage } from "@/utils/error-message";
 
 import type { ProfileValues } from "./profile-schema";
 
@@ -42,11 +43,7 @@ export function useSaveProfile(form: UseFormReturn<ProfileValues>) {
     if (!values.password) {
       return null;
     }
-    const result = await changePassword({
-      currentPassword: values.currentPassword,
-      password: values.password,
-      confirmPassword: values.confirmPassword,
-    });
+    const result = await requestPasswordChange(values);
     if (result.currentPasswordError) {
       form.setError("currentPassword", { message: result.currentPasswordError });
       return null;
@@ -59,6 +56,15 @@ export function useSaveProfile(form: UseFormReturn<ProfileValues>) {
     form.resetField("password", { defaultValue: "" });
     form.resetField("confirmPassword", { defaultValue: "" });
     return result.notice ?? null;
+  }
+
+  async function requestPasswordChange({ currentPassword, password, confirmPassword }: ProfileValues) {
+    try {
+      return await changePassword({ currentPassword, password, confirmPassword });
+    } catch (error) {
+      unstable_rethrow(error);
+      return { error: actionErrorMessage(error) };
+    }
   }
 
   function clearNotices() {

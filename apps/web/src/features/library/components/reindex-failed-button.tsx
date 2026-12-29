@@ -9,31 +9,27 @@ import type { DocumentMetadata } from "@/types/api";
 import { useRetryIndexing } from "../api/retry-indexing";
 
 export function ReindexFailedButton({ documents }: { documents: DocumentMetadata[] }) {
-  const [isBusy, setIsBusy] = useState(false);
+  const [busyCount, setBusyCount] = useState<number | null>(null);
   const retryIndexing = useRetryIndexing();
   const failedDocuments = documents.filter((document) => document.index_status === "failed");
 
   async function reindexAll() {
-    setIsBusy(true);
-    try {
-      for (const document of failedDocuments) {
-        await retryIndexing.mutateAsync(document.id);
-      }
-    } catch {
-      return;
-    } finally {
-      setIsBusy(false);
+    setBusyCount(failedDocuments.length);
+    for (const document of failedDocuments) {
+      await retryIndexing.mutateAsync(document.id).catch(() => null);
     }
+    setBusyCount(null);
   }
 
-  if (failedDocuments.length === 0 && !isBusy) {
+  const count = busyCount ?? failedDocuments.length;
+  if (count === 0) {
     return null;
   }
 
   return (
-    <Button size="lg" disabled={isBusy} onClick={reindexAll}>
+    <Button size="lg" disabled={busyCount !== null} onClick={reindexAll}>
       <RefreshCw />
-      Reindex {failedDocuments.length} failed
+      Reindex {count} failed
     </Button>
   );
 }

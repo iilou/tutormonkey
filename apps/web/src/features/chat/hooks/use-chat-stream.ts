@@ -26,20 +26,27 @@ type StreamOptions = {
   onEvent: (event: ChatEvent) => void;
 };
 
-type ReplyCallbacks = {
-  onReplySaved?: (reply: SavedReply, model: string) => void;
-  onReplyFinished?: () => void;
+export type ReplyCallbacks = {
+  onSaved?: (reply: SavedReply, model: string) => void;
+  onFinished?: () => void;
 };
 
-export function useChatStream(conversationId: string, { onReplySaved, onReplyFinished }: ReplyCallbacks = {}) {
+export function useChatStream(conversationId: string, { onSaved, onFinished }: ReplyCallbacks = {}) {
   const queryClient = useQueryClient();
   const activeRequest = useRef<AbortController | null>(null);
+  const recheckTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const isShown = useRef(true);
   const [liveReply, setLiveReply] = useState<LiveReply | null>(null);
   const [isSettling, setIsSettling] = useState(false);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    return () => activeRequest.current?.abort();
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+      activeRequest.current?.abort();
+      clearTimeout(recheckTimer.current);
+    };
   }, []);
 
   function handleEvent(event: ChatEvent, model: string) {
@@ -50,7 +57,7 @@ export function useChatStream(conversationId: string, { onReplySaved, onReplyFin
     } else if (event.event === "error") {
       notifyError(event.data.detail);
     } else {
-      onReplySaved?.(event.data, model);
+      onSaved?.(event.data, model);
     }
   }
 
@@ -86,9 +93,9 @@ export function useChatStream(conversationId: string, { onReplySaved, onReplyFin
       setIsSettling(controller.signal.aborted);
       await refreshMessages();
       setLiveReply(null);
-      onReplyFinished?.();
-      if (controller.signal.aborted) {
-        setTimeout(recheckAfterStop, RECHECK_AFTER_STOP_MS);
+      onFinished?.();
+      if (controller.signal.aborted && isShown.current) {
+        recheckTimer.current = setTimeout(recheckAfterStop, RECHECK_AFTER_STOP_MS);
       }
     }
   }

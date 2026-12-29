@@ -1,5 +1,6 @@
 import { env } from "@/config/env";
 import { getAccessToken } from "@/lib/auth-client";
+import { UNREACHABLE_MESSAGE } from "@/utils/error-message";
 
 export class ApiError extends Error {
   constructor(
@@ -40,7 +41,7 @@ export async function apiRequest(path: string, options: RequestOptions = {}) {
     if (options.signal?.aborted) {
       throw error;
     }
-    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    throw new ApiError(0, UNREACHABLE_MESSAGE);
   }
 
   if (!response.ok) {

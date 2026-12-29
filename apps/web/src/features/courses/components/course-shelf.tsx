@@ -9,7 +9,6 @@ import { Surface } from "@/components/ui/surface";
 import { paths } from "@/config/paths";
 import type { Course } from "@/types/api";
 import { cn } from "@/utils/cn";
-import { sortByName } from "@/utils/sort-by-name";
 
 import { useCourses } from "../api/get-courses";
 import { type CoveredDocument, useCoverUrls } from "../hooks/use-cover-urls";
@@ -28,7 +27,7 @@ export const CourseShelf = memo(function CourseShelf({ documentId }: { documentI
     );
   }
 
-  if (coursesQuery.isError) {
+  if (!coursesQuery.data) {
     return (
       <div className={cn("py-4", EDGE_PADDING)}>
         <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />
@@ -55,7 +54,7 @@ export const CourseShelf = memo(function CourseShelf({ documentId }: { documentI
 function ShelfCourse({ course, documentId }: { course: Course; documentId: string }) {
   const headingId = `shelf-course-${course.id}`;
   const withCovers = useCoverUrls();
-  const documents = withCovers(sortByName(course.documents, (document) => document.display_name));
+  const documents = withCovers(course.documents);
 
   return (
     <Surface as="section" padding="sm" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">

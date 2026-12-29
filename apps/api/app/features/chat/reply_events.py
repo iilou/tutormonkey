@@ -8,6 +8,7 @@ from app.core.ai.chat.base import ChatFinished, TextDelta, stream_chat
 from app.core.ai.chat.failures import describe_failure
 from app.core.config import settings
 from app.core.db import open_session
+from app.core.model_calls import charge_model_call
 from app.core.schemas import CitationOut, QuizRequest
 from app.core.search.passages import LibraryPassage
 from app.core.search.retrieval import retrieve
@@ -15,11 +16,12 @@ from app.features.chat.conversation import NewChat
 from app.features.chat.prompt import build_prompt
 from app.features.chat.quiz_context import RecentQuiz, load_recent_quiz
 from app.features.chat.quiz_request import NOT_INDEXED_NOTICE, build_quiz_request, describe_quiz
-from app.features.chat.reply import save_quiz_intro, save_reply
+from app.features.chat.reply import ChatDeleted, save_reply
 from app.features.chat.scope import has_indexed_chunks
 from app.features.chat.understand import ReaderMessage, Understanding, understand_message
 
 OUTPUT_LIMIT_NOTICE = "The reply was cut off because it reached the length limit."
+CHAT_DELETED_MESSAGE = "This chat was deleted, so the reply wasn’t saved."
 
 
 @observe(name="chat-reply", capture_input=False, capture_output=False)
@@ -56,8 +58,13 @@ def intro_events(chat: NewChat, quiz_request: QuizRequest | None) -> Iterator[st
     intro = NOT_INDEXED_NOTICE
     if quiz_request is not None:
         intro = describe_quiz(quiz_request, chat.file_type)
-    with open_session() as db:
-        message_id = str(save_quiz_intro(db, chat, intro, quiz_request).id)
+    try:
+        with open_session() as db:
+            reply, _ = save_reply(db, chat, intro, "completed", None, [], quiz_request)
+            message_id = str(reply.id)
+    except ChatDeleted:
+        yield server_sent_event("error", {"detail": CHAT_DELETED_MESSAGE})
+        return
     describe_reply(chat, intro, "completed", message_id, None)
     yield server_sent_event("delta", {"text": intro})
     yield done_event(message_id, "completed", [], quiz_request is not None)
@@ -89,6 +96,8 @@ def answer_events(
     finished: ChatFinished | None = None
     status = "stopped"
     error_message = None
+    message_id = None
+    cited: list[CitationOut] = []
 
     try:
         for event in stream_chat(chat.provider, request):
@@ -106,15 +115,20 @@ def answer_events(
         if status != "completed":
             quiz_request = None
         with open_session() as db:
-            reply, cited = save_reply(db, chat, request, content, status, finished, sources, quiz_request)
-            message_id = str(reply.id)
+            charge_model_call(db, chat.user_id, request, content, finished)
+            try:
+                reply, cited = save_reply(db, chat, content, status, request.prompt_version, sources, quiz_request)
+                message_id = str(reply.id)
+            except ChatDeleted:
+                error_message = CHAT_DELETED_MESSAGE
         describe_reply(chat, content, status, message_id, request.prompt_version)
 
     if finished is not None and finished.hit_output_limit:
         yield server_sent_event("notice", {"detail": OUTPUT_LIMIT_NOTICE})
     if error_message:
         yield server_sent_event("error", {"detail": error_message})
-    yield done_event(message_id, status, cited, quiz_request is not None)
+    if message_id is not None:
+        yield done_event(message_id, status, cited, quiz_request is not None)
 
 
 def understand(db: Session, chat: NewChat, recent_quiz: RecentQuiz | None) -> Understanding:
@@ -146,7 +160,9 @@ def find_evidence(db: Session, chat: NewChat, search_query: str) -> tuple[list[L
     )
 
 
-def describe_reply(chat: NewChat, content: str, status: str, message_id: str, prompt_version: str | None) -> None:
+def describe_reply(
+    chat: NewChat, content: str, status: str, message_id: str | None, prompt_version: str | None
+) -> None:
     get_client().update_current_span(
         output=content,
         metadata={
