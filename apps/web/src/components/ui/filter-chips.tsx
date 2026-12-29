@@ -7,7 +7,6 @@ import { cn } from "@/utils/cn";
 export type FilterChip = {
   id: string;
   label: string;
-  count: number;
   icon?: ReactNode;
 };
 
@@ -29,20 +28,22 @@ export function FilterChips({ label, groups, className }: FilterChipsProps) {
   const visibleGroups = groups.filter((group) => group.chips.length > 0);
 
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn(
-        "flex items-center gap-3 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none]",
-        className,
-      )}
-    >
-      {visibleGroups.map((group, index) => (
-        <Fragment key={group.id}>
-          {index > 0 && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line" />}
-          <ChipGroup group={group} />
-        </Fragment>
-      ))}
+    <div className={cn("border-t border-line", className)}>
+      <div
+        role="group"
+        aria-label={label}
+        className={cn(
+          "flex scroll-pr-8 items-center gap-3 overflow-x-auto pt-4 pr-8 pb-1 [scrollbar-width:none]",
+          "[mask-image:linear-gradient(to_left,transparent,black_2rem)]",
+        )}
+      >
+        {visibleGroups.map((group, index) => (
+          <Fragment key={group.id}>
+            {index > 0 && <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line" />}
+            <ChipGroup group={group} />
+          </Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -60,7 +61,7 @@ function ChipGroup({ group }: { group: FilterGroup }) {
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex shrink-0 items-center gap-1.5">
-      <span id={labelId} className="mr-0.5 text-xs font-semibold tracking-[0.7px] text-fg-muted uppercase">
+      <span id={labelId} className="mr-1 text-sm text-fg-muted">
         {group.label}
       </span>
       {group.chips.map((chip) => (
@@ -70,22 +71,14 @@ function ChipGroup({ group }: { group: FilterGroup }) {
           aria-pressed={group.selected === chip.id}
           onClick={() => toggle(chip.id)}
           className={cn(
-            "group inline-flex h-[31px] shrink-0 items-center gap-1.5 rounded-control bg-surface px-2.5 text-sm text-fg-secondary inset-shadow-lit",
+            "inline-flex h-[31px] shrink-0 items-center gap-1.5 rounded-control px-2.5 text-sm text-fg-secondary",
             "transition-colors duration-150 ease-out hover:bg-hover hover:text-fg",
-            "aria-pressed:bg-raised aria-pressed:text-fg aria-pressed:shadow-selected",
+            "aria-pressed:bg-raised aria-pressed:text-fg aria-pressed:inset-shadow-lit",
             "[&_svg]:size-3.5 [&_svg]:shrink-0",
           )}
         >
           {chip.icon}
-          <span className="max-w-40 truncate">{chip.label}</span>{" "}
-          <span
-            className={cn(
-              "-mr-1 rounded-chip px-1 text-xs text-fg-muted tabular-nums",
-              "group-aria-pressed:bg-button-primary group-aria-pressed:text-button-primary-fg",
-            )}
-          >
-            {chip.count}
-          </span>
+          <span className="max-w-40 truncate">{chip.label}</span>
         </button>
       ))}
     </div>

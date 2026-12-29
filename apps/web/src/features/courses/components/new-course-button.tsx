@@ -12,7 +12,7 @@ export function NewCourseButton() {
 
   return (
     <>
-      <Button variant="primary" size="lg" onClick={() => setIsOpen(true)}>
+      <Button variant="primary" size="xl" onClick={() => setIsOpen(true)}>
         <Plus aria-hidden="true" />
         New course
       </Button>

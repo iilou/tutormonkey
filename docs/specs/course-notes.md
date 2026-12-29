@@ -76,7 +76,8 @@ Header: a sliding Panel, Faded, Solid switch on the left, the same `Tabs` as the
 - While it floats, the side panel only has Chat. Closing the side panel leaves the window open.
 - View, position and size are remembered in the browser.
 - Switching view keeps a half-written note.
-- Below 1024px the switch is hidden and notes are always in the panel. The saved view returns on a wider screen.
+- Below 1024px the side panel covers the reader, so choosing a view over the reader closes it, and Panel opens it again.
+- On touch screens, tapping the faded window makes it solid until something outside it is tapped.
 
 ## 6. Chat scope
 
@@ -101,7 +102,7 @@ Three new migrations, one per step that ships on its own. Old migration files st
 - Upload: one course per batch, first file failing, all files failing, title fallback, duplicate titles.
 - Migration: documents without a course, notes, empty courses.
 - Scope: order, default, default in Unsorted.
-- Window: stays inside the reader, remembers its place, keeps a draft across views, absent on small screens.
+- Window: stays inside the reader, remembers its place, keeps a draft across views, replaces the side panel on small screens.
 
 ## 9. Not included
 

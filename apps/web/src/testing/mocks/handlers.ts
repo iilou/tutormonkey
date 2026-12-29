@@ -105,6 +105,7 @@ export const handlers = [
   http.get(`${API_URL}/documents/:documentId/content-url`, () =>
     HttpResponse.json({ content_url: "https://files.example.com/document" }),
   ),
+  http.get(`${API_URL}/documents/:documentId/bookmark`, () => HttpResponse.json(null)),
   http.get(`${API_URL}/documents/:documentId/sections`, () => HttpResponse.json([])),
   http.get(`${API_URL}/conversations/:conversationId/quizzes`, () => HttpResponse.json([])),
 ];

@@ -36,6 +36,7 @@ TABLES = [
     ("public", "profiles", "user_id = {user}"),
     ("public", "courses", "user_id = {user}"),
     ("public", "documents", "user_id = {user}"),
+    ("public", "bookmarks", OWN_DOCUMENTS),
     ("public", "document_sections", OWN_DOCUMENTS),
     ("public", "chunks", OWN_DOCUMENTS),
     ("public", "conversations", "user_id = {user}"),

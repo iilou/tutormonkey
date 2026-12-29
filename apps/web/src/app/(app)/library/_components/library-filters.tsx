@@ -33,18 +33,15 @@ export function LibraryFilters({
   courseFilter,
   onCourseFilterChange,
 }: LibraryFiltersProps) {
-  const typeChips = fileTypes
-    .map((type) => ({ ...type, count: documents.filter((document) => document.file_type === type.id).length }))
-    .filter((chip) => chip.count > 0);
+  const typeChips = fileTypes.filter((type) => documents.some((document) => document.file_type === type.id));
 
   const courseChips = sortCourses(courses)
+    .filter((course) => documents.some((document) => document.course_id === course.id))
     .map((course) => ({
       id: course.id,
       label: course.name,
-      count: documents.filter((document) => document.course_id === course.id).length,
       icon: course.is_unsorted ? <Inbox /> : <FolderOpen />,
-    }))
-    .filter((chip) => chip.count > 0);
+    }));
 
   let selectedType: string | null = fileType;
   if (fileType === "all") {

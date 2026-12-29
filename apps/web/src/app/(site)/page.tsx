@@ -18,15 +18,18 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-col gap-24 lg:gap-40">
-      <LectureDemo>
-        <h1 className="headline text-[2.5rem] text-balance lg:text-[3rem]">The AI reader for your lectures</h1>
-        <p className="mt-5 text-base leading-relaxed text-fg-secondary">
-          Chat and quizzes on your own PDFs and PowerPoints. Answers link to the page.
-        </p>
-        <ButtonLink href={href} prefetch={false} variant="primary" size="xl" className="mt-7">
-          {label}
-        </ButtonLink>
-      </LectureDemo>
+      <section className="flex flex-col gap-12">
+        <div className="flex flex-col items-center text-center">
+          <h1 className="headline text-[2.5rem] text-balance lg:text-[3.5rem]">The AI reader for your lectures</h1>
+          <p className="mt-4 text-base leading-relaxed text-balance text-fg-secondary">
+            Chat and quizzes on your own PDFs and PowerPoints.
+          </p>
+          <ButtonLink href={href} prefetch={false} variant="primary" size="xl" className="mt-7">
+            {label}
+          </ButtonLink>
+        </div>
+        <LectureDemo />
+      </section>
       <QuizSection />
       <CoursesSection />
       <SiteFooter isSignedIn={isSignedIn} />

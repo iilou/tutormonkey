@@ -1,3 +1,5 @@
+import type { PageSpot } from "./page-spot";
+
 export function pickVisiblePage(ratios: Map<number, number>) {
   let best: number | null = null;
   let bestRatio = 0;
@@ -32,10 +34,10 @@ export function pageOfNode(node: Node) {
   return Number(holder.dataset.page);
 }
 
-export function growthAbovePage(before: number[], after: number[], page: number) {
+export function growthAboveSpot(before: number[], after: number[], { page, offset }: PageSpot) {
   let growth = 0;
   for (let index = 0; index < page - 1; index++) {
     growth += after[index] - before[index];
   }
-  return growth;
+  return growth + offset * (after[page - 1] - before[page - 1]);
 }

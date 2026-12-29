@@ -35,22 +35,19 @@ test("signed in, the page leads to the library", async () => {
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
 });
 
-test("choosing a question shows its answer beside the page it cites", async () => {
+test("the sample answer cites the page beside it, with the passage marked", async () => {
   await renderHomePage();
-  const firstPage = screen.getByRole("group", { name: "Sample lecture, page 12" });
-  expect(within(firstPage).getByText(/sodium channels are inactivated/).tagName).toBe("MARK");
 
-  await userEvent.click(screen.getByRole("button", { name: "What does all-or-nothing mean?" }));
-
-  expect(screen.getByRole("button", { name: "What does all-or-nothing mean?" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByRole("group", { name: "Sample lecture, page 9" })).toBeInTheDocument();
-  expect(screen.getByText(/either full size or absent/)).toHaveTextContent("p 9");
-  expect(screen.queryByRole("group", { name: "Sample lecture, page 12" })).not.toBeInTheDocument();
+  const page = screen.getByRole("group", { name: "Sample lecture, page 12" });
+  expect(within(page).getByText(/sodium channels are inactivated/).tagName).toBe("MARK");
+  const chat = screen.getByRole("tabpanel", { name: "Chat" });
+  expect(within(chat).getByText(/sodium channels are inactivated/)).toHaveTextContent("p 12");
+  expect(screen.queryByRole("tabpanel", { name: "Quiz" })).not.toBeInTheDocument();
 });
 
 test("the sample quiz marks a wrong answer, then a right one", async () => {
   await renderHomePage();
-  await userEvent.click(screen.getByRole("button", { name: "Quiz me on this page" }));
+  await userEvent.click(screen.getByRole("tab", { name: "Quiz" }));
   expect(screen.queryByText("Incorrect")).not.toBeInTheDocument();
 
   await userEvent.click(screen.getByRole("radio", { name: /absolute refractory/ }));

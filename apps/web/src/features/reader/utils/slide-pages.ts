@@ -14,6 +14,10 @@ export function slideOfNode(node: Node) {
   return index + 1;
 }
 
+export function findSlide(container: HTMLElement, slide: number) {
+  return container.querySelector(`[data-slide-index="${slide - 1}"]`);
+}
+
 export function attachNotes(item: HTMLElement, notes: string, isShown: boolean) {
   item.querySelector(NOTES_SELECTOR)?.remove();
   if (!notes) {

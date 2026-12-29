@@ -19,7 +19,7 @@ const variantStyles: Record<SelectVariant, string> = {
   field: cn(fieldStyles, "w-auto justify-between font-normal"),
   ghost: "h-8 gap-1.5 px-3 font-normal text-fg",
   container: cn(
-    "h-[45px] gap-2 rounded-control hairline border-line bg-surface px-3.5 text-md font-normal inset-shadow-lit",
+    "h-10 gap-2 rounded-control hairline border-line bg-surface px-3.5 text-sm font-normal inset-shadow-lit",
     "hover:bg-hover [&_svg]:size-3.5",
   ),
 };

@@ -63,6 +63,7 @@ function renderPages(pdf: PDFDocumentProxy, currentPage = 1) {
       <PdfPages
         pdf={pdf}
         viewport={viewport}
+        spot={{ current: { page: currentPage, offset: 0 } }}
         width={PAGE_WIDTH}
         zoom={100}
         currentPage={currentPage}

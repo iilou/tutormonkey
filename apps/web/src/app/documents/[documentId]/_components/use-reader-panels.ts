@@ -64,6 +64,13 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     }
   }
 
+  function closeCoveringPanels() {
+    if (isSmallScreen()) {
+      shelf.hide();
+      chat.close();
+    }
+  }
+
   const widths = {
     "--reader-panel-width": `${chat.width}px`,
     "--reader-shelf-width": `${shelf.width}px`,
@@ -73,7 +80,6 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     shelf,
     chat,
     isChatShown,
-    isSmallViewport,
     activeTool,
     changeTool,
     widths,
@@ -81,6 +87,7 @@ export function useReaderPanels({ opensChat, startsClosedOnSmallScreen }: Reader
     toggleChat,
     openTool,
     uncoverReader,
+    closeCoveringPanels,
     containerRef,
     shelfPanelRef,
     shelfToggleRef,

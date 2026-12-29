@@ -1,88 +1,51 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
-import { cn } from "@/utils/cn";
+import { type TabItem, TabPanel, Tabs } from "@/components/ui/tabs";
 
 import { DemoQuiz } from "./demo-quiz";
 import { DemoAnswer, DemoQuestion } from "./demo-reply";
-import { RefractoryPage, ThresholdPage } from "./sample-pages";
+import { SamplePage } from "./sample-page";
 
-const demos = [
-  {
-    question: "Why can’t it fire again right away?",
-    page: <RefractoryPage isHighlighted />,
-    reply: (
-      <DemoAnswer page={12}>
-        Because the sodium channels are inactivated. They can’t reopen until the membrane has repolarised, so a
-        stronger stimulus makes no difference.
-      </DemoAnswer>
-    ),
-  },
-  {
-    question: "What does all-or-nothing mean?",
-    page: <ThresholdPage />,
-    reply: (
-      <DemoAnswer page={9}>
-        An action potential is either full size or absent. It fires when the membrane reaches about −55 mV. Below that,
-        the change fades.
-      </DemoAnswer>
-    ),
-  },
-  {
-    question: "Quiz me on this page",
-    page: <RefractoryPage />,
-    reply: <DemoQuiz />,
-  },
+type DemoTab = "chat" | "quiz";
+
+const TAB_PREFIX = "demo";
+const tabs: TabItem<DemoTab>[] = [
+  { id: "chat", label: "Chat" },
+  { id: "quiz", label: "Quiz" },
 ];
 
-export function LectureDemo({ children }: { children: ReactNode }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const active = demos[activeIndex];
+export function LectureDemo() {
+  const [activeTab, setActiveTab] = useState<DemoTab>("chat");
 
   return (
-    <section className="grid items-start gap-8 lg:grid-cols-[5fr_7fr] lg:gap-14">
-      <div className="min-w-0">
-        {children}
-        <div role="group" aria-label="Try it" className="mt-11 border-t border-line">
-          <p aria-hidden="true" className="pt-4 pb-2 text-fg-muted">
-            Try it
-          </p>
-          {demos.map((demo, index) => {
-            const isActive = index === activeIndex;
-            return (
-              <button
-                key={demo.question}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveIndex(index)}
-                className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-3 border-b border-line py-3.5 text-left text-base",
-                  "transition-colors duration-150 ease-out hover:text-fg",
-                  isActive && "text-fg",
-                )}
-              >
-                {demo.question}
-                <ArrowRight aria-hidden="true" className={cn("size-4 shrink-0", !isActive && "invisible")} />
-              </button>
-            );
-          })}
-        </div>
+    <div className="grid overflow-hidden rounded-tray border border-line bg-surface lg:h-[34rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="min-w-0 px-4 pt-4 sm:px-10 sm:pt-8 lg:overflow-hidden">
+        <SamplePage isHighlighted={activeTab === "chat"} />
       </div>
-      <div className="relative min-w-0 lg:h-[45rem]">
-        {active.page}
-        <div
-          aria-live="polite"
-          className={cn(
-            "relative mx-2.5 -mt-15 flex flex-col gap-3.5 rounded-tray border border-line-strong bg-surface-elevated p-4 shadow-floating",
-            "lg:absolute lg:right-0 lg:bottom-0 lg:mx-0 lg:mt-0 lg:w-96",
-          )}
-        >
-          <DemoQuestion>{active.question}</DemoQuestion>
-          {active.reply}
+      <div className="min-w-0 border-line bg-surface-elevated max-lg:border-t lg:border-l">
+        <div className="flex h-12 items-center px-4">
+          <Tabs
+            variant="segmented"
+            isCompact
+            label="Sample lecture tools"
+            idPrefix={TAB_PREFIX}
+            tabs={tabs}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+          />
         </div>
+        <TabPanel idPrefix={TAB_PREFIX} tab="chat" activeTab={activeTab} className="flex flex-col gap-4 p-4 text-md">
+          <DemoQuestion>Why can’t it fire again right away?</DemoQuestion>
+          <DemoAnswer page={12}>
+            Its sodium channels are inactivated. They can’t reopen until the membrane has repolarised.
+          </DemoAnswer>
+        </TabPanel>
+        <TabPanel idPrefix={TAB_PREFIX} tab="quiz" activeTab={activeTab} className="p-4 text-md">
+          <DemoQuiz />
+        </TabPanel>
       </div>
-    </section>
+    </div>
   );
 }

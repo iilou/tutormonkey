@@ -1,11 +1,17 @@
 "use client";
 
+import { Ellipsis } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import type { ReaderPassage } from "@/types/api";
+import { cn } from "@/utils/cn";
 
+import { useControlsBar } from "../hooks/use-controls-bar";
 import { useReaderKeys } from "../hooks/use-reader-keys";
+import type { PageSpot } from "../utils/page-spot";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
+import { BookmarkButton } from "./bookmark-button";
+import { FloatingButton } from "./floating-button";
 import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
 
@@ -13,6 +19,7 @@ type ReaderControlsProps = {
   unit: "page" | "slide";
   page: number;
   numPages: number;
+  spot: RefObject<PageSpot>;
   goToPage: (page: number) => void;
   zoom: number;
   setZoom: (zoom: number) => void;
@@ -28,6 +35,7 @@ export function ReaderControls({
   unit,
   page,
   numPages,
+  spot,
   goToPage,
   zoom,
   setZoom,
@@ -42,6 +50,7 @@ export function ReaderControls({
   const controls = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
+  const { barRef, toggleRef, ...bar } = useControlsBar({ controls, reader: keyTarget, isSearchOpen });
 
   useEffect(() => {
     const element = controls.current;
@@ -82,6 +91,7 @@ export function ReaderControls({
   }
 
   function openFind() {
+    bar.open();
     if (isSearchOpen) {
       searchInput.current?.focus();
       return;
@@ -96,6 +106,14 @@ export function ReaderControls({
     event.preventDefault();
     setIsSearchOpen(false);
     searchToggle.current?.focus();
+  }
+
+  function closeBarOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setIsSearchOpen(false);
+      bar.closeAndRefocus();
+    }
   }
 
   let captureMode: "pdf" | "slides" = "pdf";
@@ -119,19 +137,44 @@ export function ReaderControls({
       >
         {renderSearch(searchInput)}
       </div>
-      <ReaderToolbar
-        unit={unit}
-        page={page}
-        numPages={numPages}
-        goToPage={goToPage}
-        zoom={zoom}
-        setZoom={setZoom}
-        searchOpen={isSearchOpen}
-        toggleSearch={() => setIsSearchOpen(!isSearchOpen)}
-        searchToggle={searchToggle}
-      >
-        {toolbarExtra}
-      </ReaderToolbar>
+      {bar.isShown && (
+        <div className="flex max-w-full justify-center" onKeyDown={closeBarOnEscape}>
+          <ReaderToolbar
+            ref={barRef}
+            unit={unit}
+            page={page}
+            numPages={numPages}
+            goToPage={goToPage}
+            zoom={zoom}
+            setZoom={setZoom}
+            searchOpen={isSearchOpen}
+            toggleSearch={() => setIsSearchOpen(!isSearchOpen)}
+            searchToggle={searchToggle}
+            onTypingChange={bar.setIsTyping}
+          >
+            {toolbarExtra}
+            <BookmarkButton unit={unit} page={page} spot={spot} isFloating={false} />
+          </ReaderToolbar>
+        </div>
+      )}
+      {!bar.isShown && (
+        <div
+          className={cn(
+            "flex gap-2 self-end px-2 transition-transform duration-200 ease-out-soft *:pointer-events-auto",
+            bar.isHidden && "translate-y-16",
+          )}
+        >
+          <BookmarkButton unit={unit} page={page} spot={spot} isFloating />
+          <FloatingButton
+            ref={toggleRef}
+            label={`Open ${unit} controls`}
+            aria-expanded={false}
+            onClick={bar.openAndFocus}
+          >
+            <Ellipsis />
+          </FloatingButton>
+        </div>
+      )}
     </div>
   );
 }

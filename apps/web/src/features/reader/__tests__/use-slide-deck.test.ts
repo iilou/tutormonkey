@@ -45,28 +45,30 @@ afterEach(() => {
   viewers.length = 0;
 });
 
-function renderDeck(currentSlide: () => number, onSlideChange = vi.fn()) {
+function renderDeck() {
+  const onSlideChange = vi.fn();
+  const onRendered = vi.fn();
   const stage = { current: document.createElement("div") };
   const viewport = { current: document.createElement("div") };
   const bytes = new Uint8Array(4);
   const hook = renderHook(() =>
-    useSlideDeck({ bytes, stage, viewport, showNotes: true, onSlideChange, currentSlide }),
+    useSlideDeck({ bytes, stage, viewport, showNotes: true, onSlideChange, onRendered }),
   );
-  return { hook, onSlideChange };
+  return { hook, onSlideChange, onRendered };
 }
 
-test("returns to the current slide after the renderer redraws the list", async () => {
-  const { hook } = renderDeck(() => 20);
+test("reports each redraw so the reader can return to its spot", async () => {
+  const { hook, onRendered } = renderDeck();
   await waitFor(() => expect(hook.result.current.deck).not.toBeNull());
   const viewer = viewers[0];
 
   act(() => viewer.options.onRenderComplete());
 
-  expect(viewer.goToSlide).toHaveBeenCalledWith(19, { behavior: "instant", block: "start" });
+  expect(onRendered).toHaveBeenCalledExactlyOnceWith(viewer);
 });
 
 test("ignores slide changes reported while the renderer redraws", async () => {
-  const { hook, onSlideChange } = renderDeck(() => 20);
+  const { hook, onSlideChange } = renderDeck();
   await waitFor(() => expect(hook.result.current.deck).not.toBeNull());
   const viewer = viewers[0];
 

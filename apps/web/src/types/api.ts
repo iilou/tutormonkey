@@ -8,6 +8,8 @@ export type ReaderPassage = DocumentLocation & { text: string };
 
 export type FileType = "pdf" | "slides";
 
+export type Bookmark = { page: number; page_offset: number };
+
 export type DocumentSection = {
   id: string;
   title: string;

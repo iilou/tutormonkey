@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, type ReactNode, type RefObject, useState } from "react";
+import { type FormEvent, type ReactNode, type Ref, type RefObject, useState } from "react";
 
 import { ChevronLeft, ChevronRight, Minus, Plus, Search } from "lucide-react";
 
@@ -17,8 +17,9 @@ const wording = {
 };
 
 export function ReaderToolbar({
-  unit, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle, children,
+  unit, page, numPages, goToPage, zoom, setZoom, searchOpen, toggleSearch, searchToggle, onTypingChange, ref, children,
 }: {
+  ref?: Ref<HTMLElement>;
   unit: "page" | "slide";
   page: number;
   numPages: number;
@@ -28,6 +29,7 @@ export function ReaderToolbar({
   searchOpen: boolean;
   toggleSearch: () => void;
   searchToggle: RefObject<HTMLButtonElement | null>;
+  onTypingChange?: (isTyping: boolean) => void;
   children?: ReactNode;
 }) {
   const words = wording[unit];
@@ -51,12 +53,14 @@ export function ReaderToolbar({
 
   return (
     <Surface
+      ref={ref}
+      tabIndex={-1}
       variant="floating"
       isRow
       padding="xs"
       role="group"
       aria-label={words.group}
-      className="pointer-events-auto max-w-full flex-wrap justify-center gap-0.5"
+      className="pointer-events-auto max-w-full animate-rise-in flex-wrap justify-center gap-0.5 outline-none"
     >
       <IconButton label={`Previous ${words.unit}`} size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
         <ChevronLeft />
@@ -67,6 +71,7 @@ export function ReaderToolbar({
           variant="bare"
           type="number" id={inputId} min={1} max={numPages}
           required value={pageInput} onChange={(event) => setPageInput(event.target.value)}
+          onFocus={() => onTypingChange?.(true)} onBlur={() => onTypingChange?.(false)}
           className="w-10 px-0 text-center text-base [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
         <span>/ {numPages}</span>

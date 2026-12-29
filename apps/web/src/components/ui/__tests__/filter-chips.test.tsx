@@ -20,8 +20,8 @@ function ChipsHarness({ onTypeChange }: { onTypeChange?: (value: string | null) 
           selected: fileType,
           onSelect: selectType,
           chips: [
-            { id: "pdf", label: "PDF", count: 4 },
-            { id: "slides", label: "Slides", count: 2 },
+            { id: "pdf", label: "PDF" },
+            { id: "slides", label: "Slides" },
           ],
         },
         { id: "course", label: "Course", selected: null, onSelect: () => {}, chips: [] },
@@ -30,12 +30,12 @@ function ChipsHarness({ onTypeChange }: { onTypeChange?: (value: string | null) 
   );
 }
 
-test("shows each group with its label and chip counts", () => {
+test("shows each group with its label and chips, without counts", () => {
   render(<ChipsHarness />);
 
   const typeGroup = screen.getByRole("group", { name: "File type" });
-  expect(within(typeGroup).getByRole("button", { name: "PDF 4" })).toHaveAttribute("aria-pressed", "false");
-  expect(within(typeGroup).getByRole("button", { name: "Slides 2" })).toBeInTheDocument();
+  expect(within(typeGroup).getByRole("button", { name: "PDF" })).toHaveAttribute("aria-pressed", "false");
+  expect(within(typeGroup).getByRole("button", { name: "Slides" })).toBeInTheDocument();
 });
 
 test("hides a group with no chips", () => {
@@ -47,7 +47,7 @@ test("hides a group with no chips", () => {
 test("pressing a chip selects it, pressing it again clears the filter", async () => {
   const onTypeChange = vi.fn();
   render(<ChipsHarness onTypeChange={onTypeChange} />);
-  const pdfChip = screen.getByRole("button", { name: "PDF 4" });
+  const pdfChip = screen.getByRole("button", { name: "PDF" });
 
   await userEvent.click(pdfChip);
   expect(pdfChip).toHaveAttribute("aria-pressed", "true");
@@ -61,7 +61,9 @@ test("pressing a chip selects it, pressing it again clears the filter", async ()
 test("a row wider than the screen scrolls and keeps every chip at full width", () => {
   render(<ChipsHarness />);
 
-  expect(screen.getByRole("group", { name: "Filter documents" })).toHaveClass("overflow-x-auto");
+  const row = screen.getByRole("group", { name: "Filter documents" });
+  expect(row).toHaveClass("overflow-x-auto");
+  expect(row).toHaveClass("[mask-image:linear-gradient(to_left,transparent,black_2rem)]", "pr-8", "scroll-pr-8");
   for (const chip of screen.getAllByRole("button")) {
     expect(chip).toHaveClass("shrink-0");
   }
@@ -70,9 +72,9 @@ test("a row wider than the screen scrolls and keeps every chip at full width", (
 test("choosing another chip in the group moves the selection", async () => {
   render(<ChipsHarness />);
 
-  await userEvent.click(screen.getByRole("button", { name: "PDF 4" }));
-  await userEvent.click(screen.getByRole("button", { name: "Slides 2" }));
+  await userEvent.click(screen.getByRole("button", { name: "PDF" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides" }));
 
-  expect(screen.getByRole("button", { name: "PDF 4" })).toHaveAttribute("aria-pressed", "false");
-  expect(screen.getByRole("button", { name: "Slides 2" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "PDF" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.getByRole("button", { name: "Slides" })).toHaveAttribute("aria-pressed", "true");
 });

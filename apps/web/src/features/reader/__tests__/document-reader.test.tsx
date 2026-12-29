@@ -1,7 +1,9 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import { useEffect } from "react";
 
-import { makeDocument } from "@/testing/mocks/handlers";
+import { API_URL, makeDocument } from "@/testing/mocks/handlers";
+import { server } from "@/testing/mocks/server";
 import { renderWithQueryClient } from "@/testing/test-utils";
 import type { DocumentLocation } from "@/types/api";
 
@@ -10,6 +12,10 @@ import type { ApplyReaderJump } from "../utils/reader-jump";
 import { isSlideInRange } from "../utils/slide-pages";
 
 const SLIDE_COUNT = 30;
+
+const openedAt = vi.fn();
+
+afterEach(() => openedAt.mockReset());
 
 vi.mock("../api/download-document", () => ({
   downloadDocument: () => Promise.resolve(new Uint8Array(4)),
@@ -31,12 +37,15 @@ function FakePdfReader({ onPageChange }: { onPageChange: (page: number) => void 
 }
 
 function FakeSlideReader({ jump, applyJump }: {
-  jump: { slide: number } | null;
+  jump: { slide: number; offset?: number } | null;
   applyJump: ApplyReaderJump;
 }) {
   useEffect(() => {
     if (!jump) return;
-    applyJump(jump, () => isSlideInRange(jump.slide, SLIDE_COUNT));
+    applyJump(jump, () => {
+      openedAt(jump);
+      return isSlideInRange(jump.slide, SLIDE_COUNT);
+    });
   }, [applyJump, jump]);
   return <p>Slide reader</p>;
 }
@@ -95,4 +104,41 @@ test("reports the current pdf page even when it has no text", async () => {
 
   expect(await screen.findByText("Pdf reader")).toBeInTheDocument();
   expect(onPageChange).toHaveBeenCalledWith(2);
+});
+
+function serveBookmark(page: number) {
+  server.use(
+    http.get(`${API_URL}/documents/doc-1/bookmark`, () => HttpResponse.json({ page, page_offset: 0.4 })),
+  );
+}
+
+test("opens at the exact bookmarked spot", async () => {
+  serveBookmark(12);
+  renderReader(null);
+
+  await waitFor(() => expect(openedAt).toHaveBeenCalledExactlyOnceWith({ slide: 12, offset: 0.4 }));
+});
+
+test("a link to a page wins over the bookmark", async () => {
+  serveBookmark(12);
+  renderReader({ kind: "slide", slide: 4 });
+
+  await waitFor(() => expect(openedAt).toHaveBeenCalledExactlyOnceWith({ slide: 4 }));
+});
+
+test("does not show the first page while the bookmark is still loading", async () => {
+  server.use(http.get(`${API_URL}/documents/doc-1/bookmark`, () => delay("infinite")));
+  renderReader(null);
+
+  await expect(screen.findByText("Slide reader", {}, { timeout: 100 })).rejects.toThrow();
+  expect(screen.getByText("Loading document…")).toBeInTheDocument();
+});
+
+test("still opens the document when the bookmark can't be loaded", async () => {
+  server.use(http.get(`${API_URL}/documents/doc-1/bookmark`, () => HttpResponse.json({}, { status: 500 })));
+  renderReader(null);
+
+  expect(await screen.findByText("Slide reader")).toBeInTheDocument();
+  expect(await screen.findByText(/Couldn’t load your bookmark/)).toBeInTheDocument();
+  expect(openedAt).not.toHaveBeenCalled();
 });

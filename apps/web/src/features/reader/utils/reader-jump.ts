@@ -1,8 +1,8 @@
-import type { DocumentLocation, FileType } from "@/types/api";
+import type { Bookmark, DocumentLocation, FileType } from "@/types/api";
 import { assertNever } from "@/utils/assert-never";
-import { locationKindFor } from "@/utils/locations";
+import { locationKindFor, pageLocation } from "@/utils/locations";
 
-export type ReaderTarget = { page: number } | { slide: number };
+export type ReaderTarget = { page: number; offset?: number } | { slide: number; offset?: number };
 
 export type ApplyReaderJump = (target: ReaderTarget, move: () => boolean) => void;
 
@@ -15,6 +15,10 @@ export function toReaderTarget(location: DocumentLocation): ReaderTarget {
     default:
       return assertNever(location);
   }
+}
+
+export function bookmarkTarget(bookmark: Bookmark, fileType: FileType): ReaderTarget {
+  return { ...toReaderTarget(pageLocation(fileType, bookmark.page)), offset: bookmark.page_offset };
 }
 
 export function startingJump(location: DocumentLocation | null, fileType: FileType): ReaderTarget | null {

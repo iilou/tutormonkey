@@ -9,10 +9,20 @@ import type { DocumentLocation, DocumentMetadata, ReaderPassage } from "@/types/
 import { locationKindFor } from "@/utils/locations";
 
 import { downloadDocument } from "../api/download-document";
-import { type ApplyReaderJump, type ReaderTarget, startingJump, toReaderTarget } from "../utils/reader-jump";
+import { useBookmark } from "../api/get-bookmark";
+import { DocumentIdContext } from "../hooks/use-document-id";
+import {
+  type ApplyReaderJump,
+  bookmarkTarget,
+  type ReaderTarget,
+  startingJump,
+  toReaderTarget,
+} from "../utils/reader-jump";
+import { BelowHeader } from "./below-header";
 import { type LoadedDocument, preloadReader, ReaderView, toLoadedDocument } from "./reader-view";
 
 const LOCATION_UNAVAILABLE = "This source location is unavailable.";
+const BOOKMARK_UNAVAILABLE = "Couldn’t load your bookmark. Reload the page to try again.";
 
 type ReaderState = { kind: "loading" } | LoadedDocument | { kind: "error" };
 
@@ -39,6 +49,21 @@ export const DocumentReader = memo(function DocumentReader({
   const [jump, setJump] = useState<ReaderTarget | null>(() => startingJump(initialLocation, file_type));
   const startsAtWrongKind = initialLocation !== null && initialLocation.kind !== locationKindFor(file_type);
   const lastAppliedTarget = useRef<ReaderTarget | null>(null);
+  const { data: bookmark, isFetching: isLoadingBookmark, isError: hasBookmarkFailed } = useBookmark(id);
+  const [knowsWhereToOpen, setKnowsWhereToOpen] = useState(initialLocation !== null);
+
+  if (!knowsWhereToOpen && !isLoadingBookmark) {
+    setKnowsWhereToOpen(true);
+    if (bookmark) {
+      setJump((requested) => requested ?? bookmarkTarget(bookmark, file_type));
+    }
+  }
+
+  useEffect(() => {
+    if (hasBookmarkFailed) {
+      notifyError(BOOKMARK_UNAVAILABLE);
+    }
+  }, [hasBookmarkFailed]);
 
   useEffect(() => preloadReader(file_type), [file_type]);
 
@@ -101,27 +126,35 @@ export const DocumentReader = memo(function DocumentReader({
     setAttempt((current) => current + 1);
   }
 
-  if (state.kind === "loading") {
+  if (state.kind === "error") {
     return (
-      <p role="status" className="m-6 text-fg-muted">
-        Loading document…
-      </p>
+      <BelowHeader>
+        <LoadError message="Couldn’t open the file." onRetry={retry} className="m-5" />
+      </BelowHeader>
     );
   }
 
-  if (state.kind === "error") {
-    return <LoadError message="Couldn’t open the file." onRetry={retry} className="m-5" />;
+  if (state.kind === "loading" || !knowsWhereToOpen) {
+    return (
+      <BelowHeader>
+        <p role="status" className="m-6 text-fg-muted">
+          Loading document…
+        </p>
+      </BelowHeader>
+    );
   }
 
   return (
-    <ReaderView
-      loaded={state}
-      onRetry={retry}
-      onCapture={onCapture}
-      onContextChange={onContextChange}
-      onPageChange={onPageChange}
-      target={jump}
-      applyJump={applyJump}
-    />
+    <DocumentIdContext value={id}>
+      <ReaderView
+        loaded={state}
+        onRetry={retry}
+        onCapture={onCapture}
+        onContextChange={onContextChange}
+        onPageChange={onPageChange}
+        target={jump}
+        applyJump={applyJump}
+      />
+    </DocumentIdContext>
   );
 });

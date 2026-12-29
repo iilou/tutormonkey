@@ -6,6 +6,7 @@ import { type MouseEvent, useRef, useState } from "react";
 
 import { IndexStatus } from "@/features/library/components/index-status";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
+import { ReadingFrame } from "@/features/reader/components/reading-frame";
 import type { DocumentLocation, DocumentMetadata } from "@/types/api";
 
 import { DocumentNotesPanel } from "./document-notes-panel";
@@ -64,8 +65,8 @@ export function DocumentWorkspace({
   const course = useCourseNavigation(document.id);
   const documentNotes = useDocumentNotes({
     document,
-    isSmallViewport: panels.isSmallViewport,
     openNotesPanel: () => panels.openTool("Notes"),
+    closeCoveringPanels: panels.closeCoveringPanels,
     onOpenLocation: showLocation,
   });
   const refreshMessages = useRefreshMessages();
@@ -115,39 +116,41 @@ export function DocumentWorkspace({
           currentPage={page}
           pageCount={pageCount}
           notes={documentNotes}
-          canChangeView={!panels.isSmallViewport}
           onDeleted={refreshMessages}
         />
       )}
     </AtReaderPosition>
   );
 
+  const header = (
+    <ReaderHeader
+      title={document.display_name}
+      fileType={document.file_type}
+      status={<IndexStatus document={document} />}
+    >
+      <PanelToggle
+        ref={shelfToggleRef}
+        label="Shelf"
+        panelName="shelf"
+        icon={<Library />}
+        isOpen={shelf.isOpen}
+        controls={SHELF_ID}
+        onClick={panels.toggleShelf}
+      />
+      <PanelToggle
+        ref={chatToggleRef}
+        label="Chat"
+        panelName="chat"
+        icon={<PanelRight />}
+        isOpen={isChatShown}
+        controls={PANEL_ID}
+        onClick={panels.toggleChat}
+      />
+    </ReaderHeader>
+  );
+
   return (
-    <div className="fills-visible-area flex flex-col overflow-clip">
-      <ReaderHeader
-        title={document.display_name}
-        fileType={document.file_type}
-        status={<IndexStatus document={document} />}
-      >
-        <PanelToggle
-          ref={shelfToggleRef}
-          label="Shelf"
-          panelName="shelf"
-          icon={<Library />}
-          isOpen={shelf.isOpen}
-          controls={SHELF_ID}
-          onClick={panels.toggleShelf}
-        />
-        <PanelToggle
-          ref={chatToggleRef}
-          label="Chat"
-          panelName="chat"
-          icon={<PanelRight />}
-          isOpen={isChatShown}
-          controls={PANEL_ID}
-          onClick={panels.toggleChat}
-        />
-      </ReaderHeader>
+    <ReadingFrame header={header}>
       <main
         ref={containerRef}
         id="main-content"
@@ -226,6 +229,6 @@ export function DocumentWorkspace({
         </aside>
       </main>
       <LeaveModal isOpen={leaveGuard.isAsking} onStay={leaveGuard.stay} onLeave={leave} />
-    </div>
+    </ReadingFrame>
   );
 }

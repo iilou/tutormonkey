@@ -410,9 +410,10 @@ function setReaderSize(width: number, height: number) {
 }
 
 async function openNotesPanel() {
-  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
+  const view = renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} opensChat />);
   await userEvent.click(await screen.findByRole("tab", { name: /^Notes/ }));
   await screen.findByRole("list", { name: "Outline" });
+  return view;
 }
 
 function floatingNotes() {
@@ -468,21 +469,59 @@ test("the notes window moves and resizes with the arrow keys, and stays put on t
   expect(floatingNotes()).toHaveStyle({ left: "120px", top: "20px", height: "320px" });
 });
 
-test("on a small screen, floating notes go back to the panel until the screen grows", async () => {
+test.each(["Faded", "Solid"])("on a small screen, %s closes the panel and floats the notes over the reader", async (view) => {
   useChatHandlers();
-  setReaderSize(900, 700);
-  window.localStorage.setItem(
-    "tutormonkey:notes-window",
-    JSON.stringify({ view: "faded", box: { x: 100, y: 100, width: 360, height: 300 } }),
-  );
+  setReaderSize(375, 700);
+  window.localStorage.removeItem("tutormonkey:notes-window");
+  stubScreen(true);
+  const first = await openNotesPanel();
+
+  await userEvent.click(screen.getByRole("tab", { name: view }));
+  expect(floatingNotes()).toBeVisible();
+  expect(floatingNotes()).toHaveStyle({ left: "8px", width: "359px" });
+  expect(screen.queryByRole("complementary", { name: "Document chat" })).not.toBeInTheDocument();
+
+  first.unmount();
+  renderWithQueryClient(<ReaderWorkspace documentId="doc-1" initialLocation={null} />);
+  await screen.findByRole("list", { name: "Outline" });
+  expect(screen.queryByRole("complementary", { name: "Document chat" })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("tab", { name: "Panel" }));
+  expect(screen.queryByRole("region", { name: "Floating notes" })).not.toBeInTheDocument();
+  expect(screen.getByRole("complementary", { name: "Document chat" })).toBeVisible();
+  expect(screen.getByRole("list", { name: "Outline" })).toBeVisible();
+  stubScreen(false);
+});
+
+test("on a small screen, Full covers the reader and Panel brings the side panel back", async () => {
+  useChatHandlers();
+  setReaderSize(375, 700);
+  window.localStorage.removeItem("tutormonkey:notes-window");
   stubScreen(true);
   await openNotesPanel();
 
-  expect(screen.queryByRole("region", { name: "Floating notes" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("tablist", { name: "Notes view" })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "Full" }));
+  expect(screen.getByRole("region", { name: "Full notes" })).toBeVisible();
+  expect(screen.queryByRole("complementary", { name: "Document chat" })).not.toBeInTheDocument();
 
+  await userEvent.click(screen.getByRole("tab", { name: "Panel" }));
+  expect(screen.getByRole("complementary", { name: "Document chat" })).toBeVisible();
   stubScreen(false);
-  expect(floatingNotes()).toBeInTheDocument();
+});
+
+test("touching faded notes makes them solid until the reader is touched", async () => {
+  useChatHandlers();
+  setReaderSize(375, 700);
+  window.localStorage.removeItem("tutormonkey:notes-window");
+  await openNotesPanel();
+  await userEvent.click(screen.getByRole("tab", { name: "Faded" }));
+  expect(floatingNotes()).toHaveClass("opacity-40");
+
+  fireEvent.pointerDown(floatingNotes(), { pointerType: "touch" });
+  expect(floatingNotes()).not.toHaveClass("opacity-40");
+
+  fireEvent.pointerDown(document.body, { pointerType: "touch" });
+  expect(floatingNotes()).toHaveClass("opacity-40");
 });
 
 test.each(["not json", '{"view":"sideways"}', '{"view":"solid","box":{"x":null}}'])(

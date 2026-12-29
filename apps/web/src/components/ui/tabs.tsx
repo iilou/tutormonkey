@@ -138,8 +138,8 @@ function tabStyles({ orientation = "horizontal", variant = "underline", isCompac
       "relative flex min-w-0 items-center gap-1.5 text-fg-secondary [&_svg]:shrink-0",
       "transition-colors duration-200 ease-out hover:text-fg aria-selected:text-fg aria-[current=page]:text-fg",
       isCompact && "h-[27px] rounded-tab px-2.5 text-xs [&_svg]:size-3.5",
-      variant === "segmented" && !isCompact && "h-[37px] rounded-tab px-3 text-md sm:px-3.5 [&_svg]:size-4",
-      variant === "nav" && "h-8 rounded-full px-3.5 text-sm sm:h-[37px] sm:px-4 sm:text-md",
+      variant === "segmented" && !isCompact && "h-8 rounded-tab px-3 text-sm [&_svg]:size-4",
+      variant === "nav" && "h-8 rounded-full px-3.5 text-sm",
     );
   }
   const isHorizontal = orientation === "horizontal";
