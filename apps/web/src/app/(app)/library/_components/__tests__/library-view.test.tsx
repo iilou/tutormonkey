@@ -154,8 +154,8 @@ test("searches and sorts by display name", async () => {
 });
 
 test.each([
-  { fileType: "slides", displayName: "History essay.pptx", shown: "History essay", chip: "Slides 1" },
-  { fileType: "slides", displayName: "Lecture 9", shown: "Lecture 9", chip: "Slides 1" },
+  { fileType: "slides", displayName: "History essay.pptx", shown: "History essay", chip: "Slides" },
+  { fileType: "slides", displayName: "Lecture 9", shown: "Lecture 9", chip: "Slides" },
 ] as const)("filters documents to $fileType", async ({ fileType, displayName, shown, chip }) => {
   const other = makeDocument({ id: "doc-2", display_name: displayName, file_type: fileType });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), other])));
@@ -174,8 +174,8 @@ test("pressing a file type chip again shows every type", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("History essay");
 
-  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
-  await userEvent.click(screen.getByRole("button", { name: "Slides 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides" }));
+  await userEvent.click(screen.getByRole("button", { name: "Slides" }));
 
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });
@@ -191,11 +191,11 @@ test("filters documents to one course", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Loose page");
 
-  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra" }));
   expect(screen.queryByText("Loose page")).not.toBeInTheDocument();
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Unsorted 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Unsorted" }));
   expect(screen.getByText("Loose page")).toBeInTheDocument();
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 });
@@ -215,7 +215,7 @@ test("deleting a course's last document says the course goes too and clears its 
     }),
   );
   const list = await openList();
-  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra 1" }));
+  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra" }));
 
   await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
   await userEvent.click(within(list).getByRole("button", { name: "Delete" }));

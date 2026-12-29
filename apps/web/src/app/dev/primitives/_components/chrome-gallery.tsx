@@ -87,8 +87,8 @@ export function ChromeGallery() {
               selected: fileType,
               onSelect: setFileType,
               chips: [
-                { id: "pdf", label: "PDF", count: 8, icon: <FileText /> },
-                { id: "slides", label: "Slides", count: 3, icon: <Presentation /> },
+                { id: "pdf", label: "PDF", icon: <FileText /> },
+                { id: "slides", label: "Slides", icon: <Presentation /> },
               ],
             },
             {
@@ -97,9 +97,9 @@ export function ChromeGallery() {
               selected: course,
               onSelect: setCourse,
               chips: [
-                { id: "bio", label: "Biology 101", count: 5 },
-                { id: "stats", label: "Statistics", count: 4 },
-                { id: "loose", label: "Uncategorised", count: 3 },
+                { id: "bio", label: "Biology 101" },
+                { id: "stats", label: "Statistics" },
+                { id: "loose", label: "Uncategorised" },
               ],
             },
           ]}

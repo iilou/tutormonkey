@@ -31,7 +31,7 @@ type UploadFormProps = {
 export function UploadForm({
   label = "Upload documents",
   variant = "primary",
-  size = "lg",
+  size = "xl",
   courseId,
 }: UploadFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);

@@ -139,7 +139,7 @@ app/layout.tsx                         server  html, font, skip link
     ├── (site)/layout                  server  SiteHeader; CreditPill and ProfileMenu when signed in, SignedOutActions otherwise
     │   ├── MainNav, ThemeToggle       client
     │   ├── ƒ /                        server  session picks "Create account" or "Open your library"
-    │   │   └── LectureDemo            client  sample lecture, answers and quiz; fixed content, no API calls
+    │   │   └── LectureDemo            client  sample lecture with a chat answer and a quiz; fixed content, no API calls
     │   ├── ƒ /sign-in                 server  redirects if signed in, reads ?error
     │   │   └── SignInCard             client  SignInForm and GoogleSignInButton, or ConfirmEmailCard
     │   ├── ƒ /sign-up                 server  redirects if signed in

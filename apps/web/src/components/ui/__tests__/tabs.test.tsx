@@ -139,10 +139,12 @@ test("compact segmented tabs keep the small text the reader panels need", () => 
   expect(tab).not.toHaveClass("text-md");
 });
 
-test("nav tabs use smaller text on phones", () => {
+test("nav tabs use the same small text at every width", () => {
   render(<Tabs variant="nav" label="Workspace" tabs={workspaceTabs} hrefs={workspaceHrefs} />);
 
-  expect(screen.getByRole("link", { name: "Library" })).toHaveClass("text-sm", "sm:text-md");
+  const link = screen.getByRole("link", { name: "Library" });
+  expect(link).toHaveClass("text-sm");
+  expect(link).not.toHaveClass("sm:text-md");
 });
 
 test("nav tabs mark the section of a nested page as current", () => {
