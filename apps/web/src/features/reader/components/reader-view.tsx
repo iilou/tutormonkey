@@ -6,6 +6,7 @@ import type { FileType, ReaderPassage } from "@/types/api";
 import { assertNever } from "@/utils/assert-never";
 
 import type { ApplyReaderJump, ReaderTarget } from "../utils/reader-jump";
+import { BelowHeader } from "./below-header";
 
 const importReader = {
   pdf: () => import("./pdf-reader"),
@@ -15,18 +16,22 @@ const importReader = {
 const PdfReader = dynamic(() => importReader.pdf().then((module) => module.PdfReader), {
   ssr: false,
   loading: () => (
-    <p role="status" className="m-6 text-fg-muted">
-      Loading PDF reader…
-    </p>
+    <BelowHeader>
+      <p role="status" className="m-6 text-fg-muted">
+        Loading PDF reader…
+      </p>
+    </BelowHeader>
   ),
 });
 
 const SlideReader = dynamic(() => importReader.slides().then((module) => module.SlideReader), {
   ssr: false,
   loading: () => (
-    <p role="status" className="m-6 text-fg-muted">
-      Loading slide reader…
-    </p>
+    <BelowHeader>
+      <p role="status" className="m-6 text-fg-muted">
+        Loading slide reader…
+      </p>
+    </BelowHeader>
   ),
 });
 

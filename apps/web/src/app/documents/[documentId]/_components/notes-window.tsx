@@ -29,7 +29,7 @@ export function NotesWindow({ box, onBoxChange, isFaded, children }: NotesWindow
   }, []);
 
   return (
-    <div ref={measure} className="pointer-events-none absolute inset-0 z-10 overflow-clip">
+    <div ref={measure} className="pointer-events-none absolute inset-x-0 top-(--header-height,0px) bottom-0 z-10 overflow-clip">
       {bounds && (
         <FittedWindow box={fitBox(box, bounds)} bounds={bounds} onBoxChange={onBoxChange} isFaded={isFaded}>
           {children}

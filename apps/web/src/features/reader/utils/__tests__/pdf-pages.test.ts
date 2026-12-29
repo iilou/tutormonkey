@@ -1,4 +1,4 @@
-import { growthAbovePage, pageOfNode, pagesToMount, pickVisiblePage } from "../pdf-pages";
+import { growthAboveSpot, pageOfNode, pagesToMount, pickVisiblePage } from "../pdf-pages";
 
 test("picks the page with the largest visible share", () => {
   const ratios = new Map([[3, 0.2], [4, 0.9], [5, 0.1]]);
@@ -36,7 +36,11 @@ test("finds no page for a node outside the pages", () => {
 });
 
 test("only pages above the current one push it down", () => {
-  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 3)).toBe(0);
-  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 2)).toBe(-1);
-  expect(growthAbovePage([2, 2, 2], [1, 3, 5], 1)).toBe(0);
+  expect(growthAboveSpot([2, 2, 2], [1, 3, 5], { page: 3, offset: 0 })).toBe(0);
+  expect(growthAboveSpot([2, 2, 2], [1, 3, 5], { page: 2, offset: 0 })).toBe(-1);
+  expect(growthAboveSpot([2, 2, 2], [1, 3, 5], { page: 1, offset: 0 })).toBe(0);
+});
+
+test("a spot halfway down a page moves by half of that page's growth", () => {
+  expect(growthAboveSpot([2, 2, 2], [1, 3, 5], { page: 3, offset: 0.5 })).toBe(1.5);
 });

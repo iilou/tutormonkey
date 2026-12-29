@@ -3,19 +3,20 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { growthAbovePage, pagesToMount, pickVisiblePage } from "../utils/pdf-pages";
+import { PAGE_GAP, type PageSpot, scrollToOffset } from "../utils/page-spot";
+import { growthAboveSpot, pagesToMount, pickVisiblePage } from "../utils/pdf-pages";
 import { PdfPage } from "./pdf-page";
 
-const PAGE_GAP = 24;
 const MEASURED_AT_ONCE = 50;
 const DEFAULT_RATIO = Math.SQRT2;
 const VISIBLE_THRESHOLDS = [0, 0.25, 0.5, 0.75, 1];
 
 export function PdfPages({
-  pdf, viewport, width, zoom, currentPage, onVisiblePageChange, onTextLayerRender, onRetry,
+  pdf, viewport, spot, width, zoom, currentPage, onVisiblePageChange, onTextLayerRender, onRetry,
 }: {
   pdf: PDFDocumentProxy;
   viewport: RefObject<HTMLDivElement | null>;
+  spot: RefObject<PageSpot>;
   width: number;
   zoom: number;
   currentPage: number;
@@ -27,27 +28,22 @@ export function PdfPages({
   const hasRatios = ratios !== null;
   const pages = useRef<HTMLDivElement>(null);
   const shownRatios = useRef<number[] | null>(null);
-  const anchorPage = useRef(currentPage);
   const [nearby, setNearby] = useState(() => new Set([currentPage]));
   const scale = zoom / 100;
   const pageWidth = width * scale;
 
   useLayoutEffect(() => {
-    anchorPage.current = currentPage;
-  }, [currentPage]);
-
-  useLayoutEffect(() => {
     if (hasRatios && viewport.current) {
-      scrollToPage(viewport.current, anchorPage.current);
+      scrollToSpot(viewport.current, spot.current);
     }
-  }, [hasRatios, viewport, width, zoom]);
+  }, [hasRatios, viewport, spot, width, zoom]);
 
   useLayoutEffect(() => {
     if (ratios && shownRatios.current && viewport.current) {
-      viewport.current.scrollBy(0, growthAbovePage(shownRatios.current, ratios, anchorPage.current) * pageWidth);
+      viewport.current.scrollBy(0, growthAboveSpot(shownRatios.current, ratios, spot.current) * pageWidth);
     }
     shownRatios.current = ratios;
-  }, [ratios, viewport, pageWidth]);
+  }, [ratios, viewport, spot, pageWidth]);
 
   useEffect(() => {
     const root = viewport.current;
@@ -112,11 +108,13 @@ function observePages(observer: IntersectionObserver, pages: HTMLElement | null)
   }
 }
 
-export function scrollToPage(viewport: HTMLElement, page: number) {
-  const holder = viewport.querySelector(`[data-page="${page}"]`);
-  if (!holder) return;
-  const offset = holder.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-  viewport.scrollTop += offset - PAGE_GAP;
+export function findPage(viewport: HTMLElement, page: number) {
+  return viewport.querySelector(`[data-page="${page}"]`);
+}
+
+export function scrollToSpot(viewport: HTMLElement, { page, offset }: PageSpot) {
+  const holder = findPage(viewport, page);
+  if (holder) scrollToOffset(viewport, holder, offset);
 }
 
 function usePageRatios(pdf: PDFDocumentProxy) {

@@ -75,6 +75,7 @@ apps/api/app/
   features/
     documents/         upload, file check, read URL, rename, delete
     indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    bookmarks/         read, save and remove the one bookmark of a document
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
     quizzes/           fulfil a reply's quiz request, pick passages, write a question, check the answer, summary
@@ -166,9 +167,9 @@ app/layout.tsx                         server  html, font, skip link
     │       └── CreditsSection         client
     ├── ƒ /documents/[documentId]      server  requireSignedIn, reads source location, conversation and whether to open chat from the URL
     │   └── ReaderWorkspace            client  everything below runs in the browser
-    │       ├── ReaderHeader
+    │       ├── ReaderHeader           only while loading or when the document is missing
     │       └── DocumentWorkspace      inside ReaderPositionProvider, which holds the page and passage being read
-    │           ├── IndexStatus
+    │           ├── ReadingFrame       holds ReaderHeader with IndexStatus, hidden while scrolling; everything below sits inside it
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
     │           ├── NotesOverReader    NotesPanel in a floating window (Faded, Solid) or covering the reader (Full)
     │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, and NotesPanel in the Panel view
@@ -181,6 +182,8 @@ app/layout.tsx                         server  html, font, skip link
 ### Keeping the document page fast
 
 - **Position:** the page and passage change on every scroll, so they live in `ReaderPositionProvider`. Only what is inside `AtReaderPosition` re-renders when they change.
+- **Header over the page:** `ReadingFrame` lays the header over the document and slides it away when the reader scrolls by hand, so the text never moves. A jump made by the app doesn't hide it. `--header-height` never changes and keeps the first page and every jump clear of the header; `--header-shown` drops to zero while it is hidden, and the side panels follow it. The reader's own controls read the same state with `useIsReading`.
+- **Place on a page:** `utils/page-spot.ts` measures where the top of the visible text falls as a share of the page's height. Zooming, resizing and bookmarks all return to that spot. The document waits for its bookmark before it opens, so page 1 never flashes first.
 - **Drafts:** a half-written question or note is state of its own form. Typing never re-renders the reader, the replies or the other sections.
 - **Long lists:** PDF pages, replies and note sections are memoised, so handlers passed to them must be stable (`useStableCallback`, `useCallback`). Note sections get formatted text, menus and dragging only once they come near the view; until then they show plain text, which browser search still finds.
 - **Loading:** `usePrefetchWorkspace` asks for the file link and the chat data alongside the document. PDF pages show at the middle page's size first and are corrected once every page is measured.
@@ -198,6 +201,7 @@ erDiagram
     NOTES |o--o{ NOTES : "contains"
     NOTES ||--o{ NOTE_PAGE_LINKS : has
     DOCUMENTS ||--o{ NOTE_PAGE_LINKS : "linked by"
+    DOCUMENTS ||--o| BOOKMARKS : has
     DOCUMENTS |o--o{ MESSAGES : "asked in"
     CONVERSATIONS ||--o{ QUIZZES : contains
     MESSAGES |o--o| QUIZZES : offers
@@ -270,6 +274,11 @@ erDiagram
         jsonb location
         int position
     }
+    BOOKMARKS {
+        uuid document_id PK,FK
+        int page
+        float page_offset
+    }
     CITATIONS {
         uuid id PK
         uuid message_id FK
@@ -330,6 +339,7 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 - **notes:** Markdown that belongs to a course, not to a document or page ([ADR 0002](adr/0002-notes-belong-to-courses.md)). Written by the user or copied from a chat reply. A reply is saved at most once, to the course of the document open at that moment; editing the note leaves the reply alone, and deleting the chat keeps the note. Notes are deleted with their course. Unsorted stays when its last document leaves, but its notes go.
 - **Note sections:** a course's notes form one tree, up to 4 levels deep; the student sees each note as a section, and its heading size comes from its depth. `parent_id` must be in the same course (composite foreign key) and `position` counts from 0 among siblings. `features/notes/tree.py` changes the tree under an advisory lock per course, renumbers the siblings, and answers 409 when a place no longer exists or is too deep. Deleting a section deletes everything inside it.
 - **note_page_links:** pages the student linked to a note ([ADR 0004](adr/0004-students-link-pages-to-notes.md)). Deleted with the note or the document. The browser checks the page against the open document, because the API doesn't store page counts.
+- **bookmarks:** at most one per document, so the document is the key and its owner is the bookmark's owner. `page_offset` is a share of the page's height, which is why it fits any screen or zoom. It is slightly negative when the end of the previous page was still showing.
 - **citations:** belong to one message or one note. If the cited document is deleted, the row stays with a null `document_id`.
 - **quizzes:** one document, optionally a page range, a topic or both, attached to the reply that offered it (`message_id`, unique). A quiz never ends: `exhausted_at` only marks that nothing is left to ask. `topic_chunk_indexes` keeps the topic's search matches, best first. Deleting the document or the conversation deletes its quizzes.
 - **quiz_questions:** `answer_key` is never sent while the question is open. `passages` is a copy of the text the question was written from, so an answer can still be checked after the document is re-indexed. Quiz questions are not messages. Chat is given the conversation's most recently used quiz as separate data.

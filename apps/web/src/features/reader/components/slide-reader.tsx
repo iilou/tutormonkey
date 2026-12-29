@@ -1,5 +1,6 @@
 "use client";
 
+import type { PptxViewer } from "@aiden0z/pptx-renderer";
 import { NotebookText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -9,9 +10,11 @@ import type { ReaderPassage } from "@/types/api";
 
 import { useShowNotes } from "../hooks/use-show-notes";
 import { type SlideDeck, useSlideDeck } from "../hooks/use-slide-deck";
+import { measureOffset, type PageSpot, scrollToOffset } from "../utils/page-spot";
 import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
 import type { ApplyReaderJump } from "../utils/reader-jump";
-import { isSlideInRange, slideExcerpt } from "../utils/slide-pages";
+import { findSlide, isSlideInRange, slideExcerpt } from "../utils/slide-pages";
+import { BelowHeader } from "./below-header";
 import { ReaderControls } from "./reader-controls";
 import { SlideSearch } from "./slide-search";
 
@@ -23,7 +26,7 @@ export function SlideReader({
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
   onPageChange?: (page: number, pageCount: number | null) => void;
-  jump: { slide: number } | null;
+  jump: { slide: number; offset?: number } | null;
   applyJump: ApplyReaderJump;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -32,29 +35,49 @@ export function SlideReader({
   const [showNotes, setShowNotes] = useShowNotes();
   const [slide, setSlide] = useState(1);
   const slideRef = useRef(1);
+  const spot = useRef<PageSpot>({ page: 1, offset: 0 });
   const [zoom, setZoom] = useState(100);
   const [controlsHeight, setControlsHeight] = useState(0);
+
+  const trackSpot = useCallback(() => {
+    const holder = viewport.current && findSlide(viewport.current, slideRef.current);
+    if (viewport.current && holder) {
+      spot.current = { page: slideRef.current, offset: measureOffset(viewport.current, holder) };
+    }
+  }, []);
 
   const followScroll = useCallback((number: number) => {
     slideRef.current = number;
     setSlide(number);
+    trackSpot();
+  }, [trackSpot]);
+
+  const showSpot = useCallback(async (viewer: PptxViewer, target: PageSpot) => {
+    slideRef.current = target.page;
+    setSlide(target.page);
+    await viewer.goToSlide(target.page - 1, { behavior: "instant", block: "start" });
+    const holder = viewport.current && findSlide(viewport.current, target.page);
+    if (viewport.current && holder) scrollToOffset(viewport.current, holder, target.offset);
+    spot.current = target;
   }, []);
 
-  const readSlide = useCallback(() => slideRef.current, []);
+  const returnToSpot = useCallback((viewer: PptxViewer) => void showSpot(viewer, spot.current), [showSpot]);
   const { deck, failed } = useSlideDeck({
     bytes,
     stage,
     viewport,
     showNotes,
     onSlideChange: followScroll,
-    currentSlide: readSlide,
+    onRendered: returnToSpot,
   });
 
-  const goToSlide = useCallback((number: number) => {
-    slideRef.current = number;
-    setSlide(number);
-    void deck?.viewer.goToSlide(number - 1, { behavior: "instant", block: "start" });
-  }, [deck]);
+  const goToSlide = useCallback((number: number, offset = 0) => {
+    if (deck) void showSpot(deck.viewer, { page: number, offset });
+  }, [deck, showSpot]);
+
+  function followViewportScroll() {
+    if (deck && !deck.viewer.isRendering) trackSpot();
+  }
 
   useEffect(() => {
     if (!deck) return;
@@ -69,7 +92,7 @@ export function SlideReader({
     if (!deck || !jump) return;
     applyJump(jump, () => {
       if (!isSlideInRange(jump.slide, deck.slideCount)) return false;
-      goToSlide(jump.slide);
+      goToSlide(jump.slide, jump.offset);
       viewport.current?.focus({ preventScroll: true });
       viewport.current?.scrollIntoView({ block: "nearest" });
       return true;
@@ -82,14 +105,18 @@ export function SlideReader({
   }, [deck, zoom]);
 
   if (failed) {
-    return <LoadError message="Couldn’t render these slides." onRetry={onRetry} className="m-5" />;
+    return (
+      <BelowHeader>
+        <LoadError message="Couldn’t render these slides." onRetry={onRetry} className="m-5" />
+      </BelowHeader>
+    );
   }
 
   return (
     <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
       <div
-        ref={viewport} tabIndex={0} role="region" aria-label="Slides" data-reader-scroll
-        className="min-h-24 flex-1 overflow-auto px-3 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
+        ref={viewport} tabIndex={0} role="region" aria-label="Slides" data-reader-scroll onScroll={followViewportScroll}
+        className="min-h-24 flex-1 scroll-pt-(--header-height,0px) overflow-auto px-3 pt-(--header-height,0px) focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
       >
         {!deck && <p role="status" className="py-6 text-center text-fg-muted">Loading slides…</p>}
         <div ref={stage} className="mx-auto w-full max-w-[700px] py-6" />
@@ -100,6 +127,7 @@ export function SlideReader({
           unit="slide"
           page={slide}
           numPages={deck.slideCount}
+          spot={spot}
           goToPage={goToSlide}
           zoom={zoom}
           setZoom={setZoom}

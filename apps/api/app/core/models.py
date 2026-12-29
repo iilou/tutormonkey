@@ -64,6 +64,14 @@ class Chunk(Base):
     )
 
 
+class Bookmark(Base):
+    __tablename__ = "bookmarks"
+
+    document_id: Mapped[UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True)
+    page: Mapped[int]
+    page_offset: Mapped[float]
+
+
 class DocumentSection(Base):
     __tablename__ = "document_sections"
 

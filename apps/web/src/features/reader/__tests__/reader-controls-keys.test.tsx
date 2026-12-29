@@ -1,7 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { useRef } from "react";
 
+import { renderWithQueryClient } from "@/testing/test-utils";
+
 import { ReaderControls } from "../components/reader-controls";
+import { DocumentIdContext } from "../hooks/use-document-id";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
 
 beforeAll(() => {
@@ -26,6 +29,7 @@ function Harness({ page, zoom, goToPage, setZoom }: { page: number; zoom: number
         unit="page"
         page={page}
         numPages={10}
+        spot={{ current: { page, offset: 0 } }}
         goToPage={goToPage}
         zoom={zoom}
         setZoom={setZoom}
@@ -42,7 +46,11 @@ function Harness({ page, zoom, goToPage, setZoom }: { page: number; zoom: number
 function renderControls(page: number, zoom: number) {
   const goToPage = vi.fn();
   const setZoom = vi.fn();
-  render(<Harness page={page} zoom={zoom} goToPage={goToPage} setZoom={setZoom} />);
+  renderWithQueryClient(
+    <DocumentIdContext value="doc-1">
+      <Harness page={page} zoom={zoom} goToPage={goToPage} setZoom={setZoom} />
+    </DocumentIdContext>,
+  );
   return { goToPage, setZoom, pages: screen.getByRole("region", { name: "Pages" }) };
 }
 

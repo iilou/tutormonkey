@@ -36,6 +36,10 @@ _Avoid_: Exchange, message pair
 One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
 
+**Bookmark**:
+The one spot in a document that a student chose to return to. A document has at most one, and opens there unless a link names a **Page**. It only changes when the student moves or removes it, never by reading on.
+_Avoid_: Reading position, last read, progress
+
 **Speaker notes**:
 The presenter's text stored inside a slide deck file. Unrelated to a **Note**, and always called by the full name.
 _Avoid_: Notes

@@ -1,14 +1,15 @@
 "use client";
 
 import { TextSelect } from "lucide-react";
-import { type RefObject, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { FileType, ReaderPassage } from "@/types/api";
-import { assertNever } from "@/utils/assert-never";
+import { locationLabel } from "@/utils/locations";
 
-import { pageOfNode } from "../utils/pdf-pages";
-import { slideOfNode } from "../utils/slide-pages";
+import { useTextSelection } from "../hooks/use-text-selection";
+
+const MESSAGE_SHOWN_MS = 4000;
 
 export function SelectionControl({
   content,
@@ -19,68 +20,46 @@ export function SelectionControl({
   mode: FileType;
   onCapture: (passage: ReaderPassage) => string | undefined;
 }) {
-  const [message, setMessage] = useState("");
+  const { passage, hold, release } = useTextSelection(content, mode);
+  const [message, setMessage] = useState<{ text: string } | null>(null);
 
-  function capture() {
-    const domSelection = window.getSelection();
-    const root = content.current;
-    const range = domSelection?.rangeCount ? domSelection.getRangeAt(0) : null;
-    if (!root || !range || range.collapsed || !root.contains(range.commonAncestorContainer)) {
-      setMessage("Select text in the document first.");
+  useEffect(() => {
+    if (!message) {
       return;
     }
+    const timer = setTimeout(() => setMessage(null), MESSAGE_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
 
-    const text = range.toString();
-    if (!text.trim()) {
-      setMessage("Select text in the document first.");
-      return;
-    }
-    const captured = readSelection(mode, range, text);
-    if (captured === null) {
-      setMessage("Select text in the document first.");
-      return;
-    }
-    setMessage(onCapture(captured.passage) ?? captured.confirmation);
+  function capture(selected: ReaderPassage) {
+    const problem = onCapture(selected);
+    setMessage({ text: problem ?? `Captured selection on ${locationLabel(selected).toLowerCase()}.` });
+    release();
+  }
+
+  if (!passage && !message) {
+    return null;
   }
 
   return (
     <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
-      <Button
-        className="pointer-events-auto bg-popover text-fg shadow-floating hover:bg-surface-elevated"
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={capture}
-      >
-        <TextSelect />
-        Capture selection
-      </Button>
+      {passage && (
+        <Button
+          className="pointer-events-auto bg-popover text-fg shadow-floating hover:bg-surface-elevated"
+          onPointerDown={hold}
+          onPointerCancel={release}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => capture(passage)}
+        >
+          <TextSelect />
+          Capture selection
+        </Button>
+      )}
       {message && (
         <p role="status" className="pointer-events-auto rounded-full bg-popover px-3 py-1 text-xs text-fg-secondary ring-1 ring-line">
-          {message}
+          {message.text}
         </p>
       )}
     </div>
   );
-}
-
-type CapturedSelection = { passage: ReaderPassage; confirmation: string };
-
-function readSelection(mode: FileType, range: Range, text: string): CapturedSelection | null {
-  switch (mode) {
-    case "slides": {
-      const slide = slideOfNode(range.startContainer);
-      if (slide === null) {
-        return null;
-      }
-      return { passage: { kind: "slide", slide, text }, confirmation: `Captured selection on slide ${slide}.` };
-    }
-    case "pdf": {
-      const page = pageOfNode(range.startContainer);
-      if (page === null) {
-        return null;
-      }
-      return { passage: { kind: "pdf", page, text }, confirmation: `Captured selection on page ${page}.` };
-    }
-    default:
-      return assertNever(mode);
-  }
 }

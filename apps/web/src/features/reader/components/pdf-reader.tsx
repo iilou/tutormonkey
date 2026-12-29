@@ -10,7 +10,9 @@ import { LoadError } from "@/components/ui/load-error";
 import { highlightPdfPage, readPdfPageText } from "../utils/pdf-matches";
 import { PdfSearch } from "./pdf-search";
 import { ReaderControls } from "./reader-controls";
-import { PdfPages, scrollToPage } from "./pdf-pages";
+import { BelowHeader } from "./below-header";
+import { findPage, PdfPages, scrollToSpot } from "./pdf-pages";
+import { measureOffset, type PageSpot } from "../utils/page-spot";
 import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
 import type { ApplyReaderJump } from "../utils/reader-jump";
 import type { ReaderPassage } from "@/types/api";
@@ -37,7 +39,7 @@ export function PdfReader({
   onCapture: (passage: ReaderPassage) => string | undefined;
   onContextChange: (passage: ReaderPassage | null) => void;
   onPageChange?: (page: number, pageCount: number | null) => void;
-  jump: { page: number } | null;
+  jump: { page: number; offset?: number } | null;
   applyJump: ApplyReaderJump;
 }) {
   const file = useMemo(() => new Blob([bytes], { type: "application/pdf" }), [bytes]);
@@ -47,6 +49,7 @@ export function PdfReader({
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const pageRef = useRef(1);
+  const spot = useRef<PageSpot>({ page: 1, offset: 0 });
   const [width, setWidth] = useState(0);
   const [controlsHeight, setControlsHeight] = useState(0);
   const [zoom, setZoom] = useState(100);
@@ -110,16 +113,29 @@ export function PdfReader({
     onContextChange(null);
   }, [onContextChange]);
 
-  const goToPage = useCallback((number: number) => {
+  const trackSpot = useCallback(() => {
+    const holder = viewport.current && findPage(viewport.current, pageRef.current);
+    if (viewport.current && holder) {
+      spot.current = { page: pageRef.current, offset: measureOffset(viewport.current, holder) };
+    }
+  }, []);
+
+  const followVisiblePage = useCallback((number: number) => {
     showPage(number);
-    if (viewport.current) scrollToPage(viewport.current, number);
+    trackSpot();
+  }, [showPage, trackSpot]);
+
+  const goToPage = useCallback((number: number, offset = 0) => {
+    showPage(number);
+    spot.current = { page: number, offset };
+    if (viewport.current) scrollToSpot(viewport.current, spot.current);
   }, [showPage]);
 
   useEffect(() => {
     if (!pdf || !jump) return;
     applyJump(jump, () => {
       if (!Number.isInteger(jump.page) || jump.page < 1 || jump.page > pdf.numPages) return false;
-      goToPage(jump.page);
+      goToPage(jump.page, jump.offset);
       viewport.current?.focus({ preventScroll: true });
       viewport.current?.scrollIntoView({ block: "nearest" });
       return true;
@@ -132,17 +148,17 @@ export function PdfReader({
   );
 
   if (failed) {
-    return failure;
+    return <BelowHeader>{failure}</BelowHeader>;
   }
 
   return (
-    <ErrorBoundary fallback={failure}>
+    <ErrorBoundary fallback={<BelowHeader>{failure}</BelowHeader>}>
       <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
         <div
-          ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-reader-scroll
-          className="min-h-24 flex-1 overflow-auto px-3 [overflow-anchor:none] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
+          ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-reader-scroll onScroll={trackSpot}
+          className="min-h-24 flex-1 scroll-pt-(--header-height,0px) overflow-auto px-3 [overflow-anchor:none] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
         >
-          <div ref={content} className="flex w-max min-w-full justify-center py-6">
+          <div ref={content} className="flex w-max min-w-full justify-center pt-[calc(1.5rem+var(--header-height,0px))] pb-6">
             <Document
               className="grow"
               file={file}
@@ -158,10 +174,11 @@ export function PdfReader({
                 <PdfPages
                   pdf={pdf}
                   viewport={viewport}
+                  spot={spot}
                   width={width}
                   zoom={zoom}
                   currentPage={page}
-                  onVisiblePageChange={showPage}
+                  onVisiblePageChange={followVisiblePage}
                   onTextLayerRender={syncHighlights}
                   onRetry={onRetry}
                 />
@@ -175,6 +192,7 @@ export function PdfReader({
             unit="page"
             page={page}
             numPages={pdf.numPages}
+            spot={spot}
             goToPage={goToPage}
             zoom={zoom}
             setZoom={setZoom}
