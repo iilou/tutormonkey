@@ -20,17 +20,17 @@ export function LectureScene() {
   const light = useSyncExternalStore(subscribe, readLocalLight, readServerLight);
 
   return (
-    <div role="img" aria-label="A lecture page with a chat about it" data-light={light} className={styles.scene}>
-      <Image src={pageTwo} alt="" unoptimized loading="eager" className={cn(styles.paper, styles.backPaper)} />
-      <Image src={pageThree} alt="" unoptimized loading="eager" className={cn(styles.paper, styles.frontPaper)} />
-      <div className={cn(styles.tint, styles.dawn)} />
-      <div className={cn(styles.tint, styles.dusk)} />
-      <div className={cn(styles.tint, styles.night)} />
-      <div className={styles.windowShadow} />
-      <div className={styles.chat}>
-        <Image src={chatDark} alt="" unoptimized className="w-full [.light_&]:hidden" />
-        <Image src={chatLight} alt="" unoptimized className="hidden w-full [.light_&]:block" />
+    <>
+      <div className={styles.wall} />
+      <div role="img" aria-label="A lecture page with a chat about it" className={styles.stage}>
+        <Image src={pageTwo} alt="" unoptimized loading="eager" className={cn(styles.paper, styles.backPaper)} />
+        <Image src={pageThree} alt="" unoptimized loading="eager" className={cn(styles.paper, styles.frontPaper)} />
+        <div className={styles.chat}>
+          <Image src={chatDark} alt="" unoptimized className="w-full [.light_&]:hidden" />
+          <Image src={chatLight} alt="" unoptimized className="hidden w-full [.light_&]:block" />
+        </div>
       </div>
-    </div>
+      <div data-light={light} className={styles.windowLight} />
+    </>
   );
 }

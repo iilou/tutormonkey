@@ -1,34 +1,45 @@
-.scene {
-  --shadow-angle: -24deg;
-  --shadow-color: 26 26 28;
+@property --sun-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: -24deg;
+}
 
+@property --beam-near {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fff;
+}
+
+@property --beam-far {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fff;
+}
+
+@property --shade {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #3a3a3c;
+}
+
+.wall {
+  position: absolute;
+  inset: 0;
+  background: #383838;
+}
+
+:global(.light) .wall {
+  background: #f6f6f5;
+}
+
+.stage {
   position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  margin: 14px 14px 14px 0;
-  border-radius: 22px;
-  background: linear-gradient(140deg, #3a3a3a, #1c1c1c);
-}
-
-.scene[data-light="dawn"] {
-  --shadow-angle: -38deg;
-  --shadow-color: 38 32 54;
-}
-
-.scene[data-light="dusk"] {
-  --shadow-angle: -52deg;
-  --shadow-color: 36 20 40;
-}
-
-.scene[data-light="night"] {
-  --shadow-angle: -15deg;
-  --shadow-color: 8 10 22;
 }
 
 .paper {
   position: absolute;
-  top: 6%;
-  left: 9%;
+  top: 5%;
+  left: 16%;
   width: 86%;
   height: auto;
   transform-origin: 50% 30%;
@@ -36,6 +47,12 @@
   box-shadow:
     0 3px 4px rgb(0 0 0 / 0.25),
     0 60px 80px -20px rgb(0 0 0 / 0.5);
+}
+
+:global(.light) .paper {
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 0.12),
+    0 40px 70px -20px rgb(0 0 0 / 0.3);
 }
 
 .backPaper {
@@ -46,58 +63,93 @@
   transform: perspective(1700px) rotateX(24deg) rotateZ(-13deg) scale(1.16);
 }
 
-.tint {
+.windowLight {
+  --window-x: 21vw;
+  --window-y: -4rem;
+  --pane: 11.5rem;
+  --mullion: 2.5rem;
+  --soft: 1.75rem;
+  --beams: calc(50% + var(--window-x) * cos(var(--sun-angle)) + var(--window-y) * sin(var(--sun-angle)));
+  --crossbar: calc(50% - var(--window-x) * sin(var(--sun-angle)) + var(--window-y) * cos(var(--sun-angle)));
+  --inner: calc(var(--mullion) / 2);
+  --outer: calc(var(--inner) + var(--pane));
+
   position: absolute;
   inset: 0;
+  z-index: 1;
+  pointer-events: none;
   mix-blend-mode: multiply;
-  opacity: 0;
-  transition: opacity 1.4s;
-}
-
-.dawn {
-  background: linear-gradient(200deg, #ffd3bf, #efd0dc 45%, #b9bfe6);
-}
-
-.dusk {
-  background: linear-gradient(200deg, #ffc58f, #f0a08c 48%, #a884b8);
-}
-
-.night {
-  background: linear-gradient(200deg, #a9b6e6, #7482c0 50%, #46508c);
-}
-
-.scene[data-light="dawn"] .dawn,
-.scene[data-light="dusk"] .dusk,
-.scene[data-light="night"] .night {
-  opacity: 1;
-}
-
-.windowShadow {
-  --frame: rgb(var(--shadow-color) / 0.86);
-  --crossbar: rgb(var(--shadow-color) / 0.6);
-
-  position: absolute;
-  inset: -20%;
-  mix-blend-mode: multiply;
-  filter: blur(13px);
-  transform: rotate(var(--shadow-angle)) skewX(-16deg);
-  transition: transform 1.6s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    --sun-angle 1.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --beam-near 1.4s,
+    --beam-far 1.4s,
+    --shade 1.4s;
   background:
     linear-gradient(
-      90deg,
-      var(--frame) 0 24%,
-      transparent 24% 41%,
-      var(--frame) 41% 44.5%,
-      transparent 44.5% 61%,
-      var(--frame) 61%
+      calc(90deg + var(--sun-angle)),
+      var(--shade) calc(var(--beams) - var(--outer) - var(--soft)),
+      transparent calc(var(--beams) - var(--outer)) calc(var(--beams) - var(--inner) - var(--soft)),
+      var(--shade) calc(var(--beams) - var(--inner)) calc(var(--beams) + var(--inner)),
+      transparent calc(var(--beams) + var(--inner) + var(--soft)) calc(var(--beams) + var(--outer)),
+      var(--shade) calc(var(--beams) + var(--outer) + var(--soft))
     ),
-    linear-gradient(var(--crossbar) 0 0) 0 43% / 100% 3.6% no-repeat;
+    linear-gradient(
+      calc(170deg + var(--sun-angle)),
+      transparent calc(var(--crossbar) - 2.5rem),
+      color-mix(in srgb, var(--shade) 65%, transparent) calc(var(--crossbar) - 0.75rem) calc(var(--crossbar) + 0.75rem),
+      transparent calc(var(--crossbar) + 2.5rem)
+    ),
+    linear-gradient(calc(180deg + var(--sun-angle)), var(--beam-near) 15%, var(--beam-far) 85%);
+}
+
+.windowLight[data-light="dawn"] {
+  --sun-angle: -38deg;
+  --beam-near: #ffd3bf;
+  --beam-far: #c9c4e6;
+  --shade: #443f52;
+}
+
+.windowLight[data-light="dusk"] {
+  --sun-angle: -52deg;
+  --beam-near: #ffc58f;
+  --beam-far: #c98d9f;
+  --shade: #433546;
+}
+
+.windowLight[data-light="night"] {
+  --sun-angle: -15deg;
+  --beam-near: #a9b6e6;
+  --beam-far: #6572b4;
+  --shade: #2b2c37;
+}
+
+:global(.light) .windowLight {
+  --shade: #dededd;
+}
+
+:global(.light) .windowLight[data-light="dawn"] {
+  --beam-near: #ffeade;
+  --beam-far: #f1ebfb;
+  --shade: #dbd9dc;
+}
+
+:global(.light) .windowLight[data-light="dusk"] {
+  --beam-near: #ffe0bd;
+  --beam-far: #ffd5cc;
+  --shade: #d8d4d6;
+}
+
+:global(.light) .windowLight[data-light="night"] {
+  --beam-near: #dbe3ff;
+  --beam-far: #c9d4ff;
+  --shade: #c9cad0;
 }
 
 .chat {
   position: absolute;
   right: 5.5%;
   bottom: 5%;
+  z-index: 2;
   width: min(46%, 400px);
   aspect-ratio: 880 / 1130;
   overflow: hidden;
@@ -109,17 +161,27 @@
 }
 
 @media (width < 861px) {
-  .scene {
-    height: 520px;
-    margin: 0 12px 12px;
+  .stage {
+    min-height: 32rem;
   }
 
   .paper {
-    left: -12%;
-    width: 100%;
+    top: 3%;
+    left: -2%;
+    width: 112%;
+  }
+
+  .windowLight {
+    --window-x: 1rem;
+    --window-y: 1rem;
+    --pane: clamp(3.75rem, 16vw, 8rem);
+    --mullion: clamp(1rem, 4vw, 2rem);
+    --soft: 1rem;
   }
 
   .chat {
-    width: min(62%, 360px);
+    right: 20px;
+    bottom: 20px;
+    width: min(64%, 360px);
   }
 }

@@ -23,11 +23,23 @@ test("signed out, the page offers every way in and no app links", async () => {
   render(await HomePage());
 
   expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument();
+  expect(screen.getByText("or")).toBeInTheDocument();
   expect(screen.getByLabelText("Email")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
   expect(screen.queryByRole("link", { name: "Library" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Courses" })).not.toBeInTheDocument();
+});
+
+test("signed out on a narrow screen, one link leads to sign-up in place of the form", async () => {
+  render(await HomePage());
+
+  const link = screen.getByRole("link", { name: "Create account" });
+  expect(link).toHaveAttribute("href", "/sign-up");
+  expect(link).toHaveClass("min-[861px]:hidden");
+  expect(screen.getByLabelText("Email").closest("[class*='max-[861px]:hidden']")).toContainElement(
+    screen.getByRole("button", { name: "Continue with Google" }),
+  );
 });
 
 test("signed in, the page only leads to the library", async () => {
@@ -36,6 +48,7 @@ test("signed in, the page only leads to the library", async () => {
 
   expect(screen.getByRole("link", { name: "Open your library" })).toHaveAttribute("href", "/library");
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Create account" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
 });
