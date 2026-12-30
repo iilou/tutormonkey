@@ -9,7 +9,7 @@ import { TextLink } from "@/components/ui/text-link";
 import { GallerySection } from "./gallery-section";
 
 const variants = ["primary", "secondary", "ghost", "raised", "selected", "link"] as const;
-const sizes = ["sm", "md", "lg"] as const;
+const sizes = ["sm", "md", "lg", "xl", "2xl"] as const;
 const icons = [ArrowLeft, Bookmark, Copy, FileText, MessageSquare, PanelRight, Plus, Search, Send, Trash2];
 
 export function StaticGallery() {

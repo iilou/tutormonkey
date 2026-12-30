@@ -1,11 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 
+import { clearCarriedEmail, readCarriedEmail } from "../carried-email";
 import type { AuthAction } from "../hooks/use-auth-action";
 import { type SignUpInput, signUpSchema } from "../schemas";
 import { AuthResultAlert } from "./auth-result-alert";
@@ -13,9 +15,10 @@ import { AuthResultAlert } from "./auth-result-alert";
 export function SignUpForm({ signUp }: { signUp: AuthAction<SignUpInput> }) {
   const form = useForm<SignUpInput>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { username: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: { username: "", email: readCarriedEmail(), password: "", confirmPassword: "" },
   });
   const errors = form.formState.errors;
+  useEffect(clearCarriedEmail, []);
   const usernameError = errors.username?.message ?? signUp.result.usernameError;
   let submitLabel = "Create account";
   if (signUp.isPending) {

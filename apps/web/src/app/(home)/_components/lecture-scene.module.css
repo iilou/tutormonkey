@@ -1,0 +1,125 @@
+.scene {
+  --shadow-angle: -24deg;
+  --shadow-color: 26 26 28;
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 14px 14px 14px 0;
+  border-radius: 22px;
+  background: linear-gradient(140deg, #3a3a3a, #1c1c1c);
+}
+
+.scene[data-light="dawn"] {
+  --shadow-angle: -38deg;
+  --shadow-color: 38 32 54;
+}
+
+.scene[data-light="dusk"] {
+  --shadow-angle: -52deg;
+  --shadow-color: 36 20 40;
+}
+
+.scene[data-light="night"] {
+  --shadow-angle: -15deg;
+  --shadow-color: 8 10 22;
+}
+
+.paper {
+  position: absolute;
+  top: 6%;
+  left: 9%;
+  width: 86%;
+  height: auto;
+  transform-origin: 50% 30%;
+  background: #fff;
+  box-shadow:
+    0 3px 4px rgb(0 0 0 / 0.25),
+    0 60px 80px -20px rgb(0 0 0 / 0.5);
+}
+
+.backPaper {
+  transform: perspective(1700px) rotateX(24deg) rotateZ(-4deg) translate(9%, -4%) scale(1.14);
+}
+
+.frontPaper {
+  transform: perspective(1700px) rotateX(24deg) rotateZ(-13deg) scale(1.16);
+}
+
+.tint {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  opacity: 0;
+  transition: opacity 1.4s;
+}
+
+.dawn {
+  background: linear-gradient(200deg, #ffd3bf, #efd0dc 45%, #b9bfe6);
+}
+
+.dusk {
+  background: linear-gradient(200deg, #ffc58f, #f0a08c 48%, #a884b8);
+}
+
+.night {
+  background: linear-gradient(200deg, #a9b6e6, #7482c0 50%, #46508c);
+}
+
+.scene[data-light="dawn"] .dawn,
+.scene[data-light="dusk"] .dusk,
+.scene[data-light="night"] .night {
+  opacity: 1;
+}
+
+.windowShadow {
+  --frame: rgb(var(--shadow-color) / 0.86);
+  --crossbar: rgb(var(--shadow-color) / 0.6);
+
+  position: absolute;
+  inset: -20%;
+  mix-blend-mode: multiply;
+  filter: blur(13px);
+  transform: rotate(var(--shadow-angle)) skewX(-16deg);
+  transition: transform 1.6s cubic-bezier(0.4, 0, 0.2, 1);
+  background:
+    linear-gradient(
+      90deg,
+      var(--frame) 0 24%,
+      transparent 24% 41%,
+      var(--frame) 41% 44.5%,
+      transparent 44.5% 61%,
+      var(--frame) 61%
+    ),
+    linear-gradient(var(--crossbar) 0 0) 0 43% / 100% 3.6% no-repeat;
+}
+
+.chat {
+  position: absolute;
+  right: 5.5%;
+  bottom: 5%;
+  width: min(46%, 400px);
+  aspect-ratio: 880 / 1130;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--surface-elevated);
+  box-shadow:
+    0 2px 5px rgb(0 0 0 / 0.2),
+    0 50px 80px -20px rgb(0 0 0 / 0.6);
+}
+
+@media (width < 861px) {
+  .scene {
+    height: 520px;
+    margin: 0 12px 12px;
+  }
+
+  .paper {
+    left: -12%;
+    width: 100%;
+  }
+
+  .chat {
+    width: min(62%, 360px);
+  }
+}

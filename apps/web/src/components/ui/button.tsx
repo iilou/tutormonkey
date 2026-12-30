@@ -26,6 +26,7 @@ const sizes = {
   md: "h-8 px-4",
   lg: "h-10 px-5",
   xl: "h-11 px-6 text-base",
+  "2xl": "h-13 px-7 text-base [&_svg]:size-4.5",
   inline: "h-auto px-0",
 };
 
@@ -34,6 +35,7 @@ const iconSizes = {
   md: "size-8",
   lg: "size-10",
   xl: "size-11",
+  "2xl": "size-13",
   inline: "size-4",
 };
 
