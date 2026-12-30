@@ -1,12 +1,8 @@
 import json
 from collections.abc import Callable
-from datetime import UTC, datetime
 from decimal import Decimal
 from random import Random
-from types import SimpleNamespace
 from uuid import UUID
-
-from langfuse.api import DatasetItem, DatasetStatus, NotFoundError
 
 from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
 from app.core.ai.embeddings.base import Embeddings
@@ -164,47 +160,6 @@ class FakeJudge:
             cost=self.cost,
             prompt_version=f"judge-{request.criterion}-v1",
         )
-
-
-class FakeLangfuseDatasets:
-    dataset_id = "dataset-test"
-
-    def __init__(self, items: list[DatasetItem] | None = None, exists: bool = True) -> None:
-        self.items = {item.id: item for item in items or []}
-        self.exists = exists
-        self.created: list[dict] = []
-        self.upserts: list[tuple[str, DatasetStatus]] = []
-
-    def get_dataset(self, name: str) -> SimpleNamespace:
-        if not self.exists:
-            raise NotFoundError(body={"message": "Dataset not found"})
-        return SimpleNamespace(id=self.dataset_id, name=name, items=list(self.items.values()))
-
-    def create_dataset(self, *, name: str, description: str) -> None:
-        self.exists = True
-        self.created.append({"name": name, "description": description})
-
-    def create_dataset_item(self, *, dataset_name: str, status: DatasetStatus, **fields) -> DatasetItem:
-        self.upserts.append((fields["id"], status))
-        item = hosted_item(dataset_name, fields, status)
-        self.items[item.id] = item
-        return item
-
-
-def hosted_item(dataset_name: str, fields: dict, status: DatasetStatus = DatasetStatus.ACTIVE) -> DatasetItem:
-    now = datetime.now(UTC)
-    return DatasetItem(
-        id=fields["id"],
-        status=status,
-        input=fields["input"],
-        expected_output=fields["expected_output"],
-        metadata=fields["metadata"],
-        dataset_id=FakeLangfuseDatasets.dataset_id,
-        dataset_name=dataset_name,
-        created_at=now,
-        updated_at=now,
-        media_references=[],
-    )
 
 
 class FakeQuizProvider:

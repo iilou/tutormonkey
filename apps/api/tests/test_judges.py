@@ -9,7 +9,9 @@ from pydantic import SecretStr
 
 from app.core.ai.judges import openrouter
 from app.core.ai.judges.base import JudgeError, JudgeRequest, get_judge
+from app.core.ai.judges.ollama import OllamaJudge
 from app.core.ai.judges.prompts import build_judge_prompt
+from tests.fakes import FakeChatProvider
 
 PASSAGE = "Zygomorphic flowers are bilaterally symmetric."
 REFERENCE = "They are bilaterally symmetric."
@@ -114,6 +116,36 @@ def test_api_errors_become_judge_errors(openrouter_replies):
 
     with pytest.raises(JudgeError):
         get_judge().judge(judge_request())
+
+
+@pytest.fixture
+def ollama_judge():
+    def reply_with(content: str = "", fail_with: str | None = None) -> tuple[OllamaJudge, FakeChatProvider]:
+        judge = get_judge(is_local=True)
+        judge.chat = FakeChatProvider([content], fail_with=fail_with)
+        return judge, judge.chat
+
+    return reply_with
+
+
+def test_the_local_judge_reads_a_verdict_for_free(ollama_judge):
+    judge, chat = ollama_judge('{"justification": "S1 says so.", "verdict": false}')
+
+    answer = judge.judge(judge_request())
+
+    assert answer.verdict is False
+    assert answer.justification == "S1 says so."
+    assert answer.cost == 0
+    assert chat.requests[0].model.is_local
+    assert chat.requests[0].output_schema["required"] == ["justification", "verdict"]
+
+
+@pytest.mark.parametrize("reply", [{"content": "not json"}, {"fail_with": "Ollama is down."}])
+def test_local_judge_failures_become_judge_errors(ollama_judge, reply):
+    judge, _ = ollama_judge(**reply)
+
+    with pytest.raises(JudgeError):
+        judge.judge(judge_request())
 
 
 def test_each_prompt_carries_only_its_inputs():

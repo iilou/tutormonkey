@@ -6,7 +6,6 @@ import ollama
 from app.core.ai.chat.base import (
     FAILED_MESSAGE,
     TIMEOUT_MESSAGE,
-    TIMEOUT_SECONDS,
     ChatEvent,
     ChatFinished,
     ChatProviderError,
@@ -15,6 +14,7 @@ from app.core.ai.chat.base import (
 )
 
 OLLAMA_URL = "http://127.0.0.1:11434"
+TIMEOUT_SECONDS = 180
 NOT_RUNNING_MESSAGE = "Ollama isn't running, or this model isn't installed. Run `ollama pull <model>`."
 
 MODELS_WITH_THINK_SWITCH = {"qwen3:4b"}

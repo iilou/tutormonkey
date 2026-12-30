@@ -110,6 +110,17 @@ Why vertical slices:
 
 Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 110 questions about them in `evals/data/questions/questions_v1.jsonl`. Each lists the pages it needs, and every page that gives the same fact counts as right.
 
+`python -m evals.chat <model>` scores chat on those questions:
+
+- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index count as wrong and are not asked.
+- **Asking:** each question goes through `understand`, `find_evidence` and `build_prompt`, the functions a chat reply uses, with the course as its scope. If a model provider or a search step fails, the question is tried three times and then the run stops, so an outage never looks like a bad score.
+- **Scores:** pages, not chunks, because each parser cuts text differently ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). A judge in `core/ai/judges/` checks the answer.
+- **Models:** a local chat model makes the whole run local, with Ollama for search and judging. Any other model uses Voyage and the OpenRouter judge.
+- **Limits:** it refuses a hosted database or file storage, stops at $2.00 and respects `GLOBAL_DAILY_LIMIT_USD`.
+- **Results:** one JSON Lines file per run in `evals/data/results/chat/`, not committed. Each answer is saved as it arrives, so a stopped run can be resumed.
+
+`python -m evals.intent` checks how chat reads quiz requests.
+
 ## 3. Frontend
 
 The frontend follows bulletproof-react's `apps/nextjs-app`: code flows one way, shared → features → app, and pages compose the features.
@@ -400,18 +411,7 @@ index-document
 └── embed-documents      one per batch
 ```
 
-**Evals**, only with `--trace`, one trace per question:
-
-```
-experiment-item-run
-├── experiment-item-task
-│   ├── retrieve             retrieval eval
-│   └── chat, judge-*        generation eval
-└── scores                   retrieval metrics, or checks and judge verdicts
-```
-
-- Eval traces have no trace name: filter by environment `sdk-experiment` or by experiment run.
-- The generation eval retrieves evidence once, in its own `generation-evidence` trace, so every model answers from the same passages.
+Evals are not traced. Their results files hold each question's search query, passages, answer and verdicts.
 
 **Open before the beta:** traces contain prompts, passages and answers, so users' document text reaches Langfuse. The privacy policy must say so.
 
@@ -424,7 +424,7 @@ experiment-item-run
 | Conditional claim and an attempt cap in Postgres | Duplicate deliveries and re-sent jobs are safe, and a broken document stops after 3 attempts | A timed-out run blocks its document for 5 minutes before a retry |
 | Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
-| Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
+| Hybrid search plus reranking | Best result in the earlier retrieval eval, on clean PDFs: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
 | Fall back when understanding, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
 | Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
 | Opened files are saved on the device | Reopening uses no mobile data | A file stays on the device until sign-out, or until the document list loads after it is deleted |

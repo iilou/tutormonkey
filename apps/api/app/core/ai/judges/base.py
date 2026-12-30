@@ -39,7 +39,11 @@ class Judge(Protocol):
     def judge(self, request: JudgeRequest) -> JudgeReply: ...
 
 
-def get_judge() -> Judge:
+def get_judge(is_local: bool = False) -> Judge:
+    if is_local:
+        from app.core.ai.judges.ollama import OllamaJudge
+
+        return OllamaJudge()
     from app.core.ai.judges.openrouter import OpenRouterJudge
 
     return OpenRouterJudge()

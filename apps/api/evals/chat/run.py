@@ -1,0 +1,154 @@
+import argparse
+import sys
+from argparse import Namespace
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from app.core import tracing
+from app.core.ai.chat.models import ChatModel, find_available_chat_model
+from app.core.ai.judges.base import get_judge
+from app.core.config import settings
+from app.core.db import open_session
+from app.core.storage import StorageError
+from app.features.chat.ai import get_chat_ai
+from app.features.chat.prompt import CHAT_PROMPT_VERSION, UNDERSTANDING_PROMPT_VERSION
+from evals.chat.answering import EvalModels, ask
+from evals.chat.errors import EvalError
+from evals.chat.library import PARSER, Library, index_library, open_library
+from evals.chat.limits import check_everything_is_local, check_global_limit
+from evals.chat.memory import peak_memory_mb
+from evals.chat.report import print_comparison, print_report
+from evals.chat.results import IndexedDocument, Run, RunInfo, read_run, start_run
+from evals.questions.cases import QUESTIONS_FILE, Question, read_questions
+
+RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "chat"
+MAX_USD = Decimal("2.00")
+UNAVAILABLE_ERROR = "{model} isn't available. Set its API key and GLOBAL_DAILY_LIMIT_USD, or choose another model."
+MISSING_KEY_ERROR = "A paid run also needs VOYAGE_API_KEY and OPENROUTER_API_KEY."
+STORAGE_ERROR = "Local file storage isn't running. Start it with `node infra/local/start.mjs`."
+
+
+def main(arguments: list[str] | None = None) -> None:
+    options = read_options(arguments)
+    sys.stdout.reconfigure(encoding="utf-8")
+    settings.personal_credits_enabled = False
+    settings.tracing_enabled = False
+    tracing.start_tracing()
+    try:
+        check_everything_is_local()
+        questions = read_questions(QUESTIONS_FILE)
+        previous = read_run(options.compare) if options.compare else None
+        models = choose_models(options.model)
+        with open_session() as db:
+            run = evaluate(db, options, models, questions)
+    except EvalError as error:
+        sys.exit(str(error))
+    except StorageError:
+        sys.exit(STORAGE_ERROR)
+
+    print_report(run, questions)
+    if previous is not None:
+        print_comparison(previous, run, questions)
+    print(f"\nSaved {run.path}")
+
+
+def read_options(arguments: list[str] | None) -> Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m evals.chat",
+        description="Index the test documents, answer the questions about them and score the answers. "
+        "With a local model everything runs on free local models. With any other model this makes paid calls.",
+    )
+    parser.add_argument("model", help="chat model id, such as gpt-6-luna or qwen3:4b")
+    parser.add_argument("--questions", nargs="+", metavar="ID", help="ask only these questions")
+    parser.add_argument("--reindex", action="store_true", help="index every document again, even if unchanged")
+    parser.add_argument("--compare", type=Path, metavar="FILE", help="results file of an earlier run")
+    parser.add_argument("--resume", type=Path, metavar="FILE", help="results file of a stopped run to finish")
+    return parser.parse_args(arguments)
+
+
+def choose_models(name: str) -> EvalModels:
+    model = find_available_chat_model(name)
+    if model is None:
+        raise EvalError(UNAVAILABLE_ERROR.format(model=name))
+    has_keys = settings.voyage_api_key is not None and settings.openrouter_api_key is not None
+    if not model.is_local and not has_keys:
+        raise EvalError(MISSING_KEY_ERROR)
+
+    provider = "ollama" if model.is_local else "voyage"
+    settings.embedding_provider = provider
+    settings.rerank_provider = provider
+    return EvalModels(chat_model=model, ai=get_chat_ai(), judge=get_judge(model.is_local))
+
+
+def evaluate(db: Session, options: Namespace, models: EvalModels, questions: list[Question]) -> Run:
+    resumed = read_run(options.resume) if options.resume else None
+    if resumed is not None:
+        check_same_run(resumed, models.chat_model)
+    question_ids = choose_question_ids(options.questions, questions)
+
+    embedder = models.ai.retrieval.embedder
+    library = open_library(db, embedder)
+    documents = index_library(db, library, embedder, MAX_USD, options.reindex)
+    run = resumed or start_run(RESULTS_DIRECTORY, describe_new_run(models, question_ids, documents))
+
+    waiting = set(run.info.question_ids) - set(run.results)
+    ask_all(db, library, models, run, [question for question in questions if question.id in waiting])
+    return run
+
+
+def describe_new_run(models: EvalModels, question_ids: list[str], documents: list[IndexedDocument]) -> RunInfo:
+    was_indexed = any(document.seconds is not None for document in documents)
+    return RunInfo(
+        run_at=datetime.now(UTC),
+        parser=PARSER,
+        model=models.chat_model.id,
+        embedding_model=models.ai.retrieval.embedder.model_name,
+        reranker_model=models.ai.retrieval.reranker.model_name,
+        judge_model=models.judge.model_name,
+        chat_prompt=CHAT_PROMPT_VERSION,
+        understanding_prompt=UNDERSTANDING_PROMPT_VERSION,
+        questions_file=QUESTIONS_FILE.name,
+        question_ids=question_ids,
+        documents=documents,
+        peak_memory_mb=peak_memory_mb() if was_indexed else None,
+    )
+
+
+def check_same_run(run: Run, model: ChatModel) -> None:
+    if (run.info.model, run.info.parser, run.info.questions_file) != (model.id, PARSER, QUESTIONS_FILE.name):
+        raise EvalError(
+            f"{run.path.name} is a run of {run.info.model} with the {run.info.parser} parser "
+            f"on {run.info.questions_file}. Resume it with the same ones."
+        )
+
+
+def choose_question_ids(chosen: list[str] | None, questions: list[Question]) -> list[str]:
+    ids = [question.id for question in questions]
+    unknown = sorted(set(chosen or []) - set(ids))
+    if unknown:
+        raise EvalError(f"No such questions: {', '.join(unknown)}")
+    if chosen:
+        return [question_id for question_id in ids if question_id in chosen]
+    return ids
+
+
+def ask_all(db: Session, library: Library, models: EvalModels, run: Run, questions: list[Question]) -> None:
+    for position, question in enumerate(questions, start=1):
+        if run.spent_usd >= MAX_USD:
+            print(f"Stopped at the ${MAX_USD} cap with {len(questions) - position + 1} questions left.")
+            return
+        try:
+            check_global_limit(db, models.chat_model.is_local)
+            result = ask(db, library, models, question)
+        except EvalError as error:
+            raise EvalError(f"{error}\nFinish the run by adding --resume {run.path}") from None
+        run.save(result)
+        print(f"{position}/{len(questions)} {question.id}: {describe(result.page_found, result.is_correct)}")
+
+
+def describe(page_found: bool | None, is_correct: bool | None) -> str:
+    words = {True: "yes", False: "no", None: "–"}
+    return f"page found {words[page_found]}, correct {words[is_correct]}"
