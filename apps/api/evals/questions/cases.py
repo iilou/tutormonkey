@@ -1,0 +1,46 @@
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict
+
+QUESTIONS_FILE = Path(__file__).resolve().parents[1] / "data" / "questions" / "questions_v1.jsonl"
+
+
+class Category(StrEnum):
+    SIMPLE = "simple"
+    MEMORY = "memory"
+    DIAGRAM = "diagram"
+    MULTI_HOP = "multi_hop"
+    NO_ANSWER = "no_answer"
+
+
+class Page(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    document: str
+    page: int
+
+
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str
+    answer: str
+
+
+class Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    category: Category
+    opened: Page
+    question: str
+    history: list[Turn]
+    turns_back: int | None
+    pages: list[list[Page]]
+    reference_answer: str
+
+
+def read_questions(path: Path) -> list[Question]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [Question.model_validate_json(line) for line in lines if line.strip()]

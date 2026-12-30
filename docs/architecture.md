@@ -108,7 +108,7 @@ Why vertical slices:
 - **Faster to work in.** Features are independent, so one can be built or changed without understanding or touching the others.
 - **Changes stay local.** Most changes to a feature touch one folder.
 
-Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there.
+Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 110 questions about them in `evals/data/questions/questions_v1.jsonl`. Each lists the pages it needs, and every page that gives the same fact counts as right.
 
 ## 3. Frontend
 
