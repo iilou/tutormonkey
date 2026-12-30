@@ -2,11 +2,16 @@
 
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { paths } from "@/config/paths";
 import { authClient } from "@/lib/auth-client";
 
-export function GoogleSignInButton() {
+type GoogleSignInButtonProps = {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+};
+
+export function GoogleSignInButton({ variant, size = "lg" }: GoogleSignInButtonProps) {
   const [isPending, setIsPending] = useState(false);
   let label = "Continue with Google";
   if (isPending) {
@@ -15,22 +20,30 @@ export function GoogleSignInButton() {
 
   async function signIn() {
     setIsPending(true);
-    const { error } = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: paths.library.getHref(),
-      errorCallbackURL: paths.signIn.getHref("oauth"),
-    });
-    if (error) {
-      window.location.assign(paths.signIn.getHref("oauth"));
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: paths.library.getHref(),
+        errorCallbackURL: paths.signIn.getHref("oauth"),
+      });
+      if (error) {
+        openSignInWithError();
+      }
+    } catch {
+      openSignInWithError();
     }
   }
 
   return (
-    <Button type="button" size="lg" disabled={isPending} onClick={signIn} className="w-full">
+    <Button type="button" variant={variant} size={size} disabled={isPending} onClick={signIn} className="w-full">
       <GoogleMark />
       {label}
     </Button>
   );
+}
+
+function openSignInWithError() {
+  window.location.assign(paths.signIn.getHref("oauth"));
 }
 
 function GoogleMark() {

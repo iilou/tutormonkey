@@ -1,16 +1,27 @@
 import Link from "next/link";
 
 import { paths } from "@/config/paths";
+import { cn } from "@/utils/cn";
 
-export function Wordmark() {
+type WordmarkSize = "md" | "lg";
+
+const textSizes = { md: "gap-2 text-lg", lg: "gap-2.5 text-xl md:text-[1.375rem]" };
+const nameStyles = { md: "max-sm:hidden", lg: "" };
+const glyphSizes = { md: "size-6", lg: "size-7.5" };
+
+export function Wordmark({ size = "md" }: { size?: WordmarkSize }) {
   return (
     <Link
       href={paths.home.getHref()}
       aria-label="TutorMonkey home"
-      className="inline-flex items-center gap-2 rounded-control font-display text-lg leading-none font-semibold tracking-[-0.04em]"
+      className={cn(
+        "inline-flex items-center rounded-control font-display font-semibold tracking-[-0.04em]",
+        textSizes[size],
+        "leading-none",
+      )}
     >
-      <WordmarkGlyph />
-      <span aria-hidden="true" className="max-sm:hidden">
+      <WordmarkGlyph size={size} />
+      <span aria-hidden="true" className={nameStyles[size]}>
         <span className="text-fg-secondary">tutor</span>
         <span className="text-fg">monkey</span>
       </span>
@@ -18,9 +29,9 @@ export function Wordmark() {
   );
 }
 
-function WordmarkGlyph() {
+function WordmarkGlyph({ size }: { size: WordmarkSize }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-6 shrink-0">
+    <svg aria-hidden="true" viewBox="0 0 20 20" className={cn("shrink-0", glyphSizes[size])}>
       <defs>
         <linearGradient id="wordmark-glyph-fill" x1="0" y1="1" x2="1" y2="0">
           <stop offset="0%" style={{ stopColor: "var(--headline-to)" }} />

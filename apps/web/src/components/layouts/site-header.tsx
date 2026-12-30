@@ -4,7 +4,12 @@ import { MainNav } from "@/components/layouts/main-nav";
 import { ThemeToggle } from "@/components/layouts/theme-toggle";
 import { Wordmark } from "@/components/layouts/wordmark";
 
-export function SiteHeader({ actions }: { actions?: ReactNode }) {
+type SiteHeaderProps = {
+  actions?: ReactNode;
+  hasNav?: boolean;
+};
+
+export function SiteHeader({ actions, hasNav = true }: SiteHeaderProps) {
   let headerActions = actions;
   if (!actions) {
     headerActions = <ThemeToggle />;
@@ -16,8 +21,8 @@ export function SiteHeader({ actions }: { actions?: ReactNode }) {
         <div className="flex min-w-0 items-center">
           <Wordmark />
         </div>
-        <MainNav />
-        <div className="flex min-w-0 items-center justify-end gap-2">{headerActions}</div>
+        {hasNav && <MainNav />}
+        <div className="col-start-3 flex min-w-0 items-center justify-end gap-2">{headerActions}</div>
       </div>
     </header>
   );
