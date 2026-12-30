@@ -5,7 +5,6 @@ import { useRef } from "react";
 import { renderWithQueryClient } from "@/testing/test-utils";
 
 import { ReaderControls } from "../components/reader-controls";
-import { ReadingFrame } from "../components/reading-frame";
 import { DocumentIdContext } from "../hooks/use-document-id";
 
 beforeAll(() => {
@@ -22,6 +21,7 @@ afterAll(() => vi.unstubAllGlobals());
 
 afterEach(() => window.getSelection()?.removeAllRanges());
 
+const goToPage = vi.fn();
 const onCapture = vi.fn(() => undefined);
 
 function Reader() {
@@ -39,7 +39,7 @@ function Reader() {
         page={7}
         numPages={10}
         spot={{ current: { page: 7, offset: 0 } }}
-        goToPage={() => {}}
+        goToPage={goToPage}
         zoom={100}
         setZoom={() => {}}
         content={content}
@@ -55,9 +55,7 @@ function Reader() {
 function renderReader() {
   renderWithQueryClient(
     <DocumentIdContext value="doc-1">
-      <ReadingFrame header={<p>Header</p>}>
-        <Reader />
-      </ReadingFrame>
+      <Reader />
     </DocumentIdContext>,
   );
 }
@@ -81,56 +79,76 @@ function selectPageText() {
   });
 }
 
-test("the bar starts collapsed and closes when the page is clicked", async () => {
+test("the controls start closed, with the bookmark in reach", async () => {
   renderReader();
+
   expect(bar()).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Bookmark this page" })).toBeInTheDocument();
+});
+
+test("one button opens and closes the controls", async () => {
+  renderReader();
 
   await openBar();
   expect(bar()).toBeInTheDocument();
 
-  await userEvent.click(screen.getByText("Page text"));
+  await userEvent.click(screen.getByRole("button", { name: "Close page controls" }));
   expect(bar()).not.toBeInTheDocument();
 });
 
-test("scrolling closes the bar, and it stays closed when the header returns", async () => {
+test("scrolling and clicking the page leave the controls open", async () => {
   renderReader();
   await openBar();
 
   scrollByHand();
-  expect(bar()).not.toBeInTheDocument();
-
   await userEvent.click(screen.getByText("Page text"));
-  expect(bar()).not.toBeInTheDocument();
+
+  expect(bar()).toBeInTheDocument();
 });
 
-test("Escape closes the bar and returns to its button", async () => {
+test("Escape closes find first, then the controls", async () => {
   renderReader();
-  await openBar();
+  fireEvent.keyDown(screen.getByRole("region", { name: "Pages" }), { key: "f" });
+  expect(screen.getByLabelText("Find text")).toHaveFocus();
 
   await userEvent.keyboard("{Escape}");
+  expect(screen.getByLabelText("Find text")).not.toBeVisible();
+  expect(screen.getByRole("button", { name: "Find in PDF" })).toHaveFocus();
 
+  await userEvent.keyboard("{Escape}");
+  expect(bar()).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open page controls" })).toHaveFocus();
 });
 
-test("the bar stays open while typing a page number", async () => {
+test("Escape on the page closes the controls and keeps its focus", async () => {
   renderReader();
   await openBar();
-  await userEvent.click(screen.getByLabelText("Page"));
+  const pages = screen.getByRole("region", { name: "Pages" });
+  pages.focus();
 
-  scrollByHand();
+  await userEvent.keyboard("{Escape}");
 
-  expect(bar()).toBeInTheDocument();
+  expect(bar()).not.toBeInTheDocument();
+  expect(pages).toHaveFocus();
 });
 
-test("the bar stays open while searching", async () => {
+test("Escape while typing a page number doesn't go there", async () => {
+  renderReader();
+  await openBar();
+  await userEvent.type(screen.getByLabelText("Page"), "3");
+
+  await userEvent.keyboard("{Escape}");
+
+  expect(goToPage).not.toHaveBeenCalled();
+});
+
+test("closing the controls closes find too", async () => {
   renderReader();
   fireEvent.keyDown(screen.getByRole("region", { name: "Pages" }), { key: "f" });
 
-  scrollByHand();
-  await userEvent.click(screen.getByText("Page text"));
+  await userEvent.click(screen.getByRole("button", { name: "Close page controls" }));
 
-  expect(bar()).toBeInTheDocument();
-  expect(screen.getByLabelText("Find text")).toBeVisible();
+  expect(screen.getByLabelText("Find text")).not.toBeVisible();
 });
 
 test("capture is offered only while document text is selected", async () => {

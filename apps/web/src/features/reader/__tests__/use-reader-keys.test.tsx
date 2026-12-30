@@ -9,7 +9,7 @@ function makeActions() {
     nextPage: vi.fn(),
     zoomOut: vi.fn(),
     zoomIn: vi.fn(),
-    openFind: vi.fn(),
+    openFind: vi.fn(), close: vi.fn(() => false),
   };
 }
 

@@ -4,7 +4,6 @@ import type { PptxViewer } from "@aiden0z/pptx-renderer";
 import { NotebookText } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { IconButton } from "@/components/ui/button";
 import { LoadError } from "@/components/ui/load-error";
 import type { ReaderPassage } from "@/types/api";
 
@@ -15,6 +14,7 @@ import { READER_EXCERPT_LENGTH } from "../utils/reader-excerpt";
 import type { ApplyReaderJump } from "../utils/reader-jump";
 import { findSlide, isSlideInRange, slideExcerpt } from "../utils/slide-pages";
 import { BelowHeader } from "./below-header";
+import { DockButton } from "./dock-button";
 import { ReaderControls } from "./reader-controls";
 import { SlideSearch } from "./slide-search";
 
@@ -116,7 +116,7 @@ export function SlideReader({
     <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
       <div
         ref={viewport} tabIndex={0} role="region" aria-label="Slides" data-reader-scroll onScroll={followViewportScroll}
-        className="min-h-24 flex-1 scroll-pt-(--header-height,0px) overflow-auto px-3 pt-(--header-height,0px) focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
+        className="min-h-24 flex-1 quiet-scrollbar scroll-pt-(--header-height,0px) overflow-auto px-3 pt-(--header-height,0px) focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
       >
         {!deck && <p role="status" className="py-6 text-center text-fg-muted">Loading slides…</p>}
         <div ref={stage} className="mx-auto w-full max-w-[700px] py-6" />
@@ -139,9 +139,9 @@ export function SlideReader({
             <SlideSearch deck={deck} slide={slide} goToSlide={goToSlide} stage={stage} inputRef={inputRef} />
           )}
           toolbarExtra={
-            <IconButton label="Speaker notes" size="sm" aria-pressed={showNotes} onClick={() => setShowNotes(!showNotes)}>
+            <DockButton label="Speaker notes" className="aria-pressed:bg-active" aria-pressed={showNotes} onClick={() => setShowNotes(!showNotes)}>
               <NotebookText />
-            </IconButton>
+            </DockButton>
           }
         />
       )}
