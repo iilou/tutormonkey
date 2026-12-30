@@ -108,6 +108,8 @@ Why vertical slices:
 - **Faster to work in.** Features are independent, so one can be built or changed without understanding or touching the others.
 - **Changes stay local.** Most changes to a feature touch one folder.
 
+Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there.
+
 ## 3. Frontend
 
 The frontend follows bulletproof-react's `apps/nextjs-app`: code flows one way, shared → features → app, and pages compose the features.

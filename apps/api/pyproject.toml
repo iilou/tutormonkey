@@ -29,6 +29,7 @@ dev = [
     "pypdf>=6.21.4,<7",
     "pytest>=9,<10",
     "rapidfuzz>=3.14.7",
+    "reportlab>=4,<5",
     "ruff>=0.17.6",
 ]
 

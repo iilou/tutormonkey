@@ -24,7 +24,7 @@ The work is done when an eval measures all four, and the parser that wins under 
 
 Ten documents from one course, in one library. Each chapter appears once, so search can't find a clean twin of a scanned one.
 
-**Source:** *Concepts of Biology*, 1st Canadian Edition, with the slide decks made by its own authors. CC BY 4.0. [Book](https://opentextbc.ca/biology/), [PDF](https://opentextbc.ca/biology/open/download?type=pdf), [decks](https://opentextbc.ca/biology/back-matter/powerpoints/).
+**Source:** *Concepts of Biology*, 1st Canadian Edition, with the slide decks made by its own authors. CC BY 4.0. [Book](https://opentextbc.ca/biology/), [PDF](https://openlibrary-repo.ecampusontario.ca/jspui/handle/123456789/345), [decks](https://opentextbc.ca/biology/back-matter/powerpoints/).
 
 | Kind | Documents |
 | :--- | :--- |
