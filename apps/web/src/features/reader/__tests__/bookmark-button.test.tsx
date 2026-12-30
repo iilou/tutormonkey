@@ -31,10 +31,13 @@ function serveBookmark(initial: Bookmark | null) {
 function renderButton(page: number, offset: number) {
   renderWithQueryClient(
     <DocumentIdContext value="doc-1">
-      <BookmarkButton unit="page" page={page} spot={{ current: { page, offset } }} isFloating />
+      <BookmarkButton unit="page" page={page} spot={{ current: { page, offset } }} />
     </DocumentIdContext>,
   );
 }
+
+const saved = () =>
+  waitFor(() => expect(screen.getByRole("button", { name: "Remove bookmark" })).toHaveAttribute("aria-busy", "false"));
 
 async function press(name: string) {
   const button = await screen.findByRole("button", { name });
@@ -49,6 +52,7 @@ test("saves the current spot, then removes it from the same page", async () => {
   await press("Bookmark this page");
   expect(await screen.findByRole("button", { name: "Remove bookmark" })).toHaveAttribute("aria-pressed", "true");
   expect(stored.bookmark).toEqual({ page: 70, page_offset: 0.4 });
+  await saved();
 
   await press("Remove bookmark");
   expect(await screen.findByRole("button", { name: "Bookmark this page" })).toHaveAttribute("aria-pressed", "false");
@@ -73,7 +77,9 @@ test("a failed save says so and leaves the page unmarked", async () => {
   await press("Bookmark this page");
 
   expect(await screen.findByText("Document not found.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Bookmark this page" })).toHaveAttribute("aria-pressed", "false");
+  const button = screen.getByRole("button", { name: "Bookmark this page" });
+  expect(button).toHaveAttribute("aria-pressed", "false");
+  await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
 });
 
 test("can't overwrite a bookmark that failed to load", async () => {
@@ -88,4 +94,14 @@ test("can't overwrite a bookmark that failed to load", async () => {
 
   await waitFor(() => expect(failed).toHaveBeenCalled());
   expect(screen.getByRole("button", { name: "Bookmark this page" })).toBeDisabled();
+});
+
+test("shows that it is saving before it settles", async () => {
+  serveBookmark(null);
+  renderButton(70, 0);
+
+  await press("Bookmark this page");
+
+  expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true");
+  await saved();
 });

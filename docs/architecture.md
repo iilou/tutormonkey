@@ -169,7 +169,7 @@ app/layout.tsx                         server  html, font, skip link
     │   └── ReaderWorkspace            client  everything below runs in the browser
     │       ├── ReaderHeader           only while loading or when the document is missing
     │       └── DocumentWorkspace      inside ReaderPositionProvider, which holds the page and passage being read
-    │           ├── ReadingFrame       holds ReaderHeader with IndexStatus, hidden while scrolling; everything below sits inside it
+    │           ├── ReadingFrame       holds ReaderHeader with IndexStatus, hidden on touch screens while scrolling down; everything below sits inside it
     │           ├── DocumentReader     PdfReader, SlideReader or TextReader
     │           ├── NotesOverReader    NotesPanel in a floating window (Faded, Solid) or covering the reader (Full)
     │           └── DocumentSidePanel  DocumentChat, SaveNoteButton, and NotesPanel in the Panel view
@@ -182,7 +182,7 @@ app/layout.tsx                         server  html, font, skip link
 ### Keeping the document page fast
 
 - **Position:** the page and passage change on every scroll, so they live in `ReaderPositionProvider`. Only what is inside `AtReaderPosition` re-renders when they change.
-- **Header over the page:** `ReadingFrame` lays the header over the document and slides it away when the reader scrolls by hand, so the text never moves. A jump made by the app doesn't hide it. `--header-height` never changes and keeps the first page and every jump clear of the header; `--header-shown` drops to zero while it is hidden, and the side panels follow it. The reader's own controls read the same state with `useIsReading`.
+- **Header over the page:** `ReadingFrame` lays the header over the document and slides it away when the reader scrolls down by hand on a touch screen, so the text never moves. Scrolling up or any other input brings it back, a jump made by the app doesn't hide it, and with a mouse it always stays. `--header-height` never changes and keeps the first page and every jump clear of the header; `--header-shown` drops to zero while it is hidden, and the side panels follow it. The page controls and bookmark ignore it and stay on screen.
 - **Place on a page:** `utils/page-spot.ts` measures where the top of the visible text falls as a share of the page's height. Zooming, resizing and bookmarks all return to that spot. The document waits for its bookmark before it opens, so page 1 never flashes first.
 - **Drafts:** a half-written question or note is state of its own form. Typing never re-renders the reader, the replies or the other sections.
 - **Long lists:** PDF pages, replies and note sections are memoised, so handlers passed to them must be stable (`useStableCallback`, `useCallback`). Note sections get formatted text, menus and dragging only once they come near the view; until then they show plain text, which browser search still finds.

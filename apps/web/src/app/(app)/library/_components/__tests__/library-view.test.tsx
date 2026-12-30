@@ -16,6 +16,16 @@ afterEach(() => {
   localStorage.clear();
 });
 
+async function openSearch() {
+  await userEvent.click(screen.getByRole("button", { name: "Search documents" }));
+  return screen.getByRole("searchbox", { name: "Search documents" });
+}
+
+async function openFilters() {
+  await userEvent.click(screen.getByRole("button", { name: /^Sort and filter/ }));
+  return within(screen.getByRole("dialog", { name: "Sort and filter" }));
+}
+
 function serveOneCourse() {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ documents: [biologyInCourse] })])));
 }
@@ -77,13 +87,6 @@ test("shows every document when courses fail to load", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
-test("counts documents on the shelf", async () => {
-  renderWithQueryClient(<LibraryView />);
-  await screen.findByRole("link", { name: "Biology notes.pdf" });
-
-  expect(screen.getByText("1 document")).toBeInTheDocument();
-});
-
 test("invites the first upload when the library is empty", async () => {
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([])));
   renderWithQueryClient(<LibraryView />);
@@ -96,7 +99,7 @@ test("says so when nothing matches the search", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByRole("link", { name: "Biology notes.pdf" });
 
-  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "zzz");
+  await userEvent.type(await openSearch(), "zzz");
 
   expect(screen.getByText("No matching documents")).toBeInTheDocument();
 });
@@ -106,7 +109,7 @@ test("shows a clear button whenever the search has text", async () => {
   await screen.findByText("Biology notes");
   expect(screen.queryByRole("button", { name: "Clear search" })).not.toBeInTheDocument();
 
-  const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
+  const searchbox = await openSearch();
   await userEvent.type(searchbox, "history");
   await userEvent.tab();
 
@@ -117,7 +120,7 @@ test("shows a clear button whenever the search has text", async () => {
 test("clearing the search shows every document again", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Biology notes");
-  const searchbox = screen.getByRole("searchbox", { name: "Search documents" });
+  const searchbox = await openSearch();
   await userEvent.type(searchbox, "history");
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 
@@ -144,12 +147,11 @@ test("searches and sorts by display name", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Algebra essay");
 
-  await userEvent.click(screen.getByRole("button", { name: "Sort documents: Newest uploaded" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Name A–Z" }));
+  await userEvent.click((await openFilters()).getByRole("button", { name: "Name A–Z" }));
   const names = screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"));
   expect(names).toEqual(["Algebra essay", "Biology notes.pdf"]);
 
-  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "zz");
+  await userEvent.type(await openSearch(), "zz");
   expect(screen.queryByText("Algebra essay")).not.toBeInTheDocument();
 });
 
@@ -162,20 +164,21 @@ test.each([
   renderWithQueryClient(<LibraryView />);
   await screen.findByText(shown);
 
-  await userEvent.click(screen.getByRole("button", { name: chip }));
+  await userEvent.click((await openFilters()).getByRole("button", { name: chip }));
 
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
   expect(screen.getByText(shown)).toBeInTheDocument();
 });
 
-test("pressing a file type chip again shows every type", async () => {
+test("pressing a file type again shows every type", async () => {
   const essay = makeDocument({ id: "doc-2", display_name: "History essay.pptx", file_type: "slides" });
   server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("History essay");
 
-  await userEvent.click(screen.getByRole("button", { name: "Slides" }));
-  await userEvent.click(screen.getByRole("button", { name: "Slides" }));
+  const filters = await openFilters();
+  await userEvent.click(filters.getByRole("button", { name: "Slides" }));
+  await userEvent.click(filters.getByRole("button", { name: "Slides" }));
 
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });
@@ -191,11 +194,12 @@ test("filters documents to one course", async () => {
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Loose page");
 
-  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra" }));
+  const filters = await openFilters();
+  await userEvent.click(filters.getByRole("button", { name: "Linear Algebra" }));
   expect(screen.queryByText("Loose page")).not.toBeInTheDocument();
   expect(screen.getByText("Biology notes")).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Unsorted" }));
+  await userEvent.click(filters.getByRole("button", { name: "Unsorted" }));
   expect(screen.getByText("Loose page")).toBeInTheDocument();
   expect(screen.queryByText("Biology notes")).not.toBeInTheDocument();
 });
@@ -215,7 +219,7 @@ test("deleting a course's last document says the course goes too and clears its 
     }),
   );
   const list = await openList();
-  await userEvent.click(screen.getByRole("button", { name: "Linear Algebra" }));
+  await userEvent.click((await openFilters()).getByRole("button", { name: "Linear Algebra" }));
 
   await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
   await userEvent.click(within(list).getByRole("button", { name: "Delete" }));
@@ -253,18 +257,11 @@ test("opens on the shelf when browser storage is unavailable", async () => {
   getItem.mockRestore();
 });
 
-test("counts courses in stacks", async () => {
-  serveOneCourse();
-  await openStacks();
-
-  expect(screen.getByText("1 course")).toBeInTheDocument();
-});
-
 test("stacks show courses that match the search by name", async () => {
   serveOneCourse();
   await openStacks();
 
-  await userEvent.type(screen.getByRole("searchbox", { name: "Search documents" }), "linear");
+  await userEvent.type(await openSearch(), "linear");
 
   expect(screen.getByRole("link", { name: /Linear Algebra/ })).toBeInTheDocument();
 });
@@ -277,12 +274,12 @@ test("shows an error when the library can't load", async () => {
   expect(await screen.findByText("Couldn’t load your library.")).toBeInTheDocument();
 });
 
-test("a course with no documents gets no filter chip", async () => {
+test("a course with no documents gets no filter", async () => {
   server.use(http.get(`${API_URL}/courses`, () => HttpResponse.json([makeCourse({ id: "empty" })])));
   renderWithQueryClient(<LibraryView />);
   await screen.findByText("Biology notes");
 
-  expect(screen.queryByRole("group", { name: "Course" })).not.toBeInTheDocument();
+  expect((await openFilters()).queryByRole("group", { name: "Course" })).not.toBeInTheDocument();
 });
 
 async function openList() {
@@ -377,4 +374,55 @@ test("a failed refresh keeps the library on screen", async () => {
   expect(queryClient.getQueryState(["documents"])?.status).toBe("error");
   expect(screen.getByRole("link", { name: "Biology notes.pdf" })).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("starts with only the view tabs and two closed buttons", async () => {
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("Biology notes");
+
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Active filters" })).not.toBeInTheDocument();
+  expect(screen.queryByText("1 document")).not.toBeInTheDocument();
+});
+
+test("an active filter stays visible as a tag that removes it", async () => {
+  const essay = makeDocument({ id: "doc-2", display_name: "History essay.pptx", file_type: "slides" });
+  server.use(http.get(`${API_URL}/documents`, () => HttpResponse.json([makeDocument(), essay])));
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("History essay");
+  await userEvent.click((await openFilters()).getByRole("button", { name: "Slides" }));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Remove filter: Slides" }));
+
+  expect(screen.getByText("Biology notes")).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Active filters" })).not.toBeInTheDocument();
+});
+
+test("remembers the sort order but not the search", async () => {
+  const firstRender = renderWithQueryClient(<LibraryView />);
+  await screen.findByText("Biology notes");
+  await userEvent.click((await openFilters()).getByRole("button", { name: "Name A–Z" }));
+  await userEvent.type(await openSearch(), "zzz");
+  firstRender.unmount();
+
+  renderWithQueryClient(<LibraryView />);
+
+  expect(await screen.findByText("Biology notes")).toBeInTheDocument();
+  expect((await openFilters()).getByRole("button", { name: "Name A–Z" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("search folds away when left empty, and Escape clears it", async () => {
+  renderWithQueryClient(<LibraryView />);
+  await screen.findByText("Biology notes");
+
+  await openSearch();
+  await userEvent.click(document.body);
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+
+  await userEvent.type(await openSearch(), "zzz{Escape}");
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  expect(screen.getByText("Biology notes")).toBeInTheDocument();
 });

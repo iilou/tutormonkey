@@ -7,9 +7,9 @@ import { LoadError } from "@/components/ui/load-error";
 import { TabPanel } from "@/components/ui/tabs";
 import { useCourses } from "@/features/courses/api/get-courses";
 import { useDocuments } from "@/features/library/api/get-documents";
-import { LIBRARY_VIEW_ID, LibraryToolbar } from "@/features/library/components/library-toolbar";
+import { LIBRARY_VIEW_ID, LibraryToolbar, libraryViews } from "@/features/library/components/library-toolbar";
 import { MAX_FILE_MEGABYTES } from "@/features/library/components/upload-form";
-import { type FileTypeFilter, filterAndSort, type SortOrder } from "@/features/library/utils/filter-documents";
+import { type FileTypeFilter, filterAndSort, sortOptions } from "@/features/library/utils/filter-documents";
 
 import { scopeToCourse } from "./course-scope";
 import { LibraryFilters } from "./library-filters";
@@ -18,14 +18,21 @@ import { buildShelfRows } from "./shelf-rows";
 import { ShelfView } from "./shelf-view";
 import { buildStacks } from "./stack-rows";
 import { StacksView } from "./stacks-view";
-import { useSavedView } from "./use-saved-view";
+import { useSavedChoice } from "./use-saved-choice";
+
+const savedView = { storageKey: "library-view", values: libraryViews, fallback: "shelf" } as const;
+const savedSort = {
+  storageKey: "library-sort",
+  values: sortOptions.map((option) => option.value),
+  fallback: "newest",
+} as const;
 
 export function LibraryView() {
   const documentsQuery = useDocuments();
   const coursesQuery = useCourses();
-  const [view, setView] = useSavedView();
+  const [view, setView] = useSavedChoice(savedView);
   const [search, setSearch] = useState("");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
+  const [sortOrder, setSortOrder] = useSavedChoice(savedSort);
   const [fileType, setFileType] = useState<FileTypeFilter>("all");
   const [courseFilter, setCourseFilter] = useState<string | null>(null);
 
@@ -52,33 +59,28 @@ export function LibraryView() {
   const visibleDocuments = filterAndSort(scope.documents, search, fileType, sortOrder);
   const rows = buildShelfRows(visibleDocuments, scope.courses);
   const stacks = buildStacks(scope.documents, scope.courses, search, fileType, sortOrder);
-  let count = countLabel(visibleDocuments.length, "document");
   let hasMatches = visibleDocuments.length > 0;
   if (view === "stacks") {
-    count = countLabel(stacks.length, "course");
     hasMatches = stacks.length > 0 || !coursesQuery.data;
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <LibraryToolbar
-        search={search}
-        onSearchChange={setSearch}
-        sortOrder={sortOrder}
-        onSortOrderChange={setSortOrder}
-        view={view}
-        onViewChange={setView}
-      />
-      <LibraryFilters
-        documents={allDocuments}
-        courses={courses}
-        fileType={fileType}
-        onFileTypeChange={setFileType}
-        courseFilter={courseFilter}
-        onCourseFilterChange={setCourseFilter}
-      />
+    <div className="flex flex-col gap-6">
+      <LibraryToolbar view={view} onViewChange={setView}>
+        <LibraryFilters
+          documents={allDocuments}
+          courses={courses}
+          search={search}
+          onSearchChange={setSearch}
+          sortOrder={sortOrder}
+          onSortOrderChange={setSortOrder}
+          fileType={fileType}
+          onFileTypeChange={setFileType}
+          courseFilter={courseFilter}
+          onCourseFilterChange={setCourseFilter}
+        />
+      </LibraryToolbar>
       {!coursesQuery.data && <LoadError message="Couldn’t load your courses." onRetry={coursesQuery.refetch} />}
-      <p className="font-mono text-xs text-fg-muted tabular-nums">{count}</p>
       {!hasMatches && <EmptyState title="No matching documents" message="Try another search, or clear the filters." />}
       {hasMatches && (
         <TabPanel key={view} idPrefix={LIBRARY_VIEW_ID} tab={view} activeTab={view} className="animate-fade-in">
@@ -89,11 +91,4 @@ export function LibraryView() {
       )}
     </div>
   );
-}
-
-function countLabel(count: number, noun: string) {
-  if (count === 1) {
-    return `1 ${noun}`;
-  }
-  return `${count} ${noun}s`;
 }

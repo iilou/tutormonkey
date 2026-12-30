@@ -1,12 +1,14 @@
 import { type RefObject, useEffect, useState } from "react";
 
 const READER_SCROLL = "[data-reader-scroll]";
+const TOUCH_SCREEN_QUERY = "(pointer: coarse)";
+const FINGER_JITTER_PX = 4;
 const MIDDLE_BUTTON = 1;
 const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]);
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
 
-export function useReadingScroll(frame: RefObject<HTMLElement | null>) {
-  const [isReading, setIsReading] = useState(false);
+export function useHeaderHiding(frame: RefObject<HTMLElement | null>) {
+  const [isHidden, setIsHidden] = useState(false);
 
   useEffect(() => {
     const element = frame.current;
@@ -16,6 +18,7 @@ export function useReadingScroll(frame: RefObject<HTMLElement | null>) {
     const controller = new AbortController();
     const listening = { signal: controller.signal, passive: true, capture: true };
     let isScrollingByHand = false;
+    let lastTop = 0;
 
     function followGesture(event: Event) {
       isScrollingByHand = isInsideReader(event.target);
@@ -32,7 +35,7 @@ export function useReadingScroll(frame: RefObject<HTMLElement | null>) {
       }
       isScrollingByHand = isInsideReader(event.target) && SCROLL_KEYS.has(event.key);
       if (!isScrollingByHand) {
-        setIsReading(false);
+        setIsHidden(false);
       }
     }
 
@@ -40,22 +43,28 @@ export function useReadingScroll(frame: RefObject<HTMLElement | null>) {
       if (!isReaderScroll(event.target)) {
         return;
       }
-      const isAtTop = event.target.scrollTop <= 0;
+      const top = settledScrollTop(event.target);
+      const moved = top - lastTop;
+      const isAtTop = top === 0;
+      if (Math.abs(moved) < FINGER_JITTER_PX && !isAtTop) {
+        return;
+      }
+      lastTop = top;
       if (isAtTop) {
-        setIsReading(false);
+        setIsHidden(false);
       } else if (isScrollingByHand) {
-        setIsReading(true);
+        setIsHidden(moved > 0 && isTouchScreen());
       }
     }
 
-    function stopReading() {
+    function showHeader() {
       isScrollingByHand = false;
-      setIsReading(false);
+      setIsHidden(false);
     }
 
     function followFocus(event: FocusEvent) {
       if (!isInsideReader(event.target)) {
-        setIsReading(false);
+        setIsHidden(false);
       }
     }
 
@@ -64,12 +73,12 @@ export function useReadingScroll(frame: RefObject<HTMLElement | null>) {
     element.addEventListener("pointerdown", followPointer, listening);
     element.addEventListener("keydown", followKey, listening);
     element.addEventListener("scroll", followScroll, listening);
-    element.addEventListener("click", stopReading, listening);
+    element.addEventListener("click", showHeader, listening);
     element.addEventListener("focusin", followFocus, listening);
     return () => controller.abort();
   }, [frame]);
 
-  return isReading;
+  return isHidden;
 }
 
 function isReaderScroll(target: EventTarget | null): target is HTMLElement {
@@ -78,4 +87,14 @@ function isReaderScroll(target: EventTarget | null): target is HTMLElement {
 
 function isInsideReader(target: EventTarget | null) {
   return target instanceof Element && target.closest(READER_SCROLL) !== null;
+}
+
+function isTouchScreen() {
+  return window.matchMedia(TOUCH_SCREEN_QUERY).matches;
+}
+
+// iOS reports positions past either end while the page bounces back.
+function settledScrollTop(element: HTMLElement) {
+  const furthest = element.scrollHeight - element.clientHeight;
+  return Math.max(0, Math.min(element.scrollTop, furthest));
 }

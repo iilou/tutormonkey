@@ -8,6 +8,7 @@ export type ReaderKeyActions = {
   zoomOut: () => void;
   zoomIn: () => void;
   openFind: () => void;
+  close: () => boolean;
 };
 
 export function useReaderKeys(target: RefObject<HTMLElement | null>, actions: ReaderKeyActions) {
@@ -24,6 +25,14 @@ export function useReaderKeys(target: RefObject<HTMLElement | null>, actions: Re
     }
 
     function handleKey(event: KeyboardEvent) {
+      const isEscape = event.key === "Escape" && !event.isComposing;
+      if (isEscape) {
+        const hasClosedSomething = latestActions.current.close();
+        if (hasClosedSomething) {
+          event.preventDefault();
+        }
+        return;
+      }
       const action = actionForKey(event, latestActions.current);
       if (!action) {
         return;

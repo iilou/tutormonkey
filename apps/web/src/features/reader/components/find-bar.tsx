@@ -3,10 +3,12 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { FormEvent, RefObject } from "react";
 
-import { Button, IconButton } from "@/components/ui/button";
-import { Surface, SurfaceDivider } from "@/components/ui/surface";
+import { Button } from "@/components/ui/button";
+import { SurfaceDivider } from "@/components/ui/surface";
 import { Input } from "@/components/ui/input";
 import { Keycap } from "@/components/ui/keycap";
+
+import { DockButton } from "./dock-button";
 
 type FindBarProps = {
   inputId: string;
@@ -36,7 +38,7 @@ export function FindBar({
   currentKeycap,
 }: FindBarProps) {
   return (
-    <Surface variant="floating" isRow padding="xs" className="max-w-full flex-wrap justify-center">
+    <div className="dock-surface flex max-w-full flex-wrap items-center justify-center gap-1 rounded-3xl p-1">
       <form onSubmit={onSubmit} className="flex min-w-0 items-center gap-1">
         <label htmlFor={inputId} className="sr-only">
           {label}
@@ -49,29 +51,29 @@ export function FindBar({
           placeholder={label}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          className="w-44"
+          className="w-44 rounded-full focus-visible:ring-0 [&::-webkit-search-cancel-button]:appearance-none"
         />
-        <Button type="submit" variant="ghost" size="sm" className="rounded-control">
+        <Button type="submit" variant="ghost" size="sm" className="rounded-full">
           Find
         </Button>
       </form>
       {hasMatches && (
         <>
           <SurfaceDivider />
-          <IconButton label="Previous match" size="sm" onClick={onPrevious}>
+          <DockButton label="Previous match" onClick={onPrevious}>
             <ChevronUp />
-          </IconButton>
-          <IconButton label="Next match" size="sm" onClick={onNext}>
+          </DockButton>
+          <DockButton label="Next match" onClick={onNext}>
             <ChevronDown />
-          </IconButton>
+          </DockButton>
         </>
       )}
       {status && (
-        <p role="status" className="px-2 text-xs text-fg-muted">
+        <p role="status" className="px-3 text-xs text-fg-muted">
           {status}
           {currentKeycap && <Keycap className="ml-1.5">{currentKeycap}</Keycap>}
         </p>
       )}
-    </Surface>
+    </div>
   );
 }
