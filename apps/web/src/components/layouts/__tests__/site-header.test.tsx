@@ -36,10 +36,12 @@ function shownTabs() {
   return within(nav).getAllByRole("link").map((link) => link.textContent);
 }
 
-test("the home page links to the library and courses", () => {
-  render(<SiteHeader />);
+test("without the main links the header keeps its wordmark and actions", () => {
+  render(<SiteHeader hasNav={false} />);
 
-  expect(shownTabs()).toEqual(["Library", "Courses"]);
+  expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "TutorMonkey home" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Switch to/ })).toBeInTheDocument();
 });
 
 test("the profile page keeps the same tabs, with none active", () => {

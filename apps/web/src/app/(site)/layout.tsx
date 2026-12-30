@@ -7,12 +7,11 @@ import { CreditRow } from "@/features/credits/components/credit-row";
 import { ProfileMenu } from "@/features/profile/components/profile-menu";
 import { getSignedInUserId } from "@/lib/auth";
 
-import { SignedOutActions } from "./_components/signed-out-actions";
-
 export default async function SiteGroupLayout({ children }: { children: ReactNode }) {
   const userId = await getSignedInUserId();
-  let headerActions: ReactNode = <SignedOutActions />;
-  if (userId) {
+  const isSignedIn = userId !== null;
+  let headerActions: ReactNode;
+  if (isSignedIn) {
     headerActions = (
       <>
         <CreditPill />
@@ -21,5 +20,9 @@ export default async function SiteGroupLayout({ children }: { children: ReactNod
     );
   }
 
-  return <SiteLayout headerActions={headerActions}>{children}</SiteLayout>;
+  return (
+    <SiteLayout headerActions={headerActions} hasNav={isSignedIn}>
+      {children}
+    </SiteLayout>
+  );
 }
