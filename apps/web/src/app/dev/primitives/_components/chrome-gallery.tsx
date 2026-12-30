@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, FileText, Heart, Presentation } from "lucide-react";
+import { ArrowDownAZ, CalendarArrowDown, CalendarArrowUp, Heart } from "lucide-react";
 import { useState } from "react";
 
 import { Wordmark } from "@/components/layouts/wordmark";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { SectionCard } from "@/components/ui/section-card";
 import { Select } from "@/components/ui/select";
 import { Tabs } from "@/components/ui/tabs";
@@ -35,7 +35,6 @@ export function ChromeGallery() {
   const [compactView, setCompactView] = useState<ViewId>("shelf");
   const [sort, setSort] = useState<SortId>("newest");
   const [fileType, setFileType] = useState<string | null>(null);
-  const [course, setCourse] = useState<string | null>("bio");
 
   return (
     <>
@@ -67,9 +66,6 @@ export function ChromeGallery() {
           />
           <Select
             label="Sort documents"
-            variant="container"
-            prefix="Sort"
-            icon={<ArrowDownAZ />}
             options={sortOptions}
             value={sort}
             onChange={setSort}
@@ -77,29 +73,19 @@ export function ChromeGallery() {
         </div>
       </GallerySection>
 
-      <GallerySection number="10" title="Filter chips">
-        <FilterChips
-          label="Filter documents"
+      <GallerySection number="10" title="Filter panel">
+        <FilterPanel
+          label="Sort and filter"
+          isFiltering={fileType !== null}
           groups={[
             {
               id: "type",
               label: "File type",
               selected: fileType,
               onSelect: setFileType,
-              chips: [
-                { id: "pdf", label: "PDF", icon: <FileText /> },
-                { id: "slides", label: "Slides", icon: <Presentation /> },
-              ],
-            },
-            {
-              id: "course",
-              label: "Course",
-              selected: course,
-              onSelect: setCourse,
-              chips: [
-                { id: "bio", label: "Biology 101" },
-                { id: "stats", label: "Statistics" },
-                { id: "loose", label: "Uncategorised" },
+              options: [
+                { id: "pdf", label: "PDF" },
+                { id: "slides", label: "Slides" },
               ],
             },
           ]}

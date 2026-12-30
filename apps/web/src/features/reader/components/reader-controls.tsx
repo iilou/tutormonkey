@@ -1,17 +1,16 @@
 "use client";
 
-import { Ellipsis } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { Ellipsis, X } from "lucide-react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 
 import type { ReaderPassage } from "@/types/api";
 import { cn } from "@/utils/cn";
 
-import { useControlsBar } from "../hooks/use-controls-bar";
 import { useReaderKeys } from "../hooks/use-reader-keys";
 import type { PageSpot } from "../utils/page-spot";
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_STEP } from "../utils/zoom";
 import { BookmarkButton } from "./bookmark-button";
-import { FloatingButton } from "./floating-button";
+import { DockButton } from "./dock-button";
 import { ReaderToolbar } from "./reader-toolbar";
 import { SelectionControl } from "./selection-control";
 
@@ -46,11 +45,12 @@ export function ReaderControls({
   renderSearch,
   toolbarExtra,
 }: ReaderControlsProps) {
+  const [isOpen, setIsOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const controls = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
-  const { barRef, toggleRef, ...bar } = useControlsBar({ controls, reader: keyTarget, isSearchOpen });
+  const dockToggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const element = controls.current;
@@ -74,6 +74,7 @@ export function ReaderControls({
     zoomOut: () => changeZoom(zoom - ZOOM_STEP),
     zoomIn: () => changeZoom(zoom + ZOOM_STEP),
     openFind,
+    close: closeTopmost,
   });
 
   function turnPage(target: number) {
@@ -91,7 +92,7 @@ export function ReaderControls({
   }
 
   function openFind() {
-    bar.open();
+    setIsOpen(true);
     if (isSearchOpen) {
       searchInput.current?.focus();
       return;
@@ -99,20 +100,30 @@ export function ReaderControls({
     setIsSearchOpen(true);
   }
 
-  function closeSearchOnEscape(event: KeyboardEvent) {
-    if (event.key !== "Escape") {
-      return;
+  function toggleDock() {
+    if (isOpen) {
+      setIsSearchOpen(false);
     }
-    event.preventDefault();
-    setIsSearchOpen(false);
-    searchToggle.current?.focus();
+    setIsOpen(!isOpen);
   }
 
-  function closeBarOnEscape(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
+  function closeTopmost() {
+    if (isSearchOpen) {
       setIsSearchOpen(false);
-      bar.closeAndRefocus();
+      moveFocusFromControls(searchToggle);
+      return true;
+    }
+    if (isOpen) {
+      setIsOpen(false);
+      moveFocusFromControls(dockToggle);
+      return true;
+    }
+    return false;
+  }
+
+  function moveFocusFromControls(target: RefObject<HTMLElement | null>) {
+    if (controls.current?.contains(document.activeElement)) {
+      target.current?.focus({ preventScroll: true });
     }
   }
 
@@ -122,59 +133,49 @@ export function ReaderControls({
     captureMode = "slides";
     searchPanelId = "reader-slide-search";
   }
+  let toggleLabel = `Open ${unit} controls`;
+  if (isOpen) {
+    toggleLabel = `Close ${unit} controls`;
+  }
 
   return (
     <div
       ref={controls}
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1.5 px-1 pt-1.5 pb-3 sm:px-2 sm:pb-4"
+      className="@container pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-end gap-2 px-2 pt-1.5 pb-3 sm:px-4 sm:pb-4"
     >
-      <SelectionControl content={content} mode={captureMode} onCapture={onCapture} />
+      <div className="max-w-full self-center">
+        <SelectionControl content={content} mode={captureMode} onCapture={onCapture} />
+      </div>
       <div
         id={searchPanelId}
         hidden={!isSearchOpen}
-        className="pointer-events-auto max-w-full p-2"
-        onKeyDown={closeSearchOnEscape}
+        className="pointer-events-auto max-w-full animate-soften-in"
       >
         {renderSearch(searchInput)}
       </div>
-      {bar.isShown && (
-        <div className="flex max-w-full justify-center" onKeyDown={closeBarOnEscape}>
-          <ReaderToolbar
-            ref={barRef}
-            unit={unit}
-            page={page}
-            numPages={numPages}
-            goToPage={goToPage}
-            zoom={zoom}
-            setZoom={setZoom}
-            searchOpen={isSearchOpen}
-            toggleSearch={() => setIsSearchOpen(!isSearchOpen)}
-            searchToggle={searchToggle}
-            onTypingChange={bar.setIsTyping}
-          >
-            {toolbarExtra}
-            <BookmarkButton unit={unit} page={page} spot={spot} isFloating={false} />
-          </ReaderToolbar>
-        </div>
-      )}
-      {!bar.isShown && (
-        <div
-          className={cn(
-            "flex gap-2 self-end px-2 transition-transform duration-200 ease-out-soft *:pointer-events-auto",
-            bar.isHidden && "translate-y-16",
-          )}
+      <div className="dock-surface pointer-events-auto flex max-w-full items-center rounded-full p-1">
+        <ReaderToolbar
+          isOpen={isOpen}
+          unit={unit}
+          page={page}
+          numPages={numPages}
+          goToPage={goToPage}
+          zoom={zoom}
+          setZoom={setZoom}
+          searchOpen={isSearchOpen}
+          toggleSearch={() => setIsSearchOpen(!isSearchOpen)}
+          searchToggle={searchToggle}
         >
-          <BookmarkButton unit={unit} page={page} spot={spot} isFloating />
-          <FloatingButton
-            ref={toggleRef}
-            label={`Open ${unit} controls`}
-            aria-expanded={false}
-            onClick={bar.openAndFocus}
-          >
-            <Ellipsis />
-          </FloatingButton>
-        </div>
-      )}
+          {toolbarExtra}
+        </ReaderToolbar>
+        <BookmarkButton unit={unit} page={page} spot={spot} />
+        <DockButton ref={dockToggle} label={toggleLabel} aria-expanded={isOpen} onClick={toggleDock}>
+          <span className="grid *:transition-[opacity,rotate,scale,filter] *:duration-300 *:ease-out-soft *:[grid-area:1/1]">
+            <Ellipsis className={cn(isOpen && "scale-50 rotate-90 opacity-0 blur-[3px]")} />
+            <X className={cn(!isOpen && "scale-50 -rotate-90 opacity-0 blur-[3px]")} />
+          </span>
+        </DockButton>
+      </div>
     </div>
   );
 }

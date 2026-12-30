@@ -156,7 +156,7 @@ export function PdfReader({
       <div ref={root} className="relative isolate flex min-h-0 flex-1 flex-col">
         <div
           ref={viewport} tabIndex={0} role="region" aria-label="PDF pages" data-reader-scroll onScroll={trackSpot}
-          className="min-h-24 flex-1 scroll-pt-(--header-height,0px) overflow-auto px-3 [overflow-anchor:none] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
+          className="min-h-24 flex-1 quiet-scrollbar scroll-pt-(--header-height,0px) overflow-auto px-3 [overflow-anchor:none] focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-fg-muted sm:px-6"
         >
           <div ref={content} className="flex w-max min-w-full justify-center pt-[calc(1.5rem+var(--header-height,0px))] pb-6">
             <Document

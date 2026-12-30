@@ -1,16 +1,22 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { ReadingFrame } from "../components/reading-frame";
-import { useIsReading } from "../hooks/use-is-reading";
 
-function Mode() {
-  return <p>{useIsReading() ? "Header hidden" : "Header shown"}</p>;
+function stubPointer(kind: "coarse" | "fine") {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === `(pointer: ${kind})` }));
+}
+
+beforeEach(() => stubPointer("coarse"));
+
+afterEach(() => vi.unstubAllGlobals());
+
+function isHeaderHidden() {
+  return screen.getByRole("button", { name: "Back to library" }).parentElement?.classList.contains("-translate-y-full");
 }
 
 function renderFrame() {
   render(
     <ReadingFrame header={<button type="button">Back to library</button>}>
-      <Mode />
       <div role="region" aria-label="Pages" tabIndex={0} data-reader-scroll>
         <p>Page text</p>
       </div>
@@ -19,7 +25,10 @@ function renderFrame() {
       </div>
     </ReadingFrame>,
   );
-  return screen.getByRole("region", { name: "Pages" });
+  const pages = screen.getByRole("region", { name: "Pages" });
+  Object.defineProperty(pages, "scrollHeight", { value: 10_000 });
+  Object.defineProperty(pages, "clientHeight", { value: 1000 });
+  return pages;
 }
 
 function scrollTo(element: HTMLElement, top: number) {
@@ -37,24 +46,50 @@ test.each([
   ["touch", () => fireEvent.touchMove(screen.getByText("Page text"))],
   ["scrollbar", () => fireEvent.pointerDown(screen.getByRole("region", { name: "Pages" }))],
   ["space key", () => fireEvent.keyDown(screen.getByRole("region", { name: "Pages" }), { key: " " })],
-])("scrolling the document by %s hides the header", (_name, startScrolling) => {
+])("scrolling the document by %s down hides the header", (_name, startScrolling) => {
   const pages = renderFrame();
 
   startScrolling();
   scrollTo(pages, 300);
 
-  expect(screen.getByText("Header hidden")).toBeInTheDocument();
+  expect(isHeaderHidden()).toBe(true);
 });
 
-test("scrolling up keeps the header hidden until the top", () => {
+test("scrolling up at all brings the header back", () => {
   const pages = renderFrame();
   readByWheel(pages);
 
-  scrollTo(pages, 100);
-  expect(screen.getByText("Header hidden")).toBeInTheDocument();
+  scrollTo(pages, 290);
 
-  scrollTo(pages, 0);
-  expect(screen.getByText("Header shown")).toBeInTheDocument();
+  expect(isHeaderHidden()).toBe(false);
+});
+
+test("a finger resting on the page doesn't flick the header", () => {
+  const pages = renderFrame();
+  readByWheel(pages);
+
+  scrollTo(pages, 298);
+
+  expect(isHeaderHidden()).toBe(true);
+});
+
+test("bouncing at the end of the document keeps the header hidden", () => {
+  const pages = renderFrame();
+  readByWheel(pages);
+
+  scrollTo(pages, 9080);
+  scrollTo(pages, 9000);
+
+  expect(isHeaderHidden()).toBe(true);
+});
+
+test("the header stays on a computer", () => {
+  stubPointer("fine");
+  const pages = renderFrame();
+
+  readByWheel(pages);
+
+  expect(isHeaderHidden()).toBe(false);
 });
 
 test("a jump made by the app keeps the header", () => {
@@ -62,7 +97,7 @@ test("a jump made by the app keeps the header", () => {
 
   scrollTo(pages, 5000);
 
-  expect(screen.getByText("Header shown")).toBeInTheDocument();
+  expect(isHeaderHidden()).toBe(false);
 });
 
 test.each([
@@ -76,7 +111,7 @@ test.each([
 
   act();
 
-  expect(await screen.findByText("Header shown")).toBeInTheDocument();
+  await waitFor(() => expect(isHeaderHidden()).toBe(false));
 });
 
 test("scrolling the chat leaves the header alone", () => {
@@ -86,5 +121,5 @@ test("scrolling the chat leaves the header alone", () => {
   fireEvent.wheel(chat);
   scrollTo(chat, 300);
 
-  expect(screen.getByText("Header shown")).toBeInTheDocument();
+  expect(isHeaderHidden()).toBe(false);
 });
