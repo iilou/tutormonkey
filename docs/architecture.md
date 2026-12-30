@@ -137,7 +137,7 @@ ESLint stops features from importing each other, and stops shared code from impo
 proxy.ts                               refreshes the session cookie before every page route below
 app/layout.tsx                         server  html, font, skip link
 └── AppProvider                        client  error boundary, React Query, theme, notifications
-    ├── ƒ (home) /                     server  no site header; session picks the sign-up form or "Open your library"
+    ├── ƒ (home) /                     server  no site header; session picks the sign-up form (one "Create account" link below 861px) or "Open your library"
     │   ├── GoogleSignInButton         client
     │   ├── StartSignUpForm            client  hands the email to SignUpForm in memory, never in the URL
     │   └── LectureScene               client  fixed images; the light follows the visitor's local hour, day on the server
