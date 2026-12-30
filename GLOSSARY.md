@@ -36,6 +36,14 @@ _Avoid_: Exchange, message pair
 One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
 
+**Scanned page**:
+A **Page** that is only a picture, with no text stored in the file, so nothing on it can be selected.
+_Avoid_: Image-only page, OCR page
+
+**Figure**:
+A picture, diagram or chart on a **Page**, often with a number and caption, such as "Figure 5.2", that a student can ask about by name. A table is not a figure.
+_Avoid_: Image, illustration, diagram
+
 **Bookmark**:
 The one spot in a document that a student chose to return to. A document has at most one, and opens there unless a link names a **Page**. It only changes when the student moves or removes it, never by reading on.
 _Avoid_: Reading position, last read, progress
