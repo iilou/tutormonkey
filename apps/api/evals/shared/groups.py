@@ -37,7 +37,7 @@ class Score:
 
 
 def is_answerable(question: Question) -> bool:
-    return question.category != Category.NO_ANSWER
+    return question.category in CATEGORY_LABELS
 
 
 def kind_of(question: Question) -> str:

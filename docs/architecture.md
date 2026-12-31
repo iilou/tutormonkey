@@ -115,7 +115,7 @@ Why vertical slices:
 - **Faster to work in.** Features are independent, so one can be built or changed without understanding or touching the others.
 - **Changes stay local.** Most changes to a feature touch one folder.
 
-Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 110 questions about them in `evals/data/questions/questions_v2.jsonl`. Each lists the facts its answer needs, with the quotes and figures that state each one, and supporting evidence that is related but not enough.
+Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 130 questions about them in `evals/data/questions/questions_v2.jsonl`. Each lists the facts its answer needs, with the quotes and figures that state each one, and supporting evidence that is related but not enough.
 
 There are three evals. Results and what they mean are in [evals.md](evals.md).
 
@@ -123,10 +123,10 @@ There are three evals. Results and what they mean are in [evals.md](evals.md).
 
 - **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. `--parser` picks the pair of parsers from `evals/shared/parsers.py`. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index are not searched and count as misses.
 - **Searching:** each question is rewritten once with `understand`. Every strategy then gets that query through `find_evidence`, with the course as its scope, so each one also gets the lookup by figure number. Both are the functions a chat reply uses.
-- **Scores:** Hit@5, MRR, nDCG@5 and precision@5, from the evidence the five passages hold ([ADR 0008](adr/0008-evals-score-evidence-not-pages.md)). A passage holds a quote if it comes from the same page and has at least 80% of the quote's words in order, which copes with OCR errors and mixed columns (`evals/retrieval/matching.py`). It holds a figure if it is that figure's own passage. Evidence that no passage in the library holds is listed as unreadable. No-answer questions are searched but not scored.
+- **Scores:** Hit@5, MRR, nDCG@5 and precision@5, from the evidence the five passages hold ([ADR 0008](adr/0008-evals-score-evidence-not-pages.md)). A passage holds a quote if it comes from the same page and has at least 80% of the quote's words in order, which copes with OCR errors and mixed columns (`evals/retrieval/matching.py`). It holds a figure if it is that figure's own passage. Evidence that no passage in the library holds is listed as unreadable. Questions with a gap are searched but not scored.
 - **Labels can change later:** scores are worked out from the saved passages when a report prints, so `python -m evals.retrieval.rescore <file>` scores an old run with new labels without calling a model.
 
-**`python -m evals.generation <model> <retrieval file>`** scores answers. It reads the passages that hybrid search with reranking found in a saved retrieval run, builds the prompt with `build_prompt`, and has a judge in `core/ai/judges/` check four things: refusal, faithfulness, citation and answer correctness. Every chat model and prompt version can so be compared on the same passages.
+**`python -m evals.generation <model> <retrieval file>`** scores answers. It reads the passages that hybrid search with reranking found in a saved retrieval run, builds the prompt with `build_prompt`, and has a judge in `core/ai/judges/` check four things. Answer correctness covers the 100 questions the documents fully answer, and gap disclosure the 30 they don't: 20 not covered and 10 partly covered. Faithfulness and citations cover all of them. The versions of the judge's rules are saved with the run, and `--compare` warns when they differ. Every chat model and prompt version can so be compared on the same passages.
 
 **`python -m evals.intent <model>`** checks how chat reads quiz requests.
 
@@ -404,7 +404,7 @@ chat-reply
 └── save-reply
 ```
 
-The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or the documents in the open document's course (`course`). The reader starts on `course`, or on `document` in Unsorted. With `none`, retrieve is skipped. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or the documents in the open document's course (`course`). The reader starts on `course`, or on `document` in Unsorted. With `none`, retrieve is skipped. The prompt then has no `library_evidence` at all, and `NOT_SEARCHED_INSTRUCTIONS` replaces the rules about gaps. The same goes for a scope with no indexed documents. After a search it is always there, even when empty, and a reply that goes beyond it has to say so first. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
 
 **Quiz**, one trace per question written and one per short answer checked, grouped by user and conversation. Multiple choice, "I don't know" and Skip make no model call, so they have no trace.
 
@@ -437,7 +437,7 @@ index-document
 | Eval | One experiment per | Scores |
 | :--- | :--- | :--- |
 | Retrieval | run and strategy | `hit@5`, `mrr`, `ndcg@5`, `precision@5` |
-| Generation | run | `refusal_correctness`, `faithfulness`, `citation_correctness`, `answer_correctness`, with the judge's reason as the comment |
+| Generation | run | `gap_disclosure`, `faithfulness`, `citation_correctness`, `answer_correctness`, with the judge's reason as the comment |
 | Intent | run | `quiz`, `answer`, `pages`, `topic` |
 
 ```

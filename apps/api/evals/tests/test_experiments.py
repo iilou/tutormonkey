@@ -99,7 +99,7 @@ def test_generation_sends_its_verdicts_with_the_judges_reason(run_generation, sc
         ("answer_correctness", 0, "Checked answer_correctness."),
         ("faithfulness", 1, "Checked faithfulness."),
         ("faithfulness", 1, "Checked faithfulness."),
-        ("refusal_correctness", 1, "Checked refusal_correctness."),
+        ("gap_disclosure", 1, "Checked gap_disclosure."),
     ]
     assert experiment_names(spans).count(run_generation.files()[0].stem) == 2
 
@@ -161,7 +161,7 @@ def test_a_traced_run_links_each_question_to_the_dataset(run_retrieval, local_la
     run_retrieval("--questions", "cells")
 
     assert fake.checks == 1
-    assert len(fake.written) == 5
+    assert len(fake.written) == 6
     assert set(read_metadata(spans, "dataset_item_id")) == {f"{retrieval.QUESTIONS_FILE.stem}-cells"}
 
 

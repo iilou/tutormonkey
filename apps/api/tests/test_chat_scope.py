@@ -3,6 +3,7 @@ import json
 import pytest
 
 from app.core.models import Chunk
+from app.features.chat.prompt import NOT_SEARCHED_INSTRUCTIONS, SEARCHED_INSTRUCTIONS
 from tests.fakes import FakeChatProvider, FakeEmbedder, vector_pointing_at
 from tests.test_chat import ask, parse_events
 
@@ -98,17 +99,33 @@ def test_none_scope_skips_the_search(client, conversation, two_documents, fake_a
     response = ask(client, conversation, context=context, scope="none")
 
     assert response.status_code == 200
-    assert evidence_texts(provider) == []
     prompt = json.loads(provider.requests[0].messages[-1].content)
+    assert "library_evidence" not in prompt
+    assert NOT_SEARCHED_INSTRUCTIONS in provider.requests[0].instructions
+    assert SEARCHED_INSTRUCTIONS not in provider.requests[0].instructions
     assert prompt["reader_context"][0]["text"] == "mitochondria"
     assert embedder.queries == []
     assert reply_scope(client, conversation) == "none"
 
 
+def test_a_search_without_results_is_told_apart_from_no_search(client, conversation, fake_ai):
+    provider = fake_ai(FakeChatProvider(["OK"]))
+
+    ask(client, conversation, scope="global")
+
+    assert evidence_texts(provider) == []
+    assert SEARCHED_INSTRUCTIONS in provider.requests[0].instructions
+    assert NOT_SEARCHED_INSTRUCTIONS not in provider.requests[0].instructions
+
+
 def test_unindexed_document_scope_sends_a_notice_and_still_replies(client, conversation, fake_ai):
-    fake_ai(FakeChatProvider(["OK"]))
+    provider = fake_ai(FakeChatProvider(["OK"]))
 
     response = ask(client, conversation, scope="document")
+
+    assert "library_evidence" not in json.loads(provider.requests[0].messages[-1].content)
+    assert NOT_SEARCHED_INSTRUCTIONS in provider.requests[0].instructions
+    assert SEARCHED_INSTRUCTIONS not in provider.requests[0].instructions
 
     events = parse_events(response.text)
     assert events[0] == ("notice", {"detail": DOCUMENT_NOTICE})

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core import tracing
 from app.core.ai.chat.base import get_chat_provider
 from app.core.ai.judges.base import get_judge
+from app.core.ai.judges.prompts import JUDGE_PROMPT_VERSIONS
 from app.core.config import settings
 from app.core.db import open_session
 from app.features.chat.prompt import CHAT_PROMPT_VERSION
@@ -95,6 +96,7 @@ def evaluate(
         model=models.chat_model.id,
         judge_model=models.judge.model_name,
         chat_prompt=CHAT_PROMPT_VERSION,
+        judge_prompts=JUDGE_PROMPT_VERSIONS,
     )
     if options.resume:
         run = read_generation_run(options.resume)
@@ -115,11 +117,12 @@ def evaluate(
 
 
 def check_same_run(run: GenerationRun, info: GenerationInfo) -> None:
-    fields = ("model", "retrieval_file", "questions_file", "chat_prompt", "judge_model")
+    fields = ("model", "retrieval_file", "questions_file", "chat_prompt", "judge_model", "judge_prompts")
     if any(getattr(run.info, name) != getattr(info, name) for name in fields):
         raise EvalError(
             f"{run.path.name} is a run of {run.info.model} with {run.info.chat_prompt} on "
-            f"{run.info.retrieval_file}. Resume it with the same ones."
+            f"{run.info.retrieval_file}, judged by {run.info.judge_model}. "
+            "Resume it with the same ones and the same judge rules."
         )
 
 
@@ -129,6 +132,7 @@ def describe_experiment(run: GenerationRun) -> Experiment:
         "model": info.model,
         "chat_prompt": info.chat_prompt,
         "judge_model": info.judge_model,
+        **{f"{criterion}_prompt": version for criterion, version in info.judge_prompts.items()},
         "parser": info.parser,
         "retrieval_file": info.retrieval_file,
     }

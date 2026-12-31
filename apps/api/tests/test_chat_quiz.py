@@ -5,13 +5,20 @@ import pytest
 
 from app.core.models import Document, Message
 from app.features.chat import service
-from app.features.chat.prompt import INSTRUCTIONS, QUIZ_FOLLOWS_INSTRUCTIONS
+from app.features.chat.prompt import (
+    APP_INSTRUCTIONS,
+    QUIZ_FOLLOWS_INSTRUCTIONS,
+    SEARCHED_INSTRUCTIONS,
+    TUTOR_INSTRUCTIONS,
+)
 from app.features.chat.quiz_request import NOT_INDEXED_NOTICE, build_quiz_request, describe_quiz
 from app.features.chat.schemas import ChatInput
 from app.features.chat.understand import Understanding
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeQuizProvider, fake_chat_ai, understands
 from tests.quizzes import CHOICE_QUESTION
 from tests.test_chat import ask, parse_events
+
+ANSWER_INSTRUCTIONS = TUTOR_INSTRUCTIONS + SEARCHED_INSTRUCTIONS + APP_INSTRUCTIONS
 
 
 @pytest.fixture
@@ -73,7 +80,7 @@ def test_an_explanation_and_a_quiz_come_in_one_reply(client, reader, chatting, f
     response = ask(client, chatting, question="Explain B-trees, then quiz me on them")
 
     assert parse_events(response.text)[-1][1]["has_quiz"] is True
-    assert provider.requests[-1].instructions == INSTRUCTIONS + QUIZ_FOLLOWS_INSTRUCTIONS
+    assert provider.requests[-1].instructions == ANSWER_INSTRUCTIONS + QUIZ_FOLLOWS_INSTRUCTIONS
     assert read_prompt(provider)["question"] == "Explain B-trees"
     message = last_message(reader)
     assert message.content == "A B-tree is balanced."
@@ -87,7 +94,7 @@ def test_an_ordinary_question_offers_no_quiz(client, reader, chatting, fake_ai):
 
     assert parse_events(response.text)[-1][1]["has_quiz"] is False
     assert last_message(reader).quiz_request is None
-    assert provider.requests[-1].instructions == INSTRUCTIONS
+    assert provider.requests[-1].instructions == ANSWER_INSTRUCTIONS
     assert "recent_quiz" not in read_prompt(provider)
 
 

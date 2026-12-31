@@ -4,7 +4,7 @@
 
 ## The problem
 
-University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers only from those files. Every claim links to the page or slide it came from, and when the files don't cover a question, it says so instead of guessing. Ask in the chat and it also quizzes you on a document, a page range or a topic, right in the reply, and checks your answers against the same pages.
+University students read lecture PDFs, slide decks and textbooks, then ask ChatGPT about them and get answers from general knowledge that may not match what their course teaches. TutorMonkey is a reader for your own course files with an AI chat that answers from those files first, with a link to the page or slide each claim came from. When they don't cover something, it tells you before answering from general knowledge. Ask in the chat and it also quizzes you on a document, a page range or a topic, right in the reply, and checks your answers against the same pages.
 
 ## Demo
 
@@ -47,7 +47,7 @@ Full detail: [docs/architecture.md](docs/architecture.md).
 
 **Method.** Each question goes through the same functions as in the app. Retrieval is scored without a model, by checking whether the top five passages hold the quotes or figures that answer the question. Answers are scored by a judge model, DeepSeek V4 Flash 0731, against a reference answer and the passages. I checked the judge against [80 answers I labelled by hand](docs/evals.md#can-the-judge-be-trusted).
 
-**Questions.** 110 questions, written by AI in the way a student would ask them, about [ten chapters](apps/api/evals/data/documents) of a CC BY biology textbook. Three chapters are messy on purpose: a scan, a crooked scan and a three-column layout.
+**Questions.** 130 questions, written by AI in the way a student would ask them, about [ten chapters](apps/api/evals/data/documents) of a CC BY biology textbook. Three chapters are messy on purpose: a scan, a crooked scan and a three-column layout.
 
 | Questions | Count | What makes them hard |
 | :--- | :--- | :--- |
@@ -55,11 +55,12 @@ Full detail: [docs/architecture.md](docs/architecture.md).
 | Memory | 30 | Only make sense with a turn from 1, 3, 5 or 10 turns ago |
 | Diagram | 20 | The answer is only drawn in a figure |
 | Multi-hop | 20 | Need two pages, half of them from two documents |
-| No answer | 10 | No document answers them, so the AI has to say so |
+| Not covered | 20 | No document answers them, so the AI has to say so first, then answer |
+| Partly covered | 10 | The documents answer only half of them |
 
 ### Retrieval
 
-Run on 2026-12-31 on the 100 questions that have an answer, with `voyage-4-lite` and `rerank-3-lite`. The strategies, on files read by Docling:
+Run on 2026-12-31 on the 100 questions the files fully answer, with `voyage-4-lite` and `rerank-3-lite`. The strategies, on files read by Docling:
 
 | Strategy | Hit@5 | MRR | nDCG@5 | Precision@5 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -84,29 +85,30 @@ The parsers, with hybrid + rerank:
 
 ### Generation
 
-GPT-6 Luna, answering from the Docling passages above:
+GPT-6 Luna, answering from hybrid + rerank passages of a second Docling run the same day (Hit@5 0.91):
 
 | Metric | Passed |
 | :--- | :--- |
-| Answer correctness | 93/100 (93%) |
-| Faithfulness | 105/110 (95%) |
-| Citation correctness | 92/96 (96%) |
-| Refusal correctness | 4/10 (40%) |
+| Answer correctness, fully covered questions | 94/100 (94%) |
+| Gap disclosure, not covered | 17/20 (85%) |
+| Gap disclosure, partly covered | 8/10 (80%) |
+| Faithfulness | 128/130 (98%) |
+| Citation correctness | 98/108 (91%) |
 
-Luna is reliable when the files hold the answer. When they don't, it often answers from general knowledge instead of saying so.
+**Gap disclosure** means the reply says it couldn't find something in the files *before* it answers from general knowledge. All 30 replies said so, but some only after the answer. The rule is new and [not checked by hand yet](docs/evals.md#can-the-judge-be-trusted).
 
 More detail and how to run them: [docs/evals.md](docs/evals.md).
 
 ## Cost & latency
 
-GPT-6 Luna, from the same runs:
+GPT-6 Luna, from the same runs, with the answers from the second one:
 
 | Per question | Cost per 1,000 | Time, p50 / p95 |
 | :--- | :--- | :--- |
 | Rewrite the question | $0.10 | not measured |
 | Search and rerank | $0.15 | 0.32 s / 0.42 s |
-| Answer, first token | | 0.36 s / 0.59 s |
-| Answer, complete | $0.18 | 0.62 s / 1.22 s |
+| Answer, first token | | 0.42 s / 0.99 s |
+| Answer, complete | $0.20 | 0.77 s / 1.45 s |
 
 What keeps it cheap and safe to put online:
 
@@ -146,7 +148,7 @@ Development runs on its own database, sign-in, file storage and Langfuse, all st
 
 ## What I'd do next
 
-1. **Questions from real students.** All 110 questions were written by AI, and the same ones are used to improve the app and to score it. Next I'd collect real questions students ask about their course material and keep them aside as a fair test.
+1. **Questions from real students.** All 130 questions were written by AI, and the same ones are used to improve the app and to score it. Next I'd collect real questions students ask about their course material and keep them aside as a fair test.
 2. **Evals for the quiz, then a quiz for each course.** The quiz works on one document today. An eval for spotting quiz requests is written, but nothing yet measures whether its answers are supported by the pages they cite, or whether its marking agrees with a person's. After that I'd extend it to a whole course and have it return to weak topics.
 
 Known limitations:

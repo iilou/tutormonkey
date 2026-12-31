@@ -145,14 +145,14 @@ def understand(db: Session, chat: NewChat, recent_quiz: RecentQuiz | None) -> Un
 
 def find_evidence(
     db: Session, chat: NewChat, search_query: str, strategy: Strategy = "hybrid_rerank"
-) -> tuple[list[LibraryPassage], str | None]:
+) -> tuple[list[LibraryPassage] | None, str | None]:
     if not settings.library_search_enabled or chat.scope.name == "none":
-        return [], None
+        return None, None
 
     document_ids = chat.scope.document_ids
     is_limited = document_ids is not None
     if is_limited and not has_indexed_chunks(db, document_ids):
-        return [], chat.scope.empty_notice
+        return None, chat.scope.empty_notice
     figures = find_named_figures(db, chat.user_id, [chat.question, search_query], chat.document_id, document_ids)
     passages, notice = retrieve(
         db,

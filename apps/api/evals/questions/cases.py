@@ -12,6 +12,7 @@ class Category(StrEnum):
     DIAGRAM = "diagram"
     MULTI_HOP = "multi_hop"
     NO_ANSWER = "no_answer"
+    PARTLY_COVERED = "partly_covered"
 
 
 class Page(BaseModel):

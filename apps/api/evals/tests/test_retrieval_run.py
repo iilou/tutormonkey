@@ -27,7 +27,7 @@ def test_every_strategy_is_scored_on_the_answerable_questions(run_retrieval, cap
     run_retrieval()
 
     latest = run_retrieval.latest()
-    assert set(latest.results) == {"cells", "scan", "follow-up", "two-pages", "nothing"}
+    assert set(latest.results) == {"cells", "scan", "follow-up", "two-pages", "nothing", "half"}
     assert all(set(result.searches) == set(STRATEGIES) for result in latest.results.values())
     output = capsys.readouterr().out
     rows = read_rows(output)

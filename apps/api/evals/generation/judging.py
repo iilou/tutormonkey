@@ -1,7 +1,9 @@
-from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, judge_answer
+from app.core.ai.judges.base import Coverage, Criterion, Judge, JudgeError, JudgeRequest, judge_answer
 from evals.generation.results import Verdict
-from evals.questions.cases import Question
+from evals.questions.cases import Category, Question
 from evals.shared.groups import is_answerable
+
+GAPS: dict[Category, Coverage] = {Category.NO_ANSWER: "nothing", Category.PARTLY_COVERED: "part"}
 
 
 def judge_reply(
@@ -15,21 +17,19 @@ def judge_reply(
             passages=passages,
             answer=answer,
             reference_answer=question.reference_answer,
-            answerable=is_answerable(question),
+            covered=GAPS.get(question.category, "everything"),
         )
         verdicts[criterion] = judge_one(judge, request)
     return verdicts
 
 
 def choose_criteria(question: Question, has_citations: bool) -> list[Criterion]:
-    main = main_criterion(question)
-    if is_answerable(question) and has_citations:
-        return [main, "faithfulness", "citation_correctness"]
-    return [main, "faithfulness"]
+    criteria = [main_criterion(question), "faithfulness"]
+    return [*criteria, "citation_correctness"] if has_citations else criteria
 
 
 def main_criterion(question: Question) -> Criterion:
-    return "answer_correctness" if is_answerable(question) else "refusal_correctness"
+    return "answer_correctness" if is_answerable(question) else "gap_disclosure"
 
 
 def judge_one(judge: Judge, request: JudgeRequest) -> Verdict:

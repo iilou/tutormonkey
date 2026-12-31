@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 
 import pytest
@@ -19,15 +20,16 @@ class DownAfter(FakeChatProvider):
         return super().stream(request)
 
 
-def test_every_question_is_answered_and_scored_on_four_measures(run_generation, capsys):
-    run_generation.judge = FakeJudge(verdicts={"refusal_correctness": False})
+def test_questions_with_a_gap_are_counted_apart_and_left_out_of_answer_correctness(run_generation, capsys):
+    run_generation.judge = FakeJudge(verdicts={"gap_disclosure": False})
 
     run_generation()
 
     rows = read_rows(capsys.readouterr().out.split("on the passages of")[1])
-    assert rows["Refusal correctness"] == ["0/1 (0%)"]
-    assert rows["Faithfulness"] == ["4/4 (100%)"]
-    assert rows["Citation correctness"] == ["3/3 (100%)"]
+    assert rows["Gap disclosure, not covered"] == ["0/1 (0%)"]
+    assert rows["Gap disclosure, partly covered"] == ["0/1 (0%)"]
+    assert rows["Faithfulness"] == ["5/5 (100%)"]
+    assert rows["Citation correctness"] == ["5/5 (100%)"]
     assert rows["Answer correctness"] == ["3/4 (75%)"]
     assert rows["All"] == ["3/4 (75%)", "3/3 (100%)", "3/3 (100%)"]
 
@@ -150,7 +152,7 @@ def test_a_run_is_only_resumed_with_the_same_prompt(run_generation, monkeypatch)
 
 
 def test_a_comparison_lists_the_answers_that_changed(run_generation, monkeypatch, capsys):
-    run_generation.judge = FakeJudge(verdicts={"refusal_correctness": False})
+    run_generation.judge = FakeJudge(verdicts={"gap_disclosure": False})
     run_generation(searched=("cells", "nothing"))
     [earlier] = run_generation.files()
     capsys.readouterr()
@@ -162,7 +164,26 @@ def test_a_comparison_lists_the_answers_that_changed(run_generation, monkeypatch
     compared = capsys.readouterr().out.split("Compared with")[1]
     assert read_rows(compared)["Answer correctness"] == ["1/1 (100%) → 0/1 (0%)"]
     assert "Answer correctness, right to wrong (1):\n- cells: What does fermentation make?" in compared
-    assert "Refusal correctness, wrong to right (1):\n- nothing: Who discovered water?" in compared
+    assert "Gap disclosure, wrong to right (1):\n- nothing: Who discovered water?" in compared
+
+
+def test_a_run_from_before_gap_disclosure_opens_and_warns_that_the_rules_changed(run_generation, capsys):
+    run_generation(searched=("cells", "nothing"))
+    [path] = run_generation.files()
+    info, *answers = (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
+    del info["judge_prompts"]
+    for answer in answers:
+        if "gap_disclosure" in answer["verdicts"]:
+            answer["verdicts"]["refusal_correctness"] = answer["verdicts"].pop("gap_disclosure")
+    old = path.with_name("old.json")
+    old.write_text("\n".join(json.dumps(line) for line in (info, *answers)), encoding="utf-8")
+    capsys.readouterr()
+
+    run_generation("--compare", str(old))
+
+    compared = capsys.readouterr().out.split("Compared with")[1]
+    assert read_rows(compared)["Gap disclosure, not covered"] == ["– → 1/1 (100%)"]
+    assert "the judge's rules changed:\n- Gap disclosure\n- Faithfulness\n\n" in compared
 
 
 def test_a_generation_file_is_not_accepted_as_searches(run_generation):

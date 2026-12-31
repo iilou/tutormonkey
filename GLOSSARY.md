@@ -75,3 +75,7 @@ _Avoid_: Hop, requirement
 **Evidence**:
 A quote or **Figure** on a **Page** that helps answer a question. It is essential if it states a **Fact** on its own, and supporting if it is only related.
 _Avoid_: Label, span, source
+
+**Gap**:
+A **Fact** that a question needs and that the passages given to the AI do not state. A reply may fill it from general knowledge, as long as it says so.
+_Avoid_: Refusal, missing context, no-answer

@@ -19,7 +19,8 @@ PER_DOCUMENT = {
     Category.MEMORY: 3,
     Category.DIAGRAM: 2,
     Category.MULTI_HOP: 2,
-    Category.NO_ANSWER: 1,
+    Category.NO_ANSWER: 2,
+    Category.PARTLY_COVERED: 1,
 }
 FACTS_NEEDED = {
     Category.SIMPLE: 1,
@@ -27,6 +28,7 @@ FACTS_NEEDED = {
     Category.DIAGRAM: 1,
     Category.MULTI_HOP: 2,
     Category.NO_ANSWER: 0,
+    Category.PARTLY_COVERED: 1,
 }
 QUESTIONS = read_questions(QUESTIONS_FILE)
 
@@ -96,9 +98,9 @@ def page_counts() -> dict[str, int]:
 
 
 def test_every_question_has_its_own_id_and_wording():
-    assert len(QUESTIONS) == 110
-    assert len(set(ids(QUESTIONS))) == 110
-    assert len({question.question for question in QUESTIONS}) == 110
+    assert len(QUESTIONS) == 130
+    assert len(set(ids(QUESTIONS))) == 130
+    assert len({question.question for question in QUESTIONS}) == 130
 
 
 @pytest.mark.parametrize("document", DOCUMENTS)

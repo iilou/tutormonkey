@@ -71,6 +71,7 @@ QUESTIONS = [
     ),
     make_question("two-pages", "multi_hop", CELLS, "Compare them", [LACTATE, CODON]),
     make_question("nothing", "no_answer", DECK, "Who discovered water?", []),
+    make_question("half", "partly_covered", CELLS, "What makes lactate, and who found it?", [LACTATE]),
 ]
 
 

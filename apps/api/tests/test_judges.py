@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -24,7 +25,7 @@ def judge_request(criterion: str = "faithfulness") -> JudgeRequest:
         passages=[{"source_id": "S1", "text": PASSAGE}],
         answer="They are bilaterally symmetric [[S1]].",
         reference_answer=REFERENCE,
-        answerable=True,
+        covered="nothing",
     )
 
 
@@ -66,7 +67,7 @@ def test_a_verdict_is_read_from_the_json_reply(openrouter_replies):
 
     assert answer.verdict is True
     assert answer.justification == "S1 says so."
-    assert answer.prompt_version == "judge-faithfulness-v1"
+    assert answer.prompt_version == "judge-faithfulness-v2"
     assert answer.input_tokens == 1000
     assert answer.output_tokens == 100
     assert answer.cost == Decimal("0.000078")
@@ -151,23 +152,41 @@ def test_local_judge_failures_become_judge_errors(ollama_judge, reply):
 def test_each_prompt_carries_only_its_inputs():
     _, faithfulness = build_judge_prompt(judge_request("faithfulness"))
     _, correctness = build_judge_prompt(judge_request("answer_correctness"))
-    _, refusal = build_judge_prompt(judge_request("refusal_correctness"))
+    _, gap = build_judge_prompt(judge_request("gap_disclosure"))
 
     assert PASSAGE in faithfulness
     assert "bilaterally symmetric [[S1]]" in faithfulness
     assert REFERENCE not in faithfulness
     assert REFERENCE in correctness
     assert PASSAGE not in correctness
-    assert json.loads(refusal)["answerable"] is True
-    assert PASSAGE not in refusal
+    assert "covered" not in json.loads(correctness)
+    assert json.loads(gap)["covered"] == "nothing"
+    assert json.loads(gap)["reference_answer"] == REFERENCE
+    assert PASSAGE not in gap
+
+
+@pytest.mark.parametrize(
+    ("answer", "first"),
+    [
+        ("I couldn't find that in your files. It was John.", "I couldn't find that in your files."),
+        ("John designed it\n\nYour files don't say so.", "John designed it"),
+        ("It took 1.5 years. I couldn't find why.", "It took 1.5 years."),
+        ("John", "John"),
+        ("", ""),
+    ],
+)
+def test_the_gap_judge_gets_the_first_sentence_on_its_own(answer, first):
+    _, content = build_judge_prompt(replace(judge_request("gap_disclosure"), answer=answer))
+
+    assert json.loads(content)["first_sentence"] == first
 
 
 @pytest.mark.parametrize(
     ("criterion", "rule"),
     [
-        ("faithfulness", "Framed background"),
+        ("faithfulness", "or the answer marks it as not from them"),
         ("citation_correctness", "Every [[S#]] supports its sentence"),
-        ("refusal_correctness", "Unanswerable"),
+        ("gap_disclosure", "The notice comes first"),
         ("answer_correctness", "key facts of the reference answer"),
     ],
 )

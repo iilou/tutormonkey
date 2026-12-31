@@ -1,9 +1,18 @@
 from decimal import Decimal
 from pathlib import Path
+from typing import Literal
 
 from app.core.ai.judges.base import Criterion
 from evals.shared.run_files import QuestionResult, Record, Run, RunInfo, read_run
 from evals.shared.usage import Usage
+
+SavedCriterion = Criterion | Literal["refusal_correctness"]
+FIRST_JUDGE_PROMPTS: dict[SavedCriterion, str] = {
+    "refusal_correctness": "judge-refusal_correctness-v1",
+    "faithfulness": "judge-faithfulness-v1",
+    "citation_correctness": "judge-citation_correctness-v1",
+    "answer_correctness": "judge-answer_correctness-v1",
+}
 
 
 class GenerationInfo(RunInfo):
@@ -12,6 +21,7 @@ class GenerationInfo(RunInfo):
     model: str
     judge_model: str
     chat_prompt: str
+    judge_prompts: dict[SavedCriterion, str] = FIRST_JUDGE_PROMPTS
 
 
 class Verdict(Record):
@@ -24,7 +34,7 @@ class Answer(QuestionResult):
     answer: str = ""
     was_cut_off: bool = False
     cited: list[str] = []
-    verdicts: dict[Criterion, Verdict]
+    verdicts: dict[SavedCriterion, Verdict]
     usage: Usage = Usage()
     first_token_seconds: float | None = None
     seconds: float | None = None

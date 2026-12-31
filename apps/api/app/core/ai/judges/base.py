@@ -4,7 +4,8 @@ from typing import Literal, Protocol
 
 from langfuse import get_client, observe
 
-Criterion = Literal["refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"]
+Criterion = Literal["gap_disclosure", "faithfulness", "citation_correctness", "answer_correctness"]
+Coverage = Literal["everything", "part", "nothing"]
 
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class JudgeRequest:
     passages: list[dict]
     answer: str
     reference_answer: str
-    answerable: bool
+    covered: Coverage
 
 
 @dataclass(frozen=True)

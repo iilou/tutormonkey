@@ -268,7 +268,7 @@ def test_library_search_can_be_turned_off(client, conversation, fake_ai, test_se
     ask(client, conversation)
 
     prompt = json.loads(provider.requests[0].messages[-1].content)
-    assert prompt["library_evidence"] == []
+    assert "library_evidence" not in prompt
 
 
 def test_models_list_shows_only_available_models(client, create_user, test_settings, monkeypatch):

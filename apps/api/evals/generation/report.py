@@ -1,6 +1,9 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from app.core.ai.judges.base import Criterion
 from evals.generation.results import GenerationRun
-from evals.questions.cases import Question
+from evals.questions.cases import Category, Question
 from evals.shared.groups import ALL_GROUPS, count, is_answerable
 from evals.shared.tables import (
     format_average,
@@ -13,7 +16,7 @@ from evals.shared.tables import (
 )
 
 CRITERIA: dict[Criterion, str] = {
-    "refusal_correctness": "Refusal correctness",
+    "gap_disclosure": "Gap disclosure",
     "faithfulness": "Faithfulness",
     "citation_correctness": "Citation correctness",
     "answer_correctness": "Answer correctness",
@@ -21,10 +24,26 @@ CRITERIA: dict[Criterion, str] = {
 GROUP_CRITERIA: list[Criterion] = ["answer_correctness", "faithfulness", "citation_correctness"]
 
 
+@dataclass(frozen=True)
+class Metric:
+    label: str
+    criterion: Criterion
+    holds: Callable[[Question], bool] = lambda question: True
+
+
+METRICS = [
+    Metric("Answer correctness", "answer_correctness"),
+    Metric("Gap disclosure, not covered", "gap_disclosure", lambda q: q.category == Category.NO_ANSWER),
+    Metric("Gap disclosure, partly covered", "gap_disclosure", lambda q: q.category == Category.PARTLY_COVERED),
+    Metric("Faithfulness", "faithfulness"),
+    Metric("Citation correctness", "citation_correctness"),
+]
+
+
 def print_report(run: GenerationRun, questions: list[Question]) -> None:
     done = [question for question in questions if question.id in run.results]
     print(f"\n{describe_run(run)}\n")
-    print_table(["Metric", "Passed"], [[label, score(run, done, criterion)] for criterion, label in CRITERIA.items()])
+    print_table(["Metric", "Passed"], [[metric.label, measure(run, done, metric)] for metric in METRICS])
 
     answerable = [question for question in done if is_answerable(question)]
     groups = [(group.label, [question for question in answerable if group.holds(question)]) for group in ALL_GROUPS]
@@ -46,6 +65,10 @@ def describe_run(run: GenerationRun) -> str:
         f"{info.model} with {info.chat_prompt} on the passages of {info.retrieval_file}, "
         f"judged by {info.judge_model}: {len(run.results)} of {len(info.question_ids)} questions"
     )
+
+
+def measure(run: GenerationRun, questions: list[Question], metric: Metric) -> str:
+    return score(run, [question for question in questions if metric.holds(question)], metric.criterion)
 
 
 def score(run: GenerationRun, questions: list[Question], criterion: Criterion) -> str:
@@ -84,8 +107,14 @@ def print_comparison(before: GenerationRun, after: GenerationRun, questions: lis
     shared = [question for question in questions if all(question.id in run.results for run in runs)]
     print(f"\nCompared with {before.path.name} on {len(shared)} shared questions")
     print(f"Before: {describe_run(before)}\n")
-    rows = [[label, " → ".join(score(run, shared, criterion) for run in runs)] for criterion, label in CRITERIA.items()]
+    rows = [[metric.label, " → ".join(measure(run, shared, metric) for run in runs)] for metric in METRICS]
     print_table(["Metric", "Passed"], rows)
+    print_list("Not comparable, because the judge's rules changed", changed_rules(before, after))
     for criterion, label in CRITERIA.items():
         changes = [(question, *(run.results[question.id].passed(criterion) for run in runs)) for question in shared]
         print_changes(label, changes)
+
+
+def changed_rules(before: GenerationRun, after: GenerationRun) -> list[str]:
+    old, new = before.info.judge_prompts, after.info.judge_prompts
+    return [label for criterion, label in CRITERIA.items() if old.get(criterion) != new.get(criterion)]
