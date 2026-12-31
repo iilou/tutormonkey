@@ -1,7 +1,7 @@
 # Hosting on Google Cloud
 
 Status: approved on 2026-12-30. Written against `dev` at `55480cd`.
-Moves the API from Railway and indexing from AWS to Google Cloud Run. It starts after the parser is chosen in [Hard evals and swappable parsers](hard-evals-and-indexing.md).
+Moves the API from Railway and indexing from AWS to Google Cloud Run. The parser it has to run is Docling, chosen in [Evals](../evals.md#parsers).
 
 ## 1. Goal
 

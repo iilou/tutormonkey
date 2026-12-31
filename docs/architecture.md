@@ -117,17 +117,24 @@ Why vertical slices:
 
 Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 110 questions about them in `evals/data/questions/questions_v2.jsonl`. Each lists the facts its answer needs, with the quotes and figures that state each one, and supporting evidence that is related but not enough.
 
-`python -m evals.chat <model>` scores chat on those questions:
+There are three evals. Results and what they mean are in [evals.md](evals.md).
 
-- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. `--parser` picks the pair of parsers from `evals/chat/parsers.py`. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index count as wrong and are not asked.
-- **Asking:** each question goes through `understand`, `find_evidence` and `build_prompt`, the functions a chat reply uses, with the course as its scope. If a model provider or a search step fails, the question is tried three times and then the run stops, so an outage never looks like a bad score.
-- **Search scores:** Hit@5, MRR, precision@5 and nDCG@5, from the evidence the five passages hold ([ADR 0008](adr/0008-evals-score-evidence-not-pages.md)). A passage holds a quote if it comes from the same page and has at least 80% of the quote's words in order, which copes with OCR errors and mixed columns (`evals/chat/matching.py`). It holds a figure if it is that figure's own passage. Evidence that no passage in the library holds is listed as unreadable.
-- **Answer scores:** a judge in `core/ai/judges/` checks the answer. `--retrieval-only` stops before it, after search.
-- **Models:** a local chat model makes the whole run local, with Ollama for search and judging. Any other model uses Voyage and the OpenRouter judge.
-- **Limits:** it refuses a hosted database or file storage, stops at $2.00 and respects `GLOBAL_DAILY_LIMIT_USD`.
-- **Results:** one JSON Lines file per run in `evals/data/results/chat/`, not committed. Each answer is saved as it arrives, so a stopped run can be resumed. Search scores are worked out from the saved passages when a report prints, never stored, so `python -m evals.chat.rescore <file>` can score an old run with new labels without calling a model.
+**`python -m evals.retrieval <model>`** scores search, for one parser and all five strategies in `core/search/retrieval.py`:
 
-`python -m evals.intent` checks how chat reads quiz requests.
+- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. `--parser` picks the pair of parsers from `evals/shared/parsers.py`. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index are not searched and count as misses.
+- **Searching:** each question is rewritten once with `understand`. Every strategy then gets that query through `find_evidence`, with the course as its scope, so each one also gets the lookup by figure number. Both are the functions a chat reply uses.
+- **Scores:** Hit@5, MRR, nDCG@5 and precision@5, from the evidence the five passages hold ([ADR 0008](adr/0008-evals-score-evidence-not-pages.md)). A passage holds a quote if it comes from the same page and has at least 80% of the quote's words in order, which copes with OCR errors and mixed columns (`evals/retrieval/matching.py`). It holds a figure if it is that figure's own passage. Evidence that no passage in the library holds is listed as unreadable. No-answer questions are searched but not scored.
+- **Labels can change later:** scores are worked out from the saved passages when a report prints, so `python -m evals.retrieval.rescore <file>` scores an old run with new labels without calling a model.
+
+**`python -m evals.generation <model> <retrieval file>`** scores answers. It reads the passages that hybrid search with reranking found in a saved retrieval run, builds the prompt with `build_prompt`, and has a judge in `core/ai/judges/` check four things: refusal, faithfulness, citation and answer correctness. Every chat model and prompt version can so be compared on the same passages.
+
+**`python -m evals.intent <model>`** checks how chat reads quiz requests.
+
+The first two share these rules:
+
+- **Models:** a local chat model makes the whole run local, with Ollama for search and judging. Any other model uses Voyage for search and the OpenRouter judge.
+- **Limits:** they refuse a hosted database or file storage, stop at $2.00 and respect `GLOBAL_DAILY_LIMIT_USD`. If a provider or a search step fails, the question is tried three times and then the run stops, so an outage never looks like a bad score.
+- **Results:** one JSON Lines file per run in `evals/data/results/`, not committed. Each question is saved as it is finished, so a stopped run can be resumed. It also holds times, cost and tokens per question.
 
 ## 3. Frontend
 
@@ -377,11 +384,10 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 - **Production** uses Langfuse Cloud, on the free plan of 50,000 units a month. Every trace, step and score is a unit. Production used about 1,600 in December 2026. At 25,000 a month, choose between the paid plan and a server of our own.
 - **Development and evals** use the local Langfuse at `http://localhost:3100`, which has no limit. It has its own containers and volumes, and keeps traces until they are deleted. `apps/api/.env.local` points at it, because dev and evals were 97% of the cloud usage.
 
-
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
 - Silent fallbacks (understand, search, rerank, note title, note place, describe figure) add a `<step>-fallback` warning event.
-- If Langfuse is down, the app keeps working. A chat eval refuses to start, and it also refuses to trace to a hosted Langfuse. `TRACING_ENABLED=false` runs it without traces.
+- If Langfuse is down, the app keeps working. Evals refuse to start, and they also refuse to trace to a hosted Langfuse. `TRACING_ENABLED=false` runs them without traces.
 
 **Chat**, one trace per reply, grouped by user and conversation:
 
@@ -426,15 +432,22 @@ index-document
 └── embed-documents      one per batch
 ```
 
-**Chat eval**, one trace per question, grouped into a session per run and tagged `eval`, the parser and the question category:
+**Evals** are Langfuse experiments. Each run copies its questions to a dataset, `questions_v2` or `messages_v1`, and git stays the source of truth. Every question in an experiment is one trace, so runs can be compared side by side:
+
+| Eval | One experiment per | Scores |
+| :--- | :--- | :--- |
+| Retrieval | run and strategy | `hit@5`, `mrr`, `ndcg@5`, `precision@5` |
+| Generation | run | `refusal_correctness`, `faithfulness`, `citation_correctness`, `answer_correctness`, with the judge's reason as the comment |
+| Intent | run | `quiz`, `answer`, `pages`, `topic` |
 
 ```
-eval-question
-├── understand, figure-lookup, retrieve, chat    the same steps as chat-reply
-└── judge-*                       one per criterion
+experiment-item-run
+├── experiment-item-task          the same steps as chat-reply, and judge-* in generation
+└── experiment-item-evaluation    the scores
+eval-rewrite                      retrieval only, one per question, shared by the strategies
 ```
 
-The scores `hit@5`, `mrr`, `precision@5` and `ndcg@5` are on the trace, and so are `correct`, `faithfulness` and `citation_correctness`, with the judge's reason as the comment. A question the judge failed on has no score for that criterion. Indexing the test documents gives normal `index-document` traces. The results file stays the source for reports. The quiz-request eval is not traced.
+A question the judge failed on has no score for that criterion. Indexing the test documents gives normal `index-document` traces. The results file stays the source for reports.
 
 **Open before the beta:** traces contain prompts, passages and answers, so users' document text reaches Langfuse. The privacy policy must say so.
 

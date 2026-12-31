@@ -7,11 +7,11 @@ import pytest
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 
-from evals.chat.matching import split_words
 from evals.documents.build import OUTPUT_DIRECTORY
 from evals.documents.columns import COLUMN_WIDTH, COLUMNS, GUTTER, MARGIN
 from evals.documents.plan import CHAPTERS, DECKS, Kind
 from evals.questions.cases import QUESTIONS_FILE, Category, Figure, Page, Question, Quote, read_questions
+from evals.retrieval.matching import split_words
 
 DOCUMENTS = sorted(source.file_name for source in (*CHAPTERS, *DECKS))
 PER_DOCUMENT = {

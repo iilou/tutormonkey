@@ -7,8 +7,12 @@ from pydantic import SecretStr
 
 from app.core.search.retrieval import RetrievalModels
 from app.features.chat.ai import ChatAi
-from evals.chat import answering, library, rescore, run
-from evals.chat.results import read_run
+from evals.generation import run as generation
+from evals.generation.results import read_generation_run
+from evals.retrieval import rescore
+from evals.retrieval import run as retrieval
+from evals.retrieval.results import read_retrieval_run
+from evals.shared import attempts, library
 from tests.decks import make_deck
 from tests.fakes import (
     FakeChatProvider,
@@ -70,29 +74,62 @@ QUESTIONS = [
 ]
 
 
-class EvalRunner:
-    def __init__(self, monkeypatch, tmp_path: Path) -> None:
+def sent(provider: FakeChatProvider, call: int) -> dict:
+    return json.loads(provider.requests[call].messages[-1].content)
+
+
+def read_rows(output: str) -> dict[str, list[str]]:
+    lines = [line for line in output.splitlines() if line.startswith("| ")]
+    rows = {}
+    for line in lines:
+        label, *cells = (cell.strip() for cell in line[1:-1].split("|"))
+        rows.setdefault(label, cells)
+    return rows
+
+
+class RetrievalRunner:
+    def __init__(self, monkeypatch, directory: Path) -> None:
         self.monkeypatch = monkeypatch
-        self.directory = tmp_path / "results"
+        self.directory = directory
         self.embedder = FakeEmbedder()
         self.reranker = FakeReranker()
-        self.judge = FakeJudge()
-        self.provider = FakeChatProvider(["Lactate [[S1]]."])
+        self.answerer = FakeChatProvider(["Lactate [[S1]]."])
         self.rewriter = understands("fermentation lactate")
 
     def __call__(self, *arguments: str, model: str = LUNA) -> None:
-        router = FakePromptRouter(self.provider, self.rewriter)
-        retrieval = RetrievalModels(embedder=self.embedder, reranker=self.reranker)
-        ai = ChatAi(provider_for=lambda model: router, retrieval=retrieval)
-        self.monkeypatch.setattr(run, "get_chat_ai", lambda: ai)
-        self.monkeypatch.setattr(run, "get_judge", lambda is_local: self.judge)
-        run.main([model, *arguments])
+        router = FakePromptRouter(self.answerer, self.rewriter)
+        models = RetrievalModels(embedder=self.embedder, reranker=self.reranker)
+        ai = ChatAi(provider_for=lambda model: router, retrieval=models)
+        self.monkeypatch.setattr(retrieval, "get_chat_ai", lambda: ai)
+        retrieval.main([model, *arguments])
 
     def files(self) -> list[Path]:
         return sorted(self.directory.glob("*.jsonl"))
 
     def latest(self):
-        return read_run(self.files()[-1])
+        return read_retrieval_run(self.files()[-1])
+
+
+class GenerationRunner:
+    def __init__(self, monkeypatch, directory: Path, search: RetrievalRunner) -> None:
+        self.monkeypatch = monkeypatch
+        self.directory = directory
+        self.search = search
+        self.provider = FakeChatProvider(["Lactate [[S1]]."])
+        self.judge = FakeJudge()
+
+    def __call__(self, *arguments: str, model: str = LUNA, searched: tuple[str, ...] = ()) -> None:
+        if not self.search.files():
+            self.search(*(("--questions", *searched) if searched else ()))
+        self.monkeypatch.setattr(generation, "get_chat_provider", lambda model: self.provider)
+        self.monkeypatch.setattr(generation, "get_judge", lambda is_local: self.judge)
+        generation.main([model, str(self.search.files()[-1]), *arguments])
+
+    def files(self) -> list[Path]:
+        return sorted(self.directory.glob("*.jsonl"))
+
+    def latest(self):
+        return read_generation_run(self.files()[-1])
 
 
 @pytest.fixture
@@ -107,17 +144,40 @@ def documents_folder(tmp_path, monkeypatch) -> Path:
 
 
 @pytest.fixture
-def run_eval(session, fake_storage, documents_folder, tmp_path, monkeypatch, test_settings) -> EvalRunner:
+def scores(monkeypatch) -> list[dict]:
+    sent = []
+    monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: sent.append(score))
+    monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "test-project")
+    return sent
+
+
+@pytest.fixture
+def local_langfuse(run_retrieval, test_settings, monkeypatch) -> None:
+    monkeypatch.setattr(test_settings, "tracing_enabled", True)
+    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
+    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
+    monkeypatch.setattr(test_settings, "langfuse_base_url", "http://localhost:3100")
+
+
+@pytest.fixture
+def run_retrieval(
+    session, fake_storage, documents_folder, tmp_path, monkeypatch, test_settings, scores
+) -> RetrievalRunner:
     questions_file = tmp_path / "questions_test.jsonl"
     questions_file.write_text("\n".join(json.dumps(question) for question in QUESTIONS), encoding="utf-8")
-    monkeypatch.setattr(run, "QUESTIONS_FILE", questions_file)
-    monkeypatch.setattr(rescore, "QUESTIONS_FILE", questions_file)
-    monkeypatch.setattr(run, "RESULTS_DIRECTORY", tmp_path / "results")
-    monkeypatch.setattr(answering, "RETRY_PAUSE_SECONDS", 0)
+    for module in (retrieval, rescore, generation):
+        monkeypatch.setattr(module, "QUESTIONS_FILE", questions_file)
+    monkeypatch.setattr(retrieval, "RESULTS_DIRECTORY", tmp_path / "retrieval")
+    monkeypatch.setattr(attempts, "RETRY_PAUSE_SECONDS", 0)
     monkeypatch.setattr(test_settings, "r2_endpoint_url", "http://127.0.0.1:8333")
-    monkeypatch.setattr(Langfuse, "score_current_trace", lambda client, **score: None)
     monkeypatch.setattr(test_settings, "tracing_enabled", False)
     monkeypatch.setattr(test_settings, "global_daily_limit_usd", 1)
     for name in ("openai_api_key", "voyage_api_key", "openrouter_api_key"):
         monkeypatch.setattr(test_settings, name, SecretStr("key"))
-    return EvalRunner(monkeypatch, tmp_path)
+    return RetrievalRunner(monkeypatch, tmp_path / "retrieval")
+
+
+@pytest.fixture
+def run_generation(run_retrieval, tmp_path, monkeypatch) -> GenerationRunner:
+    monkeypatch.setattr(generation, "RESULTS_DIRECTORY", tmp_path / "generation")
+    return GenerationRunner(monkeypatch, tmp_path / "generation", run_retrieval)
