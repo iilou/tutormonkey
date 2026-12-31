@@ -196,7 +196,17 @@ Each figure in a document is now cropped and described once by GPT-6 Luna while 
 - **Cost and time:** about $0.00014 and 0.4 seconds per figure. All 155 figures cost $0.02.
 - **Docling doesn't connect 5 figures to their number**, 3 in the three-column file and 2 in the clean scan. In the three-column file it joins the captions to the text next to them. Search still found the right pages.
 
-No parser is the default yet. One is chosen next.
+### Parser choice (2026-12-31)
+
+A new parser replaces today's if it finds the right page for more of the 30 messy questions, and for at most 2 fewer of the 70 clean ones. Today's parser set the bar at more than 8 messy and at least 62 clean. If both new parsers pass, the one with more correct answers on the messy questions wins. Scores are from the runs with figures:
+
+| Parser | Right page, messy (30) | Right page, clean (70) | Passes | Correct, messy (30) |
+| :--- | :--- | :--- | :--- | :--- |
+| Today's | 8 | 63 | | 9 |
+| Light OCR | 27 | 65 | Yes | 27 |
+| **Docling** | 26 | 67 | Yes | **29** |
+
+**Docling wins**, and the local stack now indexes with it. The margin over light OCR is two answers, which is within chance, and it costs more time and memory (see above). Production keeps today's parser until the move to Google Cloud.
 
 ### Judge calibration
 
@@ -308,7 +318,7 @@ Then, and after every restart, start everything with one command from the repo r
 node infra/local/start.mjs
 ```
 
-It starts Docker Desktop, the containers, local auth, the API, the worker and the web app, and skips whatever is already running. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
+It starts Docker Desktop, the containers, local auth, the API, the worker and the web app, and skips whatever is already running. Its worker reads files with [Docling](#parser-choice-2026-12-31), so the first start installs the `parsers` dependency group and the first upload downloads Docling's models. To use another parser, set `PDF_PARSER` and `SLIDES_PARSER` in the shell before starting. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
 
 ## What I'd do next
 
@@ -319,4 +329,4 @@ Known limitations:
 
 - **The eval questions are written by AI** (see 1), so real students may get worse results than the eval shows.
 - **No figure descriptions in production.** The indexing Lambda has no chat provider key, so figures there keep only their number and caption.
-- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. OCR works in development (see [Light OCR](#light-ocr-2026-12-30) and [Docling](#docling-2026-12-30)) and goes live once a parser is chosen. Lecture handouts are often scanned, so this is the most common gap for students.
+- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. The local stack reads them with Docling, the [chosen parser](#parser-choice-2026-12-31), which goes live with the move to Google Cloud. Lecture handouts are often scanned, so this is the most common gap for students.

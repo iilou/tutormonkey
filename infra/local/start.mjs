@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const isWindows = process.platform === "win32";
 const WORKER_MODULE = "app.features.indexing.worker";
+const LOCAL_PARSERS = { PDF_PARSER: "docling", SLIDES_PARSER: "docling" };
 
 const services = [
   {
@@ -20,7 +21,8 @@ const services = [
   },
   {
     name: "worker",
-    command: `uv run --directory apps/api python -m ${WORKER_MODULE}`,
+    command: `uv run --directory apps/api --group parsers python -m ${WORKER_MODULE}`,
+    env: { ...LOCAL_PARSERS, ...process.env },
     isRunning: isWorkerRunning,
   },
   {
@@ -68,8 +70,8 @@ function startContainers() {
   });
 }
 
-function start({ name, command }) {
-  const child = spawn(command, { cwd: root, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+function start({ name, command, env }) {
+  const child = spawn(command, { cwd: root, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [child.stdout, child.stderr]) {
     createInterface({ input: stream }).on("line", (line) => console.log(`[${name}] ${line}`));
   }

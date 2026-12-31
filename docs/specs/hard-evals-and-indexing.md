@@ -205,6 +205,8 @@ The first baseline is run twice, to see how many questions change by chance. If 
 
 The two extra correct answers of Docling are still within chance. A description that is wrong gives a wrong answer with a citation, where the AI used to say it couldn't see the picture.
 
+**Decision, 2026-12-31: Docling.** On the runs with figures, it and light OCR both pass: 26 and 27 of the 30 messy questions against more than 8, and 67 and 65 of the 70 clean ones against at least 62. Docling answered more of the messy ones correctly, 29 against 27 (28 against 27 before figures). The margin is within chance. The local default is set in `infra/local/start.mjs`, not in the settings' defaults, which production uses.
+
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 
 ## 7. Order of work
