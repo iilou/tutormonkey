@@ -3,9 +3,10 @@ from pptx import Presentation
 from pptx.oxml.ns import qn
 from pptx.util import Inches
 
-from app.features.indexing import slide_text
-from app.features.indexing.chunking import IndexingError
-from app.features.indexing.slide_text import read_slides
+from app.features.indexing.errors import IndexingError
+from app.features.indexing.parsers import python_pptx
+from app.features.indexing.parsers.pages import Page, TextBlock
+from app.features.indexing.parsers.python_pptx import parse_slides
 from tests.decks import TITLE_ONLY_LAYOUT, make_deck, save_deck
 
 BLANK_LAYOUT = 6
@@ -14,7 +15,7 @@ BLANK_LAYOUT = 6
 def test_slide_text_comes_in_order():
     deck = make_deck([("One", None), ("Two", None)])
 
-    assert read_slides(deck) == ["One", "Two"]
+    assert parse_slides(deck) == [Page(1, [TextBlock("One")]), Page(2, [TextBlock("Two")])]
 
 
 def test_grouped_shapes_and_tables_are_read():
@@ -27,7 +28,7 @@ def test_grouped_shapes_and_tables_are_read():
     table.cell(0, 0).text = "Cell A"
     table.cell(1, 1).text = "Cell D"
 
-    text = read_slides(save_deck(presentation))[0]
+    text = parse_slides(save_deck(presentation))[0].text
 
     assert "Grouped one" in text
     assert "Grouped two" in text
@@ -38,19 +39,19 @@ def test_grouped_shapes_and_tables_are_read():
 def test_notes_follow_the_slide_text():
     deck = make_deck([("Body", "Say this")])
 
-    assert read_slides(deck) == ["Body\n\nNotes:\nSay this"]
+    assert parse_slides(deck)[0].text == "Body\n\nNotes:\nSay this"
 
 
 def test_blank_notes_add_nothing():
     deck = make_deck([("Body", "   ")])
 
-    assert read_slides(deck) == ["Body"]
+    assert parse_slides(deck)[0].text == "Body"
 
 
-def test_slide_without_text_is_empty():
-    deck = make_deck([("", None)])
+def test_slide_without_text_keeps_its_number():
+    deck = make_deck([("", None), ("Two", None)])
 
-    assert read_slides(deck) == [""]
+    assert parse_slides(deck) == [Page(1, []), Page(2, [TextBlock("Two")])]
 
 
 def test_slides_follow_presentation_order():
@@ -63,19 +64,19 @@ def test_slides_follow_presentation_order():
     slide_list.remove(third)
     slide_list.insert(0, third)
 
-    assert read_slides(save_deck(presentation)) == ["Third", "First", "Second"]
+    assert [page.text for page in parse_slides(save_deck(presentation))] == ["Third", "First", "Second"]
 
 
 def test_unreadable_deck_cannot_be_indexed():
     with pytest.raises(IndexingError, match="The text in this presentation couldn't be read."):
-        read_slides(b"PK\x03\x04garbage")
+        parse_slides(b"PK\x03\x04garbage")
 
 
 def test_slide_with_too_much_text_cannot_be_indexed(monkeypatch):
-    monkeypatch.setattr(slide_text, "MAX_SLIDE_TEXT", 5)
+    monkeypatch.setattr(python_pptx, "MAX_SLIDE_TEXT", 5)
 
     with pytest.raises(IndexingError, match="Slide 1 has too much text to index."):
-        read_slides(make_deck([("Far too long", None)]))
+        parse_slides(make_deck([("Far too long", None)]))
 
 
 def test_shape_without_geometry_is_skipped_not_fatal():
@@ -87,7 +88,7 @@ def test_shape_without_geometry_is_skipped_not_fatal():
     geometry = odd_shape._element.spPr.find(qn("a:prstGeom"))
     odd_shape._element.spPr.remove(geometry)
 
-    text = read_slides(save_deck(presentation))[0]
+    text = parse_slides(save_deck(presentation))[0].text
 
     assert "Kept" in text
     assert "Odd" in text

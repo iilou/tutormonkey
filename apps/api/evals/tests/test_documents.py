@@ -14,7 +14,7 @@ from pypdf import PdfReader
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
-from app.features.indexing.chunking import read_pdf_pages
+from app.features.indexing.parsers.pdfium import parse_pdf
 from evals.documents.blocks import Figure, Paragraph, read_blocks
 from evals.documents.book import take_chapter
 from evals.documents.build import OUTPUT_DIRECTORY, build_chapter
@@ -94,19 +94,19 @@ def test_scanned_files_are_one_picture_per_page_without_text(chapter):
     data = (OUTPUT_DIRECTORY / chapter.file_name).read_bytes()
 
     assert pictures(data) == [[SCANNED_SIZE]] * (chapter.last_page - chapter.first_page + 1)
-    assert not any(text.strip() for text in read_pdf_pages(data))
+    assert not any(page.text.strip() for page in parse_pdf(data))
 
 
 @pytest.mark.parametrize("chapter", saved(Kind.CLEAN) + saved(Kind.COLUMNS), ids=lambda chapter: chapter.file_name)
 def test_text_files_carry_the_notice_and_no_logo_codes(chapter):
     data = (OUTPUT_DIRECTORY / chapter.file_name).read_bytes()
 
-    assert all(NOTICE in text for text in read_pdf_pages(data))
+    assert all(NOTICE in page.text for page in parse_pdf(data))
     assert not any(LOGO_CODE_SIZE in page for page in pictures(data))
 
 
 def test_the_three_column_file_reads_in_the_wrong_order():
-    text = one_line(" ".join(read_pdf_pages((OUTPUT_DIRECTORY / "10-biotechnology.pdf").read_bytes())))
+    text = one_line(" ".join(page.text for page in parse_pdf((OUTPUT_DIRECTORY / "10-biotechnology.pdf").read_bytes())))
 
     assert set(SENTENCE.split()) <= set(text.split())
     assert SENTENCE not in text
@@ -165,7 +165,7 @@ def test_blocks_keep_captions_with_figures_and_join_text_split_by_a_page(book):
 
 def test_columns_are_written_one_line_at_a_time_across_the_page():
     blocks = [Paragraph(" ".join([word] * 600)) for word in ("left", "middle", "right")]
-    page = read_pdf_pages(draw_columns(blocks, "Columns"))[0]
+    page = parse_pdf(draw_columns(blocks, "Columns"))[0].text
 
     assert set(one_line(page).split()[:20]) >= {"left", "middle"}
 

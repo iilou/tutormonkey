@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from app.core import storage
 from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk, Document, Profile
-from app.features.indexing.chunking import CHUNK_SIZE, IndexingError, chunk_file, split_into_ranges
+from app.features.indexing.chunking import CHUNK_SIZE, chunk_file, split_into_ranges
 from app.features.indexing.claims import (
     claim_document,
     claim_next_document,
@@ -19,6 +19,7 @@ from app.features.indexing.claims import (
     requeue_interrupted_documents,
     seconds_until_stale,
 )
+from app.features.indexing.errors import IndexingError
 from app.features.indexing.service import index_document
 from tests.courses import add_course
 from tests.decks import make_deck

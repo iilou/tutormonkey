@@ -74,7 +74,7 @@ apps/api/app/
     ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          parsers/ (one file per library, listed in registry.py), chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     bookmarks/         read, save and remove the one bookmark of a document
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
@@ -101,7 +101,8 @@ Rules:
 - The chat endpoint gets its chat provider, embedder and reranker from the `get_chat_ai` dependency (`chat/ai.py`) and passes them down; tests override that dependency.
 - Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
-- Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `CHUNKERS`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
+- Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `PARSERS`, `CHUNK_RULES`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
+- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`, today `pdfium` and `python-pptx`. Text is the only block so far. `evals/tests/test_parser_chunks.py` fails if a change alters the chunks these two give for the eval documents.
 
 Why vertical slices:
 

@@ -6,7 +6,7 @@ from sqlalchemy import text, update
 
 from app.core.credits import CREDIT_CAP_USD, DAILY_CREDIT_USD, CreditMessages, find_credit_refusal
 from app.core.models import Chunk, Profile
-from app.features.indexing.chunking import IndexingError
+from app.features.indexing.errors import IndexingError
 from app.features.indexing.service import index_document
 from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
 from tests.pdfs import text_pdf

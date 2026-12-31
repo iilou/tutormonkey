@@ -10,8 +10,9 @@ from app.core.credits import CreditMessages, find_credit_refusal
 from app.core.index_status import READY
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage
-from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
+from app.features.indexing.chunking import TextChunk, chunk_file
 from app.features.indexing.cover import save_cover
+from app.features.indexing.errors import IndexingError
 from app.features.indexing.sections import SECTION_BUILDERS
 
 EMBEDDING_BATCH_SIZE = 128

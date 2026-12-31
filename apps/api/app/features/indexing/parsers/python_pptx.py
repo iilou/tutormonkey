@@ -4,12 +4,13 @@ from pptx import Presentation
 from pptx.shapes.group import GroupShape
 
 from app.features.indexing.errors import IndexingError
+from app.features.indexing.parsers.pages import Page, make_text_page
 
 MAX_SLIDE_TEXT = 60_000
 UNREADABLE_SLIDES_MESSAGE = "The text in this presentation couldn't be read."
 
 
-def read_slides(data: bytes) -> list[str]:
+def parse_slides(data: bytes) -> list[Page]:
     try:
         presentation = Presentation(BytesIO(data))
         slide_texts = [read_slide(slide) for slide in presentation.slides]
@@ -19,7 +20,7 @@ def read_slides(data: bytes) -> list[str]:
     for slide_number, slide_text in enumerate(slide_texts, start=1):
         if len(slide_text) > MAX_SLIDE_TEXT:
             raise IndexingError(f"Slide {slide_number} has too much text to index.")
-    return slide_texts
+    return [make_text_page(number, slide_text) for number, slide_text in enumerate(slide_texts, start=1)]
 
 
 def read_slide(slide) -> str:
