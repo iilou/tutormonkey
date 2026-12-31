@@ -1,9 +1,9 @@
 import pytest
 
 from app.core.config import settings
-from app.features.indexing.chunking import chunk_file
 from app.features.indexing.parsers.pages import Page, TextBlock
 from app.features.indexing.parsers.registry import PARSERS
+from tests.chunks import chunk_file
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from random import Random
 from types import SimpleNamespace
@@ -8,13 +9,17 @@ from uuid import UUID
 from PIL import Image
 
 from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
+from app.core.ai.chat.models import CHAT_MODELS, ChatModel
 from app.core.ai.embeddings.base import Embeddings
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
 from app.core.search.retrieval import RetrievalModels
 from app.features.chat.ai import ChatAi
+from app.features.indexing.ai import IndexingAi
 from app.features.quizzes.ai import QuizAi
+
+LOCAL_IMAGE_MODEL = replace(next(model for model in CHAT_MODELS if model.is_local), reads_images=True)
 
 
 def vector_pointing_at(position: int) -> list[float]:
@@ -36,13 +41,18 @@ class FakeQueue:
 
 
 class FakeOcrEngine:
-    def __init__(self, lines: list[str]) -> None:
+    def __init__(self, lines: list[str], boxes: list[tuple[int, int, int, int]] | None = None) -> None:
         self.lines = lines
+        self.boxes = boxes
         self.pictures: list[Image.Image] = []
 
     def __call__(self, picture: Image.Image) -> SimpleNamespace:
         self.pictures.append(picture)
-        return SimpleNamespace(txts=tuple(self.lines) or None)
+        if not self.lines:
+            return SimpleNamespace(txts=None, boxes=None)
+        boxes = self.boxes or [(10, 10 + 20 * row, 90, 20 + 20 * row) for row in range(len(self.lines))]
+        corners = [[(left, top), (right, top), (right, bottom), (left, bottom)] for left, top, right, bottom in boxes]
+        return SimpleNamespace(txts=tuple(self.lines), boxes=corners)
 
 
 class FakeEmbedder:
@@ -86,6 +96,14 @@ class FakeChatProvider:
         if should_fail:
             raise ChatProviderError(self.fail_with)
         yield ChatFinished(input_tokens=100, output_tokens=20, hit_output_limit=self.hit_output_limit)
+
+
+def fake_indexing_ai(
+    embedder: FakeEmbedder | None = None,
+    describer: FakeChatProvider | None = None,
+    image_model: ChatModel = LOCAL_IMAGE_MODEL,
+) -> IndexingAi:
+    return IndexingAi(embedder or FakeEmbedder(), image_model if describer else None, lambda model: describer)
 
 
 class FakeReranker:

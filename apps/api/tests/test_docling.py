@@ -7,16 +7,17 @@ from docling_core.types.doc import (
     DocItemLabel,
     DoclingDocument,
     ProvenanceItem,
+    Size,
     TableCell,
     TableData,
 )
 from PIL import Image
 
-from app.features.indexing.chunking import chunk_file
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.parsers import docling, rapidocr
 from app.features.indexing.parsers.pages import Page, TableBlock, TextBlock
 from app.features.indexing.parsers.registry import choose_parser
+from tests.chunks import chunk_file
 from tests.fakes import FakeOcrEngine
 from tests.pdfs import make_pdf, text_stream
 from tests.test_ocr import deck_with_picture
@@ -90,6 +91,7 @@ def test_page_headers_and_footers_are_left_out(use_docling):
 
 def test_the_caption_and_labels_of_a_picture_are_kept(use_docling):
     document = DoclingDocument(name="notes")
+    document.add_page(1, Size(width=612, height=792))
     caption = document.add_text(DocItemLabel.CAPTION, "Figure 4.4 Energy", prov=at(1))
     picture = document.add_picture(caption=caption, prov=at(1))
     document.add_text(TEXT, "Light energy", prov=at(1), parent=picture)

@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from app.core import storage
 from app.core.ai.embeddings.base import EmbeddingError
 from app.core.models import AiUsage, Chunk, Document, Profile
-from app.features.indexing.chunking import CHUNK_SIZE, chunk_file, split_into_ranges
+from app.features.indexing.chunking import CHUNK_SIZE, split_into_ranges
 from app.features.indexing.claims import (
     claim_document,
     claim_next_document,
@@ -21,9 +21,10 @@ from app.features.indexing.claims import (
 )
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.service import index_document
+from tests.chunks import chunk_file
 from tests.courses import add_course
 from tests.decks import make_deck
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 from tests.pdfs import drop_page, make_pdf, text_pdf, text_stream
 
 
@@ -87,7 +88,7 @@ def test_index_document_saves_chunks(session, create_user, fake_storage):
     add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     document = claim_next_document(session)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     chunk_count = session.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == document.id))
@@ -112,7 +113,7 @@ def test_chunks_are_embedded_in_large_batches(session, create_user, fake_storage
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
     embedder = CountingEmbedder()
 
-    index_document(session, document, embedder)
+    index_document(session, document, fake_indexing_ai(embedder))
 
     assert len(embedder.batch_sizes) > 1
     assert all(size == 128 for size in embedder.batch_sizes[:-1])
@@ -138,7 +139,7 @@ def test_batches_embedded_before_a_failure_are_charged(session, create_user, fak
     monkeypatch.setattr(test_settings, "global_daily_limit_usd", 1)
 
     with pytest.raises(EmbeddingError):
-        index_document(session, document, FailsOnThirdBatch())
+        index_document(session, document, fake_indexing_ai(FailsOnThirdBatch()))
     session.rollback()
 
     usage = session.scalars(select(AiUsage).where(AiUsage.user_id == user_id)).all()
@@ -158,8 +159,8 @@ def test_reindexing_replaces_old_chunks(session, create_user, fake_storage):
     fake_storage["key"] = text_pdf("Some text to index.")
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
-    index_document(session, document, FakeEmbedder())
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     chunk_count = session.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == document.id))
     assert chunk_count == 1
@@ -251,7 +252,7 @@ def test_missing_file_is_an_indexing_error(session, create_user, fake_storage):
     document = add_document(session, user_id, "missing-key", size=1)
 
     with pytest.raises(IndexingError, match="The stored file is missing. Upload the file again."):
-        index_document(session, document, FakeEmbedder())
+        index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
 
 def test_other_storage_errors_are_not_indexing_errors(session, create_user, monkeypatch):
@@ -263,7 +264,7 @@ def test_other_storage_errors_are_not_indexing_errors(session, create_user, monk
     document = add_document(session, user_id, "key", size=1)
 
     with pytest.raises(storage.StorageError):
-        index_document(session, document, FakeEmbedder())
+        index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
 
 def test_mark_failed_keeps_the_error_message(session, create_user):
@@ -324,7 +325,7 @@ def test_deck_without_text_indexes_to_ready(session, create_user, fake_storage):
     document.file_type = "slides"
     session.commit()
 
-    index_document(session, document, FailingEmbedder())
+    index_document(session, document, fake_indexing_ai(FailingEmbedder()))
 
     assert document.index_status == "ready"
     chunk_count = session.scalar(select(func.count()).select_from(Chunk).where(Chunk.document_id == document.id))

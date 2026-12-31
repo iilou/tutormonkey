@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import BytesIO
 
 from PIL import Image
@@ -6,8 +6,10 @@ from pptx import Presentation
 from pptx.shapes.group import GroupShape
 from pptx.shapes.picture import Picture
 
+from app.core.figure_numbers import split_caption
 from app.features.indexing.errors import IndexingError
-from app.features.indexing.parsers.pages import Page, PictureReader, make_text_page
+from app.features.indexing.parsers.figures import MIN_PAGE_SHARE, make_figures
+from app.features.indexing.parsers.pages import FigureBlock, Page, PictureReader, join_lines, make_text_page
 
 MAX_SLIDE_TEXT = 60_000
 UNREADABLE_SLIDES_MESSAGE = "The text in this presentation couldn't be read."
@@ -18,6 +20,7 @@ class SlideContent:
     texts: list[str]
     pictures: list[Picture]
     notes: str
+    area: int
 
 
 def parse_slides(data: bytes, read_picture: PictureReader | None = None) -> list[Page]:
@@ -27,14 +30,16 @@ def parse_slides(data: bytes, read_picture: PictureReader | None = None) -> list
         slide_text = join_slide_text(slide, picture_texts)
         if len(slide_text) > MAX_SLIDE_TEXT:
             raise IndexingError(f"Slide {slide_number} has too much text to index.")
-        pages.append(make_text_page(slide_number, slide_text))
+        page = make_text_page(slide_number, slide_text)
+        pages.append(replace(page, blocks=[*page.blocks, *read_figures(slide)]))
     return pages
 
 
 def read_slides(data: bytes) -> list[SlideContent]:
     try:
         presentation = Presentation(BytesIO(data))
-        return [read_slide(slide) for slide in presentation.slides]
+        area = presentation.slide_width * presentation.slide_height
+        return [read_slide(slide, area) for slide in presentation.slides]
     except Exception:
         raise IndexingError(UNREADABLE_SLIDES_MESSAGE) from None
 
@@ -46,11 +51,11 @@ def join_slide_text(slide: SlideContent, picture_texts: list[str]) -> str:
     return slide_text.strip()
 
 
-def read_slide(slide) -> SlideContent:
+def read_slide(slide, area: int) -> SlideContent:
     shapes = flatten_shapes(slide.shapes)
     texts = [text for shape in shapes for text in read_shape(shape)]
     pictures = [shape for shape in shapes if isinstance(shape, Picture)]
-    return SlideContent(texts, pictures, read_notes(slide))
+    return SlideContent(texts, pictures, read_notes(slide), area)
 
 
 def flatten_shapes(shapes) -> list:
@@ -82,7 +87,19 @@ def read_notes(slide) -> str:
 
 def read_pictures(shapes: list[Picture], read_picture: PictureReader) -> list[str]:
     pictures = (open_visible_picture(shape) for shape in shapes)
-    return [read_picture(picture) for picture in pictures if picture is not None]
+    return [join_lines(read_picture(picture)) for picture in pictures if picture is not None]
+
+
+def read_figures(slide: SlideContent) -> list[FigureBlock]:
+    caption = find_slide_caption(slide.texts)
+    large = [shape for shape in slide.pictures if shape.width * shape.height >= slide.area * MIN_PAGE_SHARE]
+    pictures = (open_visible_picture(shape) for shape in large)
+    return make_figures((picture, caption) for picture in pictures if picture is not None)
+
+
+def find_slide_caption(texts: list[str]) -> str:
+    numbered = [text for text in texts if split_caption(text)[0] is not None]
+    return numbered[0] if numbered else "\n".join(texts)
 
 
 def open_visible_picture(shape: Picture) -> Image.Image | None:

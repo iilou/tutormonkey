@@ -45,7 +45,7 @@ Full detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results (evals)
 
-The eval covers the questions chat gets wrong today: named figures, facts only drawn in a picture, scanned pages and messy layouts. An earlier, easier eval on eight clean computer-science PDFs is in the git history.
+The eval covers the questions chat got wrong before this work: named figures, facts only drawn in a picture, scanned pages and messy layouts. An earlier, easier eval on eight clean computer-science PDFs is in the git history.
 
 110 questions, written by AI in the way a student would ask them, about ten chapters of one CC BY biology textbook ([`apps/api/evals/data/documents`](apps/api/evals/data/documents)). Four are clean PDFs and three are slide decks. The other three are messy on purpose: a scan, a crooked scan and a three-column layout.
 
@@ -161,7 +161,42 @@ Docling reads the PDFs and the slide text: layout, reading order, tables and cap
 - **Timings vary a lot** on this laptop, by up to two times between repeats of the same pages. The eval runs were at different times under different load, so the back-to-back row is the fairer comparison.
 - **Cost:** $0.07.
 
-Neither is the default yet. Figure descriptions come next, and then one parser is chosen.
+### Figures (2026-12-31)
+
+Each figure in a document is now cropped and described once by GPT-6 Luna while indexing, and "fig 9.13" in a question finds that figure by its number. Each parser was scored again with the same models. Before → after figures, one run each:
+
+| Answer correct | Baseline parser | Light OCR | Docling |
+| :--- | :--- | :--- | :--- |
+| **All (100)** | **64% → 74%** | **90% → 91%** | **93% → 94%** |
+| Clean documents (70) | 84% → 93% | 90% → 91% | 93% → 93% |
+| Messy documents (30) | 17% → 30% | 90% → 90% | 93% → 97% |
+| Clean PDF (40) | 90% → 95% | 90% → 92% | 95% → 95% |
+| Slides (30) | 77% → 90% | 90% → 90% | 90% → 90% |
+| Scanned (10) | 0% → 0% | 90% → 90% | 90% → 90% |
+| Scanned and distorted (10) | 0% → 0% | 100% → 100% | 100% → 100% |
+| Three columns (10) | 50% → 90% | 80% → 80% | 90% → 100% |
+| Simple (30) | 80% → 80% | 100% → 100% | 97% → 100% |
+| Memory (30) | 70% → 67% | 90% → 83% | 90% → 90% |
+| Diagram (20) | 25% → 70% | 65% → 85% | 85% → 90% |
+| – names a figure (10) | 30% → 70% | 50% → 80% | 90% → 90% |
+| – doesn't name one (10) | 20% → 70% | 80% → 90% | 80% → 90% |
+| Multi-hop (20) | 70% → 80% | 100% → 95% | 100% → 95% |
+| No answer (10) | 50% → 30% | 60% → 40% | 70% → 60% |
+
+| | Baseline parser | Light OCR | Docling |
+| :--- | :--- | :--- | :--- |
+| Page found, all (100) | 72% → 71% | 93% → 92% | 94% → 93% |
+| Figures described | 155 | 196 | 203 |
+| Whole run | $0.08 | $0.11 | $0.10 |
+
+- **Figures fix diagram questions, and help most where the parser reads least.** The baseline parser gained 9 of 20. Of its 6 misses, 4 are about scans it can't read. Light OCR gained 4 and Docling 1, because both already read most labels.
+- **The totals of light OCR and Docling moved by one answer, which is chance.** Two runs of the baseline parser with figures scored 75% and 74%, with 7 of 110 answers changed.
+- **A misread figure now gives a wrong answer with a citation.** Before, the AI said it couldn't see the picture. It miscounts the affected people in a family tree (Figure 8.12) with every parser, and names the wrong disease on a crowded chromosome map (Figure 10.11) in half the runs.
+- **No-answer questions got worse for all three parsers**, by 5 of 30 together. Luna often says the documents don't cover it, then answers from general knowledge anyway.
+- **Cost and time:** about $0.00014 and 0.4 seconds per figure. All 155 figures cost $0.02.
+- **Docling doesn't connect 5 figures to their number**, 3 in the three-column file and 2 in the clean scan. In the three-column file it joins the captions to the text next to them. Search still found the right pages.
+
+No parser is the default yet. One is chosen next.
 
 ### Judge calibration
 
@@ -283,4 +318,5 @@ It starts Docker Desktop, the containers, local auth, the API, the worker and th
 Known limitations:
 
 - **The eval questions are written by AI** (see 1), so real students may get worse results than the eval shows.
+- **No figure descriptions in production.** The indexing Lambda has no chat provider key, so figures there keep only their number and caption.
 - **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. OCR works in development (see [Light OCR](#light-ocr-2026-12-30) and [Docling](#docling-2026-12-30)) and goes live once a parser is chosen. Lecture handouts are often scanned, so this is the most common gap for students.

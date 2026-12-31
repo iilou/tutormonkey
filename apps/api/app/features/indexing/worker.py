@@ -6,10 +6,11 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.core import tracing
-from app.core.ai.embeddings.base import Embedder, EmbeddingError, get_embedder
+from app.core.ai.embeddings.base import EmbeddingError
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.models import Document
+from app.features.indexing.ai import IndexingAi, get_indexing_ai
 from app.features.indexing.claims import (
     claim_next_document,
     mark_failed,
@@ -26,14 +27,14 @@ logger = logging.getLogger("indexing")
 def run_worker() -> None:
     listen_for_shutdown()
     langfuse = tracing.start_tracing()
-    embedder = get_embedder()
+    ai = get_indexing_ai()
     with open_session() as db:
         requeue_interrupted_documents(db)
-    logger.info("Indexing worker started in %s mode with %s.", settings.environment, embedder.model_name)
+    logger.info("Indexing worker started in %s mode with %s.", settings.environment, ai.embedder.model_name)
 
     while True:
         try:
-            has_indexed = index_next_document(embedder)
+            has_indexed = index_next_document(ai)
         except DBAPIError:
             logger.warning("Lost the database connection. Retrying.", exc_info=True)
             time.sleep(SECONDS_BETWEEN_CHECKS)
@@ -44,12 +45,12 @@ def run_worker() -> None:
             time.sleep(SECONDS_BETWEEN_CHECKS)
 
 
-def index_next_document(embedder: Embedder) -> bool:
+def index_next_document(ai: IndexingAi) -> bool:
     with open_session() as db:
         document = claim_next_document(db)
         if document is None:
             return False
-        index_or_mark_failed(db, document, embedder)
+        index_or_mark_failed(db, document, ai)
         return True
 
 
@@ -62,10 +63,10 @@ def stop_worker(signal_number: int, frame: object) -> None:
     raise SystemExit(0)
 
 
-def index_or_mark_failed(db: Session, document: Document, embedder: Embedder) -> None:
+def index_or_mark_failed(db: Session, document: Document, ai: IndexingAi) -> None:
     document_id = document.id
     try:
-        process_document(db, document, embedder)
+        process_document(db, document, ai)
     except EmbeddingError as error:
         mark_failed(db, document_id, str(error))
     except Exception:

@@ -14,7 +14,7 @@ from app.core.models import Document
 from app.features.indexing import lambda_handler
 from app.features.indexing.lambda_handler import DocumentBusy, handle_dead_letters, handle_index_jobs
 from tests.courses import add_course
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 from tests.pdfs import text_pdf
 
 REPEATED_FAILURE = "Indexing failed repeatedly. Retry indexing."
@@ -28,7 +28,7 @@ class FailingEmbedder(FakeEmbedder):
 @pytest.fixture
 def use_embedder(monkeypatch):
     def use(embedder: FakeEmbedder) -> None:
-        monkeypatch.setattr(lambda_handler, "get_embedder", lambda: embedder)
+        monkeypatch.setattr(lambda_handler, "get_indexing_ai", lambda: fake_indexing_ai(embedder))
 
     use(FakeEmbedder())
     return use

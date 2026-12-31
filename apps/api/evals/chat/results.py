@@ -29,6 +29,8 @@ class RunInfo(Record):
     judge_model: str
     chat_prompt: str
     understanding_prompt: str
+    image_model: str | None = None
+    figure_prompt: str | None = None
     questions_file: str
     question_ids: list[str]
     documents: list[IndexedDocument]

@@ -9,7 +9,7 @@ from evals.chat.errors import EvalError
 from evals.chat.library import index_library, open_library
 from evals.chat.memory import peak_memory_mb
 from evals.tests.conftest import CELLS, DECK, SCAN
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 
 
 class CountingEmbedder(FakeEmbedder):
@@ -31,7 +31,7 @@ class DownEmbedder(FakeEmbedder):
 def index(session, fake_storage, documents_folder):
     def run(embedder: FakeEmbedder, reindex: bool = False, max_usd: int = 1, parser: str = "pdfium"):
         library = open_library(session, parser, embedder)
-        return library, index_library(session, library, embedder, max_usd, reindex)
+        return library, index_library(session, library, fake_indexing_ai(embedder), max_usd, reindex)
 
     return run
 
@@ -78,10 +78,10 @@ def test_a_document_that_fails_stays_failed_and_the_others_are_indexed(index):
 def test_a_crash_fails_only_that_document(index, monkeypatch):
     real = eval_library.process_document
 
-    def crash_on_cells(db, document, embedder):
+    def crash_on_cells(db, document, ai):
         if document.title == CELLS:
             raise RuntimeError("Parser crashed.")
-        real(db, document, embedder)
+        real(db, document, ai)
 
     monkeypatch.setattr(eval_library, "process_document", crash_on_cells)
 

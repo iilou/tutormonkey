@@ -8,7 +8,7 @@ from app.core.models import Document
 from app.features.indexing.processing import process_document
 from app.features.indexing.worker import index_or_mark_failed
 from tests.courses import add_course
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 from tests.pdfs import text_pdf
 
 
@@ -84,7 +84,7 @@ def test_failed_indexing_marks_the_trace_as_an_error(session, create_user, fake_
     fake_storage["key"] = text_pdf("Some text to index.")
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
-    index_or_mark_failed(session, document, FailingEmbedder())
+    index_or_mark_failed(session, document, fake_indexing_ai(FailingEmbedder()))
 
     root = named(spans(), "index-document")[0]
     assert attribute(root, "level") == "ERROR"
@@ -99,7 +99,7 @@ def test_process_document_reraises_embedding_errors(session, create_user, fake_s
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     with pytest.raises(EmbeddingError):
-        process_document(session, document, FailingEmbedder())
+        process_document(session, document, fake_indexing_ai(FailingEmbedder()))
 
     root = named(spans(), "index-document")[0]
     assert attribute(root, "level") == "ERROR"

@@ -9,13 +9,15 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.core import tracing
-from app.core.ai.chat.models import ChatModel, find_available_chat_model
+from app.core.ai.chat.models import ChatModel, find_available_chat_model, find_cheapest_image_model
 from app.core.ai.judges.base import get_judge
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.storage import StorageError
 from app.features.chat.ai import get_chat_ai
 from app.features.chat.prompt import CHAT_PROMPT_VERSION, UNDERSTANDING_PROMPT_VERSION
+from app.features.indexing.ai import IndexingAi
+from app.features.indexing.descriptions import PROMPT_VERSION as FIGURE_PROMPT_VERSION
 from evals.chat.answering import EvalModels, ask
 from evals.chat.errors import EvalError
 from evals.chat.library import Library, index_library, open_library
@@ -95,18 +97,28 @@ def evaluate(db: Session, options: Namespace, models: EvalModels, questions: lis
         check_same_run(resumed, models.chat_model, options.parser)
     question_ids = choose_question_ids(options.questions, questions)
 
-    embedder = models.ai.retrieval.embedder
-    library = open_library(db, options.parser, embedder)
-    documents = index_library(db, library, embedder, MAX_USD, options.reindex)
-    run = resumed or start_run(RESULTS_DIRECTORY, describe_new_run(options.parser, models, question_ids, documents))
+    indexing = choose_indexing_ai(models)
+    library = open_library(db, options.parser, indexing.embedder)
+    documents = index_library(db, library, indexing, MAX_USD, options.reindex)
+    info = describe_new_run(options.parser, models, indexing, question_ids, documents)
+    run = resumed or start_run(RESULTS_DIRECTORY, info)
 
     waiting = set(run.info.question_ids) - set(run.results)
     ask_all(db, library, models, run, [question for question in questions if question.id in waiting])
     return run
 
 
+def choose_indexing_ai(models: EvalModels) -> IndexingAi:
+    image_model = None if models.chat_model.is_local else find_cheapest_image_model()
+    return IndexingAi(models.ai.retrieval.embedder, image_model, models.ai.provider_for)
+
+
 def describe_new_run(
-    parser: str, models: EvalModels, question_ids: list[str], documents: list[IndexedDocument]
+    parser: str,
+    models: EvalModels,
+    indexing: IndexingAi,
+    question_ids: list[str],
+    documents: list[IndexedDocument],
 ) -> RunInfo:
     was_indexed = any(document.seconds is not None for document in documents)
     return RunInfo(
@@ -118,6 +130,8 @@ def describe_new_run(
         judge_model=models.judge.model_name,
         chat_prompt=CHAT_PROMPT_VERSION,
         understanding_prompt=UNDERSTANDING_PROMPT_VERSION,
+        image_model=indexing.image_model.id if indexing.image_model else None,
+        figure_prompt=FIGURE_PROMPT_VERSION if indexing.image_model else None,
         questions_file=QUESTIONS_FILE.name,
         question_ids=question_ids,
         documents=documents,

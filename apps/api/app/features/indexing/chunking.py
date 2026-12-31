@@ -4,12 +4,13 @@ from itertools import groupby
 
 from app.core.file_types import FILE_TYPES, FileType
 from app.features.indexing.errors import IndexingError
-from app.features.indexing.parsers.pages import Block, Page, TableBlock
+from app.features.indexing.parsers.pages import Block, FigureBlock, Page, TableBlock
 from app.features.indexing.parsers.registry import can_read_scans, choose_parser
 
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 160
 MAX_CHUNKS = 10000
+DESCRIPTION_LABEL = "In the picture: "
 NO_READABLE_TEXT_MESSAGE = "No readable text could be found in this file."
 SCANS_NOT_SUPPORTED_MESSAGE = "No text could be found in this file. Scanned PDFs are not supported yet."
 
@@ -18,6 +19,7 @@ SCANS_NOT_SUPPORTED_MESSAGE = "No text could be found in this file. Scanned PDFs
 class TextChunk:
     text: str
     location: dict
+    figure_number: str | None = None
 
 
 @dataclass(frozen=True)
@@ -26,16 +28,14 @@ class ChunkRules:
     can_be_empty: bool
 
 
-def chunk_file(data: bytes, file_type: FileType) -> list[TextChunk]:
+def parse_file(data: bytes, file_type: FileType) -> list[Page]:
     parse = choose_parser(file_type)
-    chunks = chunk_pages(parse(data), file_type)
-
-    if not chunks and not CHUNK_RULES[file_type].can_be_empty:
+    pages = parse(data)
+    has_text = any(page.text.strip() for page in pages)
+    if not has_text and not CHUNK_RULES[file_type].can_be_empty:
         message = NO_READABLE_TEXT_MESSAGE if can_read_scans(file_type) else SCANS_NOT_SUPPORTED_MESSAGE
         raise IndexingError(message)
-    if len(chunks) > MAX_CHUNKS:
-        raise IndexingError("This file has too much text to index.")
-    return chunks
+    return pages
 
 
 def chunk_pages(pages: list[Page], file_type: FileType) -> list[TextChunk]:
@@ -43,19 +43,32 @@ def chunk_pages(pages: list[Page], file_type: FileType) -> list[TextChunk]:
     number_key = CHUNK_RULES[file_type].number_key
     chunks = []
     for page in pages:
-        for text in split_blocks(page.blocks):
-            location = {"kind": location_kind, number_key: page.number}
-            chunks.append(TextChunk(text, location))
+        location = {"kind": location_kind, number_key: page.number}
+        for text, figure_number in split_blocks(page.blocks):
+            chunks.append(TextChunk(text, location, figure_number))
+    if len(chunks) > MAX_CHUNKS:
+        raise IndexingError("This file has too much text to index.")
     return chunks
 
 
-def split_blocks(blocks: list[Block]) -> Iterator[str]:
-    for is_table, group in groupby(blocks, key=lambda block: isinstance(block, TableBlock)):
-        if is_table:
-            for table in group:
-                yield from split_table(table)
+def split_blocks(blocks: list[Block]) -> Iterator[tuple[str, str | None]]:
+    for kind, group in groupby(blocks, key=type):
+        if kind is FigureBlock:
+            yield from ((text, figure.number) for figure in group if (text := join_figure(figure)))
+        elif kind is TableBlock:
+            yield from ((text, None) for table in group for text in split_table(table))
         else:
-            yield from split_text("\n".join(block.text for block in group))
+            yield from ((text, None) for text in split_text("\n".join(block.text for block in group)))
+
+
+def join_figure(figure: FigureBlock) -> str:
+    if not figure.number and not figure.description:
+        return ""
+    label = f"Figure {figure.number}" if figure.number else ""
+    description = f"{DESCRIPTION_LABEL}{figure.description}" if figure.description else ""
+    caption = f"{label} {figure.caption}".strip()
+    room = CHUNK_SIZE - len(description) - 1
+    return f"{caption[:room]}\n{description}".strip()
 
 
 def split_table(table: TableBlock) -> Iterator[str]:

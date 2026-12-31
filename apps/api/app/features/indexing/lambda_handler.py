@@ -5,9 +5,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core import queue, tracing
-from app.core.ai.embeddings.base import Embedder, get_embedder
 from app.core.db import open_session
 from app.core.index_status import MAX_ATTEMPTS, REPEATED_FAILURE_MESSAGE
+from app.features.indexing.ai import IndexingAi, get_indexing_ai
 from app.features.indexing.claims import (
     claim_document,
     mark_failed,
@@ -30,10 +30,10 @@ class DocumentBusy(Exception):
 
 def handle_index_jobs(event: dict, context: object) -> None:
     langfuse = tracing.start_tracing()
-    embedder = get_embedder()
+    ai = get_indexing_ai()
     try:
         for record in event["Records"]:
-            index_job(record, embedder)
+            index_job(record, ai)
     finally:
         langfuse.flush()
 
@@ -56,7 +56,7 @@ def handle_sweep(event: dict, context: object) -> None:
     logger.info("Sweep sent %s documents to the queue again.", len(document_ids))
 
 
-def index_job(record: dict, embedder: Embedder) -> None:
+def index_job(record: dict, ai: IndexingAi) -> None:
     document_id = read_document_id(record)
     if document_id is None:
         return
@@ -75,7 +75,7 @@ def index_job(record: dict, embedder: Embedder) -> None:
             return
 
         try:
-            process_document(db, document, embedder)
+            process_document(db, document, ai)
         except Exception:
             retry_later(db, document_id, receipt_handle)
             raise

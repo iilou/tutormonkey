@@ -9,6 +9,7 @@ from app.core.ai.chat.models import ChatModel
 from app.core.ai.chat.providers import PROVIDERS
 
 TIMEOUT_SECONDS = 45
+PICTURE_TYPE = "image/jpeg"
 
 BUSY_MESSAGE = "The model provider is busy. Try again in a minute."
 TIMEOUT_MESSAGE = "The model took too long to respond."
@@ -20,6 +21,7 @@ FAILED_MESSAGE = "The model couldn't finish this reply."
 class PromptMessage:
     role: Literal["user", "assistant"]
     content: str
+    picture: bytes | None = None
 
 
 @dataclass(frozen=True)

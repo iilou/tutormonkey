@@ -159,7 +159,7 @@ Everything after that is shared by all parsers: chunking, figure descriptions, e
 - While indexing, the cheapest chat model that can read images describes each figure once: what it shows, every label, and the order of any steps. The limit is 800 characters.
 - Only the cropped picture and its caption are sent, to a provider chat already uses.
 - Pictures covering less than 3% of the page, such as logos, are skipped. At most 300 figures are described per document, in page order.
-- The cost is charged to indexing credit. I estimate about $0.0003 per figure, so about $0.09 at the limit. The first run will show the real cost.
+- The cost is charged to indexing credit. It is about $0.00014 per figure, so about $0.04 at the limit.
 - If a description fails, or credit runs out partway, the figure keeps its number and caption, and the document still becomes ready.
 - With no image model available, as with local Ollama, only captions are used.
 
@@ -194,6 +194,16 @@ The first baseline is run twice, to see how many questions change by chance. If 
 **Light OCR, 2026-12-30:** it passes both rules, with the right page for 27 of the 30 messy questions and 66 of the 70 clean ones. It answered 27 of the messy ones correctly, which is the number Docling has to beat. A scanned page took 4 to 7 seconds on a laptop, so a scan of about 45 to 75 pages passes the 5 minutes after which a document counts as stuck. That limit has to grow before OCR goes live.
 
 **Docling, 2026-12-30:** it passes both rules, with the right page for 27 of the 30 messy questions and 67 of the 70 clean ones. It answered 28 of the messy ones correctly, one more than light OCR, so it is ahead by the rule above. One answer is within chance: 8 of 110 changed between the two baseline runs. It takes about twice as long as light OCR on a scanned page, 2.3 seconds instead of almost none on a page with stored text, and 2.8 GB of memory instead of 0.8 GB. In the eval run its 44-page scan took 5.6 minutes, so the 5-minute limit has to grow for Docling too, also for text PDFs above about 130 pages. Slides use Docling for the text and RapidOCR for the pictures, because Docling doesn't read those.
+
+**Figures, 2026-12-31:** all three parsers were scored again with descriptions and number lookup. Correct answers on all 100 questions went from 64 to 74 with today's parser, from 90 to 91 with light OCR and from 93 to 94 with Docling. On the 20 diagram questions they went from 5 to 14, from 13 to 17 and from 17 to 18. Both new parsers still pass both rules:
+
+| With figures | Right page, messy (30) | Right page, clean (70) | Correct, messy (30) |
+| :--- | :--- | :--- | :--- |
+| Today's | 8 | 63 | 9 |
+| Light OCR | 27 | 65 | 27 |
+| Docling | 26 | 67 | 29 |
+
+The two extra correct answers of Docling are still within chance. A description that is wrong gives a wrong answer with a citation, where the AI used to say it couldn't see the picture.
 
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 

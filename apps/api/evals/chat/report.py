@@ -29,8 +29,9 @@ def print_report(run: Run, questions: list[Question]) -> None:
 
 def describe_run(run: Run) -> str:
     info = run.info
+    figures = f"figures described by {info.image_model}" if info.image_model else "no figure descriptions"
     return (
-        f"{info.parser} parser, {info.model}, {info.embedding_model}, {info.reranker_model}, "
+        f"{info.parser} parser, {figures}, {info.model}, {info.embedding_model}, {info.reranker_model}, "
         f"judged by {info.judge_model}: {len(run.results)} of {len(info.question_ids)} questions"
     )
 

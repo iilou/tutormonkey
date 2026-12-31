@@ -1,3 +1,4 @@
+from base64 import b64encode
 from collections.abc import Iterator
 from functools import cache
 
@@ -6,6 +7,7 @@ import anthropic
 from app.core.ai.chat.base import (
     BUSY_MESSAGE,
     FAILED_MESSAGE,
+    PICTURE_TYPE,
     TIMEOUT_MESSAGE,
     TIMEOUT_SECONDS,
     UNAVAILABLE_MESSAGE,
@@ -13,6 +15,7 @@ from app.core.ai.chat.base import (
     ChatFinished,
     ChatProviderError,
     ChatRequest,
+    PromptMessage,
     TextDelta,
 )
 from app.core.config import settings
@@ -23,7 +26,7 @@ class AnthropicChat:
         self.client = get_client()
 
     def stream(self, request: ChatRequest) -> Iterator[ChatEvent]:
-        messages = [{"role": message.role, "content": message.content} for message in request.messages]
+        messages = [{"role": message.role, "content": build_content(message)} for message in request.messages]
         output_options = {}
         if request.output_schema is not None:
             output_options["output_config"] = {"format": {"type": "json_schema", "schema": request.output_schema}}
@@ -75,6 +78,13 @@ class AnthropicChat:
             yield ChatFinished(input_tokens, output_tokens, hit_output_limit=True)
         else:
             raise ChatProviderError(FAILED_MESSAGE)
+
+
+def build_content(message: PromptMessage) -> str | list[dict]:
+    if message.picture is None:
+        return message.content
+    picture = {"type": "base64", "media_type": PICTURE_TYPE, "data": b64encode(message.picture).decode()}
+    return [{"type": "image", "source": picture}, {"type": "text", "text": message.content}]
 
 
 @cache

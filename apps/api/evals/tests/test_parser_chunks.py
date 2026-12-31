@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -7,8 +8,9 @@ from pptx import Presentation
 from pptx.util import Inches
 
 from app.core.file_types import file_type_for_title
-from app.features.indexing.chunking import TextChunk, chunk_file
+from app.features.indexing.chunking import TextChunk, chunk_pages, parse_file
 from app.features.indexing.errors import IndexingError
+from app.features.indexing.parsers.pages import FigureBlock
 from evals.documents.build import OUTPUT_DIRECTORY
 from evals.documents.plan import CHAPTERS, DECKS
 from tests.decks import TITLE_ONLY_LAYOUT, save_deck
@@ -65,11 +67,16 @@ def fingerprint(chunk: TextChunk) -> str:
 
 
 def describe_chunks(name: str) -> list[str] | str:
+    file_type = file_type_for_title(name)
     try:
-        chunks = chunk_file(read_file(name), file_type_for_title(name))
+        pages = parse_file(read_file(name), file_type)
     except IndexingError as error:
         return str(error)
-    return [fingerprint(chunk) for chunk in chunks]
+    figures = [
+        replace(page, blocks=[block for block in page.blocks if isinstance(block, FigureBlock)]) for page in pages
+    ]
+    added = chunk_pages(figures, file_type)
+    return [fingerprint(chunk) for chunk in chunk_pages(pages, file_type) if chunk not in added]
 
 
 @pytest.mark.parametrize("name", [*DOCUMENTS, *ODD_FILES])

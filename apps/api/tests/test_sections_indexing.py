@@ -8,7 +8,7 @@ from app.features.indexing import sections
 from app.features.indexing.service import index_document
 from tests.courses import add_course
 from tests.decks import make_deck
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 from tests.pdfs import add_outline, make_pdf, text_stream
 
 BOOK_PAGES = ["Vectors", "Dot product", "body text", "Matrices", "body text", "Spaces"]
@@ -50,7 +50,7 @@ def test_indexing_a_pdf_stores_accepted_sections(session, create_user, fake_stor
     user_id, _ = create_user()
     document = add_document(session, user_id, fake_storage, book(BOOK_OUTLINE))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     rows = stored_sections(session, document)
     assert document.toc_status == "accepted"
@@ -68,7 +68,7 @@ def test_indexing_a_pdf_without_bookmarks_is_missing(session, create_user, fake_
     user_id, _ = create_user()
     document = add_document(session, user_id, fake_storage, book([]))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.toc_status == "missing"
     assert stored_sections(session, document) == []
@@ -79,7 +79,7 @@ def test_indexing_a_pdf_with_offset_bookmarks_is_rejected(session, create_user, 
     offset_outline = [(1, "Vectors", 3), (1, "Matrices", 5), (1, "Spaces", 6)]
     document = add_document(session, user_id, fake_storage, book(offset_outline))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.toc_status == "rejected"
     assert stored_sections(session, document) == []
@@ -90,7 +90,7 @@ def test_indexing_a_pdf_with_backwards_siblings_is_rejected(session, create_user
     backwards_outline = [(1, "Matrices", 4), (1, "Vectors", 1)]
     document = add_document(session, user_id, fake_storage, book(backwards_outline))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.toc_status == "rejected"
     assert stored_sections(session, document) == []
@@ -100,7 +100,7 @@ def test_indexing_slides_leaves_toc_status_null(session, create_user, fake_stora
     user_id, _ = create_user()
     document = add_document(session, user_id, fake_storage, make_deck([("Hello", None)]), file_type="slides")
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.toc_status is None
@@ -110,10 +110,10 @@ def test_indexing_slides_leaves_toc_status_null(session, create_user, fake_stora
 def test_reindexing_replaces_sections(session, create_user, fake_storage):
     user_id, _ = create_user()
     document = add_document(session, user_id, fake_storage, book(BOOK_OUTLINE))
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     fake_storage[document.storage_key] = book([(1, "Matrices", 4), (1, "Spaces", 6)])
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert [row.title for row in stored_sections(session, document)] == ["Matrices", "Spaces"]
 
@@ -121,13 +121,13 @@ def test_reindexing_replaces_sections(session, create_user, fake_storage):
 def test_outline_errors_do_not_fail_indexing(session, create_user, fake_storage, monkeypatch):
     user_id, _ = create_user()
     document = add_document(session, user_id, fake_storage, book(BOOK_OUTLINE))
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     def broken_outline(document):
         raise RuntimeError("Malformed outline.")
 
     monkeypatch.setattr(sections, "read_outline", broken_outline)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.toc_status == "error"
@@ -139,7 +139,7 @@ def test_indexing_rejects_outlines_whose_pages_go_backwards_across_levels(sessio
     child_past_next_chapter = [(1, "Vectors", 1), (2, "Dot product", 6), (1, "Matrices", 4)]
     document = add_document(session, user_id, fake_storage, book(child_past_next_chapter))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.toc_status == "rejected"
     assert stored_sections(session, document) == []
@@ -150,7 +150,7 @@ def test_indexing_rejects_children_that_start_before_their_parent(session, creat
     child_before_parent = [(1, "Matrices", 4), (2, "Dot product", 2), (1, "Spaces", 6)]
     document = add_document(session, user_id, fake_storage, book(child_before_parent))
 
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.toc_status == "rejected"
     assert stored_sections(session, document) == []
@@ -166,7 +166,7 @@ def test_sections_the_database_refuses_do_not_fail_indexing(session, create_user
         return [replace(draft, title=f"{draft.title}\x00") for draft in drafts]
 
     monkeypatch.setattr(sections, "build_sections", nul_titles)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.toc_status == "error"

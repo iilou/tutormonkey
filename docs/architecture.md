@@ -70,11 +70,12 @@ apps/api/app/
     index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
     file_types.py      every file type: extension, signature, location kind
     tracing.py         Langfuse client
-    search/            keyword and vector search, fusion and reranking over a user's chunks
+    figure_numbers.py  finds figure numbers in a question or caption and writes them one way
+    search/            keyword and vector search, fusion and reranking over a user's chunks, and figure lookup by number
     ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          parsers/ (one file per library, listed in registry.py), chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          parsers/ (one file per library, listed in registry.py), chunking, descriptions (a model describes each figure), claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
     bookmarks/         read, save and remove the one bookmark of a document
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
@@ -102,7 +103,10 @@ Rules:
 - Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
 - Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `PARSERS`, `CHUNK_RULES`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
-- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`. A block is text or a table. Text is cut every 1,200 characters. A table gets its own chunks, split between rows with the header repeated. `evals/tests/test_parser_chunks.py` fails if a change alters the chunks these two give for the eval documents.
+- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`. A block is text, a table or a figure. Text is cut every 1,200 characters. A table gets its own chunks, split between rows with the header repeated. A figure is one chunk: number, caption, then description. Figures come last on their page, so they never change its text chunks. `evals/tests/test_parser_chunks.py` fails if a change alters the text chunks these two give for the eval documents.
+- **Finding figures** (`parsers/figures.py`, `captions.py`) is shared by the PDF parsers. A stored picture covering 3% to 90% of the page gets the nearest line that starts like "Figure 9.13", below it first, then above. Pictures under one caption become one figure. A caption without a stored picture, as in a scan or a vector drawing, gets the space between it and the body text above. A page with no stored text gives no figures unless OCR read it, so a whole scanned page is never sent to a model. On a slide, every picture covering 3% or more is a figure, with the slide's text as its caption. Blank pictures are skipped.
+- **Describing figures** (`indexing/descriptions.py`): the cheapest available chat model with `reads_images` gets the cropped picture and its caption, eight at a time, up to 300 per document ([ADR 0006](adr/0006-ocr-local-figure-crops-to-chat-provider.md)). It is charged to indexing credit. If a call fails or credit runs out, the figure keeps its number and caption and the document still becomes ready. Without a model, as in the Lambda, which has no chat provider key, only captions are used. `get_indexing_ai` (`indexing/ai.py`) gives the embedder, image model and provider, and tests pass fakes instead.
+- **Finding a figure by number** (`core/search/figures.py`): code reads the numbers from the question and the rewritten query, without a model call. The figure is looked up in the open document first, then in the chat's scope, and its chunk goes first among the five passages. If nothing matches, search runs as usual.
 - `pdfium-rapidocr` and `python-pptx-rapidocr` add OCR that runs on our own machine. The first reads PDF pages that have no stored text. The second reads the visible part of every picture on a slide and puts its text before the speaker notes. RapidOCR is in the `parsers` dependency group (`uv sync --group parsers`), which the API and Lambda images leave out, so production can't use these two yet. Its model files come inside the package, so `uv.lock` pins them. Tests use a fake OCR engine.
 - `docling` reads PDFs and slides with Docling, also on our own machine. For PDFs it finds the layout, reading order, tables and captions, runs RapidOCR where there is no stored text, and leaves out page headers and footers. A paragraph over two pages is split where the page ends, so citations open the right page. It doesn't read pictures on slides, so those go through the same RapidOCR step as in `python-pptx-rapidocr`. It is in the `parsers` group too, as `docling-slim` with only the PDF, PowerPoint and OCR parts. Its layout and table models download from Hugging Face on first use: the layout model is pinned to a commit in `parsers/docling.py`, the table model to a tag by Docling itself. `docling-core` is a dev dependency, so the tests can load a saved Docling result without the models.
 
@@ -246,6 +250,7 @@ erDiagram
         uuid id PK
         uuid document_id FK
         int chunk_index
+        text figure_number
         text text
         vector embedding
         tsvector search_vector
@@ -348,7 +353,7 @@ erDiagram
 The diagram shows the main columns. The full schema is in `db/migrations/`, applied with `uv run python -m migrate` in `apps/api`.
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
-- **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
+- **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search. `figure_number` is set on a figure's chunk when its caption has a number, such as `9.13`. Documents indexed before this column have none until they are indexed again.
 - **courses:** a document is in exactly one course, `documents.course_id`. Every student can have one built-in course, Unsorted (`courses.is_unsorted`), created when a document first loses its course: it can't be renamed, deleted or added to ([ADR 0003](adr/0003-unsorted-is-a-real-course.md)). A course can't be empty, so losing its last document deletes it; the API answers 409 unless the request confirms that. The rules live in `core/courses.py`, because both `courses` and `documents` can empty a course, and an advisory lock per student keeps two changes from racing. A Library upload makes one course for its batch, titled by the chat model from the file names. `documents.course_position` is the reading order; documents uploaded into a course have no position and come last, oldest first. The course page, course covers, the reader's shelf and its previous and next shortcuts all follow it.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
@@ -370,7 +375,7 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (understand, search, rerank, note title, note place) add a `<step>-fallback` warning event.
+- Silent fallbacks (understand, search, rerank, note title, note place, describe figure) add a `<step>-fallback` warning event.
 - If Langfuse is down, the app keeps working.
 
 **Chat**, one trace per reply, grouped by user and conversation:
@@ -378,6 +383,7 @@ Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are 
 ```
 chat-reply
 ├── understand           search query, whether a quiz is wanted, its pages and topic
+├── figure-lookup        figure numbers in the question, and the figures found
 ├── retrieve             hybrid_rerank, top 5 passages
 │   ├── keyword-search   BM25, top 25
 │   ├── embed-query
@@ -410,7 +416,8 @@ Both carry the quiz and question ids. `quiz-question` also records the page scop
 ```
 index-document
 ├── read-file
-├── chunk-file
+├── parse-file
+├── describe-figures     one generation per figure
 └── embed-documents      one per batch
 ```
 
@@ -418,7 +425,7 @@ index-document
 
 ```
 eval-question
-├── understand, retrieve, chat    the same steps as chat-reply
+├── understand, figure-lookup, retrieve, chat    the same steps as chat-reply
 └── judge-*                       one per criterion
 ```
 
@@ -436,6 +443,7 @@ The scores `page_found`, `correct`, `faithfulness` and `citation_correctness` ar
 | Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
 | Hybrid search plus reranking | Best result in the earlier retrieval eval, on clean PDFs: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
+| Figures are described once, while indexing | Search can find a figure by what it shows, and a question costs nothing extra | Indexing takes longer and costs about $0.00014 per figure, also for figures nobody asks about. A misread figure gives a wrong answer with a citation |
 | Fall back when understanding, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
 | Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
 | Opened files are saved on the device | Reopening uses no mobile data | A file stays on the device until sign-out, or until the document list loads after it is deleted |

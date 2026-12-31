@@ -10,8 +10,9 @@ from app.core.config import settings
 from app.core.db import open_session
 from app.core.model_calls import charge_model_call
 from app.core.schemas import CitationOut, QuizRequest
+from app.core.search.figures import find_named_figures, put_first
 from app.core.search.passages import LibraryPassage
-from app.core.search.retrieval import retrieve
+from app.core.search.retrieval import FINAL_LIMIT, retrieve
 from app.features.chat.conversation import NewChat
 from app.features.chat.prompt import build_prompt
 from app.features.chat.quiz_context import RecentQuiz, load_recent_quiz
@@ -150,7 +151,8 @@ def find_evidence(db: Session, chat: NewChat, search_query: str) -> tuple[list[L
     is_limited = document_ids is not None
     if is_limited and not has_indexed_chunks(db, document_ids):
         return [], chat.scope.empty_notice
-    return retrieve(
+    figures = find_named_figures(db, chat.user_id, [chat.question, search_query], chat.document_id, document_ids)
+    passages, notice = retrieve(
         db,
         chat.user_id,
         chat.retrieval,
@@ -158,6 +160,7 @@ def find_evidence(db: Session, chat: NewChat, search_query: str) -> tuple[list[L
         strategy="hybrid_rerank",
         document_ids=document_ids,
     )
+    return put_first(figures, passages, FINAL_LIMIT), notice
 
 
 def describe_reply(

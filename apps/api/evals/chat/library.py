@@ -17,6 +17,7 @@ from app.core.file_types import FileType, file_type_for_title
 from app.core.index_status import FAILED, READY
 from app.core.models import Course, Document
 from app.core.profiles import ensure_profile
+from app.features.indexing.ai import IndexingAi
 from app.features.indexing.claims import mark_failed
 from app.features.indexing.processing import process_document
 from evals.chat.errors import EvalError
@@ -86,9 +87,9 @@ def add_document(db: Session, course: Course, file_name: str) -> Document:
 
 
 def index_library(
-    db: Session, library: Library, embedder: Embedder, max_usd: Decimal, reindex: bool
+    db: Session, library: Library, ai: IndexingAi, max_usd: Decimal, reindex: bool
 ) -> list[IndexedDocument]:
-    is_local = embedder.usd_per_million_tokens == 0
+    is_local = ai.embedder.usd_per_million_tokens == 0
     indexed = []
     for file_name in FILE_NAMES:
         if sum(document.cost_usd for document in indexed) >= max_usd:
@@ -103,7 +104,7 @@ def index_library(
 
         check_global_limit(db, is_local)
         spent_before = spent_by_user(db, library.user_id)
-        seconds = index_file(db, document, data, embedder)
+        seconds = index_file(db, document, data, ai)
         cost = spent_by_user(db, library.user_id) - spent_before
         error = document.index_error
         print(f"{file_name}: {error or f'indexed {pages} pages in {seconds:.1f} s'}")
@@ -120,7 +121,7 @@ def is_unchanged(document: Document, data: bytes) -> bool:
         return False
 
 
-def index_file(db: Session, document: Document, data: bytes, embedder: Embedder) -> float:
+def index_file(db: Session, document: Document, data: bytes, ai: IndexingAi) -> float:
     document.index_status = FAILED
     document.index_error = UNFINISHED_MESSAGE
     document.file_size = len(data)
@@ -130,7 +131,7 @@ def index_file(db: Session, document: Document, data: bytes, embedder: Embedder)
     document_id = document.id
     started = time.perf_counter()
     try:
-        process_document(db, document, embedder)
+        process_document(db, document, ai)
     except EmbeddingError as error:
         raise EvalError(f"Indexing stopped: {error}") from None
     except Exception:

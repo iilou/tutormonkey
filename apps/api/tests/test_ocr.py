@@ -8,10 +8,10 @@ from pptx.util import Inches
 from pypdf import PdfReader, PdfWriter
 
 from app.core.config import Settings
-from app.features.indexing.chunking import chunk_file
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.parsers import rapidocr
 from app.features.indexing.parsers.registry import PARSERS
+from tests.chunks import chunk_file
 from tests.decks import TITLE_ONLY_LAYOUT, save_deck
 from tests.fakes import FakeOcrEngine
 from tests.pdfs import drop_page, make_pdf, picture_pdf, text_stream

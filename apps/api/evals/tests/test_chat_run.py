@@ -249,3 +249,10 @@ def test_a_file_that_is_not_a_run_is_refused(run_eval, tmp_path):
 def test_unknown_questions_are_refused(run_eval):
     with pytest.raises(SystemExit, match="No such questions: nope"):
         run_eval("--questions", "nope")
+
+
+@pytest.mark.parametrize(("model", "image_model"), [(LUNA, "gpt-6-luna"), (QWEN, None)])
+def test_only_a_paid_run_describes_figures(run_eval, model, image_model):
+    run_eval("--questions", "cells", model=model)
+
+    assert run_eval.latest().info.image_model == image_model
