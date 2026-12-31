@@ -24,6 +24,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "docling-core>=2.109,<3",
     "numpy>=2.5.5",
     "openpyxl>=3.1.5",
     "pypdf>=6.21.4,<7",
@@ -33,6 +34,7 @@ dev = [
     "ruff>=0.17.6",
 ]
 parsers = [
+    "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,format-pptx,models-local]>=2.159,<3",
     "onnxruntime>=1.23,<2",
     "rapidocr>=3.10,<4",
 ]

@@ -141,7 +141,7 @@ Everything after that is shared by all parsers: chunking, figure descriptions, e
 | :--- | :--- | :--- |
 | Today's | pdfium | python-pptx |
 | Light OCR | pdfium, plus RapidOCR on scanned pages | python-pptx, plus the pictures on each slide |
-| Docling | Docling | Docling |
+| Docling | Docling | Docling, plus RapidOCR on the pictures on each slide |
 
 - Everything runs on our own machine. No file goes to an outside OCR service.
 - Moving today's parser behind the new interface must not change its chunks. A test checks this.
@@ -192,6 +192,8 @@ The first baseline is run twice, to see how many questions change by chance. If 
 **Baseline, 2026-12-30, GPT-6 Luna:** no question changed on page found between the two runs, so the limit stays at 2. To win, a parser must find the right page for more than 8 of the 30 messy questions and at least 62 of the 70 clean ones. A run cost $0.06. Scores are in the README.
 
 **Light OCR, 2026-12-30:** it passes both rules, with the right page for 27 of the 30 messy questions and 66 of the 70 clean ones. It answered 27 of the messy ones correctly, which is the number Docling has to beat. A scanned page took 4 to 7 seconds on a laptop, so a scan of about 45 to 75 pages passes the 5 minutes after which a document counts as stuck. That limit has to grow before OCR goes live.
+
+**Docling, 2026-12-30:** it passes both rules, with the right page for 27 of the 30 messy questions and 67 of the 70 clean ones. It answered 28 of the messy ones correctly, one more than light OCR, so it is ahead by the rule above. One answer is within chance: 8 of 110 changed between the two baseline runs. It takes about twice as long as light OCR on a scanned page, 2.3 seconds instead of almost none on a page with stored text, and 2.8 GB of memory instead of 0.8 GB. In the eval run its 44-page scan took 5.6 minutes, so the 5-minute limit has to grow for Docling too, also for text PDFs above about 130 pages. Slides use Docling for the text and RapidOCR for the pictures, because Docling doesn't read those.
 
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 

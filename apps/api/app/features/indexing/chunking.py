@@ -1,8 +1,10 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import groupby
 
 from app.core.file_types import FILE_TYPES, FileType
 from app.features.indexing.errors import IndexingError
-from app.features.indexing.parsers.pages import Page
+from app.features.indexing.parsers.pages import Block, Page, TableBlock
 from app.features.indexing.parsers.registry import can_read_scans, choose_parser
 
 CHUNK_SIZE = 1200
@@ -41,23 +43,58 @@ def chunk_pages(pages: list[Page], file_type: FileType) -> list[TextChunk]:
     number_key = CHUNK_RULES[file_type].number_key
     chunks = []
     for page in pages:
-        page_text = page.text
-        for start, end in split_into_ranges(page_text):
-            text = page_text[start:end].strip()
-            if text:
-                location = {"kind": location_kind, number_key: page.number}
-                chunks.append(TextChunk(text, location))
+        for text in split_blocks(page.blocks):
+            location = {"kind": location_kind, number_key: page.number}
+            chunks.append(TextChunk(text, location))
     return chunks
 
 
-def split_into_ranges(text: str) -> list[tuple[int, int]]:
+def split_blocks(blocks: list[Block]) -> Iterator[str]:
+    for is_table, group in groupby(blocks, key=lambda block: isinstance(block, TableBlock)):
+        if is_table:
+            for table in group:
+                yield from split_table(table)
+        else:
+            yield from split_text("\n".join(block.text for block in group))
+
+
+def split_table(table: TableBlock) -> Iterator[str]:
+    room = CHUNK_SIZE - len(table.header) - 1
+    if room < CHUNK_SIZE // 2:
+        yield from split_text(table.text)
+        return
+
+    lines: list[str] = []
+    for row in table.rows:
+        for line in split_text(row, room):
+            is_full = len("\n".join([*lines, line])) > room
+            if is_full:
+                yield join_table(table.header, lines)
+                lines = []
+            lines.append(line)
+    if lines or table.header:
+        yield join_table(table.header, lines)
+
+
+def join_table(header: str, lines: list[str]) -> str:
+    return "\n".join(line for line in (header, *lines) if line)
+
+
+def split_text(text: str, size: int = CHUNK_SIZE) -> Iterator[str]:
+    for start, end in split_into_ranges(text, size):
+        part = text[start:end].strip()
+        if part:
+            yield part
+
+
+def split_into_ranges(text: str, size: int = CHUNK_SIZE) -> list[tuple[int, int]]:
     ranges = []
     start = 0
     while start < len(text):
-        end = min(len(text), start + CHUNK_SIZE)
+        end = min(len(text), start + size)
 
         if end < len(text):
-            last_space = max(text.rfind(space, start + CHUNK_SIZE // 2, end) for space in (" ", "\n", "\t"))
+            last_space = max(text.rfind(space, start + size // 2, end) for space in (" ", "\n", "\t"))
             if last_space != -1:
                 end = last_space + 1
 

@@ -126,7 +126,42 @@ The same parsers, plus RapidOCR on scanned pages and on the pictures in slides. 
 - **It is slow and needs more memory.** The two scans took 7 seconds per page in this run and about 4 with nothing else running, on a laptop processor. Peak memory was 766 MB, against 292 MB.
 - **Cost:** $0.08.
 
-It isn't the default yet. Docling is scored next, and then one of them is chosen.
+### Docling (2026-12-30)
+
+Docling reads the PDFs and the slide text: layout, reading order, tables and captions, with RapidOCR where a page has no stored text. It doesn't read pictures on slides, so those go through the same OCR as above. It also runs on our own machine. One run with the same models, next to the second baseline run and the light OCR run:
+
+| Questions | Page found: baseline | Light OCR | Docling | Answer correct: baseline | Light OCR | Docling |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **All (100)** | 72% | 93% | **94%** | 64% | 90% | **93%** |
+| Clean documents (70) | 91% | 94% | 96% | 84% | 90% | 93% |
+| Messy documents (30) | 27% | 90% | 90% | 17% | 90% | 93% |
+| Clean PDF (40) | 92% | 98% | 98% | 90% | 90% | 95% |
+| Slides (30) | 90% | 90% | 93% | 77% | 90% | 90% |
+| Scanned (10) | 0% | 90% | 90% | 0% | 90% | 90% |
+| Scanned and distorted (10) | 0% | 90% | 90% | 0% | 100% | 100% |
+| Three columns (10) | 80% | 90% | 90% | 50% | 80% | 90% |
+| Simple (30) | 80% | 100% | 100% | 80% | 100% | 97% |
+| Memory (30) | 67% | 83% | 83% | 70% | 90% | 90% |
+| Diagram (20) | 70% | 100% | 100% | 25% | 65% | 85% |
+| Multi-hop (20) | 70% | 90% | 95% | 70% | 100% | 100% |
+| No answer (10) | | | | 50% | 60% | 70% |
+
+| Speed and memory | Baseline | Light OCR | Docling |
+| :--- | :--- | :--- | :--- |
+| Scanned page, both parsers timed back to back | can't read it | 4 to 7 s | 7 to 16 s |
+| Scanned page, in each eval run | can't read it | 7.0 s | 7.3 s |
+| Page of a PDF with stored text, in the eval run | 0.03 s | 0.05 s | 2.3 s |
+| Slide, in the eval run | 0.02 s | 0.7 s | 0.7 s |
+| All 354 pages, in the eval run | 7 s | 10 min | 16 min |
+| Peak memory | 292 MB | 766 MB | 2,842 MB |
+
+- **It is slightly ahead of light OCR, mostly within chance.** 7 answers went from wrong to right and 3 from right to wrong. On the messy documents the two find the same number of pages, and Docling has one more correct answer, 28 against 27.
+- **The one clear gain is diagrams in PDFs with stored text.** Light OCR skips those pages. Docling reads the labels inside their figures.
+- **The cost is time and memory:** about twice as long per scanned page, seconds instead of almost nothing on ordinary PDFs, and almost four times the memory.
+- **Timings vary a lot** on this laptop, by up to two times between repeats of the same pages. The eval runs were at different times under different load, so the back-to-back row is the fairer comparison.
+- **Cost:** $0.07.
+
+Neither is the default yet. Figure descriptions come next, and then one parser is chosen.
 
 ### Judge calibration
 
@@ -148,7 +183,7 @@ In `apps/api`, with the local stack running. The eval refuses to run against a h
 
 - `uv run python -m evals.chat <model>` indexes the ten documents, asks all the questions and prints the scores. Unchanged documents are skipped. It needs the model's key, `VOYAGE_API_KEY` and `OPENROUTER_API_KEY`, and stops at $2.00.
 - `uv run python -m evals.chat qwen3:4b` does the same for free, with local models for search, answers and judging. It shows that the eval works, not how good the app is. It needs `ollama pull` for `qwen3:4b`, `qwen3:0.6b` and `qwen3-embedding:0.6b`.
-- `--parser rapidocr` reads the files with OCR. It needs `uv sync --group parsers` first. The default is `pdfium`.
+- `--parser rapidocr` reads the files with OCR, and `--parser docling` reads them with Docling, which downloads its models on first use. Both need `uv sync --group parsers` first. The default is `pdfium`.
 - `--questions <id> <id>` asks only some questions, `--compare <file>` lists what changed since an earlier run, `--resume <file>` finishes a stopped run, and `--reindex` indexes unchanged documents again. Results are saved in `evals/data/results/chat/`. With Langfuse keys set, each question is also sent there as a trace with its scores.
 - `uv run python -m evals.intent <model> [limit] --user <id>` checks how chat reads 42 messages that do or don't ask for a quiz: quiz, answer, pages and topic (stops at $0.25).
 
@@ -248,4 +283,4 @@ It starts Docker Desktop, the containers, local auth, the API, the worker and th
 Known limitations:
 
 - **The eval questions are written by AI** (see 1), so real students may get worse results than the eval shows.
-- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. OCR works in development (see [Light OCR](#light-ocr-2026-12-30)) and goes live once a parser is chosen. Lecture handouts are often scanned, so this is the most common gap for students.
+- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. OCR works in development (see [Light OCR](#light-ocr-2026-12-30) and [Docling](#docling-2026-12-30)) and goes live once a parser is chosen. Lecture handouts are often scanned, so this is the most common gap for students.

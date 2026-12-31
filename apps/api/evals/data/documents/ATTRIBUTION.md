@@ -59,3 +59,7 @@ These figures have no credit in the book or the slides, and we didn't find the o
 - The cholesterol on slide 43 and the amino acid on slide 51 of `02-chemistry-of-life.pptx`
 
 Where a caption names a person but no licence, we rely on the book's own licence too.
+
+### Used elsewhere
+
+`apps/api/tests/docling_result.json` holds the text of three pages of `13-animal-reproduction.pdf`, as Docling read them. The same licence and credits apply to it.

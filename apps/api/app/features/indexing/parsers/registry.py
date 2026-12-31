@@ -2,14 +2,23 @@ from functools import partial
 
 from app.core.config import settings
 from app.core.file_types import FileType
+from app.features.indexing.parsers import docling
 from app.features.indexing.parsers.pages import Parser
 from app.features.indexing.parsers.pdfium import parse_pdf
 from app.features.indexing.parsers.python_pptx import parse_slides
 from app.features.indexing.parsers.rapidocr import read_picture
 
 PARSERS: dict[FileType, dict[str, Parser]] = {
-    "pdf": {"pdfium": parse_pdf, "pdfium-rapidocr": partial(parse_pdf, read_picture=read_picture)},
-    "slides": {"python-pptx": parse_slides, "python-pptx-rapidocr": partial(parse_slides, read_picture=read_picture)},
+    "pdf": {
+        "pdfium": parse_pdf,
+        "pdfium-rapidocr": partial(parse_pdf, read_picture=read_picture),
+        "docling": docling.parse_pdf,
+    },
+    "slides": {
+        "python-pptx": parse_slides,
+        "python-pptx-rapidocr": partial(parse_slides, read_picture=read_picture),
+        "docling": partial(docling.parse_slides, read_picture=read_picture),
+    },
 }
 PARSERS_WITHOUT_OCR = {"pdfium", "python-pptx"}
 

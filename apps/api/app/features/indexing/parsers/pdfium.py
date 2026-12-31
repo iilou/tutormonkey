@@ -22,15 +22,9 @@ def parse_pdf(data: bytes, read_picture: PictureReader | None = None) -> list[Pa
 
 
 def read_stored_text(data: bytes) -> list[Page]:
+    page_count = count_pages(data)
+    document = pdfium.PdfDocument(data)
     try:
-        document = pdfium.PdfDocument(data)
-    except Exception:
-        raise IndexingError(UNREADABLE_PDF_MESSAGE) from None
-
-    try:
-        page_count = len(document)
-        if page_count > MAX_PAGES:
-            raise IndexingError(f"PDFs can have at most {MAX_PAGES} pages.")
         return [make_text_page(number, read_page_text(document, number)) for number in range(1, page_count + 1)]
     except IndexingError:
         raise
@@ -38,6 +32,18 @@ def read_stored_text(data: bytes) -> list[Page]:
         raise IndexingError(UNREADABLE_PDF_MESSAGE) from None
     finally:
         document.close()
+
+
+def count_pages(data: bytes) -> int:
+    try:
+        document = pdfium.PdfDocument(data)
+        page_count = len(document)
+        document.close()
+    except Exception:
+        raise IndexingError(UNREADABLE_PDF_MESSAGE) from None
+    if page_count > MAX_PAGES:
+        raise IndexingError(f"PDFs can have at most {MAX_PAGES} pages.")
+    return page_count
 
 
 def read_page_text(document: pdfium.PdfDocument, page_number: int) -> str:

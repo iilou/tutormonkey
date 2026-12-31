@@ -10,9 +10,22 @@ class TextBlock:
 
 
 @dataclass(frozen=True)
+class TableBlock:
+    header: str
+    rows: list[str]
+
+    @property
+    def text(self) -> str:
+        return "\n".join(line for line in (self.header, *self.rows) if line)
+
+
+Block = TextBlock | TableBlock
+
+
+@dataclass(frozen=True)
 class Page:
     number: int
-    blocks: list[TextBlock]
+    blocks: list[Block]
 
     @property
     def text(self) -> str:

@@ -21,20 +21,22 @@ class SlideContent:
 
 
 def parse_slides(data: bytes, read_picture: PictureReader | None = None) -> list[Page]:
-    try:
-        presentation = Presentation(BytesIO(data))
-        slides = [read_slide(slide) for slide in presentation.slides]
-    except Exception:
-        raise IndexingError(UNREADABLE_SLIDES_MESSAGE) from None
-
     pages = []
-    for slide_number, slide in enumerate(slides, start=1):
+    for slide_number, slide in enumerate(read_slides(data), start=1):
         picture_texts = read_pictures(slide.pictures, read_picture) if read_picture else []
         slide_text = join_slide_text(slide, picture_texts)
         if len(slide_text) > MAX_SLIDE_TEXT:
             raise IndexingError(f"Slide {slide_number} has too much text to index.")
         pages.append(make_text_page(slide_number, slide_text))
     return pages
+
+
+def read_slides(data: bytes) -> list[SlideContent]:
+    try:
+        presentation = Presentation(BytesIO(data))
+        return [read_slide(slide) for slide in presentation.slides]
+    except Exception:
+        raise IndexingError(UNREADABLE_SLIDES_MESSAGE) from None
 
 
 def join_slide_text(slide: SlideContent, picture_texts: list[str]) -> str:

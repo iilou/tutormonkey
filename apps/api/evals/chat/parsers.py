@@ -12,6 +12,7 @@ class ParserPair:
 PARSER_PAIRS = {
     "pdfium": ParserPair(pdf="pdfium", slides="python-pptx"),
     "rapidocr": ParserPair(pdf="pdfium-rapidocr", slides="python-pptx-rapidocr"),
+    "docling": ParserPair(pdf="docling", slides="docling"),
 }
 
 
