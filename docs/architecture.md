@@ -411,7 +411,15 @@ index-document
 └── embed-documents      one per batch
 ```
 
-Evals are not traced. Their results files hold each question's search query, passages, answer and verdicts.
+**Chat eval**, one trace per question, grouped into a session per run and tagged `eval`, the parser and the question category:
+
+```
+eval-question
+├── understand, retrieve, chat    the same steps as chat-reply
+└── judge-*                       one per criterion
+```
+
+The scores `page_found`, `correct`, `faithfulness` and `citation_correctness` are on the trace, with the judge's reason as the comment. A question the judge failed on has no score for that criterion. Indexing the test documents gives normal `index-document` traces. The results file stays the source for reports. The quiz-request eval is not traced.
 
 **Open before the beta:** traces contain prompts, passages and answers, so users' document text reaches Langfuse. The privacy policy must say so.
 

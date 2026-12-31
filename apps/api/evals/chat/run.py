@@ -3,6 +3,7 @@ import sys
 from argparse import Namespace
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -22,6 +23,7 @@ from evals.chat.limits import check_everything_is_local, check_global_limit
 from evals.chat.memory import peak_memory_mb
 from evals.chat.report import print_comparison, print_report
 from evals.chat.results import IndexedDocument, Run, RunInfo, read_run, start_run
+from evals.chat.tracing import trace_question
 from evals.questions.cases import QUESTIONS_FILE, Question, read_questions
 
 RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "chat"
@@ -35,8 +37,7 @@ def main(arguments: list[str] | None = None) -> None:
     options = read_options(arguments)
     sys.stdout.reconfigure(encoding="utf-8")
     settings.personal_credits_enabled = False
-    settings.tracing_enabled = False
-    tracing.start_tracing()
+    langfuse = tracing.start_tracing()
     try:
         check_everything_is_local()
         questions = read_questions(QUESTIONS_FILE)
@@ -48,6 +49,8 @@ def main(arguments: list[str] | None = None) -> None:
         sys.exit(str(error))
     except StorageError:
         sys.exit(STORAGE_ERROR)
+    finally:
+        langfuse.flush()
 
     print_report(run, questions)
     if previous is not None:
@@ -142,7 +145,7 @@ def ask_all(db: Session, library: Library, models: EvalModels, run: Run, questio
             return
         try:
             check_global_limit(db, models.chat_model.is_local)
-            result = ask(db, library, models, question)
+            result = trace_question(run, question, partial(ask, db, library, models, question))
         except EvalError as error:
             raise EvalError(f"{error}\nFinish the run by adding --resume {run.path}") from None
         run.save(result)

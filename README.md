@@ -39,7 +39,7 @@ flowchart LR
 - **Backend:** FastAPI with one folder per feature. In production, documents are indexed by a Lambda fed from SQS, with a sweeper for lost jobs. Locally, a worker polls Postgres with `FOR UPDATE SKIP LOCKED`.
 - **Frontend:** Next.js and React Query. PDFs render with pdf.js, slide decks in the browser.
 - **Auth and data:** Neon Auth, Neon Postgres with pgvector, private R2 storage. Every query is scoped to the signed-in user.
-- **Observability:** every chat reply and indexing run is traced to Langfuse with tokens, cost and latency.
+- **Observability:** every chat reply, indexing run and eval question is traced to Langfuse with tokens, cost and latency.
 
 Full detail: [docs/architecture.md](docs/architecture.md).
 
@@ -84,7 +84,7 @@ In `apps/api`, with the local stack running. The eval refuses to run against a h
 
 - `uv run python -m evals.chat <model>` indexes the ten documents, asks all the questions and prints the scores. Unchanged documents are skipped. It needs the model's key, `VOYAGE_API_KEY` and `OPENROUTER_API_KEY`, and stops at $2.00.
 - `uv run python -m evals.chat qwen3:4b` does the same for free, with local models for search, answers and judging. It shows that the eval works, not how good the app is. It needs `ollama pull` for `qwen3:4b`, `qwen3:0.6b` and `qwen3-embedding:0.6b`.
-- `--questions <id> <id>` asks only some questions, `--compare <file>` lists what changed since an earlier run, `--resume <file>` finishes a stopped run, and `--reindex` indexes unchanged documents again. Results are saved in `evals/data/results/chat/`.
+- `--questions <id> <id>` asks only some questions, `--compare <file>` lists what changed since an earlier run, `--resume <file>` finishes a stopped run, and `--reindex` indexes unchanged documents again. Results are saved in `evals/data/results/chat/`. With Langfuse keys set, each question is also sent there as a trace with its scores.
 - `uv run python -m evals.intent <model> [limit] --user <id>` checks how chat reads 42 messages that do or don't ask for a quiz: quiz, answer, pages and topic (stops at $0.25).
 
 ## Cost & latency

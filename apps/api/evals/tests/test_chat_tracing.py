@@ -1,0 +1,79 @@
+import json
+
+import pytest
+from langfuse import Langfuse
+
+from evals.tests.conftest import SCAN
+from tests.fakes import FakeChatProvider, FakeJudge
+
+
+@pytest.fixture
+def scores(run_eval, monkeypatch) -> list[dict]:
+    sent = []
+    monkeypatch.setattr(Langfuse, "score_current_trace", lambda client, **score: sent.append(score))
+    return sent
+
+
+def roots(spans) -> list:
+    return [span for span in spans() if span.name == "eval-question"]
+
+
+def values(scores: list[dict]) -> dict[str, int]:
+    return {score["name"]: score["value"] for score in scores}
+
+
+def test_each_question_is_one_trace_holding_every_step(run_eval, scores, spans):
+    run_eval("--questions", "cells", "nothing")
+
+    first, second = roots(spans)
+    assert first.context.trace_id != second.context.trace_id
+    steps = {span.name for span in spans() if span.context.trace_id == first.context.trace_id}
+    assert {"understand", "retrieve", "chat", "judge-answer_correctness", "judge-faithfulness"} <= steps
+    [path] = run_eval.files()
+    assert first.attributes["session.id"] == second.attributes["session.id"] == path.stem
+    assert "Lactate" in first.attributes["langfuse.observation.output"]
+    assert json.loads(first.attributes["langfuse.observation.metadata.pages"])[0][0]["page"] == 2
+
+
+def test_the_scores_are_on_the_trace_with_the_judges_reason(run_eval, scores):
+    run_eval.judge = FakeJudge(verdicts={"answer_correctness": False})
+
+    run_eval("--questions", "cells")
+
+    assert values(scores) == {"page_found": 1, "correct": 0, "faithfulness": 1, "citation_correctness": 1}
+    [correct] = [score for score in scores if score["name"] == "correct"]
+    assert correct["comment"] == "Checked answer_correctness."
+
+
+def test_a_no_answer_question_is_correct_when_it_refuses_and_has_no_page_score(run_eval, scores):
+    run_eval("--questions", "nothing")
+
+    assert values(scores) == {"correct": 1, "faithfulness": 1}
+
+
+def test_a_question_on_a_failed_document_scores_zero_with_the_reason(run_eval, scores, spans):
+    run_eval("--questions", "scan")
+
+    assert values(scores) == {"page_found": 0, "correct": 0}
+    assert SCAN in scores[-1]["comment"]
+    assert len(roots(spans)) == 1
+
+
+def test_a_judge_error_sends_no_score(run_eval, scores):
+    run_eval.judge = FakeJudge(fail={"answer_correctness"})
+
+    run_eval("--questions", "cells")
+
+    assert "correct" not in values(scores)
+
+
+def test_traces_are_sent_even_when_the_run_stops(run_eval, scores, monkeypatch):
+    flushes = []
+    monkeypatch.setattr(Langfuse, "flush", lambda client: flushes.append(1))
+    run_eval.provider = FakeChatProvider([], fail_with="Down.")
+
+    with pytest.raises(SystemExit):
+        run_eval("--questions", "cells")
+
+    assert flushes == [1]
+    assert scores == []
