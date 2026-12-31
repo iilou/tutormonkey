@@ -45,7 +45,7 @@ Full detail: [docs/architecture.md](docs/architecture.md).
 
 ## Results (evals)
 
-The eval was rebuilt around the questions chat gets wrong today, and **its first scores are not in yet**. The results of the earlier eval, on eight clean computer-science PDFs, are in the git history. Those PDFs were too easy to show the problems below.
+The eval covers the questions chat gets wrong today: named figures, facts only drawn in a picture, scanned pages and messy layouts. An earlier, easier eval on eight clean computer-science PDFs is in the git history.
 
 110 questions, written by AI in the way a student would ask them, about ten chapters of one CC BY biology textbook ([`apps/api/evals/data/documents`](apps/api/evals/data/documents)). Four are clean PDFs and three are slide decks. The other three are messy on purpose: a scan, a crooked scan and a three-column layout.
 
@@ -63,6 +63,42 @@ Each question goes through the same functions as in the app and gets two scores:
 - **Answer correct:** a judge model, DeepSeek V4 Flash 0731, compares the answer with a reference answer. For a no-answer question, it checks that the AI said it couldn't find it.
 
 The judge also checks that the answer is faithful to its passages and that each citation supports its sentence.
+
+### Baseline (2026-12-30)
+
+Today's parser (pdfium and python-pptx) with GPT-6 Luna, `voyage-4-lite` and `rerank-3-lite`. The baseline ran twice to see how much changes by chance. Where the two runs differ, both scores are shown.
+
+| Questions | Page found | Answer correct |
+| :--- | :--- | :--- |
+| **All (100)** | **72%** | **65%, 64%** |
+| Clean documents (70) | 91% | 84% |
+| Messy documents (30) | 27% | 20%, 17% |
+| Clean PDF (40) | 92% | 88%, 90% |
+| Slides (30) | 90% | 80%, 77% |
+| Scanned (10) | 0% | 0% |
+| Scanned and distorted (10) | 0% | 0% |
+| Three columns (10) | 80% | 60%, 50% |
+| Simple (30) | 80% | 80% |
+| Memory (30) | 67% | 70% |
+| – 1 turn ago (10) | 80% | 80% |
+| – 3 turns ago (10) | 80% | 80% |
+| – 5 turns ago (5) | 20% | 40%, 60% |
+| – 10 turns ago (5) | 60% | 60%, 40% |
+| Diagram (20) | 70% | 25% |
+| Multi-hop (20) | 70% | 75%, 70% |
+| No answer (10) | | 40%, 50% |
+
+| Check | Passed |
+| :--- | :--- |
+| Faithful to the passages | 89%, 93% |
+| Citations support their sentences | 93% |
+| Cites a source | 84%, 88% |
+
+- **Scans can't be read at all.** Both scanned documents fail to index, so their 20 questions, and 2 of the 10 no-answer ones, count as wrong.
+- **Diagrams are the biggest gap on readable documents.** Search often finds the right page, but the answer is in a picture the AI never sees.
+- **Luna often answers from general knowledge** when the documents don't cover a question, instead of saying so.
+- **Chance:** no question changed on page found. On answer correct, 8 of 110 did, 4 each way. Small groups can move by 10 or 20 points on one question.
+- **Cost:** $0.06 per run, of which $0.02 is the judge. Indexing took 0.02 seconds per page and 292 MB of memory at its peak.
 
 ### Judge calibration
 

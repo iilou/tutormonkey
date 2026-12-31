@@ -189,6 +189,8 @@ If both new parsers pass, the one with more correct answers on the messy questio
 
 The first baseline is run twice, to see how many questions change by chance. If more than 2 of the 70 clean ones do, the limit in rule 2 is raised to that number before any new parser is scored.
 
+**Baseline, 2026-12-30, GPT-6 Luna:** no question changed on page found between the two runs, so the limit stays at 2. To win, a parser must find the right page for more than 8 of the 30 messy questions and at least 62 of the 70 clean ones. A run cost $0.06. Scores are in the README.
+
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 
 ## 7. Order of work
