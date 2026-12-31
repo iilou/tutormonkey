@@ -2,7 +2,10 @@ import json
 from collections.abc import Callable
 from decimal import Decimal
 from random import Random
+from types import SimpleNamespace
 from uuid import UUID
+
+from PIL import Image
 
 from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
 from app.core.ai.embeddings.base import Embeddings
@@ -30,6 +33,16 @@ class FakeQueue:
 
     def delay_message(self, receipt_handle: str, seconds: int) -> None:
         self.delays.append((receipt_handle, seconds))
+
+
+class FakeOcrEngine:
+    def __init__(self, lines: list[str]) -> None:
+        self.lines = lines
+        self.pictures: list[Image.Image] = []
+
+    def __call__(self, picture: Image.Image) -> SimpleNamespace:
+        self.pictures.append(picture)
+        return SimpleNamespace(txts=tuple(self.lines) or None)
 
 
 class FakeEmbedder:

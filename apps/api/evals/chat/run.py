@@ -18,9 +18,10 @@ from app.features.chat.ai import get_chat_ai
 from app.features.chat.prompt import CHAT_PROMPT_VERSION, UNDERSTANDING_PROMPT_VERSION
 from evals.chat.answering import EvalModels, ask
 from evals.chat.errors import EvalError
-from evals.chat.library import PARSER, Library, index_library, open_library
+from evals.chat.library import Library, index_library, open_library
 from evals.chat.limits import check_everything_is_local, check_global_limit
 from evals.chat.memory import peak_memory_mb
+from evals.chat.parsers import PARSER_PAIRS, use_parser
 from evals.chat.report import print_comparison, print_report
 from evals.chat.results import IndexedDocument, Run, RunInfo, read_run, start_run
 from evals.chat.tracing import trace_question
@@ -37,6 +38,7 @@ def main(arguments: list[str] | None = None) -> None:
     options = read_options(arguments)
     sys.stdout.reconfigure(encoding="utf-8")
     settings.personal_credits_enabled = False
+    use_parser(options.parser)
     langfuse = tracing.start_tracing()
     try:
         check_everything_is_local()
@@ -65,6 +67,7 @@ def read_options(arguments: list[str] | None) -> Namespace:
         "With a local model everything runs on free local models. With any other model this makes paid calls.",
     )
     parser.add_argument("model", help="chat model id, such as gpt-6-luna or qwen3:4b")
+    parser.add_argument("--parser", choices=PARSER_PAIRS, default="pdfium", help="what reads the files")
     parser.add_argument("--questions", nargs="+", metavar="ID", help="ask only these questions")
     parser.add_argument("--reindex", action="store_true", help="index every document again, even if unchanged")
     parser.add_argument("--compare", type=Path, metavar="FILE", help="results file of an earlier run")
@@ -89,24 +92,26 @@ def choose_models(name: str) -> EvalModels:
 def evaluate(db: Session, options: Namespace, models: EvalModels, questions: list[Question]) -> Run:
     resumed = read_run(options.resume) if options.resume else None
     if resumed is not None:
-        check_same_run(resumed, models.chat_model)
+        check_same_run(resumed, models.chat_model, options.parser)
     question_ids = choose_question_ids(options.questions, questions)
 
     embedder = models.ai.retrieval.embedder
-    library = open_library(db, embedder)
+    library = open_library(db, options.parser, embedder)
     documents = index_library(db, library, embedder, MAX_USD, options.reindex)
-    run = resumed or start_run(RESULTS_DIRECTORY, describe_new_run(models, question_ids, documents))
+    run = resumed or start_run(RESULTS_DIRECTORY, describe_new_run(options.parser, models, question_ids, documents))
 
     waiting = set(run.info.question_ids) - set(run.results)
     ask_all(db, library, models, run, [question for question in questions if question.id in waiting])
     return run
 
 
-def describe_new_run(models: EvalModels, question_ids: list[str], documents: list[IndexedDocument]) -> RunInfo:
+def describe_new_run(
+    parser: str, models: EvalModels, question_ids: list[str], documents: list[IndexedDocument]
+) -> RunInfo:
     was_indexed = any(document.seconds is not None for document in documents)
     return RunInfo(
         run_at=datetime.now(UTC),
-        parser=PARSER,
+        parser=parser,
         model=models.chat_model.id,
         embedding_model=models.ai.retrieval.embedder.model_name,
         reranker_model=models.ai.retrieval.reranker.model_name,
@@ -120,8 +125,8 @@ def describe_new_run(models: EvalModels, question_ids: list[str], documents: lis
     )
 
 
-def check_same_run(run: Run, model: ChatModel) -> None:
-    if (run.info.model, run.info.parser, run.info.questions_file) != (model.id, PARSER, QUESTIONS_FILE.name):
+def check_same_run(run: Run, model: ChatModel, parser: str) -> None:
+    if (run.info.model, run.info.parser, run.info.questions_file) != (model.id, parser, QUESTIONS_FILE.name):
         raise EvalError(
             f"{run.path.name} is a run of {run.info.model} with the {run.info.parser} parser "
             f"on {run.info.questions_file}. Resume it with the same ones."

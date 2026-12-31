@@ -1,6 +1,7 @@
 from io import BytesIO
 from textwrap import wrap
 
+from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, NameObject, NumberObject
 
@@ -42,6 +43,13 @@ def write_objects(objects: list[bytes]) -> bytes:
         output.write(b"%010d 00000 n \n" % offset)
     output.write(b"trailer\n<< /Size %d /Root 1 0 R >>\n" % (len(objects) + 1))
     output.write(b"startxref\n%d\n%%%%EOF\n" % table_start)
+    return output.getvalue()
+
+
+def picture_pdf(*pictures: Image.Image) -> bytes:
+    first, *others = pictures or [Image.new("RGB", (850, 1100), "white")]
+    output = BytesIO()
+    first.save(output, format="PDF", save_all=True, append_images=others)
     return output.getvalue()
 
 

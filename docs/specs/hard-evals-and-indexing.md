@@ -191,6 +191,8 @@ The first baseline is run twice, to see how many questions change by chance. If 
 
 **Baseline, 2026-12-30, GPT-6 Luna:** no question changed on page found between the two runs, so the limit stays at 2. To win, a parser must find the right page for more than 8 of the 30 messy questions and at least 62 of the 70 clean ones. A run cost $0.06. Scores are in the README.
 
+**Light OCR, 2026-12-30:** it passes both rules, with the right page for 27 of the 30 messy questions and 66 of the 70 clean ones. It answered 27 of the messy ones correctly, which is the number Docling has to beat. A scanned page took 4 to 7 seconds on a laptop, so a scan of about 45 to 75 pages passes the 5 minutes after which a document counts as stuck. That limit has to grow before OCR goes live.
+
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 
 ## 7. Order of work

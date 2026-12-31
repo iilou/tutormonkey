@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from PIL import Image
+
 
 @dataclass(frozen=True)
 class TextBlock:
@@ -18,6 +20,7 @@ class Page:
 
 
 Parser = Callable[[bytes], list[Page]]
+PictureReader = Callable[[Image.Image], str]
 
 
 def make_text_page(number: int, text: str) -> Page:

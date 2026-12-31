@@ -102,7 +102,8 @@ Rules:
 - Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
 - Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `PARSERS`, `CHUNK_RULES`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
-- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`, today `pdfium` and `python-pptx`. Text is the only block so far. `evals/tests/test_parser_chunks.py` fails if a change alters the chunks these two give for the eval documents.
+- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`. Text is the only block so far. `evals/tests/test_parser_chunks.py` fails if a change alters the chunks these two give for the eval documents.
+- `pdfium-rapidocr` and `python-pptx-rapidocr` add OCR that runs on our own machine. The first reads PDF pages that have no stored text. The second reads the visible part of every picture on a slide and puts its text before the speaker notes. RapidOCR is in the `parsers` dependency group (`uv sync --group parsers`), which the API and Lambda images leave out, so production can't use these two yet. Its model files come inside the package, so `uv.lock` pins them. Tests use a fake OCR engine.
 
 Why vertical slices:
 
@@ -113,7 +114,7 @@ Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten
 
 `python -m evals.chat <model>` scores chat on those questions:
 
-- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index count as wrong and are not asked.
+- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. `--parser` picks the pair of parsers from `evals/chat/parsers.py`. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index count as wrong and are not asked.
 - **Asking:** each question goes through `understand`, `find_evidence` and `build_prompt`, the functions a chat reply uses, with the course as its scope. If a model provider or a search step fails, the question is tried three times and then the run stops, so an outage never looks like a bad score.
 - **Scores:** pages, not chunks, because each parser cuts text differently ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). A judge in `core/ai/judges/` checks the answer.
 - **Models:** a local chat model makes the whole run local, with Ollama for search and judging. Any other model uses Voyage and the OpenRouter judge.

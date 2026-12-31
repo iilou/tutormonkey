@@ -32,6 +32,10 @@ dev = [
     "reportlab>=4,<5",
     "ruff>=0.17.6",
 ]
+parsers = [
+    "onnxruntime>=1.23,<2",
+    "rapidocr>=3.10,<4",
+]
 
 [tool.uv]
 package = false

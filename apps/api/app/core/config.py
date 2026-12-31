@@ -40,8 +40,8 @@ class Settings(BaseSettings):
     rerank_provider: Literal["voyage", "ollama"] = "voyage"
     library_search_enabled: bool = True
 
-    pdf_parser: Literal["pdfium"] = "pdfium"
-    slides_parser: Literal["python-pptx"] = "python-pptx"
+    pdf_parser: Literal["pdfium", "pdfium-rapidocr"] = "pdfium"
+    slides_parser: Literal["python-pptx", "python-pptx-rapidocr"] = "python-pptx"
 
     indexing_queue_url: str | None = None
     aws_region: str = "us-east-2"

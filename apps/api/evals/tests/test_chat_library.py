@@ -29,8 +29,8 @@ class DownEmbedder(FakeEmbedder):
 
 @pytest.fixture
 def index(session, fake_storage, documents_folder):
-    def run(embedder: FakeEmbedder, reindex: bool = False, max_usd: int = 1):
-        library = open_library(session, embedder)
+    def run(embedder: FakeEmbedder, reindex: bool = False, max_usd: int = 1, parser: str = "pdfium"):
+        library = open_library(session, parser, embedder)
         return library, index_library(session, library, embedder, max_usd, reindex)
 
     return run
@@ -54,6 +54,13 @@ def test_each_embedding_model_gets_its_own_user(index):
 
     first, _ = index(FakeEmbedder())
     second, _ = index(other)
+
+    assert first.user_id != second.user_id
+
+
+def test_each_parser_gets_its_own_user(index):
+    first, _ = index(FakeEmbedder())
+    second, _ = index(FakeEmbedder(), parser="rapidocr")
 
     assert first.user_id != second.user_id
 

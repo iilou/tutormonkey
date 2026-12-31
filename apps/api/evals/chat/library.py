@@ -25,7 +25,6 @@ from evals.chat.results import IndexedDocument
 from evals.documents.build import OUTPUT_DIRECTORY
 from evals.documents.plan import CHAPTERS, DECKS
 
-PARSER = "pdfium"
 COURSE_NAME = "Concepts of Biology"
 FILE_NAMES = sorted(source.file_name for source in (*CHAPTERS, *DECKS))
 UNFINISHED_MESSAGE = "Indexing was interrupted."
@@ -45,8 +44,8 @@ class Library:
     documents: dict[str, Document]
 
 
-def open_library(db: Session, embedder: Embedder) -> Library:
-    name = re.sub(r"[^a-z0-9]+", "-", f"eval-{PARSER}-{embedder.model_name}".lower())
+def open_library(db: Session, parser: str, embedder: Embedder) -> Library:
+    name = re.sub(r"[^a-z0-9]+", "-", f"eval-{parser}-{embedder.model_name}".lower())
     user_id = uuid5(NAMESPACE_URL, name)
     db.execute(ADD_USER, {"id": user_id, "name": name, "email": f"{name}@tutormonkey.test"})
     ensure_profile(db, user_id)

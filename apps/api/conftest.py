@@ -134,6 +134,8 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "embedding_provider", "voyage")
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
+    monkeypatch.setattr(settings, "pdf_parser", "pdfium")
+    monkeypatch.setattr(settings, "slides_parser", "python-pptx")
     monkeypatch.setattr(settings, "indexing_queue_url", None)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     rate_limit.forget_recent_requests()

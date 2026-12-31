@@ -4,9 +4,11 @@ from decimal import Decimal
 import pytest
 
 from app.core.models import AiUsage
+from app.features.indexing.parsers import rapidocr
 from evals.chat import run
 from evals.tests.conftest import CELLS, DECK, LUNA, QWEN, SCAN
-from tests.fakes import FakeChatProvider, FakeJudge, FakeReranker, understands
+from tests.fakes import FakeChatProvider, FakeJudge, FakeOcrEngine, FakeReranker, understands
+from tests.pdfs import picture_pdf
 
 
 class DownAfter(FakeChatProvider):
@@ -193,6 +195,27 @@ def test_a_run_is_only_resumed_with_the_same_model(run_eval):
 
     with pytest.raises(SystemExit, match="Resume it with the same ones"):
         run_eval("--resume", str(run_eval.files()[0]), model=QWEN)
+
+
+def test_a_run_is_only_resumed_with_the_same_parser(run_eval, monkeypatch):
+    monkeypatch.setattr(rapidocr, "load_engine", lambda: FakeOcrEngine([]))
+    run_eval("--questions", "cells")
+
+    with pytest.raises(SystemExit, match="Resume it with the same ones"):
+        run_eval("--resume", str(run_eval.files()[0]), "--parser", "rapidocr")
+
+
+def test_the_chosen_parser_reads_the_scans(run_eval, documents_folder, monkeypatch, capsys):
+    (documents_folder / SCAN).write_bytes(picture_pdf())
+    monkeypatch.setattr(rapidocr, "load_engine", lambda: FakeOcrEngine(["A codon is three bases."]))
+
+    run_eval("--parser", "rapidocr", "--questions", "scan", "cells")
+
+    latest = run_eval.latest()
+    assert latest.info.parser == "rapidocr"
+    assert [document.file_name for document in latest.info.documents if document.error] == []
+    assert {result.id: result.page_found for result in latest.results.values()} == {"cells": True, "scan": True}
+    assert "| Scanned | 1/1 (100%) | 1/1 (100%) |" in capsys.readouterr().out
 
 
 def test_a_comparison_lists_the_questions_that_changed(run_eval, monkeypatch, capsys):

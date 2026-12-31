@@ -3,11 +3,13 @@ from dataclasses import dataclass
 from app.core.file_types import FILE_TYPES, FileType
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.parsers.pages import Page
-from app.features.indexing.parsers.registry import choose_parser
+from app.features.indexing.parsers.registry import can_read_scans, choose_parser
 
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 160
 MAX_CHUNKS = 10000
+NO_READABLE_TEXT_MESSAGE = "No readable text could be found in this file."
+SCANS_NOT_SUPPORTED_MESSAGE = "No text could be found in this file. Scanned PDFs are not supported yet."
 
 
 @dataclass(frozen=True)
@@ -27,7 +29,8 @@ def chunk_file(data: bytes, file_type: FileType) -> list[TextChunk]:
     chunks = chunk_pages(parse(data), file_type)
 
     if not chunks and not CHUNK_RULES[file_type].can_be_empty:
-        raise IndexingError("No text could be found in this file. Scanned PDFs are not supported yet.")
+        message = NO_READABLE_TEXT_MESSAGE if can_read_scans(file_type) else SCANS_NOT_SUPPORTED_MESSAGE
+        raise IndexingError(message)
     if len(chunks) > MAX_CHUNKS:
         raise IndexingError("This file has too much text to index.")
     return chunks
