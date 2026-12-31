@@ -67,3 +67,11 @@ _Avoid_: Quiz command, start quiz
 **Open question**:
 The one question in a **Quiz** that the reader has not yet answered, skipped or given up on.
 _Avoid_: Active question, current question
+
+**Fact**:
+One thing an answer needs in order to be complete. A question that joins two parts of a course needs two.
+_Avoid_: Hop, requirement
+
+**Evidence**:
+A quote or **Figure** on a **Page** that helps answer a question. It is essential if it states a **Fact** on its own, and supporting if it is only related.
+_Avoid_: Label, span, source

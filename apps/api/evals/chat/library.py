@@ -46,8 +46,7 @@ class Library:
 
 
 def open_library(db: Session, parser: str, embedder: Embedder) -> Library:
-    name = re.sub(r"[^a-z0-9]+", "-", f"eval-{parser}-{embedder.model_name}".lower())
-    user_id = uuid5(NAMESPACE_URL, name)
+    name, user_id = identify_user(parser, embedder.model_name)
     db.execute(ADD_USER, {"id": user_id, "name": name, "email": f"{name}@tutormonkey.test"})
     ensure_profile(db, user_id)
 
@@ -65,6 +64,11 @@ def open_library(db: Session, parser: str, embedder: Embedder) -> Library:
             documents[file_name] = add_document(db, course, file_name)
     db.commit()
     return Library(user_id, documents)
+
+
+def identify_user(parser: str, embedding_model: str) -> tuple[str, UUID]:
+    name = re.sub(r"[^a-z0-9]+", "-", f"eval-{parser}-{embedding_model}".lower())
+    return name, uuid5(NAMESPACE_URL, name)
 
 
 def add_document(db: Session, course: Course, file_name: str) -> Document:

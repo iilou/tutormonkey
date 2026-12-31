@@ -2,10 +2,15 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.ai.judges.base import Criterion
+from app.features.indexing.chunking import DESCRIPTION_LABEL
 from evals.chat.errors import EvalError
+
+
+def has_figure_label(text: str) -> bool:
+    return DESCRIPTION_LABEL in text
 
 
 class Record(BaseModel):
@@ -26,7 +31,7 @@ class RunInfo(Record):
     model: str
     embedding_model: str
     reranker_model: str
-    judge_model: str
+    judge_model: str | None
     chat_prompt: str
     understanding_prompt: str
     image_model: str | None = None
@@ -36,12 +41,24 @@ class RunInfo(Record):
     documents: list[IndexedDocument]
     peak_memory_mb: float | None
 
+    @property
+    def is_retrieval_only(self) -> bool:
+        return self.judge_model is None
 
-class FoundPassage(Record):
-    source_id: str
+    @property
+    def is_from_before_figures(self) -> bool:
+        return "image_model" not in self.model_fields_set
+
+
+class Passage(Record):
     document: str
     page: int
     text: str
+    is_figure: bool = Field(default_factory=lambda data: has_figure_label(data["text"]))
+
+
+class FoundPassage(Passage):
+    source_id: str
 
 
 class Verdict(Record):
@@ -52,7 +69,6 @@ class Verdict(Record):
 
 class Result(Record):
     id: str
-    page_found: bool | None
     problem: str | None = None
     search_query: str | None = None
     passages: list[FoundPassage] = []
@@ -62,12 +78,17 @@ class Result(Record):
     verdicts: dict[Criterion, Verdict] = {}
     cost_usd: Decimal = Decimal(0)
 
+    @model_validator(mode="before")
+    @classmethod
+    def drop_page_found(cls, data: dict) -> dict:
+        return {name: value for name, value in data.items() if name != "page_found"}
+
     @property
     def is_correct(self) -> bool | None:
         if self.problem is not None:
             return False
-        criterion = "answer_correctness" if self.page_found is not None else "refusal_correctness"
-        return self.verdicts[criterion].passed
+        verdict = self.verdicts.get("answer_correctness") or self.verdicts.get("refusal_correctness")
+        return verdict.passed if verdict is not None else None
 
 
 class Run:

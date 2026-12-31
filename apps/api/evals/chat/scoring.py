@@ -1,9 +1,10 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from evals.chat.results import Result
+from evals.chat.results import Run
+from evals.chat.search_scores import SearchScores, score_search
 from evals.documents.plan import CHAPTERS, DECKS, Kind
-from evals.questions.cases import Category, Page, Question
+from evals.questions.cases import Category, Figure, Question
 
 SLIDES = "Slides"
 KIND_LABELS = {
@@ -71,13 +72,18 @@ DISTANCE_GROUPS = [
 ]
 
 
-def has_every_page(needed: list[list[Page]], found: set[Page]) -> bool:
-    return all(found.intersection(acceptable) for acceptable in needed)
+def needs_figure(question: Question) -> bool:
+    return any(all(isinstance(evidence, Figure) for evidence in fact) for fact in question.facts)
 
 
-def fail(question: Question, problem: str) -> Result:
-    page_found = False if is_answerable(question) else None
-    return Result(id=question.id, page_found=page_found, problem=problem)
+def can_score_search(run: Run, question: Question) -> bool:
+    return is_answerable(question) and not (run.info.is_from_before_figures and needs_figure(question))
+
+
+def score_question(run: Run, question: Question) -> SearchScores | None:
+    if not can_score_search(run, question):
+        return None
+    return score_search(question, run.results[question.id].passages)
 
 
 def count(values: list[bool | None]) -> Score:

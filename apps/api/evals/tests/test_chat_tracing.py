@@ -45,7 +45,7 @@ def test_each_question_is_one_trace_holding_every_step(run_eval, scores, spans):
     [path] = run_eval.files()
     assert first.attributes["session.id"] == second.attributes["session.id"] == path.stem
     assert "Lactate" in first.attributes["langfuse.observation.output"]
-    assert json.loads(first.attributes["langfuse.observation.metadata.pages"])[0][0]["page"] == 2
+    assert json.loads(first.attributes["langfuse.observation.metadata.facts"])[0][0]["page"] == 2
 
 
 def test_the_scores_are_on_the_trace_with_the_judges_reason(run_eval, scores):
@@ -53,12 +53,14 @@ def test_the_scores_are_on_the_trace_with_the_judges_reason(run_eval, scores):
 
     run_eval("--questions", "cells")
 
-    assert values(scores) == {"page_found": 1, "correct": 0, "faithfulness": 1, "citation_correctness": 1}
+    sent = values(scores)
+    assert (sent["hit@5"], sent["correct"], sent["faithfulness"], sent["citation_correctness"]) == (1, 0, 1, 1)
+    assert {"mrr", "precision@5", "ndcg@5"} <= set(sent)
     [correct] = [score for score in scores if score["name"] == "correct"]
     assert correct["comment"] == "Checked answer_correctness."
 
 
-def test_a_no_answer_question_is_correct_when_it_refuses_and_has_no_page_score(run_eval, scores):
+def test_a_no_answer_question_is_correct_when_it_refuses_and_has_no_search_scores(run_eval, scores):
     run_eval("--questions", "nothing")
 
     assert values(scores) == {"correct": 1, "faithfulness": 1}
@@ -67,7 +69,7 @@ def test_a_no_answer_question_is_correct_when_it_refuses_and_has_no_page_score(r
 def test_a_question_on_a_failed_document_scores_zero_with_the_reason(run_eval, scores, spans):
     run_eval("--questions", "scan")
 
-    assert values(scores) == {"page_found": 0, "correct": 0}
+    assert values(scores) == {"hit@5": 0, "mrr": 0, "precision@5": 0, "ndcg@5": 0, "correct": 0}
     assert SCAN in scores[-1]["comment"]
     assert len(roots(spans)) == 1
 
@@ -90,6 +92,12 @@ def test_traces_are_sent_even_when_the_run_stops(run_eval, scores, monkeypatch):
 
     assert flushes == [1]
     assert scores == []
+
+
+def test_a_retrieval_only_run_sends_search_scores_only(run_eval, scores):
+    run_eval("--questions", "cells", "nothing", "--retrieval-only")
+
+    assert [score["name"] for score in scores] == ["hit@5", "mrr", "precision@5", "ndcg@5"]
 
 
 def test_a_traced_run_goes_ahead_when_langfuse_answers(run_eval, local_langfuse, monkeypatch):

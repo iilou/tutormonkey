@@ -3,6 +3,8 @@ from collections.abc import Callable
 from langfuse import Langfuse, get_client, propagate_attributes
 
 from evals.chat.results import Result, Run
+from evals.chat.scoring import is_answerable
+from evals.chat.search_scores import SearchScores, score_search
 from evals.questions.cases import Question
 
 TRACE_NAME = "eval-question"
@@ -16,7 +18,7 @@ def trace_question(run: Run, question: Question, ask: Callable[[], Result]) -> R
         metadata={
             "question_id": question.id,
             "opened": question.opened.model_dump(),
-            "pages": [[page.model_dump() for page in acceptable] for acceptable in question.pages],
+            "facts": [[evidence.model_dump() for evidence in fact] for fact in question.facts],
             "reference_answer": question.reference_answer,
             "parser": run.info.parser,
             "model": run.info.model,
@@ -32,13 +34,20 @@ def trace_question(run: Run, question: Question, ask: Callable[[], Result]) -> R
     ):
         result = ask()
         observation.update(output=result.answer or result.problem)
-        send_scores(langfuse, result)
+        if is_answerable(question):
+            send_search_scores(langfuse, score_search(question, result.passages))
+        if not run.info.is_retrieval_only:
+            send_answer_scores(langfuse, result)
     return result
 
 
-def send_scores(langfuse: Langfuse, result: Result) -> None:
-    if result.page_found is not None:
-        langfuse.score_current_trace(name="page_found", value=int(result.page_found), data_type="BOOLEAN")
+def send_search_scores(langfuse: Langfuse, scores: SearchScores) -> None:
+    langfuse.score_current_trace(name="hit@5", value=int(scores.hit), data_type="BOOLEAN")
+    for name, value in (("mrr", scores.mrr), ("precision@5", scores.precision), ("ndcg@5", scores.ndcg)):
+        langfuse.score_current_trace(name=name, value=value, data_type="NUMERIC")
+
+
+def send_answer_scores(langfuse: Langfuse, result: Result) -> None:
     if result.problem is not None:
         langfuse.score_current_trace(name="correct", value=0, data_type="BOOLEAN", comment=result.problem)
     for criterion, verdict in result.verdicts.items():

@@ -26,23 +26,23 @@ def sent(provider: FakeChatProvider, call: int) -> dict:
     return json.loads(provider.requests[call].messages[-1].content)
 
 
+def read_rows(output: str) -> dict[str, list[str]]:
+    lines = [line for line in output.splitlines() if line.startswith("| ")]
+    return {cells[0]: cells[1:] for line in lines if (cells := [cell.strip() for cell in line[1:-1].split("|")])}
+
+
 def test_a_run_asks_every_question_and_scores_it(run_eval, capsys):
     run_eval()
 
-    latest = run_eval.latest()
-    scores = {result.id: (result.page_found, result.is_correct) for result in latest.results.values()}
-    assert scores == {
-        "cells": (True, True),
-        "scan": (False, False),
-        "follow-up": (True, True),
-        "two-pages": (False, True),
-        "nothing": (None, True),
-    }
+    correct = {result.id: result.is_correct for result in run_eval.latest().results.values()}
+    assert correct == {"cells": True, "scan": False, "follow-up": True, "two-pages": True, "nothing": True}
     output = capsys.readouterr().out
-    assert "| All | 2/4 (50%) | 3/4 (75%) |" in output
-    assert "| Scanned | 0/1 (0%) | 0/1 (0%) |" in output
-    assert "| Memory, 1 turn ago | 1/1 (100%) | 1/1 (100%) |" in output
-    assert "| No answer: said so |  | 1/1 (100%) |" in output
+    rows = read_rows(output)
+    assert (rows["All"][0], rows["All"][-1]) == ("2/4 (50%)", "3/4 (75%)")
+    assert rows["Scanned"] == ["0/1 (0%)", "0.00", "0.00", "0.00", "0/1 (0%)"]
+    assert (rows["Memory, 1 turn ago"][0], rows["Memory, 1 turn ago"][-1]) == ("1/1 (100%)", "1/1 (100%)")
+    assert rows["No answer: said so"] == ["", "", "", "", "1/1 (100%)"]
+    assert "cells: evidence found yes, correct yes" in output
     assert "MB peak memory" in output
 
 
@@ -73,7 +73,7 @@ def test_a_question_read_as_a_quiz_request_is_wrong(run_eval):
     run_eval("--questions", "cells")
 
     result = run_eval.latest().results["cells"]
-    assert (result.page_found, result.is_correct) == (False, False)
+    assert (result.passages, result.is_correct) == ([], False)
     assert run_eval.provider.requests == []
 
 
@@ -214,8 +214,8 @@ def test_the_chosen_parser_reads_the_scans(run_eval, documents_folder, monkeypat
     latest = run_eval.latest()
     assert latest.info.parser == "rapidocr"
     assert [document.file_name for document in latest.info.documents if document.error] == []
-    assert {result.id: result.page_found for result in latest.results.values()} == {"cells": True, "scan": True}
-    assert "| Scanned | 1/1 (100%) | 1/1 (100%) |" in capsys.readouterr().out
+    scanned = read_rows(capsys.readouterr().out)["Scanned"]
+    assert (scanned[0], scanned[-1]) == ("1/1 (100%)", "1/1 (100%)")
 
 
 def test_a_comparison_lists_the_questions_that_changed(run_eval, monkeypatch, capsys):
@@ -231,10 +231,11 @@ def test_a_comparison_lists_the_questions_that_changed(run_eval, monkeypatch, ca
 
     output = capsys.readouterr().out
     assert "on 2 shared questions" in output
-    assert "| All | 1/1 (100%) → 1/1 (100%) | 1/1 (100%) → 0/1 (0%) |" in output
+    compared = read_rows(output.split("Compared with")[1])["All"]
+    assert (compared[0], compared[-1]) == ("1/1 (100%) → 1/1 (100%)", "1/1 (100%) → 0/1 (0%)")
     assert "Answer correct, right to wrong (1):\n- cells: What does fermentation make?" in output
     assert "Answer correct, wrong to right (1):\n- nothing: Who discovered water?" in output
-    assert "Page found, right to wrong" not in output
+    assert "Hit@5, right to wrong" not in output
     assert earlier.read_text(encoding="utf-8") == before
 
 
@@ -256,3 +257,42 @@ def test_only_a_paid_run_describes_figures(run_eval, model, image_model):
     run_eval("--questions", "cells", model=model)
 
     assert run_eval.latest().info.image_model == image_model
+
+
+def test_a_retrieval_only_run_stops_after_search(run_eval, test_settings, monkeypatch, capsys):
+    monkeypatch.setattr(test_settings, "openrouter_api_key", None)
+
+    run_eval("--retrieval-only")
+
+    assert run_eval.provider.requests == run_eval.judge.requests == []
+    assert len(run_eval.rewriter.requests) == 4
+    latest = run_eval.latest()
+    assert latest.info.is_retrieval_only
+    assert latest.results["cells"].passages
+    assert latest.results["cells"].answer == ""
+    output = capsys.readouterr().out
+    assert read_rows(output)["All"][0] == "2/4 (50%)"
+    assert "Answer correct" not in output
+    assert "No answer: said so" not in output
+    assert "Faithful" not in output
+
+
+@pytest.mark.parametrize(("first", "second"), [([], ["--retrieval-only"]), (["--retrieval-only"], [])])
+def test_a_retrieval_only_run_and_a_full_run_cannot_be_mixed(run_eval, first, second):
+    run_eval("--questions", "cells", *first)
+
+    with pytest.raises(SystemExit, match="same choice of --retrieval-only"):
+        run_eval("--resume", str(run_eval.files()[0]), *second)
+
+
+def test_a_comparison_with_a_retrieval_only_run_shows_search_scores_only(run_eval, monkeypatch, capsys):
+    run_eval("--questions", "cells", "--retrieval-only")
+    [earlier] = run_eval.files()
+    monkeypatch.setattr(run, "RESULTS_DIRECTORY", run_eval.directory / "later")
+    capsys.readouterr()
+
+    run_eval("--questions", "cells", "--compare", str(earlier))
+
+    compared = capsys.readouterr().out.split("Compared with")[1]
+    assert "1/1 (100%) → 1/1 (100%)" in compared
+    assert "Answer correct" not in compared

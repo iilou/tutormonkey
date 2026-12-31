@@ -13,20 +13,19 @@ from app.core.ai.judges.base import Judge
 from app.core.index_status import READY
 from app.core.model_calls import call_model
 from app.core.models import Document
-from app.core.search.passages import LibraryPassage
 from app.features.chat.ai import ChatAi
 from app.features.chat.conversation import NewChat
 from app.features.chat.prompt import HistoryTurn, build_prompt, find_cited_sources, number_evidence
 from app.features.chat.reply_events import find_evidence, understand
 from app.features.chat.schemas import RetryInput
 from app.features.chat.scope import resolve_scope
+from evals.chat.chunks import describe_passages
 from evals.chat.errors import EvalError
 from evals.chat.judging import judge_reply, judging_cost
 from evals.chat.library import Library
 from evals.chat.limits import spent_by_user
-from evals.chat.results import FoundPassage, Result
-from evals.chat.scoring import fail, has_every_page, is_answerable
-from evals.questions.cases import Page, Question
+from evals.chat.results import Result
+from evals.questions.cases import Question
 
 ATTEMPTS = 3
 RETRY_PAUSE_SECONDS = 10
@@ -39,7 +38,7 @@ search_logger = logging.getLogger("app.core.search")
 class EvalModels:
     chat_model: ChatModel
     ai: ChatAi
-    judge: Judge
+    judge: Judge | None
 
 
 class Interrupted(Exception):
@@ -71,7 +70,7 @@ class WarningCollector(logging.Handler):
 def ask(db: Session, library: Library, models: EvalModels, question: Question) -> Result:
     document = library.documents[question.opened.document]
     if document.index_status != READY:
-        return fail(question, f"{document.title} isn't indexed: {document.index_error}")
+        return Result(id=question.id, problem=f"{document.title} isn't indexed: {document.index_error}")
 
     spent_before = spent_by_user(db, library.user_id)
     result = answer_with_retries(db, library, models, question, document)
@@ -98,12 +97,20 @@ def answer(db: Session, library: Library, models: EvalModels, question: Question
     if provider.error is not None:
         raise Interrupted(str(provider.error))
     if understanding.wants_quiz and not understanding.rest:
-        return fail(question, QUIZ_PROBLEM)
+        return Result(id=question.id, problem=QUIZ_PROBLEM)
 
     with stop_on_search_warnings():
         evidence, notice = find_evidence(db, chat, understanding.search_query)
         if notice:
             raise Interrupted(notice)
+
+    result = Result(
+        id=question.id,
+        search_query=understanding.search_query,
+        passages=describe_passages(db, library, evidence),
+    )
+    if models.judge is None:
+        return result
 
     request, sources = build_prompt(
         chat.model,
@@ -117,22 +124,15 @@ def answer(db: Session, library: Library, models: EvalModels, question: Question
     if call.error is not None:
         raise Interrupted(str(call.error))
 
-    passages = describe_passages(library, evidence)
     cited = [source.source_id for source in find_cited_sources(call.content, sources)]
-    page_found = None
-    if is_answerable(question):
-        found = {Page(document=passage.document, page=passage.page) for passage in passages}
-        page_found = has_every_page(question.pages, found)
     _, sent = number_evidence(evidence)
-    return Result(
-        id=question.id,
-        page_found=page_found,
-        search_query=understanding.search_query,
-        passages=passages,
-        answer=call.content,
-        was_cut_off=call.was_cut_off,
-        cited=cited,
-        verdicts=judge_reply(models.judge, question, sent, call.content, bool(cited)),
+    return result.model_copy(
+        update={
+            "answer": call.content,
+            "was_cut_off": call.was_cut_off,
+            "cited": cited,
+            "verdicts": judge_reply(models.judge, question, sent, call.content, bool(cited)),
+        }
     )
 
 
@@ -174,16 +174,3 @@ def stop_on_search_warnings() -> Iterator[None]:
         search_logger.removeHandler(collector)
     if collector.messages:
         raise Interrupted("; ".join(collector.messages))
-
-
-def describe_passages(library: Library, evidence: list[LibraryPassage]) -> list[FoundPassage]:
-    titles = {document.id: title for title, document in library.documents.items()}
-    return [
-        FoundPassage(
-            source_id=f"S{number}",
-            document=titles[passage.document_id],
-            page=passage.location.get("page") or passage.location["slide"],
-            text=passage.text,
-        )
-        for number, passage in enumerate(evidence, start=1)
-    ]

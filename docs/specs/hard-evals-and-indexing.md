@@ -2,6 +2,7 @@
 
 Status: approved on 2026-12-30. Written against `dev` at `55480cd`.
 Replaces the retrieval and generation evals with one harder eval, then makes the file parser swappable so indexing can be improved and measured.
+Changed on 2026-12-31: search is scored on evidence instead of pages. See [Evidence scoring for retrieval](evidence-scoring.md).
 
 Terms: `GLOSSARY.md` (Course, Chat, Turn, Page, Scanned page, Figure).
 
@@ -83,7 +84,7 @@ Every question in a category follows the same recipe, so difficulty stays even w
 - 10 need two pages of one document, at least three pages apart. 10 need two documents. Each document is the second one exactly once.
 - Reading only one of the pages gives a wrong or incomplete answer.
 
-**What each question stores:** id, category, open document and page, question, earlier turns, how many turns back, the pages needed, and a reference answer. If several pages give the same fact, all of them are listed as acceptable.
+**What each question stores:** id, category, open document and page, question, earlier turns, how many turns back, the facts needed, and a reference answer. Each fact lists the quotes and figures that state it. If several give the same fact, all of them are listed as acceptable.
 
 ## 4. The eval
 
@@ -95,20 +96,21 @@ One command replaces `evals.retrieval` and `evals.generation`, which duplicate m
 2. For each question, call the same functions as the app: understand the message, search, build the prompt, answer.
 3. Score it.
 
-**Two scores per question:**
+**Scores per question:**
 
 | Score | Meaning |
 | :--- | :--- |
-| Page found | The five passages include every page the question needs. No model involved |
+| Hit@5 | The five passages cover every fact the question needs. No model involved |
+| MRR, precision@5, nDCG@5 | How well search ranked them. No model involved |
 | Answer correct | The judge model compares the answer with the reference answer |
 
 For no-answer questions there is one score: whether the AI said it couldn't find it. The existing faithfulness and citation checks are kept and shown below the main table.
 
-Pages are used instead of chunks because each parser cuts text differently, so chunk labels would break with every new parser. The cost is that "page found" is generous: the right page can be found through the wrong part of it. For diagram questions and the three-column document, "answer correct" is the score that shows real progress.
+Quotes and figures are used instead of chunks because each parser cuts text differently, so chunk labels would break with every new parser. A figure counts as found even if its description is wrong, so for diagram questions "answer correct" is the score that shows real progress.
 
 **The report shows:**
 
-- Both scores by kind of document and by category, with memory split by distance.
+- The scores by kind of document and by category, with memory split by distance.
 - A comparison with an earlier run, listing each question that went from right to wrong or back.
 - Per parser: seconds per page, peak memory, and cost.
 
@@ -182,12 +184,14 @@ Everything after that is shared by all parsers: chunking, figure descriptions, e
 
 A new parser replaces today's if both are true:
 
-1. It finds the right page for more of the 30 messy questions.
-2. It finds the right page for at most 2 fewer of the 70 clean ones.
+1. Its Hit@5 is higher on the 30 messy questions.
+2. Its Hit@5 is at most 2 questions lower on the 70 clean ones.
 
-If both new parsers pass, the one with more correct answers on the messy questions wins. If they tie, the faster one does.
+If both new parsers pass, the one with more correct answers on the messy questions wins. If they tie, MRR decides, then nDCG@5, then speed.
 
 The first baseline is run twice, to see how many questions change by chance. If more than 2 of the 70 clean ones do, the limit in rule 2 is raised to that number before any new parser is scored.
+
+The first four results below were scored on pages, before evidence scoring replaced it. The decision holds under both.
 
 **Baseline, 2026-12-30, GPT-6 Luna:** no question changed on page found between the two runs, so the limit stays at 2. To win, a parser must find the right page for more than 8 of the 30 messy questions and at least 62 of the 70 clean ones. A run cost $0.06. Scores are in the README.
 
@@ -205,7 +209,15 @@ The first baseline is run twice, to see how many questions change by chance. If 
 
 The two extra correct answers of Docling are still within chance. A description that is wrong gives a wrong answer with a citation, where the AI used to say it couldn't see the picture.
 
-**Decision, 2026-12-31: Docling.** On the runs with figures, it and light OCR both pass: 26 and 27 of the 30 messy questions against more than 8, and 67 and 65 of the 70 clean ones against at least 62. Docling answered more of the messy ones correctly, 29 against 27 (28 against 27 before figures). The margin is within chance. The local default is set in `infra/local/start.mjs`, not in the settings' defaults, which production uses.
+**Rescored on evidence, 2026-12-31:** the same saved runs, scored again without calling a model. No question changed on Hit@5 between the two baseline runs, so the limit stays at 2.
+
+| With figures | Hit@5, messy (30) | Hit@5, clean (70) | Correct, messy (30) |
+| :--- | :--- | :--- | :--- |
+| Today's | 8 | 64 | 9 |
+| Light OCR | 27 | 66 | 27 |
+| Docling | 26 | 67 | 29 |
+
+**Decision, 2026-12-31: Docling.** It and light OCR both pass both rules, and Docling answered more of the messy questions correctly, 29 against 27 (28 against 27 before figures). The margin is within chance. The local default is set in `infra/local/start.mjs`, not in the settings' defaults, which production uses.
 
 The winner becomes the local default. It goes live with the move to [Google Cloud](google-cloud-hosting.md), which comes next and is sized from the speed and memory measured here. Until then, production keeps today's parser.
 

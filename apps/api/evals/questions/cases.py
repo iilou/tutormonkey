@@ -1,9 +1,9 @@
 from enum import StrEnum
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-QUESTIONS_FILE = Path(__file__).resolve().parents[1] / "data" / "questions" / "questions_v1.jsonl"
+QUESTIONS_FILE = Path(__file__).resolve().parents[1] / "data" / "questions" / "questions_v2.jsonl"
 
 
 class Category(StrEnum):
@@ -19,6 +19,17 @@ class Page(BaseModel):
 
     document: str
     page: int
+
+
+class Quote(Page):
+    quote: str = Field(min_length=1, max_length=160)
+
+
+class Figure(Page):
+    figure: str | None
+
+
+Evidence = Quote | Figure
 
 
 class Turn(BaseModel):
@@ -37,7 +48,8 @@ class Question(BaseModel):
     question: str
     history: list[Turn]
     turns_back: int | None
-    pages: list[list[Page]]
+    facts: list[list[Evidence]]
+    supporting: list[Evidence]
     reference_answer: str
 
 
