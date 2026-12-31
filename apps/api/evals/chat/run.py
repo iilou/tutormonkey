@@ -21,7 +21,7 @@ from app.features.indexing.descriptions import PROMPT_VERSION as FIGURE_PROMPT_V
 from evals.chat.answering import EvalModels, ask
 from evals.chat.errors import EvalError
 from evals.chat.library import Library, index_library, open_library
-from evals.chat.limits import check_everything_is_local, check_global_limit
+from evals.chat.limits import check_everything_is_local, check_global_limit, check_tracing
 from evals.chat.memory import peak_memory_mb
 from evals.chat.parsers import PARSER_PAIRS, use_parser
 from evals.chat.report import print_comparison, print_report
@@ -44,6 +44,7 @@ def main(arguments: list[str] | None = None) -> None:
     langfuse = tracing.start_tracing()
     try:
         check_everything_is_local()
+        check_tracing(langfuse)
         questions = read_questions(QUESTIONS_FILE)
         previous = read_run(options.compare) if options.compare else None
         models = choose_models(options.model)

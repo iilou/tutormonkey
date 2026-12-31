@@ -43,7 +43,7 @@ flowchart TB
 - **Upload check:** the API opens a PDF with pdfium, the library that indexes it, so whatever pdfium can open is accepted. A damaged page is indexed as empty, and the reader shows an error in its place.
 - **Deleting files:** the rows go first, in one commit, then the files. A file that can't be deleted is logged and stays in the bucket.
 - **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Confirming a new account and resetting a password each use an emailed 6-digit code; Neon Auth sends the first one at sign-up. Changing the password signs out every other device. The email can't be changed.
-- **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
+- **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, `infra/local/langfuse.yml` runs a separate Langfuse, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
 - **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
 - **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
 - **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
@@ -371,12 +371,16 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 
 ## 5. Tracing
 
-Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are set.
+Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are set. `LANGFUSE_BASE_URL` decides which one:
+
+- **Production** uses Langfuse Cloud, on the free plan of 50,000 units a month. Every trace, step and score is a unit. Production used about 1,600 in December 2026. At 25,000 a month, choose between the paid plan and a server of our own.
+- **Development and evals** use the local Langfuse at `http://localhost:3100`, which has no limit. It has its own containers and volumes, and keeps traces until they are deleted. `apps/api/.env.local` points at it, because dev and evals were 97% of the cloud usage.
+
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
 - Silent fallbacks (understand, search, rerank, note title, note place, describe figure) add a `<step>-fallback` warning event.
-- If Langfuse is down, the app keeps working.
+- If Langfuse is down, the app keeps working. A chat eval refuses to start, and it also refuses to trace to a hosted Langfuse. `TRACING_ENABLED=false` runs it without traces.
 
 **Chat**, one trace per reply, grouped by user and conversation:
 

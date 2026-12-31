@@ -2,6 +2,7 @@ import json
 
 import pytest
 from langfuse import Langfuse
+from pydantic import SecretStr
 
 from evals.tests.conftest import SCAN
 from tests.fakes import FakeChatProvider, FakeJudge
@@ -12,6 +13,18 @@ def scores(run_eval, monkeypatch) -> list[dict]:
     sent = []
     monkeypatch.setattr(Langfuse, "score_current_trace", lambda client, **score: sent.append(score))
     return sent
+
+
+@pytest.fixture
+def local_langfuse(test_settings, monkeypatch) -> None:
+    monkeypatch.setattr(test_settings, "tracing_enabled", True)
+    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
+    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
+    monkeypatch.setattr(test_settings, "langfuse_base_url", "http://localhost:3100")
+
+
+def refuse(client):
+    raise ConnectionError("Connection refused.")
 
 
 def roots(spans) -> list:
@@ -77,3 +90,41 @@ def test_traces_are_sent_even_when_the_run_stops(run_eval, scores, monkeypatch):
 
     assert flushes == [1]
     assert scores == []
+
+
+def test_a_traced_run_goes_ahead_when_langfuse_answers(run_eval, local_langfuse, monkeypatch):
+    checks = []
+    monkeypatch.setattr(Langfuse, "auth_check", lambda client: checks.append(1))
+
+    run_eval("--questions", "cells")
+
+    assert checks == [1]
+    assert "cells" in run_eval.latest().results
+
+
+def test_a_run_stops_before_any_call_when_langfuse_does_not_answer(run_eval, local_langfuse, monkeypatch):
+    monkeypatch.setattr(Langfuse, "auth_check", refuse)
+
+    with pytest.raises(SystemExit, match="wouldn't be traced"):
+        run_eval("--questions", "cells")
+
+    assert run_eval.files() == []
+    assert run_eval.provider.requests == []
+
+
+def test_a_run_never_traces_to_the_hosted_langfuse(run_eval, local_langfuse, test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "langfuse_base_url", "https://us.cloud.langfuse.com")
+
+    with pytest.raises(SystemExit, match="LANGFUSE_BASE_URL points at us.cloud.langfuse.com"):
+        run_eval("--questions", "cells")
+
+    assert run_eval.files() == []
+
+
+def test_a_run_with_tracing_off_does_not_need_langfuse(run_eval, local_langfuse, test_settings, monkeypatch):
+    monkeypatch.setattr(test_settings, "tracing_enabled", False)
+    monkeypatch.setattr(Langfuse, "auth_check", refuse)
+
+    run_eval("--questions", "cells")
+
+    assert "cells" in run_eval.latest().results

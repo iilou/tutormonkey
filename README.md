@@ -229,7 +229,7 @@ In `apps/api`, with the local stack running. The eval refuses to run against a h
 - `uv run python -m evals.chat <model>` indexes the ten documents, asks all the questions and prints the scores. Unchanged documents are skipped. It needs the model's key, `VOYAGE_API_KEY` and `OPENROUTER_API_KEY`, and stops at $2.00.
 - `uv run python -m evals.chat qwen3:4b` does the same for free, with local models for search, answers and judging. It shows that the eval works, not how good the app is. It needs `ollama pull` for `qwen3:4b`, `qwen3:0.6b` and `qwen3-embedding:0.6b`.
 - `--parser rapidocr` reads the files with OCR, and `--parser docling` reads them with Docling, which downloads its models on first use. Both need `uv sync --group parsers` first. The default is `pdfium`.
-- `--questions <id> <id>` asks only some questions, `--compare <file>` lists what changed since an earlier run, `--resume <file>` finishes a stopped run, and `--reindex` indexes unchanged documents again. Results are saved in `evals/data/results/chat/`. With Langfuse keys set, each question is also sent there as a trace with its scores.
+- `--questions <id> <id>` asks only some questions, `--compare <file>` lists what changed since an earlier run, `--resume <file>` finishes a stopped run, and `--reindex` indexes unchanged documents again. Results are saved in `evals/data/results/chat/`. With Langfuse keys set, each question is also sent to the local Langfuse as a trace with its scores, and the eval stops before spending anything if that Langfuse isn't running. `TRACING_ENABLED=false` runs it without traces.
 - `uv run python -m evals.intent <model> [limit] --user <id>` checks how chat reads 42 messages that do or don't ask for a quiz: quiz, answer, pages and topic (stops at $0.25).
 
 ## Cost & latency
@@ -290,6 +290,9 @@ R2_ENDPOINT_URL=http://127.0.0.1:8333
 R2_ACCESS_KEY_ID=local
 R2_SECRET_ACCESS_KEY=local-only-secret
 R2_BUCKET_NAME=tutormonkey-local
+LANGFUSE_BASE_URL=http://localhost:3100
+LANGFUSE_PUBLIC_KEY=pk-lf-local
+LANGFUSE_SECRET_KEY=sk-lf-local
 ```
 
 Create `apps/web/.env.development.local`, with a test login of your choice:
@@ -318,7 +321,9 @@ Then, and after every restart, start everything with one command from the repo r
 node infra/local/start.mjs
 ```
 
-It starts Docker Desktop, the containers, local auth, the API, the worker and the web app, and skips whatever is already running. Its worker reads files with [Docling](#parser-choice-2026-12-31), so the first start installs the `parsers` dependency group and the first upload downloads Docling's models. To use another parser, set `PDF_PARSER` and `SLIDES_PARSER` in the shell before starting. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
+It starts Docker Desktop, the containers, a local Langfuse, local auth, the API, the worker and the web app, and skips whatever is already running. Its worker reads files with [Docling](#parser-choice-2026-12-31), so the first start installs the `parsers` dependency group and the first upload downloads Docling's models. To use another parser, set `PDF_PARSER` and `SLIDES_PARSER` in the shell before starting. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
+
+Local traces are at `http://localhost:3100`: sign in with `local@tutormonkey.test` and `local-langfuse`. The first start downloads about 1 GB, and Langfuse uses 1.5 to 3 GB of memory.
 
 ## What I'd do next
 

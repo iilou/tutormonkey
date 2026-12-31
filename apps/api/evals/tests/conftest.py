@@ -108,6 +108,7 @@ def run_eval(session, fake_storage, documents_folder, tmp_path, monkeypatch, tes
     monkeypatch.setattr(answering, "RETRY_PAUSE_SECONDS", 0)
     monkeypatch.setattr(test_settings, "r2_endpoint_url", "http://127.0.0.1:8333")
     monkeypatch.setattr(Langfuse, "score_current_trace", lambda client, **score: None)
+    monkeypatch.setattr(test_settings, "tracing_enabled", False)
     monkeypatch.setattr(test_settings, "global_daily_limit_usd", 1)
     for name in ("openai_api_key", "voyage_api_key", "openrouter_api_key"):
         monkeypatch.setattr(test_settings, name, SecretStr("key"))

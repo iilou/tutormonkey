@@ -20,6 +20,9 @@ logs/
 apps/api/evals/data/results/**/*.json
 apps/api/evals/data/results/**/*.jsonl
 
+# Hand labels with quoted passages (course material, not ours to share)
+apps/api/evals/data/labels/
+
 # Reference decks for manual slide reader checks (course material, not ours to share)
 samples/
 

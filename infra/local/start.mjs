@@ -64,10 +64,19 @@ function startContainers() {
     console.log("Starting Docker Desktop…");
     execFileSync("docker", ["desktop", "start"], { stdio: "inherit" });
   }
-  execFileSync("docker", ["compose", "-f", "infra/local/compose.yml", "up", "-d", "--wait"], {
-    cwd: root,
-    stdio: "inherit",
-  });
+  startCompose("infra/local/compose.yml");
+}
+
+function startCompose(file) {
+  execFileSync("docker", ["compose", "-f", file, "up", "-d", "--wait"], { cwd: root, stdio: "inherit" });
+}
+
+function startLangfuse() {
+  try {
+    startCompose("infra/local/langfuse.yml");
+  } catch {
+    console.error("Langfuse did not start, so nothing is traced. The app works without it, but evals won't run.");
+  }
 }
 
 function start({ name, command, env }) {
@@ -98,6 +107,7 @@ try {
   console.error("The containers did not start. Open Docker Desktop, wait until it is running, then try again.");
   process.exit(1);
 }
+startLangfuse();
 
 const started = [];
 for (const service of services) {
