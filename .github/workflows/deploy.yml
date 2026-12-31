@@ -1,0 +1,109 @@
+name: Deploy
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  REGION: us-east4
+  REGISTRY: us-east4-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/tutormonkey
+  DEPLOYER: github-deployer@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
+
+jobs:
+  image:
+    name: image (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - service: api
+            dockerfile: Dockerfile
+          - service: indexer
+            dockerfile: Dockerfile.indexer
+    env:
+      IMAGE: ${{ matrix.service }}:${{ github.sha }}
+      DOCKERFILE: apps/api/${{ matrix.dockerfile }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: docker build --provenance=false --file "$DOCKERFILE" --tag "$REGISTRY/$IMAGE" apps/api
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Push
+        run: |
+          gcloud auth print-access-token |
+            docker login --username oauth2accesstoken --password-stdin "https://$REGION-docker.pkg.dev"
+          docker push "$REGISTRY/$IMAGE"
+
+  services:
+    name: services
+    needs: image
+    runs-on: ubuntu-latest
+    env:
+      CLOUDSDK_CORE_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      CLOUDSDK_RUN_REGION: us-east4
+      SHARED_SETTINGS: |-
+        ENVIRONMENT=production
+        APP_URL=${{ vars.APP_URL }}
+        NEON_AUTH_BASE_URL=${{ secrets.NEON_AUTH_BASE_URL }}
+        R2_ACCOUNT_ID=${{ secrets.R2_ACCOUNT_ID }}
+        R2_ACCESS_KEY_ID=${{ secrets.R2_ACCESS_KEY_ID }}
+        R2_BUCKET_NAME=${{ secrets.R2_BUCKET_NAME }}
+        LANGFUSE_BASE_URL=${{ vars.LANGFUSE_BASE_URL }}
+        LANGFUSE_PUBLIC_KEY=${{ secrets.LANGFUSE_PUBLIC_KEY }}
+        GLOBAL_DAILY_LIMIT_USD=${{ vars.GLOBAL_DAILY_LIMIT_USD }}
+      INDEXER_SETTINGS: |-
+        PDF_PARSER=docling
+        SLIDES_PARSER=docling
+      SHARED_SECRETS: DATABASE_URL=DATABASE_URL:latest,R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest,LANGFUSE_SECRET_KEY=LANGFUSE_SECRET_KEY:latest
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ env.DEPLOYER }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Deploy the indexer
+        run: |
+          settings="$SHARED_SETTINGS"$'\n'"$INDEXER_SETTINGS"
+          gcloud run deploy tutormonkey-indexer --quiet \
+            --image="$REGISTRY/indexer:$GITHUB_SHA" \
+            --service-account="indexer-runtime@$CLOUDSDK_CORE_PROJECT.iam.gserviceaccount.com" \
+            --no-allow-unauthenticated \
+            --invoker-iam-check \
+            --cpu=4 --memory=8Gi --cpu-throttling \
+            --concurrency=1 --max=1 --timeout=1800 \
+            --set-env-vars="^|^${settings//$'\n'/|}" \
+            --set-secrets="$SHARED_SECRETS"
+
+      - name: Deploy the API
+        run: |
+          indexer_url=$(gcloud run services describe tutormonkey-indexer --format='value(status.url)')
+          settings="$SHARED_SETTINGS
+          INDEXING_QUEUE=projects/$CLOUDSDK_CORE_PROJECT/locations/$REGION/queues/indexing
+          INDEXER_URL=$indexer_url
+          QUEUE_SERVICE_ACCOUNT=queue-caller@$CLOUDSDK_CORE_PROJECT.iam.gserviceaccount.com"
+          gcloud run deploy tutormonkey-api --quiet \
+            --image="$REGISTRY/api:$GITHUB_SHA" \
+            --service-account="api-runtime@$CLOUDSDK_CORE_PROJECT.iam.gserviceaccount.com" \
+            --no-invoker-iam-check \
+            --cpu=1 --memory=1Gi --cpu-throttling \
+            --max=1 \
+            --set-env-vars="^|^${settings//$'\n'/|}" \
+            --set-secrets="$SHARED_SECRETS,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest"
+
+      - name: Check the API answers
+        run: |
+          api_url=$(gcloud run services describe tutormonkey-api --format='value(status.url)')
+          curl --fail --silent --show-error --retry 5 --retry-all-errors "$api_url/health"

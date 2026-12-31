@@ -41,6 +41,23 @@ How it runs:
 - At most 8 functions run at once (5 index, 2 dead letters, 1 sweep), so the stack fits in a limit of 10. Requesting a higher limit in Service Quotas (Lambda, "Concurrent executions") is free and gives headroom.
 - Logs are in CloudWatch under each function's log group. Messages piling up in the dead-letter queue mean documents are failing repeatedly.
 
+## Google Cloud (being set up)
+
+Replaces Railway and the AWS stack once the switch in [the plan](specs/google-cloud-hosting.md) is done. Until then the sections above are what runs.
+
+**Account setup.** Run once in Git Bash, from the repo root: `./infra/google/setup.sh`. It installs `gcloud` and `gh` if they're missing, then goes through the billing card, project, $8 Cloud Run cap, $10 alert, image storage, queue, service accounts, secrets and GitHub access. It can be stopped and run again, and offers the hosted values in `apps/api/.env` as defaults. Secret values go straight to Google and are never printed. It deploys nothing.
+
+| Where | What |
+| :--- | :--- |
+| Google Secret Manager | `DATABASE_URL`, `R2_SECRET_ACCESS_KEY`, `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `LANGFUSE_SECRET_KEY` for both services, `ANTHROPIC_API_KEY` for the API only |
+| GitHub secrets, so the public logs hide them | `NEON_AUTH_BASE_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_BUCKET_NAME`, `LANGFUSE_PUBLIC_KEY` |
+| GitHub variables | `APP_URL`, `GLOBAL_DAILY_LIMIT_USD`, `LANGFUSE_BASE_URL`, `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER` |
+
+**Deploys.** `.github/workflows/deploy.yml` runs after the `api` and `web` jobs pass on a push to `main`. It builds both images, then deploys `tutormonkey-indexer` and `tutormonkey-api`. It is off until the GitHub variable `DEPLOY_TO_GOOGLE` is `true`. Apply new migrations before the merge.
+
+- A changed Google secret, GitHub secret or GitHub variable takes effect with the next deploy.
+- Google only accepts GitHub sign-ins from a push to `main` of this repository, checked by its numeric ID.
+
 ## Neon (console)
 
 The database and sign-in both live in one Neon project. Neon Auth creates the `neon_auth` schema that `profiles` points at, so enable Neon Auth before applying migrations.
@@ -62,4 +79,4 @@ The API talks to R2 from the server, so its own URL doesn't need to be listed.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pull requests into `dev` and `main` and on pushes to them. Job `api`: ruff check, ruff format check, pytest against a pgvector Postgres service, docker build of the API image and of the arm64 Lambda image (through QEMU). Job `web`: lint, typecheck, test, build with placeholder `NEXT_PUBLIC_*`, Neon Auth and database values. It uses no secrets. To make it block merging, require the `api` and `web` checks under Settings → Branches for `dev` and `main`.
+`.github/workflows/ci.yml` runs on pull requests into `dev` and `main` and on pushes to them. Job `api`: ruff check, ruff format check, pytest against a pgvector Postgres service, docker build of the API image and of the arm64 Lambda image (through QEMU). Job `web`: lint, typecheck, test, build with placeholder `NEXT_PUBLIC_*`, Neon Auth and database values. These two use no secrets. A third job, `deploy`, is described under [Google Cloud](#google-cloud-being-set-up). To make them block merging, require the `api` and `web` checks under Settings → Branches for `dev` and `main`.

@@ -81,6 +81,8 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 | 5. Switch | Both | The website points at the new API |
 | 6. Clean up | You, with my list | Railway cancelled, the AWS stack deleted, and the old AWS keys revoked |
 
+- Step 2 is `infra/google/setup.sh`, and the deploy is `.github/workflows/deploy.yml`. It stays off until step 3 sets the GitHub variable `DEPLOY_TO_GOOGLE` to `true`.
+- Step 1 has to match what the deploy uses: `apps/api/Dockerfile.indexer`, and the API settings `INDEXING_QUEUE` (the queue's full name), `INDEXER_URL` and `QUEUE_SERVICE_ACCOUNT` (the account the queue calls the indexer as).
 - Before step 5, wait until no document is being indexed, so the old and new systems don't both work on one.
 - There are no real users, so a short outage during the switch is fine.
 - If something fails after step 5, the website is pointed back at Railway. Clean-up waits until the new setup has worked for a few days.
