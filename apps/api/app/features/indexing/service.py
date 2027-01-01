@@ -7,11 +7,16 @@ from sqlalchemy.orm import Session
 from app.core import storage
 from app.core.ai.embeddings.base import Embedder, embed_documents, embedding_cost
 from app.core.credits import CreditMessages, find_credit_refusal
+from app.core.file_types import FileType
 from app.core.index_status import READY
 from app.core.models import Chunk, Document
 from app.core.usage import record_usage
-from app.features.indexing.chunking import IndexingError, TextChunk, chunk_file
+from app.features.indexing.ai import IndexingAi
+from app.features.indexing.chunking import TextChunk, chunk_pages, parse_file
 from app.features.indexing.cover import save_cover
+from app.features.indexing.descriptions import describe_figures
+from app.features.indexing.errors import IndexingError
+from app.features.indexing.parsers.pages import Page
 from app.features.indexing.sections import SECTION_BUILDERS
 
 EMBEDDING_BATCH_SIZE = 128
@@ -21,17 +26,20 @@ INDEXING_CREDIT_MESSAGES = CreditMessages(
 )
 
 
-def index_document(db: Session, document: Document, embedder: Embedder) -> None:
+def index_document(db: Session, document: Document, ai: IndexingAi) -> None:
+    document_id, user_id, file_type = document.id, document.user_id, document.file_type
+    embedder = ai.embedder
     data = read_document_file(document)
-    chunks = chunk_document(data, document.file_type)
+    db.commit()
+    pages = parse_document(data, file_type)
 
     is_paid = embedder.usd_per_million_tokens > 0
-    refusal = find_credit_refusal(db, document.user_id, "embedding", is_paid, INDEXING_CREDIT_MESSAGES)
+    refusal = find_credit_refusal(db, user_id, "embedding", is_paid, INDEXING_CREDIT_MESSAGES)
     if refusal:
         raise IndexingError(refusal)
 
-    document_id = document.id
-    vectors, tokens = embed_chunks(db, document.user_id, chunks, embedder)
+    chunks = chunk_pages(describe_figures(db, user_id, pages, ai), file_type)
+    vectors, tokens = embed_chunks(db, user_id, chunks, embedder)
     keep_document(db, document_id)
 
     db.execute(delete(Chunk).where(Chunk.document_id == document.id))
@@ -44,6 +52,7 @@ def index_document(db: Session, document: Document, embedder: Embedder) -> None:
                 embedding=vector,
                 embedding_model=embedder.model_name,
                 location=chunk.location,
+                figure_number=chunk.figure_number,
             )
         )
 
@@ -101,8 +110,8 @@ def read_document_file(document: Document) -> bytes:
     return data
 
 
-@observe(name="chunk-file", capture_input=False, capture_output=False)
-def chunk_document(data: bytes, file_type: str) -> list[TextChunk]:
-    chunks = chunk_file(data, file_type)
-    get_client().update_current_span(output={"chunks": len(chunks)})
-    return chunks
+@observe(name="parse-file", capture_input=False, capture_output=False)
+def parse_document(data: bytes, file_type: FileType) -> list[Page]:
+    pages = parse_file(data, file_type)
+    get_client().update_current_span(output={"pages": len(pages)})
+    return pages

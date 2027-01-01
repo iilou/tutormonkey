@@ -2,8 +2,10 @@ import json
 from decimal import Decimal
 
 import pytest
+from langfuse import Langfuse
 from pydantic import SecretStr
 
+from app.core import tracing
 from app.features.chat.understand import Understanding
 from evals.intent import run as intent
 from evals.intent.cases import CASES_FILE, Case, read_cases
@@ -64,7 +66,7 @@ def test_the_summary_counts_only_the_checks_that_apply():
 
 
 @pytest.fixture
-def run_intent(create_user, monkeypatch, tmp_path, test_settings):
+def run_intent(create_user, monkeypatch, tmp_path, test_settings, scores):
     user_id, _ = create_user()
     provider = FakeChatProvider([understanding().model_dump_json()])
     monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("sk-test"))
@@ -99,3 +101,29 @@ def test_a_run_stops_at_its_spending_cap(run_intent, monkeypatch, capsys):
 
     assert len(provider.requests) == saved["ran"] == 1
     assert "Stopped early" in capsys.readouterr().out
+
+
+def test_each_message_is_sent_to_langfuse_with_its_checks(run_intent, scores, spans):
+    run, _ = run_intent
+
+    saved = run("3")
+
+    assert len([span for span in spans() if span.name == "experiment-item-task"]) == 3
+    assert {score["name"] for score in scores} <= {"quiz", "answer", "pages", "topic"}
+    assert sum(score["name"] == "quiz" for score in scores) == saved["scores"]["quiz"]["total"]
+
+
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [("https://us.cloud.langfuse.com", "points at us.cloud"), ("http://localhost:3100", "wouldn't be traced")],
+)
+def test_a_run_needs_a_local_langfuse_that_answers(run_intent, test_settings, monkeypatch, url, message):
+    run, provider = run_intent
+    monkeypatch.setattr(tracing, "should_trace", lambda: True)
+    monkeypatch.setattr(test_settings, "langfuse_base_url", url)
+    monkeypatch.setattr(Langfuse, "auth_check", lambda client: 1 / 0)
+
+    with pytest.raises(SystemExit, match=message):
+        run("3")
+
+    assert provider.requests == []

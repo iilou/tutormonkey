@@ -8,6 +8,7 @@ from app.core.models import EMBEDDING_DIMENSIONS
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 TIMEOUT_SECONDS = 20
+DOCUMENTS_PER_CALL = 4
 
 QUERY_INSTRUCTION = "Instruct: Retrieve library passages that answer the reader's question.\nQuery: "
 
@@ -20,7 +21,10 @@ class OllamaEmbedder:
         self.client = ollama.Client(host=OLLAMA_URL, timeout=TIMEOUT_SECONDS)
 
     def embed_documents(self, texts: list[str]) -> Embeddings:
-        return self.embed(texts)
+        vectors = []
+        for start in range(0, len(texts), DOCUMENTS_PER_CALL):
+            vectors.extend(self.embed(texts[start : start + DOCUMENTS_PER_CALL]).vectors)
+        return Embeddings(vectors=vectors, tokens=0)
 
     def embed_query(self, text: str) -> Embeddings:
         return self.embed([QUERY_INSTRUCTION + text])

@@ -1,4 +1,3 @@
-import json
 from decimal import Decimal
 from functools import cache
 
@@ -6,6 +5,7 @@ import openai
 
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.judges.prompts import JUDGE_PROMPT_VERSIONS, build_judge_prompt
+from app.core.ai.judges.verdict import VERDICT_SCHEMA, read_verdict
 from app.core.config import settings
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
@@ -22,15 +22,7 @@ VERDICT_FORMAT = {
     "json_schema": {
         "name": "verdict",
         "strict": True,
-        "schema": {
-            "type": "object",
-            "properties": {
-                "justification": {"type": "string"},
-                "verdict": {"type": "boolean"},
-            },
-            "required": ["justification", "verdict"],
-            "additionalProperties": False,
-        },
+        "schema": VERDICT_SCHEMA,
     },
 }
 
@@ -91,20 +83,6 @@ def reply_content(response) -> str | None:
     if not response.choices:
         return None
     return response.choices[0].message.content
-
-
-def read_verdict(content: str | None) -> dict | None:
-    try:
-        reply = json.loads(content or "")
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(reply, dict):
-        return None
-    has_verdict = isinstance(reply.get("verdict"), bool)
-    has_justification = isinstance(reply.get("justification"), str)
-    if has_verdict and has_justification:
-        return reply
-    return None
 
 
 @cache

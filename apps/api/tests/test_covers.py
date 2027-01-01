@@ -13,7 +13,7 @@ from app.features.indexing.processing import process_document
 from app.features.indexing.service import index_document
 from tests.courses import add_course
 from tests.decks import make_deck
-from tests.fakes import FakeEmbedder
+from tests.fakes import FakeEmbedder, fake_indexing_ai
 from tests.pdfs import make_pdf, text_stream
 
 
@@ -56,7 +56,7 @@ def test_indexing_a_pdf_saves_its_cover(session, create_user, fake_storage):
     add_document(session, user_id, "pdf", make_pdf([text_stream("Deep learning")]), fake_storage)
 
     document = claim_next_document(session)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.cover_key == f"covers/{user_id}/{document.id}.webp"
@@ -68,7 +68,7 @@ def test_slides_get_no_cover(session, create_user, fake_storage):
     add_document(session, user_id, "slides", make_deck([("Hello", None)]), fake_storage)
 
     document = claim_next_document(session)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.cover_key is None
@@ -83,7 +83,7 @@ def test_a_cover_that_fails_does_not_fail_indexing(session, create_user, fake_st
     add_document(session, user_id, "pdf", make_pdf([text_stream("Deep learning")]), fake_storage)
 
     document = claim_next_document(session)
-    index_document(session, document, FakeEmbedder())
+    index_document(session, document, fake_indexing_ai(FakeEmbedder()))
 
     assert document.index_status == "ready"
     assert document.cover_key is None
@@ -176,7 +176,7 @@ def test_a_document_deleted_during_embedding_leaves_no_files(session, create_use
     document_id = add_document(session, user_id, "pdf", make_pdf([text_stream("Deep learning")]), fake_storage).id
     fake_storage_before = set(fake_storage)
 
-    process_document(session, claim_next_document(session), DeletingEmbedder())
+    process_document(session, claim_next_document(session), fake_indexing_ai(DeletingEmbedder()))
 
     assert set(fake_storage) == fake_storage_before
     assert session.get(Document, document_id) is None

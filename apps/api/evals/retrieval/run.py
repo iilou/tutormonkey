@@ -1,135 +1,155 @@
 import argparse
 import sys
+from argparse import Namespace
 from datetime import UTC, datetime
-from uuid import UUID
+from pathlib import Path
 
 from langfuse import Langfuse
-from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
 from app.core import tracing
+from app.core.ai.chat.models import find_cheapest_image_model
 from app.core.config import settings
 from app.core.db import open_session
-from app.core.search.retrieval import STRATEGIES, get_retrieval_models
-from evals.loaders.golden import GOLDEN_FILE, DatasetError, copy_golden_set, question_items, read_golden
-from evals.retrieval.experiment import EvalError, EvalRun, run_strategy
-from evals.retrieval.gate import BASELINE_FILE, RESULTS_DIRECTORY, read_json
-from evals.retrieval.labels import LabelError, resolve_grades
-from evals.retrieval.library import check_library, choose_corpus
-from evals.retrieval.metrics import K
-from evals.retrieval.report import print_report, result_name, write_results
-from evals.retrieval.summary import describe_questions, summarize
+from app.core.storage import StorageError
+from app.features.chat.ai import get_chat_ai
+from app.features.chat.prompt import UNDERSTANDING_PROMPT_VERSION
+from app.features.indexing.ai import IndexingAi
+from app.features.indexing.descriptions import PROMPT_VERSION as FIGURE_PROMPT_VERSION
+from evals.questions.cases import QUESTIONS_FILE, Question, read_questions
+from evals.retrieval.chunks import list_unreadable
+from evals.retrieval.memory import peak_memory_mb
+from evals.retrieval.report import print_comparison, print_report, score_question
+from evals.retrieval.results import SHIPPED_STRATEGY, RetrievalInfo, RetrievalRun, SearchedQuestion, read_retrieval_run
+from evals.retrieval.searching import SearchModels, search_question
+from evals.retrieval.tracing import describe_experiments
+from evals.shared.asking import MAX_USD, ask_remaining, choose_question_ids
+from evals.shared.errors import EvalError
+from evals.shared.experiments import describe_question, open_dataset
+from evals.shared.groups import is_answerable
+from evals.shared.library import IndexedDocument, index_library, open_library
+from evals.shared.limits import check_everything_is_local, check_tracing
+from evals.shared.models import choose_chat_model
+from evals.shared.parsers import PARSER_PAIRS, use_parser
+from evals.shared.run_files import Run
 
-FREE_MODELS_ERROR = (
-    "Retrieval evals run on the paid embedder and reranker, so results compare with the baseline. "
-    "Set EMBEDDING_PROVIDER and RERANK_PROVIDER to voyage, or pass --allow-free-models for a local smoke run."
-)
+RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "retrieval"
+STORAGE_ERROR = "Local file storage isn't running. Start it with `node infra/local/start.mjs`."
 
 
 def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Score every retrieval strategy against the golden set.")
-    parser.add_argument("--user", type=UUID, required=True)
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
-    parser.add_argument("--save-baseline", action="store_true")
-    parser.add_argument("--allow-free-models", action="store_true")
-    parser.add_argument("--no-upload", action="store_true", help="Skip Langfuse. Meant for CI.")
-    options = parser.parse_args(arguments)
-
-    should_upload = not options.no_upload
-    settings.tracing_enabled = should_upload
+    options = read_options(arguments)
+    sys.stdout.reconfigure(encoding="utf-8")
     settings.personal_credits_enabled = False
+    use_parser(options.parser)
     langfuse = tracing.start_tracing()
-
-    rows = read_golden(GOLDEN_FILE)
     try:
-        dataset_items = None
-        if should_upload:
-            dataset_items = copy_golden_set(langfuse, GOLDEN_FILE.name, rows)
+        check_everything_is_local()
+        check_tracing(langfuse)
+        questions = read_questions(QUESTIONS_FILE)
+        previous = read_retrieval_run(options.compare) if options.compare else None
+        models = choose_models(options.model)
         with open_session() as db:
-            check_library(db, options.user, choose_corpus(GOLDEN_FILE))
-            summary, questions = evaluate(
-                db,
-                langfuse,
-                options.user,
-                rows,
-                options.split,
-                GOLDEN_FILE.name,
-                dataset_items,
-                options.allow_free_models,
-            )
-    except (DatasetError, EvalError) as error:
+            run = evaluate(db, langfuse, options, models, questions)
+            unreadable = list_unreadable(db, run, questions)
+    except EvalError as error:
         sys.exit(str(error))
+    except StorageError:
+        sys.exit(STORAGE_ERROR)
     finally:
         langfuse.flush()
 
-    baseline = read_json(RESULTS_DIRECTORY / BASELINE_FILE)
-    paths = write_results(RESULTS_DIRECTORY, summary, questions, options.save_baseline)
-    print_report(summary, baseline)
-    for path in paths:
-        print(f"Saved {path}")
+    print_report(run, questions, unreadable)
+    if previous is not None:
+        print_comparison(previous, run, questions)
+    print(f"\nSaved {run.path}")
+
+
+def read_options(arguments: list[str] | None) -> Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m evals.retrieval",
+        description="Index the test documents and score every search strategy on the questions about them. "
+        "With a local model everything runs on free local models. With any other model this makes paid calls.",
+    )
+    parser.add_argument("model", help="chat model that rewrites the questions, such as gpt-6-luna or qwen3:4b")
+    parser.add_argument("--parser", choices=PARSER_PAIRS, default="pdfium", help="what reads the files")
+    parser.add_argument("--questions", nargs="+", metavar="ID", help="search only these questions")
+    parser.add_argument("--reindex", action="store_true", help="index every document again, even if unchanged")
+    parser.add_argument("--compare", type=Path, metavar="FILE", help="results file of an earlier run")
+    parser.add_argument("--resume", type=Path, metavar="FILE", help="results file of a stopped run to finish")
+    return parser.parse_args(arguments)
+
+
+def choose_models(name: str) -> SearchModels:
+    model = choose_chat_model(name, "VOYAGE_API_KEY")
+    provider = "ollama" if model.is_local else "voyage"
+    settings.embedding_provider = provider
+    settings.rerank_provider = provider
+    return SearchModels(chat_model=model, ai=get_chat_ai())
 
 
 def evaluate(
-    db: Session,
-    langfuse: Langfuse,
-    user_id: UUID,
-    rows: list[dict],
-    split: str,
-    golden_file: str,
-    dataset_items: dict[str, DatasetItem] | None = None,
-    allow_free_models: bool = False,
-) -> tuple[dict, list[dict]]:
-    models = get_retrieval_models()
-    embedder = models.embedder
-    reranker = models.reranker
-    uses_free_model = embedder.usd_per_million_tokens <= 0 or reranker.usd_per_million_tokens <= 0
-    if uses_free_model and not allow_free_models:
-        raise EvalError(FREE_MODELS_ERROR)
+    db: Session, langfuse: Langfuse, options: Namespace, models: SearchModels, questions: list[Question]
+) -> RetrievalRun:
+    resumed = read_retrieval_run(options.resume) if options.resume else None
+    if resumed is not None:
+        check_same_run(resumed, models, options.parser)
+    question_ids = choose_question_ids(options.questions, questions)
 
-    in_split = [row for row in rows if row["split"] == split]
-    answerable = [row for row in in_split if row["answerable"]]
-    if not answerable:
-        raise EvalError(f"The {split} split has no answerable questions.")
+    indexing = choose_indexing_ai(models)
+    library = open_library(db, options.parser, indexing.embedder)
+    documents = index_library(db, library, indexing, MAX_USD, options.reindex)
+    run = resumed or start_run(options.parser, models, indexing, question_ids, documents)
 
-    try:
-        grades = resolve_grades(db, user_id, answerable, embedder.model_name)
-    except LabelError as error:
-        raise EvalError(str(error)) from None
+    items = open_dataset(langfuse, QUESTIONS_FILE, [describe_question(question) for question in questions])
+    experiments = describe_experiments(run)
 
-    run_at = datetime.now(UTC)
-    run = EvalRun(
-        id=result_name(run_at, golden_file, split),
-        split=split,
-        golden_file=golden_file,
-        models=models,
+    def ask(question: Question) -> SearchedQuestion:
+        return search_question(db, library, models, experiments, items[question.id], question)
+
+    def describe(question: Question, result: SearchedQuestion) -> str:
+        if not is_answerable(question):
+            return "searched"
+        return "found" if score_question(run, question, SHIPPED_STRATEGY).hit else "not found"
+
+    ask_remaining(db, run, questions, ask, describe, models.chat_model.is_local)
+    return run
+
+
+def choose_indexing_ai(models: SearchModels) -> IndexingAi:
+    image_model = None if models.chat_model.is_local else find_cheapest_image_model()
+    return IndexingAi(models.ai.retrieval.embedder, image_model, models.ai.provider_for)
+
+
+def start_run(
+    parser: str,
+    models: SearchModels,
+    indexing: IndexingAi,
+    question_ids: list[str],
+    documents: list[IndexedDocument],
+) -> RetrievalRun:
+    was_indexed = any(document.seconds is not None for document in documents)
+    info = RetrievalInfo(
+        run_at=datetime.now(UTC),
+        questions_file=QUESTIONS_FILE.name,
+        question_ids=question_ids,
+        parser=parser,
+        model=models.chat_model.id,
+        embedding_model=models.ai.retrieval.embedder.model_name,
+        reranker_model=models.ai.retrieval.reranker.model_name,
+        understanding_prompt=UNDERSTANDING_PROMPT_VERSION,
+        image_model=indexing.image_model.id if indexing.image_model else None,
+        figure_prompt=FIGURE_PROMPT_VERSION if indexing.image_model else None,
+        documents=documents,
+        peak_memory_mb=peak_memory_mb() if was_indexed else None,
     )
-    items = question_items(golden_file, answerable, dataset_items)
-    results_by_strategy = {}
-    for strategy in STRATEGIES:
-        results = run_strategy(
-            langfuse,
-            db,
-            user_id,
-            strategy,
-            run,
-            items,
-            grades,
+    return Run.start(RESULTS_DIRECTORY, f"{parser}_{info.model}", info)
+
+
+def check_same_run(run: RetrievalRun, models: SearchModels, parser: str) -> None:
+    info = run.info
+    if (info.model, info.parser, info.questions_file) != (models.chat_model.id, parser, QUESTIONS_FILE.name):
+        raise EvalError(
+            f"{run.path.name} is a run of {info.model} with the {info.parser} parser "
+            f"on {info.questions_file}. Resume it with the same ones."
         )
-        results_by_strategy[strategy] = [results[row["id"]] for row in answerable]
-
-    summary = {
-        "run_at": run_at.isoformat(timespec="seconds"),
-        "golden_file": golden_file,
-        "split": split,
-        "embedding_model": embedder.model_name,
-        "reranker_model": reranker.model_name,
-        "k": K,
-        "scored": len(answerable),
-        "skipped_unanswerable": len(in_split) - len(answerable),
-        **summarize(answerable, results_by_strategy),
-    }
-    return summary, describe_questions(answerable, results_by_strategy)
-
-
-if __name__ == "__main__":
-    main()

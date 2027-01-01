@@ -1,98 +1,40 @@
-from collections.abc import Callable
-from dataclasses import dataclass
-from decimal import Decimal
+from app.core.ai.judges.base import Coverage, Criterion, Judge, JudgeError, JudgeRequest, judge_answer
+from evals.generation.results import Verdict
+from evals.questions.cases import Category, Question
+from evals.shared.groups import is_answerable
 
-from langfuse import Langfuse
-
-from app.core.ai.judges.base import Criterion, Judge, JudgeError, JudgeRequest, get_judge, judge_answer
-from app.core.config import settings
-from evals.generation.experiment import EvalError
-
-CRITERIA: list[Criterion] = ["refusal_correctness", "faithfulness", "citation_correctness", "answer_correctness"]
-UNANSWERABLE_CRITERIA = {"refusal_correctness", "faithfulness"}
-MISSING_JUDGE_KEY = "The judge needs OPENROUTER_API_KEY."
+GAPS: dict[Category, Coverage] = {Category.NO_ANSWER: "nothing", Category.PARTLY_COVERED: "part"}
 
 
-@dataclass
-class JudgeSpend:
-    total: Decimal = Decimal(0)
-
-
-def judge_result(
-    judge: Judge,
-    row: dict,
-    passages: list[dict],
-    answer: str,
-    spend: JudgeSpend,
-    check_spend: Callable[[], None],
-) -> dict[str, dict]:
-    chosen = set(CRITERIA)
-    if not row["answerable"]:
-        chosen = UNANSWERABLE_CRITERIA
-
+def judge_reply(
+    judge: Judge, question: Question, passages: list[dict], answer: str, has_citations: bool
+) -> dict[Criterion, Verdict]:
     verdicts = {}
-    for criterion in CRITERIA:
-        if criterion not in chosen:
-            continue
-        if criterion == "citation_correctness" and not answered(verdicts):
-            continue
+    for criterion in choose_criteria(question, has_citations):
         request = JudgeRequest(
             criterion=criterion,
-            question=row["question"],
+            question=question.question,
             passages=passages,
             answer=answer,
-            reference_answer=row["reference_answer"],
-            answerable=row["answerable"],
+            reference_answer=question.reference_answer,
+            covered=GAPS.get(question.category, "everything"),
         )
-        check_spend()
-        verdicts[criterion] = judge_one(judge, request, spend)
+        verdicts[criterion] = judge_one(judge, request)
     return verdicts
 
 
-def answered(verdicts: dict[str, dict]) -> bool:
-    refusal = verdicts.get("refusal_correctness")
-    if refusal is None:
-        return False
-    return refusal["verdict"] == 1
+def choose_criteria(question: Question, has_citations: bool) -> list[Criterion]:
+    criteria = [main_criterion(question), "faithfulness"]
+    return [*criteria, "citation_correctness"] if has_citations else criteria
 
 
-def judge_one(judge: Judge, request: JudgeRequest, spend: JudgeSpend) -> dict:
+def main_criterion(question: Question) -> Criterion:
+    return "answer_correctness" if is_answerable(question) else "gap_disclosure"
+
+
+def judge_one(judge: Judge, request: JudgeRequest) -> Verdict:
     try:
         reply = judge_answer(judge, request)
     except JudgeError as error:
-        spend.total += error.cost
-        return {
-            "verdict": "error",
-            "justification": str(error),
-            "prompt_version": None,
-            "cost_usd": float(error.cost),
-        }
-
-    spend.total += reply.cost
-    return {
-        "verdict": int(reply.verdict),
-        "justification": reply.justification,
-        "prompt_version": reply.prompt_version,
-        "cost_usd": float(reply.cost),
-    }
-
-
-def send_verdict_scores(langfuse: Langfuse, trace_id: str, judge_model: str, verdicts: dict[str, dict]) -> None:
-    for criterion, verdict in verdicts.items():
-        if verdict["verdict"] == "error":
-            continue
-        langfuse.create_score(
-            trace_id=trace_id,
-            score_id=f"{trace_id}-{criterion}",
-            name=criterion,
-            value=verdict["verdict"],
-            data_type="BOOLEAN",
-            comment=verdict["justification"],
-            metadata={"judge_model": judge_model, "prompt_version": verdict["prompt_version"]},
-        )
-
-
-def choose_judge() -> Judge:
-    if settings.openrouter_api_key is None:
-        raise EvalError(MISSING_JUDGE_KEY)
-    return get_judge()
+        return Verdict(passed=None, justification=str(error), cost_usd=error.cost)
+    return Verdict(passed=reply.verdict, justification=reply.justification, cost_usd=reply.cost)

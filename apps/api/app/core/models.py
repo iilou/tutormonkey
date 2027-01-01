@@ -57,6 +57,7 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     embedding_model: Mapped[str]
     location: Mapped[dict] = mapped_column(JSONB)
+    figure_number: Mapped[str | None]
     search_vector: Mapped[str] = mapped_column(
         TSVECTOR,
         Computed("to_tsvector('english', text)", persisted=True),

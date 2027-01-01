@@ -58,10 +58,8 @@ jobs:
       - name: Build Docker image
         run: docker build --tag tutormonkey-api:ci .
 
-      - uses: docker/setup-qemu-action@v3
-
-      - name: Build indexing Lambda image
-        run: docker build --platform linux/arm64 -f Dockerfile.lambda --tag tutormonkey-indexer:ci .
+      - name: Build indexer image
+        run: docker build --file Dockerfile.indexer --tag tutormonkey-indexer:ci .
 
   web:
     name: web
@@ -102,3 +100,13 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  deploy:
+    name: deploy
+    needs: [api, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_TO_GOOGLE == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

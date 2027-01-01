@@ -2,10 +2,13 @@ import argparse
 import json
 import sys
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
+from langfuse import Evaluation
 from sqlalchemy.orm import Session
 
 from app.core import tracing
@@ -14,10 +17,13 @@ from app.core.ai.chat.models import ChatModel, find_available_chat_model
 from app.core.config import settings
 from app.core.db import open_session
 from app.features.chat.prompt import UNDERSTANDING_PROMPT_VERSION, HistoryTurn
-from app.features.chat.understand import ReaderMessage, understand_message
+from app.features.chat.understand import ReaderMessage, Understanding, understand_message
 from evals.intent.cases import CASES_FILE, Case, read_cases
 from evals.intent.report import print_report
 from evals.intent.scoring import score_case, summarize
+from evals.shared.errors import EvalError
+from evals.shared.experiments import Experiment, Item, open_dataset, pass_or_fail, record
+from evals.shared.limits import check_tracing
 
 RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "intent"
 MAX_USD = Decimal("0.25")
@@ -43,16 +49,24 @@ def main(arguments: list[str] | None = None) -> None:
     options = parser.parse_args(arguments)
 
     settings.personal_credits_enabled = False
-    settings.tracing_enabled = False
-    tracing.start_tracing()
+    langfuse = tracing.start_tracing()
     model = find_available_chat_model(options.model)
     if model is None:
         sys.exit(f"{options.model} isn't available. Set its API key, or choose another model.")
 
     cases = read_cases(CASES_FILE)[: options.limit]
     provider = CountingProvider(get_chat_provider(model))
-    with open_session() as db:
-        results = run_cases(db, options.user, provider, model, cases)
+    run_name = f"{datetime.now(UTC):%Y-%m-%dT%H%M%S}_{model.id}"
+    experiment = Experiment("intent", run_name, {"model": model.id, "prompt": UNDERSTANDING_PROMPT_VERSION})
+    try:
+        check_tracing(langfuse)
+        items = open_dataset(langfuse, CASES_FILE, [describe_case(case) for case in read_cases(CASES_FILE)])
+        with open_session() as db:
+            results = run_cases(db, options.user, provider, model, cases, experiment, items)
+    except EvalError as error:
+        sys.exit(str(error))
+    finally:
+        langfuse.flush()
 
     summary = {
         "model": model.id,
@@ -76,6 +90,8 @@ def run_cases(
     provider: CountingProvider,
     model: ChatModel,
     cases: list[Case],
+    experiment: Experiment,
+    items: dict[str, Item],
 ) -> list[dict]:
     results = []
     for case in cases:
@@ -88,7 +104,12 @@ def run_cases(
             page=case.page,
             quiz_question=case.quiz_question,
         )
-        understanding = understand_message(db, user_id, provider, model, message)
+        understanding = record(
+            experiment,
+            items[case.id],
+            partial(understand_message, db, user_id, provider, model, message),
+            partial(send_scores, case),
+        )
         results.append(
             {
                 "id": case.id,
@@ -99,3 +120,17 @@ def run_cases(
             }
         )
     return results
+
+
+def describe_case(case: Case) -> dict:
+    fields = case.model_dump(mode="json")
+    return {
+        "id": case.id,
+        "input": {name: fields[name] for name in ("message", "page", "quiz_question", "history")},
+        "expected_output": fields["expected"],
+        "metadata": {"case_id": case.id},
+    }
+
+
+def send_scores(case: Case, understanding: Understanding) -> list[Evaluation]:
+    return [pass_or_fail(check, passed) for check, passed in score_case(case, understanding).items()]

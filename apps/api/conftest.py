@@ -29,7 +29,6 @@ from fastapi.testclient import TestClient
 from langfuse import Langfuse
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from pydantic import SecretStr
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
@@ -40,13 +39,11 @@ from app.core.small_model import SmallModelAi, get_small_model_ai
 from app.features.chat.ai import get_chat_ai
 from app.features.quizzes.ai import get_quiz_ai
 from app.main import app
-from evals.loaders import golden as dataset
 from migrate import apply_migrations
 from tests.courses import add_course
 from tests.fakes import (
     FakeChatProvider,
     FakeEmbedder,
-    FakeLangfuseDatasets,
     FakeQueue,
     FakeQuizProvider,
     FakeReranker,
@@ -60,7 +57,9 @@ SAMPLE_PDF = text_pdf("Hello reader.")
 
 NEON_AUTH_SETUP = """
     create schema neon_auth;
-    create table neon_auth."user" (id uuid primary key default gen_random_uuid(), email text, name text);
+    create table neon_auth."user" (
+        id uuid primary key default gen_random_uuid(), email text, name text, "emailVerified" boolean
+    );
 """
 
 
@@ -135,7 +134,9 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "embedding_provider", "voyage")
     monkeypatch.setattr(settings, "rerank_provider", "voyage")
     monkeypatch.setattr(settings, "library_search_enabled", True)
-    monkeypatch.setattr(settings, "indexing_queue_url", None)
+    monkeypatch.setattr(settings, "pdf_parser", "pdfium")
+    monkeypatch.setattr(settings, "slides_parser", "python-pptx")
+    monkeypatch.setattr(settings, "indexing_queue", None)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     rate_limit.forget_recent_requests()
     return settings
@@ -209,7 +210,6 @@ def fake_storage(monkeypatch) -> dict[str, bytes]:
 def fake_queue(monkeypatch) -> FakeQueue:
     fake = FakeQueue()
     monkeypatch.setattr(queue, "send_index_job", fake.send_index_job)
-    monkeypatch.setattr(queue, "delay_message", fake.delay_message)
     return fake
 
 
@@ -276,20 +276,6 @@ def title_ai() -> Iterator:
 def reader(client, session, create_user, fake_storage) -> Reader:
     user_id, headers = create_user()
     return Reader(client, session, user_id, headers)
-
-
-@pytest.fixture
-def hosted_dataset(monkeypatch, test_settings) -> FakeLangfuseDatasets:
-    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
-    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
-    langfuse = FakeLangfuseDatasets(exists=False)
-    real_sync = dataset.sync_dataset
-
-    def sync_to_fake(client, golden_file: str, rows: list[dict]):
-        return real_sync(langfuse, golden_file, rows)
-
-    monkeypatch.setattr(dataset, "sync_dataset", sync_to_fake)
-    return langfuse
 
 
 @pytest.fixture

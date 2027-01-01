@@ -1,13 +1,44 @@
+import asyncio
 import logging
 from functools import cache
 
 from langfuse import Langfuse, get_client
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 DISABLED_KEY = "tracing-off"
+UNTRACED_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+class SendTracesBeforeResponseEnds:
+    def __init__(self, app: ASGIApp, max_seconds: float) -> None:
+        self.app = app
+        self.max_seconds = max_seconds
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in UNTRACED_METHODS:
+            await self.app(scope, receive, send)
+            return
+
+        async def send_after_traces(message: Message) -> None:
+            is_end = message["type"] == "http.response.body" and not message.get("more_body", False)
+            if is_end:
+                await send_traces(self.max_seconds)
+            await send(message)
+
+        await self.app(scope, receive, send_after_traces)
+
+
+async def send_traces(max_seconds: float) -> None:
+    try:
+        await asyncio.wait_for(asyncio.to_thread(start_tracing().flush), max_seconds)
+    except TimeoutError:
+        logger.warning("Sending the traces took over %s seconds, so the response didn't wait for them.", max_seconds)
+    except Exception:
+        logger.warning("Couldn't send the traces before the response ended.", exc_info=True)
 
 
 @cache

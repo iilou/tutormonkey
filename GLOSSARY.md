@@ -36,6 +36,14 @@ _Avoid_: Exchange, message pair
 One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
 
+**Scanned page**:
+A **Page** that is only a picture, with no text stored in the file, so nothing on it can be selected.
+_Avoid_: Image-only page, OCR page
+
+**Figure**:
+A picture, diagram or chart on a **Page**, often with a number and caption, such as "Figure 5.2", that a student can ask about by name. A table is not a figure.
+_Avoid_: Image, illustration, diagram
+
 **Bookmark**:
 The one spot in a document that a student chose to return to. A document has at most one, and opens there unless a link names a **Page**. It only changes when the student moves or removes it, never by reading on.
 _Avoid_: Reading position, last read, progress
@@ -59,3 +67,15 @@ _Avoid_: Quiz command, start quiz
 **Open question**:
 The one question in a **Quiz** that the reader has not yet answered, skipped or given up on.
 _Avoid_: Active question, current question
+
+**Fact**:
+One thing an answer needs in order to be complete. A question that joins two parts of a course needs two.
+_Avoid_: Hop, requirement
+
+**Evidence**:
+A quote or **Figure** on a **Page** that helps answer a question. It is essential if it states a **Fact** on its own, and supporting if it is only related.
+_Avoid_: Label, span, source
+
+**Gap**:
+A **Fact** that a question needs and that the passages given to the AI do not state. A reply may fill it from general knowledge, as long as it says so.
+_Avoid_: Refusal, missing context, no-answer

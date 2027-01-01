@@ -24,6 +24,7 @@ def record_usage(
     input_tokens: int,
     output_tokens: int,
     cost: Decimal,
+    credit: CreditKind | None = None,
 ) -> None:
     db.add(
         AiUsage(
@@ -35,4 +36,4 @@ def record_usage(
             cost=cost,
         )
     )
-    charge_credit(db, user_id, CREDIT_KIND_FOR_USAGE[kind], cost)
+    charge_credit(db, user_id, credit or CREDIT_KIND_FOR_USAGE[kind], cost)

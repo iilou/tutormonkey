@@ -6,9 +6,9 @@ from sqlalchemy import text, update
 
 from app.core.credits import CREDIT_CAP_USD, DAILY_CREDIT_USD, CreditMessages, find_credit_refusal
 from app.core.models import Chunk, Profile
-from app.features.indexing.chunking import IndexingError
+from app.features.indexing.errors import IndexingError
 from app.features.indexing.service import index_document
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, vector_pointing_at
+from tests.fakes import FakeChatProvider, FakeEmbedder, FakeReranker, fake_indexing_ai, vector_pointing_at
 from tests.pdfs import text_pdf
 from tests.test_chat import ask, parse_events
 from tests.test_indexing import add_document
@@ -228,7 +228,7 @@ def test_negative_indexing_credit_stops_indexing(session, create_user, fake_stor
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     with pytest.raises(IndexingError, match="out of indexing credit"):
-        index_document(session, document, PaidEmbedder())
+        index_document(session, document, fake_indexing_ai(PaidEmbedder()))
 
 
 def test_indexing_charges_the_document_owner(session, create_user, fake_storage, paid_models):
@@ -236,7 +236,7 @@ def test_indexing_charges_the_document_owner(session, create_user, fake_storage,
     fake_storage["key"] = text_pdf("Some text to index.")
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
-    index_document(session, document, PaidEmbedder())
+    index_document(session, document, fake_indexing_ai(PaidEmbedder()))
 
     assert credits_of(session, user_id) == (FULL, FULL - Decimal("0.01"))
 

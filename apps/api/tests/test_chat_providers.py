@@ -115,7 +115,9 @@ def send(test_settings, monkeypatch):
     monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("key"))
     monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("key"))
 
-    def send_request(provider: str, output_schema: dict | None, model: ChatModel | None = None) -> dict:
+    def send_request(
+        provider: str, output_schema: dict | None, model: ChatModel | None = None, picture: bytes | None = None
+    ) -> dict:
         sent = {}
 
         def record(events):
@@ -137,7 +139,7 @@ def send(test_settings, monkeypatch):
         request = ChatRequest(
             model=model,
             instructions="Reply.",
-            messages=[PromptMessage("user", "Hi")],
+            messages=[PromptMessage("user", "Hi", picture)],
             prompt_version="test-v1",
             output_schema=output_schema,
         )
@@ -187,3 +189,21 @@ def test_plain_requests_send_no_schema(send, provider):
 
     assert sent["model"]
     assert not {"output_config", "text", "format"} & set(sent)
+
+
+def test_a_picture_is_sent_next_to_the_text(send):
+    openai_message = send("openai", None, picture=b"jpeg")["input"][0]
+    anthropic_message = send("anthropic", None, picture=b"jpeg")["messages"][0]
+
+    assert openai_message["content"] == [
+        {"type": "input_text", "text": "Hi"},
+        {"type": "input_image", "image_url": "data:image/jpeg;base64,anBlZw==", "detail": "high"},
+    ]
+    assert anthropic_message["content"] == [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "anBlZw=="}},
+        {"type": "text", "text": "Hi"},
+    ]
+
+
+def test_only_providers_that_can_send_pictures_have_models_that_read_them():
+    assert {model.provider for model in CHAT_MODELS if model.reads_images} == {"openai", "anthropic"}

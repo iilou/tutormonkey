@@ -6,15 +6,9 @@ import pytest
 from app.core.ai.embeddings.base import EmbeddingError, embed_documents
 from app.core.models import Document
 from app.features.indexing.processing import process_document
-from app.features.indexing.worker import index_or_mark_failed
 from tests.courses import add_course
-from tests.fakes import FakeEmbedder
+from tests.fakes import FailingEmbedder, FakeEmbedder, fake_indexing_ai
 from tests.pdfs import text_pdf
-
-
-class FailingEmbedder(FakeEmbedder):
-    def embed_documents(self, texts: list[str]):
-        raise EmbeddingError("Voyage is down.")
 
 
 @pytest.fixture
@@ -79,27 +73,13 @@ def test_embed_documents_records_errors_and_reraises(spans):
     assert attribute(embedding, "status_message") == "Voyage is down."
 
 
-def test_failed_indexing_marks_the_trace_as_an_error(session, create_user, fake_storage, spans):
-    user_id, _ = create_user()
-    fake_storage["key"] = text_pdf("Some text to index.")
-    document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
-
-    index_or_mark_failed(session, document, FailingEmbedder())
-
-    root = named(spans(), "index-document")[0]
-    assert attribute(root, "level") == "ERROR"
-    assert attribute(root, "status_message") == "Voyage is down."
-    session.refresh(document)
-    assert document.index_status == "failed"
-
-
 def test_process_document_reraises_embedding_errors(session, create_user, fake_storage, spans):
     user_id, _ = create_user()
     fake_storage["key"] = text_pdf("Some text to index.")
     document = add_document(session, user_id, "key", size=len(fake_storage["key"]))
 
     with pytest.raises(EmbeddingError):
-        process_document(session, document, FailingEmbedder())
+        process_document(session, document, fake_indexing_ai(FailingEmbedder()))
 
     root = named(spans(), "index-document")[0]
     assert attribute(root, "level") == "ERROR"

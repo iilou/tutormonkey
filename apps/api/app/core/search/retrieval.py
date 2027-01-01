@@ -16,7 +16,6 @@ from app.core.search.rerank import rerank_passages
 from app.core.tracing import record_fallback
 
 Strategy = Literal["bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank"]
-STRATEGIES: tuple[Strategy, ...] = ("bm25", "dense", "hybrid", "dense_rerank", "hybrid_rerank")
 
 KEYWORD_CANDIDATES = 25
 DENSE_CANDIDATES = 25

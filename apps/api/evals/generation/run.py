@@ -2,188 +2,143 @@ import argparse
 import sys
 from argparse import Namespace
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
-from uuid import UUID
 
 from langfuse import Langfuse
-from langfuse.api import DatasetItem
 from sqlalchemy.orm import Session
 
 from app.core import tracing
-from app.core.ai.chat.models import ChatModel, find_available_chat_model
-from app.core.ai.judges.base import Judge
+from app.core.ai.chat.base import get_chat_provider
+from app.core.ai.judges.base import get_judge
+from app.core.ai.judges.prompts import JUDGE_PROMPT_VERSIONS
 from app.core.config import settings
 from app.core.db import open_session
-from app.core.search.retrieval import RetrievalModels, get_retrieval_models
-from evals.generation.answer import GenerationRun, run_generator, spent_by_user
-from evals.generation.evidence import EVIDENCE_STRATEGY, describe_sent, gather_evidence
-from evals.generation.experiment import EvalError
-from evals.generation.judging import JudgeSpend, choose_judge
-from evals.generation.library import check_library, choose_corpus
-from evals.generation.progress import Progress, resume_hint, resume_progress, start_progress
-from evals.generation.report import (
-    describe_answers,
-    print_generation_report,
-    result_name,
-    summarize_generation,
-    write_results,
-)
-from evals.loaders.golden import GOLDEN_FILE, DatasetError, copy_golden_set, question_items, read_golden, read_item
+from app.features.chat.prompt import CHAT_PROMPT_VERSION
+from evals.generation.answering import AnswerModels, answer_question
+from evals.generation.judging import main_criterion
+from evals.generation.report import print_comparison, print_report
+from evals.generation.results import Answer, GenerationInfo, GenerationRun, read_generation_run
+from evals.questions.cases import QUESTIONS_FILE, Question, read_questions
+from evals.retrieval.results import RetrievalRun, read_retrieval_run
+from evals.shared.asking import ask_remaining, choose_question_ids
+from evals.shared.errors import EvalError
+from evals.shared.experiments import Experiment, describe_question, open_dataset
+from evals.shared.library import identify_user
+from evals.shared.limits import check_everything_is_local, check_tracing
+from evals.shared.models import choose_chat_model
+from evals.shared.run_files import Run
 
 RESULTS_DIRECTORY = Path(__file__).resolve().parents[1] / "data" / "results" / "generation"
-MAX_USD = Decimal("2.00")
-UNAVAILABLE_ERROR = "{model} isn't available. Set its API key and GLOBAL_DAILY_LIMIT_USD, or choose another model."
-FREE_MODELS_ERROR = (
-    "Generation evals run on paid models, so results compare between runs. These models are free: {models}. "
-    "Pass --allow-free-models for a local smoke run."
-)
 
 
 def main(arguments: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Answer the golden set with one model and judge every answer.")
-    parser.add_argument("model")
-    parser.add_argument("limit", type=int, nargs="?")
-    parser.add_argument("--user", type=UUID, required=True)
-    parser.add_argument("--split", choices=["dev", "test"], default="dev")
-    parser.add_argument("--resume", type=Path)
-    parser.add_argument("--allow-free-models", action="store_true")
-    options = parser.parse_args(arguments)
-
-    settings.tracing_enabled = True
+    options = read_options(arguments)
+    sys.stdout.reconfigure(encoding="utf-8")
     settings.personal_credits_enabled = False
     langfuse = tracing.start_tracing()
-
-    rows = read_golden(GOLDEN_FILE)
-    progress = None
-    retrieval = get_retrieval_models()
     try:
-        model = choose_model(options.model, retrieval, options.allow_free_models)
-        judge = choose_judge()
-        progress = open_progress(options)
-        dataset_items = copy_golden_set(langfuse, GOLDEN_FILE.name, rows)
+        check_everything_is_local()
+        check_tracing(langfuse)
+        questions = read_questions(QUESTIONS_FILE)
+        previous = read_generation_run(options.compare) if options.compare else None
+        retrieval = read_retrieval_run(options.retrieval)
+        models = choose_models(options.model)
         with open_session() as db:
-            check_library(db, options.user, choose_corpus(GOLDEN_FILE))
-            summary, answers = evaluate(
-                db,
-                langfuse,
-                options,
-                model,
-                retrieval,
-                judge,
-                progress,
-                rows,
-                dataset_items,
-            )
-    except (DatasetError, EvalError) as error:
-        message = str(error)
-        if progress is not None:
-            message += resume_hint(progress)
-        sys.exit(message)
+            run = evaluate(db, langfuse, options, models, retrieval, questions)
+    except EvalError as error:
+        sys.exit(str(error))
     finally:
         langfuse.flush()
 
-    paths = write_results(RESULTS_DIRECTORY, summary, answers)
-    progress.path.unlink(missing_ok=True)
-    print_generation_report(summary)
-    for path in paths:
-        print(f"Saved {path}")
+    print_report(run, questions)
+    if previous is not None:
+        print_comparison(previous, run, questions)
+    print(f"\nSaved {run.path}")
+
+
+def read_options(arguments: list[str] | None) -> Namespace:
+    parser = argparse.ArgumentParser(
+        prog="python -m evals.generation",
+        description="Answer the questions from the passages of a saved retrieval run and judge the answers. "
+        "With a local model everything runs on free local models. With any other model this makes paid calls.",
+    )
+    parser.add_argument("model", help="chat model that answers, such as gpt-6-luna or qwen3:4b")
+    parser.add_argument("retrieval", type=Path, metavar="RETRIEVAL_FILE", help="results file from evals.retrieval")
+    parser.add_argument("--questions", nargs="+", metavar="ID", help="answer only these questions")
+    parser.add_argument("--compare", type=Path, metavar="FILE", help="results file of an earlier run")
+    parser.add_argument("--resume", type=Path, metavar="FILE", help="results file of a stopped run to finish")
+    return parser.parse_args(arguments)
+
+
+def choose_models(name: str) -> AnswerModels:
+    model = choose_chat_model(name, "OPENROUTER_API_KEY")
+    return AnswerModels(chat_model=model, provider=get_chat_provider(model), judge=get_judge(model.is_local))
 
 
 def evaluate(
     db: Session,
     langfuse: Langfuse,
     options: Namespace,
-    model: ChatModel,
-    retrieval: RetrievalModels,
-    judge: Judge,
-    progress: Progress,
-    rows: list[dict],
-    dataset_items: dict[str, DatasetItem],
-) -> tuple[dict, list[dict]]:
-    in_split = [row for row in rows if row["split"] == options.split][: options.limit]
-    if not in_split:
-        raise EvalError(f"The {options.split} split has no questions.")
-
-    spent_before = spent_by_user(db, options.user)
-    evidence = gather_evidence(langfuse, db, options.user, retrieval, in_split)
-    sent_passages = {question_id: describe_sent(passages) for question_id, passages in evidence.items()}
-
-    run_at = progress.run_at
-    run = GenerationRun(
-        id=result_name(run_at, GOLDEN_FILE.name, options.split),
-        split=options.split,
-        golden_file=GOLDEN_FILE.name,
-        user_id=options.user,
-        max_usd=MAX_USD,
-        spent_before=spent_before,
-        judge=judge,
-        judge_spend=JudgeSpend(),
-        progress=progress,
+    models: AnswerModels,
+    retrieval: RetrievalRun,
+    questions: list[Question],
+) -> GenerationRun:
+    searched = [question for question in questions if question.id in retrieval.results]
+    if retrieval.info.questions_file != QUESTIONS_FILE.name or not searched:
+        raise EvalError(f"{retrieval.path.name} has no searches for {QUESTIONS_FILE.name}. Run evals.retrieval again.")
+    question_ids = choose_question_ids(options.questions, searched)
+    info = GenerationInfo(
+        run_at=datetime.now(UTC),
+        questions_file=QUESTIONS_FILE.name,
+        question_ids=question_ids,
+        retrieval_file=retrieval.path.name,
+        parser=retrieval.info.parser,
+        model=models.chat_model.id,
+        judge_model=models.judge.model_name,
+        chat_prompt=CHAT_PROMPT_VERSION,
+        judge_prompts=JUDGE_PROMPT_VERSIONS,
     )
-    items = question_items(GOLDEN_FILE.name, in_split, dataset_items)
-    finished = dict(progress.done)
-    remaining = [item for item in items if read_item(item)[0] not in finished]
-    answered_now = {}
-    if remaining:
-        answered_now = run_generator(
-            langfuse,
-            db,
-            model,
-            run,
-            remaining,
-            {row["id"]: row for row in in_split},
-            evidence,
-            sent_passages,
+    if options.resume:
+        run = read_generation_run(options.resume)
+        check_same_run(run, info)
+    else:
+        run = Run.start(RESULTS_DIRECTORY, f"{info.parser}_{info.model}", info)
+
+    items = open_dataset(langfuse, QUESTIONS_FILE, [describe_question(question) for question in questions])
+    experiment = describe_experiment(run)
+    _, user_id = identify_user(retrieval.info.parser, retrieval.info.embedding_model)
+
+    def ask(question: Question) -> Answer:
+        found = retrieval.results[question.id]
+        return answer_question(db, user_id, models, experiment, items[question.id], question, found)
+
+    ask_remaining(db, run, questions, ask, describe_answer, models.chat_model.is_local)
+    return run
+
+
+def check_same_run(run: GenerationRun, info: GenerationInfo) -> None:
+    fields = ("model", "retrieval_file", "questions_file", "chat_prompt", "judge_model", "judge_prompts")
+    if any(getattr(run.info, name) != getattr(info, name) for name in fields):
+        raise EvalError(
+            f"{run.path.name} is a run of {run.info.model} with {run.info.chat_prompt} on "
+            f"{run.info.retrieval_file}, judged by {run.info.judge_model}. "
+            "Resume it with the same ones and the same judge rules."
         )
-    results = {**finished, **answered_now}
 
-    summary = {
-        "run_at": run_at.isoformat(timespec="seconds"),
-        "golden_file": GOLDEN_FILE.name,
-        "split": options.split,
-        "generator": model.id,
-        "evidence_strategy": EVIDENCE_STRATEGY,
-        "embedding_model": retrieval.embedder.model_name,
-        "reranker_model": retrieval.reranker.model_name,
-        "answered": len(in_split),
-        "unanswerable": sum(1 for row in in_split if not row["answerable"]),
-        "spent_usd": float(spent_by_user(db, options.user) - spent_before),
-        "judge_model": judge.model_name,
-        "judge_spent_usd": float(run.judge_spend.total),
-        "resumed_from": resumed_from(options),
-        **summarize_generation(in_split, results),
+
+def describe_experiment(run: GenerationRun) -> Experiment:
+    info = run.info
+    metadata = {
+        "model": info.model,
+        "chat_prompt": info.chat_prompt,
+        "judge_model": info.judge_model,
+        **{f"{criterion}_prompt": version for criterion, version in info.judge_prompts.items()},
+        "parser": info.parser,
+        "retrieval_file": info.retrieval_file,
     }
-    return summary, describe_answers(in_split, model.id, results, sent_passages)
+    return Experiment("generation", run.path.stem, metadata)
 
 
-def open_progress(options: Namespace) -> Progress:
-    if options.resume is not None:
-        return resume_progress(options.resume, GOLDEN_FILE.name, options.split, options.model)
-    return start_progress(RESULTS_DIRECTORY, datetime.now(UTC), GOLDEN_FILE.name, options.split, options.model)
-
-
-def resumed_from(options: Namespace) -> str | None:
-    if options.resume is None:
-        return None
-    return options.resume.name
-
-
-def choose_model(name: str, retrieval: RetrievalModels, allow_free_models: bool) -> ChatModel:
-    model = find_available_chat_model(name)
-    if model is None:
-        raise EvalError(UNAVAILABLE_ERROR.format(model=name))
-
-    free_models = []
-    if model.is_local:
-        free_models.append(model.id)
-    for retrieval_model in (retrieval.embedder, retrieval.reranker):
-        if retrieval_model.usd_per_million_tokens <= 0:
-            free_models.append(retrieval_model.model_name)
-    if free_models and not allow_free_models:
-        raise EvalError(FREE_MODELS_ERROR.format(models=", ".join(free_models)))
-    return model
-
-
-if __name__ == "__main__":
-    main()
+def describe_answer(question: Question, answer: Answer) -> str:
+    words = {True: "right", False: "wrong", None: "not judged"}
+    return words[answer.passed(main_criterion(question))]

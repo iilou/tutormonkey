@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from pydantic import SecretStr, ValidationError
 
@@ -41,3 +43,19 @@ def test_sdk_clients_are_built_once(test_settings, monkeypatch):
 
     openai_chat.get_client.cache_clear()
     anthropic_chat.get_client.cache_clear()
+
+
+def test_ollama_embeds_documents_a_few_at_a_time_and_keeps_their_order():
+    embedder = OllamaEmbedder()
+    sizes = []
+
+    def embed(input: list[str], **options) -> SimpleNamespace:
+        sizes.append(len(input))
+        return SimpleNamespace(embeddings=[[float(text)] for text in input])
+
+    embedder.client = SimpleNamespace(embed=embed)
+
+    embeddings = embedder.embed_documents([str(number) for number in range(9)])
+
+    assert embeddings.vectors == [[float(number)] for number in range(9)]
+    assert sizes == [4, 4, 1]

@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.core.file_types import FileType
 from app.core.models import Document, DocumentSection
-from app.features.indexing.chunking import read_page_text
 from app.features.indexing.outline import TocStatus, judge_outline, read_outline
+from app.features.indexing.parsers.pdfium import read_page_text
 from app.features.indexing.section_ranges import SectionDraft, build_sections, pages_in_order
 
 logger = logging.getLogger("indexing")

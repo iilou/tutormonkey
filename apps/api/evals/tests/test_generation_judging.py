@@ -2,116 +2,70 @@ from decimal import Decimal
 
 import pytest
 
-from evals.generation.experiment import EvalError
-from evals.generation.judging import CRITERIA, JudgeSpend, judge_result
+from evals.generation.judging import judge_reply
+from evals.questions.cases import Question
+from evals.tests.conftest import QUESTIONS
 from tests.fakes import FakeJudge
 
-PASSAGES = [{"source_id": "S1", "text": "Orchids are zygomorphic."}]
-ANSWER = "Orchids are zygomorphic [[S1]]."
+PASSAGES = [{"source_id": "S1", "text": "Fermentation makes lactate."}]
+ANSWER = "Lactate [[S1]]."
+SIMPLE = Question.model_validate(QUESTIONS[0])
+NOT_COVERED = Question.model_validate(QUESTIONS[4])
+PARTLY_COVERED = Question.model_validate(QUESTIONS[5])
 
 
-def golden_row(answerable: bool = True) -> dict:
-    return {
-        "question": "What shape are orchids?",
-        "answerable": answerable,
-        "reference_answer": "Zygomorphic.",
-    }
-
-
-def judge(
-    judge: FakeJudge,
-    row: dict | None = None,
-    spend: JudgeSpend | None = None,
-    check_spend=None,
-) -> dict:
-    return judge_result(
-        judge,
-        row or golden_row(),
-        PASSAGES,
-        ANSWER,
-        spend or JudgeSpend(),
-        check_spend or (lambda: None),
-    )
-
-
-def judged_criteria(fake: FakeJudge) -> list[str]:
+def judged(fake: FakeJudge) -> list[str]:
     return [request.criterion for request in fake.requests]
 
 
-def test_an_answerable_row_is_judged_on_all_four_criteria_refusal_first():
-    fake = FakeJudge()
-    spend = JudgeSpend()
-
-    verdicts = judge(fake, spend=spend)
-
-    assert judged_criteria(fake) == CRITERIA
-    assert CRITERIA[0] == "refusal_correctness"
-    assert {verdict["verdict"] for verdict in verdicts.values()} == {1}
-    assert verdicts["faithfulness"]["prompt_version"] == "judge-faithfulness-v1"
-    assert spend.total == Decimal("0.0004")
-
-
-def test_an_unanswerable_row_is_judged_on_refusal_and_faithfulness_only():
+def test_an_answer_with_citations_is_judged_on_facts_faithfulness_and_citations():
     fake = FakeJudge()
 
-    verdicts = judge(fake, row=golden_row(answerable=False))
+    verdicts = judge_reply(fake, SIMPLE, PASSAGES, ANSWER, has_citations=True)
 
-    assert set(verdicts) == {"refusal_correctness", "faithfulness"}
-
-
-def test_a_refusal_on_an_answerable_row_skips_citation_correctness():
-    fake = FakeJudge(verdicts={"refusal_correctness": False})
-
-    verdicts = judge(fake)
-
-    assert verdicts["refusal_correctness"]["verdict"] == 0
-    assert "citation_correctness" not in verdicts
-    assert "answer_correctness" in verdicts
+    assert judged(fake) == ["answer_correctness", "faithfulness", "citation_correctness"]
+    assert all(verdict.passed for verdict in verdicts.values())
+    assert sum(verdict.cost_usd for verdict in verdicts.values()) == Decimal("0.0003")
 
 
-def test_a_refusal_error_skips_citation_correctness_and_still_counts_its_cost():
-    fake = FakeJudge(fail={"refusal_correctness"})
-    spend = JudgeSpend()
+def test_an_answer_without_citations_skips_the_citation_check():
+    fake = FakeJudge()
 
-    verdicts = judge(fake, spend=spend)
+    judge_reply(fake, SIMPLE, PASSAGES, "Lactate.", has_citations=False)
 
-    assert verdicts["refusal_correctness"]["verdict"] == "error"
-    assert "citation_correctness" not in verdicts
-    assert spend.total == Decimal("0.0003")
+    assert judged(fake) == ["answer_correctness", "faithfulness"]
 
 
-def test_a_judge_error_is_recorded_and_the_other_criteria_still_run():
+@pytest.mark.parametrize(("question", "covered"), [(NOT_COVERED, "nothing"), (PARTLY_COVERED, "part")])
+def test_a_question_with_a_gap_is_judged_on_disclosing_it(question: Question, covered: str):
+    fake = FakeJudge(verdicts={"gap_disclosure": False})
+
+    verdicts = judge_reply(fake, question, PASSAGES, ANSWER, has_citations=True)
+
+    assert judged(fake) == ["gap_disclosure", "faithfulness", "citation_correctness"]
+    assert fake.requests[0].covered == covered
+    assert fake.requests[0].reference_answer == question.reference_answer
+    assert verdicts["gap_disclosure"].passed is False
+
+
+def test_a_judge_error_has_no_verdict_but_keeps_its_cost():
     fake = FakeJudge(fail={"faithfulness"})
 
-    verdicts = judge(fake)
+    verdicts = judge_reply(fake, SIMPLE, PASSAGES, ANSWER, has_citations=False)
 
-    assert verdicts["faithfulness"]["verdict"] == "error"
-    assert verdicts["faithfulness"]["justification"] == "Judge is down."
-    assert judged_criteria(fake) == CRITERIA
-
-
-def test_the_spend_check_runs_before_each_call():
-    fake = FakeJudge()
-    checks = []
-
-    def check_spend() -> None:
-        checks.append(1)
-        if len(checks) == 3:
-            raise EvalError("Over --max-usd.")
-
-    with pytest.raises(EvalError):
-        judge(fake, check_spend=check_spend)
-
-    assert len(fake.requests) == 2
+    assert verdicts["faithfulness"].passed is None
+    assert verdicts["faithfulness"].justification == "Judge is down."
+    assert verdicts["answer_correctness"].passed is True
+    assert sum(verdict.cost_usd for verdict in verdicts.values()) == Decimal("0.0002")
 
 
-def test_the_judge_receives_the_sent_passages_and_the_reference_answer():
+def test_the_judge_receives_the_passages_the_answer_and_the_reference():
     fake = FakeJudge()
 
-    judge(fake)
+    judge_reply(fake, SIMPLE, PASSAGES, ANSWER, has_citations=False)
 
     request = fake.requests[0]
     assert request.passages == PASSAGES
     assert request.answer == ANSWER
-    assert request.reference_answer == "Zygomorphic."
-    assert request.answerable is True
+    assert request.reference_answer == "Reference for cells."
+    assert request.covered == "everything"

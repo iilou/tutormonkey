@@ -11,9 +11,8 @@ flowchart TB
     browser["Browser<br/>Next.js pages + React Query"]
     next["Next.js server<br/>Sign-in, session check, page shells"]
     api["FastAPI<br/>All app logic and authorization"]
-    sqs[["SQS index queue<br/>DLQ after 3 receives"]]
-    worker["Index Lambda<br/>dev: python -m app.features.indexing.worker"]
-    sweeper["Sweeper Lambda<br/>every 5 min"]
+    queue[["Cloud Tasks queue<br/>one document at a time"]]
+    worker["Indexer, private Cloud Run service<br/>dev: python -m app.features.indexing.worker"]
     auth["Neon Auth (Managed Better Auth)<br/>Google and email/password sign-in, JWT signing"]
     db[("Neon Postgres + pgvector")]
     r2[("Private Cloudflare R2")]
@@ -28,13 +27,11 @@ flowchart TB
     api --> db
     api --> r2
     api --> ai
-    api -->|"Index job after commit"| sqs
-    sqs -->|"One document per invocation"| worker
+    api -->|"Index job after commit"| queue
+    queue -->|"One document per call"| worker
     worker -->|"Claim, chunks, status"| db
     worker --> r2
     worker --> ai
-    sweeper -->|"Find lost and stale jobs"| db
-    sweeper -->|"Send again"| sqs
 ```
 
 - **Browser → FastAPI:** direct calls with a Neon Auth JWT from `authClient.token()`, cached per user until shortly before it expires.
@@ -43,9 +40,10 @@ flowchart TB
 - **Upload check:** the API opens a PDF with pdfium, the library that indexes it, so whatever pdfium can open is accepted. A damaged page is indexed as empty, and the reader shows an error in its place.
 - **Deleting files:** the rows go first, in one commit, then the files. A file that can't be deleted is logged and stays in the bucket.
 - **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Confirming a new account and resetting a password each use an emailed 6-digit code; Neon Auth sends the first one at sign-up. Changing the password signs out every other device. The email can't be changed.
-- **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
+- **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, `infra/local/langfuse.yml` runs a separate Langfuse, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
 - **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
-- **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
+- **Indexing:** the API sets a document `queued` and adds its id to a Cloud Tasks queue, which calls `POST /index` on the indexer. If the queue can't be reached, the document fails at once and the student can retry. The indexer claims the document with one conditional update (`queued`, or `processing` with a timestamp over 5 minutes old) and counts the attempt in `index_attempts`, so a repeated call does nothing. While it works, a background thread refreshes the timestamp every minute. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the queue calls again after a minute. Three failed or crashed attempts fail it with "Indexing failed repeatedly." After 25 minutes the indexer marks the document failed and exits. No transaction is open while a file is parsed, because Neon closes connections that idle in one for 5 minutes. In development, `python -m app.features.indexing.worker` polls Postgres instead, with the same attempts and timestamp but no time limit, and nothing is sent to a queue.
+- **Traces on Cloud Run:** the CPU is paused between requests, so `SendTracesBeforeResponseEnds` (`core/tracing.py`) sends them before a response ends, waiting at most 2 seconds in the API and 30 in the indexer. Reads (`GET`) skip it. If the reader stops a reply early, its trace goes out with a later request.
 - **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
 
 ## 2. Backend
@@ -54,7 +52,8 @@ The backend is organised as vertical slices: each feature owns its routes, logic
 
 ```
 apps/api/app/
-  main.py              app, CORS, routers
+  main.py              the API: app, CORS, routers
+  indexer.py           the indexer service: app with only the indexing route
   core/                shared plumbing; never imports a feature
     config.py          settings from environment variables
     db.py              engine and session dependency
@@ -68,13 +67,15 @@ apps/api/app/
     model_calls.py     collects one model call and charges it, with an estimate when it fails partway
     credits.py         per-user credit checks, the global daily limit, find_credit_refusal for paid calls
     index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
+    queue.py           sends a document to the Cloud Tasks queue, or marks it failed
     file_types.py      every file type: extension, signature, location kind
-    tracing.py         Langfuse client
-    search/            keyword and vector search, fusion and reranking over a user's chunks
+    tracing.py         Langfuse client, and sending traces before a response ends
+    figure_numbers.py  finds figure numbers in a question or caption and writes them one way
+    search/            keyword and vector search, fusion and reranking over a user's chunks, and figure lookup by number
     ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          chunking, claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          parsers/ (one file per library, listed in registry.py), chunking, descriptions (a model describes each figure), claims (status changes), attempts (the limit of three), heartbeat, deadline, the route the queue calls (only in indexer.py) and the dev worker
     bookmarks/         read, save and remove the one bookmark of a document
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
@@ -101,12 +102,39 @@ Rules:
 - The chat endpoint gets its chat provider, embedder and reranker from the `get_chat_ai` dependency (`chat/ai.py`) and passes them down; tests override that dependency.
 - Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
-- Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `CHUNKERS`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
+- Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `PARSERS`, `CHUNK_RULES`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
+- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`, which Docker Compose uses. The indexer on Cloud Run and the local stack (`infra/local/start.mjs`) use `docling` for both, the winner of the eval. A block is text, a table or a figure. Text is cut every 1,200 characters. A table gets its own chunks, split between rows with the header repeated. A figure is one chunk: number, caption, then description. Figures come last on their page, so they never change its text chunks. `evals/tests/test_parser_chunks.py` fails if a change alters the text chunks these two give for the eval documents.
+- **Finding figures** (`parsers/figures.py`, `captions.py`) is shared by the PDF parsers. A stored picture covering 3% to 90% of the page gets the nearest line that starts like "Figure 9.13", below it first, then above. Pictures under one caption become one figure. A caption without a stored picture, as in a scan or a vector drawing, gets the space between it and the body text above. A page with no stored text gives no figures unless OCR read it, so a whole scanned page is never sent to a model. On a slide, every picture covering 3% or more is a figure, with the slide's text as its caption. Blank pictures are skipped.
+- **Describing figures** (`indexing/descriptions.py`): the cheapest available chat model with `reads_images` gets the cropped picture and its caption, eight at a time, up to 300 per document ([ADR 0006](adr/0006-ocr-local-figure-crops-to-chat-provider.md)). It is charged to indexing credit. If a call fails or credit runs out, the figure keeps its number and caption and the document still becomes ready. Without a model, only captions are used. `get_indexing_ai` (`indexing/ai.py`) gives the embedder, image model and provider, and tests pass fakes instead.
+- **Finding a figure by number** (`core/search/figures.py`): code reads the numbers from the question and the rewritten query, without a model call. The figure is looked up in the open document first, then in the chat's scope, and its chunk goes first among the five passages. If nothing matches, search runs as usual.
+- `pdfium-rapidocr` and `python-pptx-rapidocr` add OCR that runs on our own machine. The first reads PDF pages that have no stored text. The second reads the visible part of every picture on a slide and puts its text before the speaker notes. RapidOCR is in the `parsers` dependency group (`uv sync --group parsers`), which the indexer image has and the API image leaves out. Its model files come inside the package, so `uv.lock` pins them. Tests use a fake OCR engine.
+- `docling` reads PDFs and slides with Docling, also on our own machine. For PDFs it finds the layout, reading order, tables and captions, runs RapidOCR where there is no stored text, and leaves out page headers and footers. A paragraph over two pages is split where the page ends, so citations open the right page. It doesn't read pictures on slides, so those go through the same RapidOCR step as in `python-pptx-rapidocr`. It is in the `parsers` group too, as `docling-slim` with only the PDF, PowerPoint and OCR parts. Its layout and table models download from Hugging Face on first use, or while the indexer image is built: the layout model is pinned to a commit in `parsers/docling.py`, the table model to a tag by Docling itself. `docling-core` is a dev dependency, so the tests can load a saved Docling result without the models.
 
 Why vertical slices:
 
 - **Faster to work in.** Features are independent, so one can be built or changed without understanding or touching the others.
 - **Changes stay local.** Most changes to a feature touch one folder.
+
+Evals live beside the app in `apps/api/evals/`. `evals/documents/` makes the ten documents in `evals/data/documents/`, including two scans and a three-column file, from a CC BY textbook and its slides. It gives the same files every time. The book and slides themselves are not in the repo; `plan.py` pins their hashes. Sources, changes and figure credits are in `ATTRIBUTION.md` there. `evals/questions/` reads the 130 questions about them in `evals/data/questions/questions_v2.jsonl`. Each lists the facts its answer needs, with the quotes and figures that state each one, and supporting evidence that is related but not enough.
+
+There are three evals. Results and what they mean are in [evals.md](evals.md).
+
+**`python -m evals.retrieval <model>`** scores search, for one parser and all five strategies in `core/search/retrieval.py`:
+
+- **Library:** the documents are indexed with `process_document` under an eval user in the local database, one per parser and embedding model. `--parser` picks the pair of parsers from `evals/shared/parsers.py`. Unchanged documents are skipped. Until one is indexed it is marked `failed`, so the dev worker never picks it up. Questions on a document that fails to index are not searched and count as misses.
+- **Searching:** each question is rewritten once with `understand`. Every strategy then gets that query through `find_evidence`, with the course as its scope, so each one also gets the lookup by figure number. Both are the functions a chat reply uses.
+- **Scores:** Hit@5, MRR, nDCG@5 and precision@5, from the evidence the five passages hold ([ADR 0008](adr/0008-evals-score-evidence-not-pages.md)). A passage holds a quote if it comes from the same page and has at least 80% of the quote's words in order, which copes with OCR errors and mixed columns (`evals/retrieval/matching.py`). It holds a figure if it is that figure's own passage. Evidence that no passage in the library holds is listed as unreadable. Questions with a gap are searched but not scored.
+- **Labels can change later:** scores are worked out from the saved passages when a report prints, so `python -m evals.retrieval.rescore <file>` scores an old run with new labels without calling a model.
+
+**`python -m evals.generation <model> <retrieval file>`** scores answers. It reads the passages that hybrid search with reranking found in a saved retrieval run, builds the prompt with `build_prompt`, and has a judge in `core/ai/judges/` check four things. Answer correctness covers the 100 questions the documents fully answer, and gap disclosure the 30 they don't: 20 not covered and 10 partly covered. Faithfulness and citations cover all of them. The versions of the judge's rules are saved with the run, and `--compare` warns when they differ. Every chat model and prompt version can so be compared on the same passages.
+
+**`python -m evals.intent <model>`** checks how chat reads quiz requests.
+
+The first two share these rules:
+
+- **Models:** a local chat model makes the whole run local, with Ollama for search and judging. Any other model uses Voyage for search and the OpenRouter judge.
+- **Limits:** they refuse a hosted database or file storage, stop at $2.00 and respect `GLOBAL_DAILY_LIMIT_USD`. If a provider or a search step fails, the question is tried three times and then the run stops, so an outage never looks like a bad score.
+- **Results:** one JSON Lines file per run in `evals/data/results/`, not committed. Each question is saved as it is finished, so a stopped run can be resumed. It also holds times, cost and tokens per question.
 
 ## 3. Frontend
 
@@ -230,6 +258,7 @@ erDiagram
         uuid id PK
         uuid document_id FK
         int chunk_index
+        text figure_number
         text text
         vector embedding
         tsvector search_vector
@@ -332,7 +361,7 @@ erDiagram
 The diagram shows the main columns. The full schema is in `db/migrations/`, applied with `uv run python -m migrate` in `apps/api`.
 
 - **documents:** `title` is the uploaded file name and never changes; `display_name` is what the user renames and sees.
-- **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search.
+- **chunks:** searchable passages, with a vector for dense search and a `tsvector` for keyword search. `figure_number` is set on a figure's chunk when its caption has a number, such as `9.13`. Documents indexed before this column have none until they are indexed again.
 - **courses:** a document is in exactly one course, `documents.course_id`. Every student can have one built-in course, Unsorted (`courses.is_unsorted`), created when a document first loses its course: it can't be renamed, deleted or added to ([ADR 0003](adr/0003-unsorted-is-a-real-course.md)). A course can't be empty, so losing its last document deletes it; the API answers 409 unless the request confirms that. The rules live in `core/courses.py`, because both `courses` and `documents` can empty a course, and an advisory lock per student keeps two changes from racing. A Library upload makes one course for its batch, titled by the chat model from the file names. `documents.course_position` is the reading order; documents uploaded into a course have no position and come last, oldest first. The course page, course covers, the reader's shelf and its previous and next shortcuts all follow it.
 - **conversations:** belong to the user, not a document, so they survive a document's deletion.
 - **messages:** `reader_context` holds the passages selected when asking, each with its `document_id`. `document_id` and `page` are where the reader was when the question was asked; a page without a document means that document was deleted. Both are null on replies older than these columns. `quiz_request` is set on a reply that offers a quiz: its pages, topic and the reader's words.
@@ -350,18 +379,22 @@ The diagram shows the main columns. The full schema is in `db/migrations/`, appl
 
 ## 5. Tracing
 
-Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are set.
+Traces go to Langfuse when `TRACING_ENABLED` is true and both Langfuse keys are set. `LANGFUSE_BASE_URL` decides which one:
+
+- **Production** uses Langfuse Cloud, on the free plan of 50,000 units a month. Every trace, step and score is a unit. Production used about 1,600 in December 2026. At 25,000 a month, choose between the paid plan and a server of our own.
+- **Development and evals** use the local Langfuse at `http://localhost:3100`, which has no limit. It has its own containers and volumes, and keeps traces until they are deleted. `apps/api/.env.local` points at it, because dev and evals were 97% of the cloud usage.
 
 - Model calls are traced in `core/ai`, so features don't trace them.
 - Generations record model, tokens and cost. Chat also records prompt version, time to first token and output speed.
-- Silent fallbacks (understand, search, rerank, note title, note place) add a `<step>-fallback` warning event.
-- If Langfuse is down, the app keeps working.
+- Silent fallbacks (understand, search, rerank, note title, note place, describe figure) add a `<step>-fallback` warning event.
+- If Langfuse is down, the app keeps working. Evals refuse to start, and they also refuse to trace to a hosted Langfuse. `TRACING_ENABLED=false` runs them without traces.
 
 **Chat**, one trace per reply, grouped by user and conversation:
 
 ```
 chat-reply
 ├── understand           search query, whether a quiz is wanted, its pages and topic
+├── figure-lookup        figure numbers in the question, and the figures found
 ├── retrieve             hybrid_rerank, top 5 passages
 │   ├── keyword-search   BM25, top 25
 │   ├── embed-query
@@ -371,7 +404,7 @@ chat-reply
 └── save-reply
 ```
 
-The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or the documents in the open document's course (`course`). The reader starts on `course`, or on `document` in Unsorted. With `none`, retrieve is skipped. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
+The chat scope limits `retrieve` to the whole library (`global`), the open document (`document`) or the documents in the open document's course (`course`). The reader starts on `course`, or on `document` in Unsorted. With `none`, retrieve is skipped. The prompt then has no `library_evidence` at all, and `NOT_SEARCHED_INSTRUCTIONS` replaces the rules about gaps. The same goes for a scope with no indexed documents. After a search it is always there, even when empty, and a reply that goes beyond it has to say so first. `understand` always runs, because any message can ask for a quiz. A message that only asks for a quiz stops after it: code writes the one-line reply. The page then calls `PUT /messages/{id}/quiz`, which writes the first question ([ADR 0001](adr/0001-chat-records-a-quiz-request.md)). Each reply stores its scope in `messages.scope`.
 
 **Quiz**, one trace per question written and one per short answer checked, grouped by user and conversation. Multiple choice, "I don't know" and Skip make no model call, so they have no trace.
 
@@ -394,22 +427,27 @@ Both carry the quiz and question ids. `quiz-question` also records the page scop
 ```
 index-document
 ├── read-file
-├── chunk-file
+├── parse-file
+├── describe-figures     one generation per figure
 └── embed-documents      one per batch
 ```
 
-**Evals**, only with `--trace`, one trace per question:
+**Evals** are Langfuse experiments. Each run copies its questions to a dataset, `questions_v2` or `messages_v1`, and git stays the source of truth. Every question in an experiment is one trace, so runs can be compared side by side:
+
+| Eval | One experiment per | Scores |
+| :--- | :--- | :--- |
+| Retrieval | run and strategy | `hit@5`, `mrr`, `ndcg@5`, `precision@5` |
+| Generation | run | `gap_disclosure`, `faithfulness`, `citation_correctness`, `answer_correctness`, with the judge's reason as the comment |
+| Intent | run | `quiz`, `answer`, `pages`, `topic` |
 
 ```
 experiment-item-run
-├── experiment-item-task
-│   ├── retrieve             retrieval eval
-│   └── chat, judge-*        generation eval
-└── scores                   retrieval metrics, or checks and judge verdicts
+├── experiment-item-task          the same steps as chat-reply, and judge-* in generation
+└── experiment-item-evaluation    the scores
+eval-rewrite                      retrieval only, one per question, shared by the strategies
 ```
 
-- Eval traces have no trace name: filter by environment `sdk-experiment` or by experiment run.
-- The generation eval retrieves evidence once, in its own `generation-evidence` trace, so every model answers from the same passages.
+A question the judge failed on has no score for that criterion. Indexing the test documents gives normal `index-document` traces. The results file stays the source for reports.
 
 **Open before the beta:** traces contain prompts, passages and answers, so users' document text reaches Langfuse. The privacy policy must say so.
 
@@ -418,11 +456,13 @@ experiment-item-run
 | Decision | Why | Trade-off |
 | :--- | :--- | :--- |
 | Vertical slices, no cross-feature imports | Independent features are faster to work on | Some small queries are duplicated |
-| SQS and Lambda for indexing, Postgres keeps the status | No always-on worker; up to 5 documents index at once | An AWS account and a SAM stack to deploy; the API needs AWS keys |
-| Conditional claim and an attempt cap in Postgres | Duplicate deliveries and re-sent jobs are safe, and a broken document stops after 3 attempts | A timed-out run blocks its document for 5 minutes before a retry |
-| Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
+| Cloud Tasks and Cloud Run for indexing, Postgres keeps the status ([ADR 0007](adr/0007-cloud-run-and-cloud-tasks.md)) | No always-on worker, and enough memory and time for Docling | One document at a time, and at most 25 minutes each |
+| One HTTP call to Cloud Tasks instead of Google's client library | No new packages, and a smaller API that starts faster | The request and its sign-in token are built by hand in `core/queue.py` |
+| Conditional claim and an attempt cap in Postgres | Repeated calls are safe, and a broken document stops after 3 attempts | A crashed run blocks its document for 5 minutes before a retry |
+| No sweeper for lost jobs | Fewer parts; the queue itself retries | If a call is lost some other way, the student has to press retry after 5 minutes |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
-| Hybrid search plus reranking | Best retrieval eval result: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
+| Hybrid search plus reranking | Best result in the earlier retrieval eval, on clean PDFs: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
+| Figures are described once, while indexing | Search can find a figure by what it shows, and a question costs nothing extra | Indexing takes longer and costs about $0.00014 per figure, also for figures nobody asks about. A misread figure gives a wrong answer with a citation |
 | Fall back when understanding, rerank or one search fails | The user still gets an answer | Quality can drop unnoticed, so each fallback is logged and traced |
 | Signed URLs straight to R2 | Large files don't pass through the API on upload or reading | The bucket needs CORS rules, and the API must check each file after upload |
 | Opened files are saved on the device | Reopening uses no mobile data | A file stays on the device until sign-out, or until the document list loads after it is deleted |

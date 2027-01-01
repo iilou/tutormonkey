@@ -1,131 +1,120 @@
-import json
-import shutil
-from datetime import datetime
-from pathlib import Path
+from collections.abc import Callable
+from dataclasses import dataclass
 
-from evals.generation.judging import CRITERIA
-from evals.generation.stats import bootstrap_ci
-
-FILE_TIMESTAMP_FORMAT = "%Y-%m-%dT%H%M"
-LATEST_FILE = "generation_latest.json"
-METRICS = (
-    "cited",
-    "cut_off",
-    "cited_when_unanswerable",
-    *CRITERIA,
-    "usd_per_1000_answers",
-    "seconds",
-    "ttft_seconds",
-    "output_tokens",
+from app.core.ai.judges.base import Criterion
+from evals.generation.results import GenerationRun
+from evals.questions.cases import Category, Question
+from evals.shared.groups import ALL_GROUPS, count, is_answerable
+from evals.shared.tables import (
+    format_average,
+    format_cost_per_thousand,
+    format_score,
+    format_seconds,
+    print_changes,
+    print_list,
+    print_table,
 )
 
-
-def summarize_generation(rows: list[dict], results: dict[str, dict]) -> dict:
-    question_values = {row["id"]: measure(results[row["id"]]) for row in rows}
-    return {
-        "metrics": summarize_metrics(question_values),
-        "judge_errors": count_judge_errors(results[row["id"]] for row in rows),
-        "question_values": question_values,
-    }
-
-
-def measure(result: dict) -> dict[str, float]:
-    values = dict(result.get("checks", {}))
-    for criterion, verdict in result.get("verdicts", {}).items():
-        is_error = verdict["verdict"] == "error"
-        if not is_error:
-            values[criterion] = verdict["verdict"]
-    if "cost_usd" in result:
-        values["usd_per_1000_answers"] = result["cost_usd"] * 1000
-    for metric in ("seconds", "ttft_seconds", "output_tokens"):
-        values[metric] = result.get(metric)
-    return {metric: value for metric, value in values.items() if value is not None}
+CRITERIA: dict[Criterion, str] = {
+    "gap_disclosure": "Gap disclosure",
+    "faithfulness": "Faithfulness",
+    "citation_correctness": "Citation correctness",
+    "answer_correctness": "Answer correctness",
+}
+GROUP_CRITERIA: list[Criterion] = ["answer_correctness", "faithfulness", "citation_correctness"]
 
 
-def count_judge_errors(results) -> dict[str, int]:
-    errors = {}
-    for result in results:
-        for criterion, verdict in result.get("verdicts", {}).items():
-            if verdict["verdict"] == "error":
-                errors[criterion] = errors.get(criterion, 0) + 1
-    return errors
+@dataclass(frozen=True)
+class Metric:
+    label: str
+    criterion: Criterion
+    holds: Callable[[Question], bool] = lambda question: True
 
 
-def summarize_metrics(values: dict[str, dict[str, float]]) -> dict[str, dict]:
-    intervals = {}
-    for metric in METRICS:
-        measured = [question[metric] for question in values.values() if metric in question]
-        if measured:
-            intervals[metric] = bootstrap_ci(measured)
-    return intervals
+METRICS = [
+    Metric("Answer correctness", "answer_correctness"),
+    Metric("Gap disclosure, not covered", "gap_disclosure", lambda q: q.category == Category.NO_ANSWER),
+    Metric("Gap disclosure, partly covered", "gap_disclosure", lambda q: q.category == Category.PARTLY_COVERED),
+    Metric("Faithfulness", "faithfulness"),
+    Metric("Citation correctness", "citation_correctness"),
+]
 
 
-def print_generation_report(summary: dict) -> None:
-    rows = []
-    for metric, interval in summary["metrics"].items():
-        rows.append([metric, format_interval(interval)])
-    print(format_table([f"metric ({summary['generator']})", "mean [95% CI]"], rows))
-    errors = summary["judge_errors"]
-    if errors:
-        counts = ", ".join(f"{criterion} {count}" for criterion, count in errors.items())
-        print(f"Judge errors (not counted as fails): {counts}")
+def print_report(run: GenerationRun, questions: list[Question]) -> None:
+    done = [question for question in questions if question.id in run.results]
+    print(f"\n{describe_run(run)}\n")
+    print_table(["Metric", "Passed"], [[metric.label, measure(run, done, metric)] for metric in METRICS])
+
+    answerable = [question for question in done if is_answerable(question)]
+    groups = [(group.label, [question for question in answerable if group.holds(question)]) for group in ALL_GROUPS]
+    rows = [
+        [label, *(score(run, members, criterion) for criterion in GROUP_CRITERIA)]
+        for label, members in groups
+        if members
+    ]
+    print_table(["Questions", *(CRITERIA[criterion] for criterion in GROUP_CRITERIA)], rows)
+
+    print_performance(run)
+    print_problems(run)
+    print(f"Whole run: ${run.spent_usd:.4f}")
 
 
-def describe_answers(
-    rows: list[dict],
-    generator: str,
-    results: dict[str, dict],
-    sent_passages: dict[str, list[dict]],
-) -> list[dict]:
-    answers = []
-    for row in rows:
-        answers.append(
-            {
-                "id": row["id"],
-                "question": row["question"],
-                "answerable": row["answerable"],
-                "reference_answer": row["reference_answer"],
-                "tags": row["tags"],
-                "source": row["source"],
-                "passages": sent_passages[row["id"]],
-                "generator": generator,
-                "result": results[row["id"]],
-            }
-        )
-    return answers
+def describe_run(run: GenerationRun) -> str:
+    info = run.info
+    return (
+        f"{info.model} with {info.chat_prompt} on the passages of {info.retrieval_file}, "
+        f"judged by {info.judge_model}: {len(run.results)} of {len(info.question_ids)} questions"
+    )
 
 
-def write_results(directory: Path, summary: dict, answers: list[dict]) -> list[Path]:
-    directory.mkdir(parents=True, exist_ok=True)
-    run_at = datetime.fromisoformat(summary["run_at"])
-    base_name = result_name(run_at, summary["golden_file"], summary["split"])
-
-    summary_path = directory / f"{base_name}.json"
-    answers_path = directory / f"{base_name}_answers.jsonl"
-    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    encoded = [json.dumps(answer, ensure_ascii=False) + "\n" for answer in answers]
-    answers_path.write_text("".join(encoded), encoding="utf-8")
-
-    latest_path = directory / LATEST_FILE
-    shutil.copyfile(summary_path, latest_path)
-    return [summary_path, answers_path, latest_path]
+def measure(run: GenerationRun, questions: list[Question], metric: Metric) -> str:
+    return score(run, [question for question in questions if metric.holds(question)], metric.criterion)
 
 
-def result_name(run_at: datetime, golden_file: str, split: str) -> str:
-    timestamp = run_at.strftime(FILE_TIMESTAMP_FORMAT)
-    golden_name = Path(golden_file).stem
-    return f"generation_{timestamp}_{golden_name}_{split}"
+def score(run: GenerationRun, questions: list[Question], criterion: Criterion) -> str:
+    return format_score(count([run.results[question.id].passed(criterion) for question in questions]))
 
 
-def format_interval(interval: dict[str, float]) -> str:
-    return f"{interval['mean']:.3f} [{interval['low']:.3f}, {interval['high']:.3f}]"
+def print_performance(run: GenerationRun) -> None:
+    answers = [answer for answer in run.results.values() if answer.problem is None]
+    first_tokens = [answer.first_token_seconds for answer in answers if answer.first_token_seconds is not None]
+    tokens_in = format_average([answer.usage.input_tokens for answer in answers], 0)
+    tokens_out = format_average([answer.usage.output_tokens for answer in answers], 0)
+    rows = [
+        ["Time to first token, p50 / p95", format_seconds(first_tokens)],
+        ["Full answer, p50 / p95", format_seconds([answer.seconds for answer in answers])],
+        ["Cost per 1,000 answers", format_cost_per_thousand([answer.usage.cost_usd for answer in answers])],
+        ["Tokens in / out, mean", f"{tokens_in} / {tokens_out}"],
+    ]
+    print_table(["Performance, without search and judge", run.info.model], rows)
 
 
-def format_table(header: list[str], rows: list[list[str]]) -> str:
-    lines = [format_row(header), format_row(["---"] * len(header))]
-    lines.extend(format_row(row) for row in rows)
-    return "\n".join(lines)
+def print_problems(run: GenerationRun) -> None:
+    answers = run.results.values()
+    print_list("Counted as wrong without an answer", [f"{a.id}: {a.problem}" for a in answers if a.problem])
+    print_list("Cut off at the length limit", [answer.id for answer in answers if answer.was_cut_off])
+    unjudged = [
+        f"{answer.id}, {criterion}: {verdict.justification}"
+        for answer in answers
+        for criterion, verdict in answer.verdicts.items()
+        if verdict.passed is None
+    ]
+    print_list("Not judged, so left out of the scores", unjudged)
 
 
-def format_row(cells: list[str]) -> str:
-    return "| " + " | ".join(cells) + " |"
+def print_comparison(before: GenerationRun, after: GenerationRun, questions: list[Question]) -> None:
+    runs = (before, after)
+    shared = [question for question in questions if all(question.id in run.results for run in runs)]
+    print(f"\nCompared with {before.path.name} on {len(shared)} shared questions")
+    print(f"Before: {describe_run(before)}\n")
+    rows = [[metric.label, " → ".join(measure(run, shared, metric) for run in runs)] for metric in METRICS]
+    print_table(["Metric", "Passed"], rows)
+    print_list("Not comparable, because the judge's rules changed", changed_rules(before, after))
+    for criterion, label in CRITERIA.items():
+        changes = [(question, *(run.results[question.id].passed(criterion) for run in runs)) for question in shared]
+        print_changes(label, changes)
+
+
+def changed_rules(before: GenerationRun, after: GenerationRun) -> list[str]:
+    old, new = before.info.judge_prompts, after.info.judge_prompts
+    return [label for criterion, label in CRITERIA.items() if old.get(criterion) != new.get(criterion)]

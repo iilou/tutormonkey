@@ -20,6 +20,7 @@ class ChatModel:
     max_input_tokens: int = 24_576
     max_output_tokens: int = 1_024
     thinking: bool = False
+    reads_images: bool = False
     anthropic_thinking: AnthropicThinking = "disabled"
 
     @property
@@ -41,6 +42,7 @@ CHAT_MODELS = [
         cost_level="cheap",
         input_usd_per_million=Decimal("0.10"),
         output_usd_per_million=Decimal("0.50"),
+        reads_images=True,
     ),
     ChatModel(
         id="claude-haiku-5-5",
@@ -50,6 +52,7 @@ CHAT_MODELS = [
         cost_level="cheap",
         input_usd_per_million=Decimal("0.10"),
         output_usd_per_million=Decimal("0.50"),
+        reads_images=True,
     ),
     ChatModel(
         id="gpt-6.2-sol",
@@ -59,6 +62,7 @@ CHAT_MODELS = [
         cost_level="pricey",
         input_usd_per_million=Decimal("2.00"),
         output_usd_per_million=Decimal("10.00"),
+        reads_images=True,
         thinking=True,
     ),
     ChatModel(
@@ -69,6 +73,7 @@ CHAT_MODELS = [
         cost_level="pricey",
         input_usd_per_million=Decimal("2.00"),
         output_usd_per_million=Decimal("10.00"),
+        reads_images=True,
         anthropic_thinking="between_tools",
     ),
     ChatModel(
@@ -112,3 +117,8 @@ def find_cheapest_chat_model() -> ChatModel | None:
             if model.cost_level == cost_level:
                 return model
     return None
+
+
+def find_cheapest_image_model() -> ChatModel | None:
+    models = [model for model in available_chat_models() if model.reads_images]
+    return min(models, key=lambda model: model.input_usd_per_million, default=None)

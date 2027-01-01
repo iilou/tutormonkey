@@ -19,7 +19,9 @@ __pycache__/
 logs/
 apps/api/evals/data/results/**/*.json
 apps/api/evals/data/results/**/*.jsonl
-!apps/api/evals/data/results/retrieval/baseline_retrieval.json
+
+# Hand labels with quoted passages (course material, not ours to share)
+apps/api/evals/data/labels/
 
 # Reference decks for manual slide reader checks (course material, not ours to share)
 samples/
@@ -57,8 +59,6 @@ docs/suggestions
 docs/quotas
 docs/superpowers
 .neon
-infra/indexing/samconfig.local.toml
-infra/indexing/.aws-sam/
 
 # Local tooling (root only)
 /.worktreeinclude

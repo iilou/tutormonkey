@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const isWindows = process.platform === "win32";
 const WORKER_MODULE = "app.features.indexing.worker";
+const LOCAL_PARSERS = { PDF_PARSER: "docling", SLIDES_PARSER: "docling" };
 
 const services = [
   {
@@ -20,7 +21,8 @@ const services = [
   },
   {
     name: "worker",
-    command: `uv run --directory apps/api python -m ${WORKER_MODULE}`,
+    command: `uv run --directory apps/api --group parsers python -m ${WORKER_MODULE}`,
+    env: { ...LOCAL_PARSERS, ...process.env },
     isRunning: isWorkerRunning,
   },
   {
@@ -62,14 +64,23 @@ function startContainers() {
     console.log("Starting Docker Desktop…");
     execFileSync("docker", ["desktop", "start"], { stdio: "inherit" });
   }
-  execFileSync("docker", ["compose", "-f", "infra/local/compose.yml", "up", "-d", "--wait"], {
-    cwd: root,
-    stdio: "inherit",
-  });
+  startCompose("infra/local/compose.yml");
 }
 
-function start({ name, command }) {
-  const child = spawn(command, { cwd: root, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+function startCompose(file) {
+  execFileSync("docker", ["compose", "-f", file, "up", "-d", "--wait"], { cwd: root, stdio: "inherit" });
+}
+
+function startLangfuse() {
+  try {
+    startCompose("infra/local/langfuse.yml");
+  } catch {
+    console.error("Langfuse did not start, so nothing is traced. The app works without it, but evals won't run.");
+  }
+}
+
+function start({ name, command, env }) {
+  const child = spawn(command, { cwd: root, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
   for (const stream of [child.stdout, child.stderr]) {
     createInterface({ input: stream }).on("line", (line) => console.log(`[${name}] ${line}`));
   }
@@ -96,6 +107,7 @@ try {
   console.error("The containers did not start. Open Docker Desktop, wait until it is running, then try again.");
   process.exit(1);
 }
+startLangfuse();
 
 const started = [];
 for (const service of services) {

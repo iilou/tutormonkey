@@ -1,115 +1,184 @@
 import json
-from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from langfuse import Langfuse
 from pydantic import SecretStr
 
-from app.core.models import Chunk
 from app.core.search.retrieval import RetrievalModels
-from evals.generation import answer, judging, library
+from app.features.chat.ai import ChatAi
 from evals.generation import run as generation
-from tests.fakes import FakeChatProvider, FakeEmbedder, FakeJudge, FakeReranker, vector_pointing_at
+from evals.generation.results import read_generation_run
+from evals.retrieval import rescore
+from evals.retrieval import run as retrieval
+from evals.retrieval.results import read_retrieval_run
+from evals.shared import attempts, library
+from tests.decks import make_deck
+from tests.fakes import (
+    FakeChatProvider,
+    FakeEmbedder,
+    FakeJudge,
+    FakePromptRouter,
+    FakeReranker,
+    understands,
+)
+from tests.pdfs import make_pdf, text_stream
 
-ORCHID = "Zygomorphic orchid flowers are bilaterally symmetric."
-CELL = "The mitochondria is the powerhouse of the cell."
 LUNA = "gpt-6-luna"
-HAIKU = "claude-haiku-5-5"
+QWEN = "qwen3:4b"
+CELLS = "04-how-cells-obtain-energy.pdf"
+SCAN = "09-molecular-biology.pdf"
+DECK = "02-chemistry-of-life.pptx"
+FILES = {
+    CELLS: make_pdf([text_stream("Glycolysis splits glucose."), text_stream("Fermentation makes lactate.")]),
+    SCAN: make_pdf([b""]),
+    DECK: make_deck([("Water is polar.", None), ("Lactose is a disaccharide.", None)]),
+}
+
+
+def quote(document: str, page: int, text: str) -> dict:
+    return {"document": document, "page": page, "quote": text}
+
+
+def make_question(question_id: str, category: str, document: str, question: str, facts: list, **changes) -> dict:
+    return {
+        "id": question_id,
+        "category": category,
+        "opened": {"document": document, "page": 1},
+        "question": question,
+        "history": [],
+        "turns_back": None,
+        "facts": [[evidence] for evidence in facts],
+        "supporting": [],
+        "reference_answer": f"Reference for {question_id}.",
+        **changes,
+    }
+
+
+LACTATE = quote(CELLS, 2, "Fermentation makes lactate.")
+CODON = quote(SCAN, 1, "A codon is three bases.")
+QUESTIONS = [
+    make_question("cells", "simple", CELLS, "What does fermentation make?", [LACTATE]),
+    make_question("scan", "simple", SCAN, "What is a codon?", [CODON]),
+    make_question(
+        "follow-up",
+        "memory",
+        DECK,
+        "And what is the second one?",
+        [quote(DECK, 2, "Lactose is a disaccharide.")],
+        history=[{"question": "Name two sugars", "answer": "Sucrose and lactose."}],
+        turns_back=1,
+    ),
+    make_question("two-pages", "multi_hop", CELLS, "Compare them", [LACTATE, CODON]),
+    make_question("nothing", "no_answer", DECK, "Who discovered water?", []),
+    make_question("half", "partly_covered", CELLS, "What makes lactate, and who found it?", [LACTATE]),
+]
+
+
+def sent(provider: FakeChatProvider, call: int) -> dict:
+    return json.loads(provider.requests[call].messages[-1].content)
+
+
+def read_rows(output: str) -> dict[str, list[str]]:
+    lines = [line for line in output.splitlines() if line.startswith("| ")]
+    rows = {}
+    for line in lines:
+        label, *cells = (cell.strip() for cell in line[1:-1].split("|"))
+        rows.setdefault(label, cells)
+    return rows
+
+
+class RetrievalRunner:
+    def __init__(self, monkeypatch, directory: Path) -> None:
+        self.monkeypatch = monkeypatch
+        self.directory = directory
+        self.embedder = FakeEmbedder()
+        self.reranker = FakeReranker()
+        self.answerer = FakeChatProvider(["Lactate [[S1]]."])
+        self.rewriter = understands("fermentation lactate")
+
+    def __call__(self, *arguments: str, model: str = LUNA) -> None:
+        router = FakePromptRouter(self.answerer, self.rewriter)
+        models = RetrievalModels(embedder=self.embedder, reranker=self.reranker)
+        ai = ChatAi(provider_for=lambda model: router, retrieval=models)
+        self.monkeypatch.setattr(retrieval, "get_chat_ai", lambda: ai)
+        retrieval.main([model, *arguments])
+
+    def files(self) -> list[Path]:
+        return sorted(self.directory.glob("*.jsonl"))
+
+    def latest(self):
+        return read_retrieval_run(self.files()[-1])
+
+
+class GenerationRunner:
+    def __init__(self, monkeypatch, directory: Path, search: RetrievalRunner) -> None:
+        self.monkeypatch = monkeypatch
+        self.directory = directory
+        self.search = search
+        self.provider = FakeChatProvider(["Lactate [[S1]]."])
+        self.judge = FakeJudge()
+
+    def __call__(self, *arguments: str, model: str = LUNA, searched: tuple[str, ...] = ()) -> None:
+        if not self.search.files():
+            self.search(*(("--questions", *searched) if searched else ()))
+        self.monkeypatch.setattr(generation, "get_chat_provider", lambda model: self.provider)
+        self.monkeypatch.setattr(generation, "get_judge", lambda is_local: self.judge)
+        generation.main([model, str(self.search.files()[-1]), *arguments])
+
+    def files(self) -> list[Path]:
+        return sorted(self.directory.glob("*.jsonl"))
+
+    def latest(self):
+        return read_generation_run(self.files()[-1])
 
 
 @pytest.fixture
-def generation_run(session, create_user, upload_document, tmp_path, monkeypatch, test_settings, hosted_dataset):
+def documents_folder(tmp_path, monkeypatch) -> Path:
+    folder = tmp_path / "documents"
+    folder.mkdir()
+    for name, data in FILES.items():
+        (folder / name).write_bytes(data)
+    monkeypatch.setattr(library, "OUTPUT_DIRECTORY", folder)
+    monkeypatch.setattr(library, "FILE_NAMES", sorted(FILES))
+    return folder
+
+
+@pytest.fixture
+def scores(monkeypatch) -> list[dict]:
+    sent = []
+    monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: sent.append(score))
+    monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "test-project")
+    return sent
+
+
+@pytest.fixture
+def local_langfuse(run_retrieval, test_settings, monkeypatch) -> None:
+    monkeypatch.setattr(test_settings, "tracing_enabled", True)
+    monkeypatch.setattr(test_settings, "langfuse_public_key", "pk-lf-test")
+    monkeypatch.setattr(test_settings, "langfuse_secret_key", SecretStr("sk-lf-test"))
+    monkeypatch.setattr(test_settings, "langfuse_base_url", "http://localhost:3100")
+
+
+@pytest.fixture
+def run_retrieval(
+    session, fake_storage, documents_folder, tmp_path, monkeypatch, test_settings, scores
+) -> RetrievalRunner:
+    questions_file = tmp_path / "questions_test.jsonl"
+    questions_file.write_text("\n".join(json.dumps(question) for question in QUESTIONS), encoding="utf-8")
+    for module in (retrieval, rescore, generation):
+        monkeypatch.setattr(module, "QUESTIONS_FILE", questions_file)
+    monkeypatch.setattr(retrieval, "RESULTS_DIRECTORY", tmp_path / "retrieval")
+    monkeypatch.setattr(attempts, "RETRY_PAUSE_SECONDS", 0)
+    monkeypatch.setattr(test_settings, "r2_endpoint_url", "http://127.0.0.1:8333")
     monkeypatch.setattr(test_settings, "tracing_enabled", False)
-    monkeypatch.setattr(test_settings, "openai_api_key", SecretStr("sk-test"))
-    monkeypatch.setattr(test_settings, "anthropic_api_key", SecretStr("sk-ant-test"))
-    monkeypatch.setattr(test_settings, "global_daily_limit_usd", Decimal(1))
-    monkeypatch.setattr(test_settings, "openrouter_api_key", SecretStr("sk-or-test"))
-    monkeypatch.setattr(answer, "RETRY_PAUSE_SECONDS", 0)
-    judges = {"current": FakeJudge()}
-    monkeypatch.setattr(judging, "get_judge", lambda: judges["current"])
-    scores = []
-    monkeypatch.setattr(Langfuse, "create_score", lambda client, **score: scores.append(score))
-    monkeypatch.setattr(Langfuse, "_get_project_id", lambda client: "project-test")
-    user_id, headers = create_user()
-    document = upload_document(headers, title="biology.pdf")
-    for index, (text, position) in enumerate([(ORCHID, 5), (CELL, 3)]):
-        session.add(
-            Chunk(
-                document_id=document["id"],
-                chunk_index=index,
-                text=text,
-                embedding=vector_pointing_at(position),
-                embedding_model=FakeEmbedder.model_name,
-                location={"kind": "pdf", "page": 1},
-            )
-        )
-    session.commit()
-
-    golden = tmp_path / "golden_test.jsonl"
-    rows = [
-        golden_row("q001", "zygomorphic"),
-        golden_row("q002", "powerhouse cell"),
-        golden_row("q003", "who found orchids?", answerable=False),
-        golden_row("q004", "mitochondria", split="test"),
-    ]
-    golden.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-    make_corpus(tmp_path, ["biology.pdf"], folder="test")
-    monkeypatch.setattr(generation, "GOLDEN_FILE", golden)
-    monkeypatch.setattr(generation, "RESULTS_DIRECTORY", tmp_path / "results")
-    monkeypatch.setattr(library, "CORPUS_DIRECTORY", tmp_path)
-
-    providers = {}
-
-    def use(provider: FakeChatProvider, reranker: FakeReranker | None = None) -> None:
-        providers["current"] = provider
-        models = RetrievalModels(embedder=FakeEmbedder(query_position=3), reranker=reranker or FakeReranker())
-        monkeypatch.setattr(answer, "get_chat_provider", lambda model: providers["current"])
-        monkeypatch.setattr(generation, "get_retrieval_models", lambda: models)
-
-    def run(*arguments: str) -> None:
-        generation.main([*arguments, "--user", str(user_id)])
-
-    def use_judge(judge: FakeJudge) -> None:
-        judges["current"] = judge
-
-    use(FakeChatProvider(["Orchids are zygomorphic [[S1]]."]))
-    return {
-        "run": run,
-        "use": use,
-        "use_judge": use_judge,
-        "judges": judges,
-        "results": tmp_path / "results",
-        "providers": providers,
-        "scores": scores,
-        "headers": headers,
-    }
+    monkeypatch.setattr(test_settings, "global_daily_limit_usd", 1)
+    for name in ("openai_api_key", "voyage_api_key", "openrouter_api_key"):
+        monkeypatch.setattr(test_settings, name, SecretStr("key"))
+    return RetrievalRunner(monkeypatch, tmp_path / "retrieval")
 
 
-def make_corpus(tmp_path, names: list[str], folder: str = "corpus"):
-    corpus = tmp_path / folder
-    corpus.mkdir(exist_ok=True)
-    for name in names:
-        (corpus / name).write_bytes(b"")
-    return corpus
-
-
-def golden_row(question_id: str, question: str, answerable: bool = True, split: str = "dev") -> dict:
-    return {
-        "id": question_id,
-        "question": question,
-        "answerable": answerable,
-        "reference_answer": f"Reference for {question_id}.",
-        "tags": ["explanation"],
-        "split": split,
-        "source": "claude",
-        "spans": [],
-    }
-
-
-def read_latest(generation_run) -> dict:
-    return json.loads((generation_run["results"] / "generation_latest.json").read_text(encoding="utf-8"))
-
-
-def read_answers(generation_run) -> list[dict]:
-    [path] = generation_run["results"].glob("generation_*_golden_test_dev_answers.jsonl")
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+@pytest.fixture
+def run_generation(run_retrieval, tmp_path, monkeypatch) -> GenerationRunner:
+    monkeypatch.setattr(generation, "RESULTS_DIRECTORY", tmp_path / "generation")
+    return GenerationRunner(monkeypatch, tmp_path / "generation", run_retrieval)

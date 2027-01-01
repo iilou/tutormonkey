@@ -9,8 +9,9 @@ from app.core.schemas import Location
 from app.features.courses.schemas import CourseDocumentOut
 from app.features.documents.file_check import FILE_CHECKS
 from app.features.documents.schemas import DocumentOut
-from app.features.indexing.chunking import CHUNKERS
+from app.features.indexing.chunking import CHUNK_RULES
 from app.features.indexing.cover import COVER_RENDERERS
+from app.features.indexing.parsers.registry import PARSERS, choose_parser
 from app.features.indexing.sections import SECTION_BUILDERS
 
 ALL_FILE_TYPES = set(get_args(FileType))
@@ -18,7 +19,8 @@ ALL_FILE_TYPES = set(get_args(FileType))
 REGISTRIES = {
     "FILE_TYPES": FILE_TYPES,
     "FILE_CHECKS": FILE_CHECKS,
-    "CHUNKERS": CHUNKERS,
+    "PARSERS": PARSERS,
+    "CHUNK_RULES": CHUNK_RULES,
     "COVER_RENDERERS": COVER_RENDERERS,
     "SECTION_BUILDERS": SECTION_BUILDERS,
 }
@@ -27,6 +29,11 @@ REGISTRIES = {
 @pytest.mark.parametrize("name", REGISTRIES)
 def test_every_file_type_has_an_entry_in_every_registry(name):
     assert set(REGISTRIES[name]) == ALL_FILE_TYPES
+
+
+@pytest.mark.parametrize("file_type", ALL_FILE_TYPES)
+def test_every_file_type_has_a_chosen_parser(file_type):
+    assert choose_parser(file_type) in PARSERS[file_type].values()
 
 
 def test_every_location_kind_has_a_location_shape():

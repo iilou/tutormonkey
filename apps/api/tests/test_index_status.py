@@ -6,9 +6,9 @@ from sqlalchemy import func, select, update
 
 from app.core.index_status import can_reindex, queue_for_indexing
 from app.core.models import Document
-from app.features.indexing.claims import claim_document
-from app.features.indexing.sweeper import find_stuck_documents
+from app.features.indexing.claims import claim_document, claim_next_document
 from tests.courses import add_course
+from tests.stored_documents import move_index_clock
 
 
 def add_document(session, user_id: UUID, index_status: str, updated_minutes_ago: int = 0) -> Document:
@@ -35,16 +35,16 @@ def add_document(session, user_id: UUID, index_status: str, updated_minutes_ago:
 
 
 @pytest.mark.parametrize("minutes_ago", [1, 4, 6, 30])
-def test_retry_sweeper_and_claim_agree_on_stale_processing_documents(session, create_user, minutes_ago):
+def test_retry_worker_and_claim_agree_on_stale_processing_documents(session, create_user, minutes_ago):
     user_id, _ = create_user()
     document = add_document(session, user_id, "processing", updated_minutes_ago=minutes_ago)
 
     retry_allowed = can_reindex(session, document)
-    swept = document in find_stuck_documents(session)
-    session.rollback()
     claimed = claim_document(session, document.id) is not None
+    move_index_clock(session, document, minutes_ago * 60)
+    taken_by_worker = claim_next_document(session) is not None
 
-    assert retry_allowed == swept == claimed
+    assert retry_allowed == claimed == taken_by_worker
 
 
 @pytest.mark.parametrize("status", ["ready", "failed"])
