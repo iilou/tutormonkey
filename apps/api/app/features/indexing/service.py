@@ -30,6 +30,7 @@ def index_document(db: Session, document: Document, ai: IndexingAi) -> None:
     document_id, user_id, file_type = document.id, document.user_id, document.file_type
     embedder = ai.embedder
     data = read_document_file(document)
+    db.commit()
     pages = parse_document(data, file_type)
 
     is_paid = embedder.usd_per_million_tokens > 0

@@ -12,7 +12,6 @@ QUEUED = "queued"
 PROCESSING = "processing"
 READY = "ready"
 FAILED = "failed"
-UNFINISHED_STATUSES = (QUEUED, PROCESSING)
 FINISHED_STATUSES = (READY, FAILED)
 
 STALE_AFTER = timedelta(minutes=5)

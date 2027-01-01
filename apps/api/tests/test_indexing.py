@@ -13,11 +13,10 @@ from app.features.indexing.chunking import CHUNK_SIZE, split_into_ranges
 from app.features.indexing.claims import (
     claim_document,
     claim_next_document,
+    is_being_indexed,
     mark_failed,
-    mark_failed_if_stale,
     requeue_document,
     requeue_interrupted_documents,
-    seconds_until_stale,
 )
 from app.features.indexing.errors import IndexingError
 from app.features.indexing.service import index_document
@@ -205,7 +204,7 @@ def test_claim_does_not_count_a_busy_document(session, create_user):
     assert claim_document(session, document.id) is None
     session.refresh(document)
     assert document.index_attempts == 1
-    assert 230 <= seconds_until_stale(session, document.id) <= 240
+    assert is_being_indexed(session, document.id)
 
 
 @pytest.mark.parametrize("status", ["ready", "failed"])
@@ -214,12 +213,12 @@ def test_claim_skips_finished_documents(session, create_user, status):
     document = add_document(session, user_id, "key", size=1, index_status=status)
 
     assert claim_document(session, document.id) is None
-    assert seconds_until_stale(session, document.id) is None
+    assert not is_being_indexed(session, document.id)
 
 
 def test_claim_of_a_missing_document_returns_none(session):
     assert claim_document(session, uuid4()) is None
-    assert seconds_until_stale(session, uuid4()) is None
+    assert not is_being_indexed(session, uuid4())
 
 
 def test_requeue_puts_a_processing_document_back(session, create_user):
@@ -230,21 +229,6 @@ def test_requeue_puts_a_processing_document_back(session, create_user):
 
     session.refresh(document)
     assert document.index_status == "queued"
-
-
-def test_mark_failed_if_stale_leaves_fresh_documents_alone(session, create_user):
-    user_id, _ = create_user()
-    fresh = add_document(session, user_id, "fresh", size=1, index_status="processing", updated_minutes_ago=1)
-    stale = add_document(session, user_id, "stale", size=1, index_status="queued", updated_minutes_ago=6)
-
-    mark_failed_if_stale(session, fresh.id, "Gave up.")
-    mark_failed_if_stale(session, stale.id, "Gave up.")
-
-    session.refresh(fresh)
-    session.refresh(stale)
-    assert fresh.index_status == "processing"
-    assert stale.index_status == "failed"
-    assert stale.index_error == "Gave up."
 
 
 def test_missing_file_is_an_indexing_error(session, create_user, fake_storage):

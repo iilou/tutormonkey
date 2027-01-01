@@ -10,7 +10,7 @@ from PIL import Image
 
 from app.core.ai.chat.base import ChatFinished, ChatProviderError, ChatRequest, TextDelta
 from app.core.ai.chat.models import CHAT_MODELS, ChatModel
-from app.core.ai.embeddings.base import Embeddings
+from app.core.ai.embeddings.base import EmbeddingError, Embeddings
 from app.core.ai.judges.base import JudgeError, JudgeReply, JudgeRequest
 from app.core.ai.rerankers.base import RerankError, Reranking
 from app.core.models import EMBEDDING_DIMENSIONS
@@ -31,13 +31,9 @@ def vector_pointing_at(position: int) -> list[float]:
 class FakeQueue:
     def __init__(self) -> None:
         self.sent: list[UUID] = []
-        self.delays: list[tuple[str, int]] = []
 
     def send_index_job(self, document_id: UUID) -> None:
         self.sent.append(document_id)
-
-    def delay_message(self, receipt_handle: str, seconds: int) -> None:
-        self.delays.append((receipt_handle, seconds))
 
 
 class FakeOcrEngine:
@@ -70,6 +66,11 @@ class FakeEmbedder:
     def embed_query(self, text: str) -> Embeddings:
         self.queries.append(text)
         return Embeddings(vectors=[vector_pointing_at(self.query_position)], tokens=5)
+
+
+class FailingEmbedder(FakeEmbedder):
+    def embed_documents(self, texts: list[str]) -> Embeddings:
+        raise EmbeddingError("Voyage is down.")
 
 
 class FakeChatProvider:

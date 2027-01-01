@@ -43,8 +43,9 @@ class Settings(BaseSettings):
     pdf_parser: Literal["pdfium", "pdfium-rapidocr", "docling"] = "pdfium"
     slides_parser: Literal["python-pptx", "python-pptx-rapidocr", "docling"] = "python-pptx"
 
-    indexing_queue_url: str | None = None
-    aws_region: str = "us-east-2"
+    indexing_queue: str | None = None
+    indexer_url: str | None = None
+    queue_service_account: str | None = None
 
     tracing_enabled: bool = True
     langfuse_public_key: str | None = None

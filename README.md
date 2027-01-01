@@ -17,7 +17,7 @@ University students read lecture PDFs, slide decks and textbooks, then ask ChatG
 flowchart LR
     subgraph upload["Upload and indexing"]
         file["PDF or PowerPoint file"] -->|"signed URL"| r2[("Cloudflare R2")]
-        r2 --> worker["Indexing Lambda via SQS<br/>chunk, embed (voyage-4-lite)"]
+        r2 --> worker["Indexer on Cloud Run<br/>parse, chunk, embed (voyage-4-lite)"]
         worker --> pg[("Postgres<br/>pgvector + full-text")]
     end
 
@@ -36,7 +36,7 @@ flowchart LR
     pg --> dense
 ```
 
-- **Backend:** FastAPI with one folder per feature. In production, documents are indexed by a Lambda fed from SQS, with a sweeper for lost jobs. Locally, a worker polls Postgres with `FOR UPDATE SKIP LOCKED`.
+- **Backend:** FastAPI with one folder per feature. On Google Cloud, a Cloud Tasks queue calls a private indexer once per document. Locally, a worker polls Postgres with `FOR UPDATE SKIP LOCKED`.
 - **Frontend:** Next.js and React Query. PDFs render with pdf.js, slide decks in the browser.
 - **Auth and data:** Neon Auth, Neon Postgres with pgvector, private R2 storage. Every query is scoped to the signed-in user.
 - **Observability:** every chat reply, indexing run and eval question is traced to Langfuse with tokens, cost and latency.
@@ -138,7 +138,7 @@ Then open http://localhost:3000.
 - Fill both `.env` files with your Neon, Neon Auth, R2 and model keys. Set `GLOBAL_DAILY_LIMIT_USD` above 0, or paid models stay hidden.
 - Fill the `.env` files before running `migrate`: it applies the SQL in `db/migrations` to `DATABASE_URL`. Set up the R2 bucket's CORS and the Neon Auth trusted domain as in [docs/deploy.md](docs/deploy.md).
 - Compose uses Voyage for embeddings and reranking; local Ollama models are only for development outside Docker.
-- Compose runs one local indexing worker instead of the production SQS and Lambda setup. Don't run a second one against the same database.
+- Compose runs one local indexing worker instead of the queue and indexer on Google Cloud. Don't run a second one against the same database.
 
 Deploying: [docs/deploy.md](docs/deploy.md).
 
@@ -154,5 +154,5 @@ Development runs on its own database, sign-in, file storage and Langfuse, all st
 Known limitations:
 
 - **The eval questions are written by AI** (see 1), so real students may get worse results than the eval shows.
-- **No figure descriptions in production.** The indexing Lambda has no chat provider key, so figures there keep only their number and caption.
+- **No figure descriptions on the live site yet.** The old indexer there has no chat provider key, so figures keep only their number and caption until the move to Google Cloud.
 - **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. The local stack reads them with Docling, the [chosen parser](docs/evals.md#parsers), which goes live with the move to Google Cloud. Lecture handouts are often scanned, so this is the most common gap for students.

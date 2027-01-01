@@ -11,9 +11,8 @@ flowchart TB
     browser["Browser<br/>Next.js pages + React Query"]
     next["Next.js server<br/>Sign-in, session check, page shells"]
     api["FastAPI<br/>All app logic and authorization"]
-    sqs[["SQS index queue<br/>DLQ after 3 receives"]]
-    worker["Index Lambda<br/>dev: python -m app.features.indexing.worker"]
-    sweeper["Sweeper Lambda<br/>every 5 min"]
+    queue[["Cloud Tasks queue<br/>one document at a time"]]
+    worker["Indexer, private Cloud Run service<br/>dev: python -m app.features.indexing.worker"]
     auth["Neon Auth (Managed Better Auth)<br/>Google and email/password sign-in, JWT signing"]
     db[("Neon Postgres + pgvector")]
     r2[("Private Cloudflare R2")]
@@ -28,13 +27,11 @@ flowchart TB
     api --> db
     api --> r2
     api --> ai
-    api -->|"Index job after commit"| sqs
-    sqs -->|"One document per invocation"| worker
+    api -->|"Index job after commit"| queue
+    queue -->|"One document per call"| worker
     worker -->|"Claim, chunks, status"| db
     worker --> r2
     worker --> ai
-    sweeper -->|"Find lost and stale jobs"| db
-    sweeper -->|"Send again"| sqs
 ```
 
 - **Browser → FastAPI:** direct calls with a Neon Auth JWT from `authClient.token()`, cached per user until shortly before it expires.
@@ -45,7 +42,8 @@ flowchart TB
 - **Auth:** Neon Auth handles Google and email/password sign-in, with users in the `neon_auth` schema. Next.js proxies it at `/api/auth`; FastAPI verifies the EdDSA JWT. Confirming a new account and resetting a password each use an emailed 6-digit code; Neon Auth sends the first one at sign-up. Changing the password signs out every other device. The email can't be changed.
 - **Local development:** `infra/local/compose.yml` runs Postgres, a Neon HTTP proxy and S3-compatible storage, `infra/local/langfuse.yml` runs a separate Langfuse, and `infra/local/start.mjs` starts them with every app process. `apps/web/scripts/local-auth.mjs` stands in for Neon Auth with the same Better Auth library and `neon_auth` tables. `apps/api/sync_local.py` copies one hosted account down, without sessions, tokens or signing keys.
 - **Profiles:** sign-up writes the profile with its username; the API creates a missing profile (Google sign-ins) on first use. `profiles.user_id` references `neon_auth.user`.
-- **Indexing:** the API sets a document `queued` and sends its id to SQS. A Lambda claims the document with one conditional update (`queued`, or `processing` for more than 5 minutes), counts the attempt in `index_attempts`, and indexes it. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the message returns after 60 seconds. A fourth attempt, or a message in the DLQ, fails the document with "Indexing failed repeatedly." A sweeper re-sends documents left `queued` for 2 minutes or `processing` for 5. In development, `python -m app.features.indexing.worker` polls Postgres instead and nothing is sent to SQS.
+- **Indexing:** the API sets a document `queued` and adds its id to a Cloud Tasks queue, which calls `POST /index` on the indexer. If the queue can't be reached, the document fails at once and the student can retry. The indexer claims the document with one conditional update (`queued`, or `processing` with a timestamp over 5 minutes old) and counts the attempt in `index_attempts`, so a repeated call does nothing. While it works, a background thread refreshes the timestamp every minute. Bad files and missing credit fail at once; any other error puts the document back to `queued` and the queue calls again after a minute. Three failed or crashed attempts fail it with "Indexing failed repeatedly." After 25 minutes the indexer marks the document failed and exits. No transaction is open while a file is parsed, because Neon closes connections that idle in one for 5 minutes. In development, `python -m app.features.indexing.worker` polls Postgres instead, with the same attempts and timestamp but no time limit, and nothing is sent to a queue.
+- **Traces on Cloud Run:** the CPU is paused between requests, so `SendTracesBeforeResponseEnds` (`core/tracing.py`) sends them before a response ends, waiting at most 2 seconds in the API and 30 in the indexer. Reads (`GET`) skip it. If the reader stops a reply early, its trace goes out with a later request.
 - **Credit refill:** `pg_cron` runs `select public.refill_credits()` at 00:00 UTC (job `refill-credits`). On Neon this lives outside the migrations: the compute's `cron.database_name` is set to `neondb`, and `pg_cron` only fires while the compute is awake.
 
 ## 2. Backend
@@ -54,7 +52,8 @@ The backend is organised as vertical slices: each feature owns its routes, logic
 
 ```
 apps/api/app/
-  main.py              app, CORS, routers
+  main.py              the API: app, CORS, routers
+  indexer.py           the indexer service: app with only the indexing route
   core/                shared plumbing; never imports a feature
     config.py          settings from environment variables
     db.py              engine and session dependency
@@ -68,14 +67,15 @@ apps/api/app/
     model_calls.py     collects one model call and charges it, with an estimate when it fails partway
     credits.py         per-user credit checks, the global daily limit, find_credit_refusal for paid calls
     index_status.py    index statuses, the 5-minute stale window, attempt limit, queue_for_indexing, can_reindex
+    queue.py           sends a document to the Cloud Tasks queue, or marks it failed
     file_types.py      every file type: extension, signature, location kind
-    tracing.py         Langfuse client
+    tracing.py         Langfuse client, and sending traces before a response ends
     figure_numbers.py  finds figure numbers in a question or caption and writes them one way
     search/            keyword and vector search, fusion and reranking over a user's chunks, and figure lookup by number
     ai/                adapters: chat/ (providers.py registers each provider), embeddings/, rerankers/, judges/; budget.py holds the evidence limit
   features/
     documents/         upload, file check, read URL, rename, delete
-    indexing/          parsers/ (one file per library, listed in registry.py), chunking, descriptions (a model describes each figure), claims (queue transitions), the Lambda handlers, the sweeper and the dev worker (no HTTP routes)
+    indexing/          parsers/ (one file per library, listed in registry.py), chunking, descriptions (a model describes each figure), claims (status changes), attempts (the limit of three), heartbeat, deadline, the route the queue calls (only in indexer.py) and the dev worker
     bookmarks/         read, save and remove the one bookmark of a document
     conversations/     list, create, rename, delete, list messages ten at a time
     chat/              model list, search scope, understanding each message, prompt, streaming reply, retrying the newest reply, quiz requests
@@ -103,12 +103,12 @@ Rules:
 - Errors reach the web app as `{"detail": "..."}`, or as an `error` event once a reply is streaming. Chat and quizzes turn a failed model call into its message with `describe_failure` (`core/ai/chat/failures.py`), and share `CHAT_CREDIT_MESSAGES` (`core/credits.py`).
 - The quiz endpoints get their chat provider from `get_quiz_ai` (`quizzes/ai.py`) the same way. Quiz calls ask for structured output through `ChatRequest.output_schema`, which each chat adapter maps to its own API.
 - Behaviour that differs by file type lives in a dict keyed by `FileType` (`FILE_CHECKS`, `PARSERS`, `CHUNK_RULES`, `COVER_RENDERERS`, `SECTION_BUILDERS`), with `None` where a type has no such step. `tests/test_file_types.py` fails if a type is missing from one. A new type also needs a migration for the `documents_file_type_check` constraint and an entry in `apps/web/src/config/file-types.ts`.
-- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`, which production and Docker Compose use. The local stack (`infra/local/start.mjs`) runs the worker with `docling` for both, the winner of the eval. A block is text, a table or a figure. Text is cut every 1,200 characters. A table gets its own chunks, split between rows with the header repeated. A figure is one chunk: number, caption, then description. Figures come last on their page, so they never change its text chunks. `evals/tests/test_parser_chunks.py` fails if a change alters the text chunks these two give for the eval documents.
+- A parser takes a file and returns numbered pages of blocks, and chunking is shared by all of them ([ADR 0005](adr/0005-parsers-return-pages-of-blocks.md)). `PDF_PARSER` and `SLIDES_PARSER` choose one from `PARSERS`. The defaults are `pdfium` and `python-pptx`, which Docker Compose uses. The indexer on Cloud Run and the local stack (`infra/local/start.mjs`) use `docling` for both, the winner of the eval. A block is text, a table or a figure. Text is cut every 1,200 characters. A table gets its own chunks, split between rows with the header repeated. A figure is one chunk: number, caption, then description. Figures come last on their page, so they never change its text chunks. `evals/tests/test_parser_chunks.py` fails if a change alters the text chunks these two give for the eval documents.
 - **Finding figures** (`parsers/figures.py`, `captions.py`) is shared by the PDF parsers. A stored picture covering 3% to 90% of the page gets the nearest line that starts like "Figure 9.13", below it first, then above. Pictures under one caption become one figure. A caption without a stored picture, as in a scan or a vector drawing, gets the space between it and the body text above. A page with no stored text gives no figures unless OCR read it, so a whole scanned page is never sent to a model. On a slide, every picture covering 3% or more is a figure, with the slide's text as its caption. Blank pictures are skipped.
-- **Describing figures** (`indexing/descriptions.py`): the cheapest available chat model with `reads_images` gets the cropped picture and its caption, eight at a time, up to 300 per document ([ADR 0006](adr/0006-ocr-local-figure-crops-to-chat-provider.md)). It is charged to indexing credit. If a call fails or credit runs out, the figure keeps its number and caption and the document still becomes ready. Without a model, as in the Lambda, which has no chat provider key, only captions are used. `get_indexing_ai` (`indexing/ai.py`) gives the embedder, image model and provider, and tests pass fakes instead.
+- **Describing figures** (`indexing/descriptions.py`): the cheapest available chat model with `reads_images` gets the cropped picture and its caption, eight at a time, up to 300 per document ([ADR 0006](adr/0006-ocr-local-figure-crops-to-chat-provider.md)). It is charged to indexing credit. If a call fails or credit runs out, the figure keeps its number and caption and the document still becomes ready. Without a model, only captions are used. `get_indexing_ai` (`indexing/ai.py`) gives the embedder, image model and provider, and tests pass fakes instead.
 - **Finding a figure by number** (`core/search/figures.py`): code reads the numbers from the question and the rewritten query, without a model call. The figure is looked up in the open document first, then in the chat's scope, and its chunk goes first among the five passages. If nothing matches, search runs as usual.
-- `pdfium-rapidocr` and `python-pptx-rapidocr` add OCR that runs on our own machine. The first reads PDF pages that have no stored text. The second reads the visible part of every picture on a slide and puts its text before the speaker notes. RapidOCR is in the `parsers` dependency group (`uv sync --group parsers`), which the API and Lambda images leave out, so production can't use these two yet. Its model files come inside the package, so `uv.lock` pins them. Tests use a fake OCR engine.
-- `docling` reads PDFs and slides with Docling, also on our own machine. For PDFs it finds the layout, reading order, tables and captions, runs RapidOCR where there is no stored text, and leaves out page headers and footers. A paragraph over two pages is split where the page ends, so citations open the right page. It doesn't read pictures on slides, so those go through the same RapidOCR step as in `python-pptx-rapidocr`. It is in the `parsers` group too, as `docling-slim` with only the PDF, PowerPoint and OCR parts. Its layout and table models download from Hugging Face on first use: the layout model is pinned to a commit in `parsers/docling.py`, the table model to a tag by Docling itself. `docling-core` is a dev dependency, so the tests can load a saved Docling result without the models.
+- `pdfium-rapidocr` and `python-pptx-rapidocr` add OCR that runs on our own machine. The first reads PDF pages that have no stored text. The second reads the visible part of every picture on a slide and puts its text before the speaker notes. RapidOCR is in the `parsers` dependency group (`uv sync --group parsers`), which the indexer image has and the API image leaves out. Its model files come inside the package, so `uv.lock` pins them. Tests use a fake OCR engine.
+- `docling` reads PDFs and slides with Docling, also on our own machine. For PDFs it finds the layout, reading order, tables and captions, runs RapidOCR where there is no stored text, and leaves out page headers and footers. A paragraph over two pages is split where the page ends, so citations open the right page. It doesn't read pictures on slides, so those go through the same RapidOCR step as in `python-pptx-rapidocr`. It is in the `parsers` group too, as `docling-slim` with only the PDF, PowerPoint and OCR parts. Its layout and table models download from Hugging Face on first use, or while the indexer image is built: the layout model is pinned to a commit in `parsers/docling.py`, the table model to a tag by Docling itself. `docling-core` is a dev dependency, so the tests can load a saved Docling result without the models.
 
 Why vertical slices:
 
@@ -456,9 +456,10 @@ A question the judge failed on has no score for that criterion. Indexing the tes
 | Decision | Why | Trade-off |
 | :--- | :--- | :--- |
 | Vertical slices, no cross-feature imports | Independent features are faster to work on | Some small queries are duplicated |
-| SQS and Lambda for indexing, Postgres keeps the status | No always-on worker; up to 5 documents index at once | An AWS account and a SAM stack to deploy; the API needs AWS keys |
-| Conditional claim and an attempt cap in Postgres | Duplicate deliveries and re-sent jobs are safe, and a broken document stops after 3 attempts | A timed-out run blocks its document for 5 minutes before a retry |
-| Sweeper instead of an outbox | A lost send or crashed run recovers within about 5 minutes without an extra table | Re-sends can duplicate messages; the claim absorbs them |
+| Cloud Tasks and Cloud Run for indexing, Postgres keeps the status ([ADR 0007](adr/0007-cloud-run-and-cloud-tasks.md)) | No always-on worker, and enough memory and time for Docling | One document at a time, and at most 25 minutes each |
+| One HTTP call to Cloud Tasks instead of Google's client library | No new packages, and a smaller API that starts faster | The request and its sign-in token are built by hand in `core/queue.py` |
+| Conditional claim and an attempt cap in Postgres | Repeated calls are safe, and a broken document stops after 3 attempts | A crashed run blocks its document for 5 minutes before a retry |
+| No sweeper for lost jobs | Fewer parts; the queue itself retries | If a call is lost some other way, the student has to press retry after 5 minutes |
 | pgvector and full-text search in Postgres | Simplicity: one database for everything | Search load shares the main database |
 | Hybrid search plus reranking | Best result in the earlier retrieval eval, on clean PDFs: Hit@5 0.983, against 0.906 for dense alone | Extra latency and cost per question |
 | Figures are described once, while indexing | Search can find a figure by what it shows, and a question costs nothing extra | Indexing takes longer and costs about $0.00014 per figure, also for figures nobody asks about. A misread figure gives a wrong answer with a citation |

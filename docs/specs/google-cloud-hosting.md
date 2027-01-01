@@ -82,14 +82,15 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 | 6. Clean up | You, with my list | Railway cancelled, the AWS stack deleted, and the old AWS keys revoked |
 
 - Step 2 is `infra/google/setup.sh`, and the deploy is `.github/workflows/deploy.yml`. It stays off until step 3 sets the GitHub variable `DEPLOY_TO_GOOGLE` to `true`.
-- Step 1 has to match what the deploy uses: `apps/api/Dockerfile.indexer`, and the API settings `INDEXING_QUEUE` (the queue's full name), `INDEXER_URL` and `QUEUE_SERVICE_ACCOUNT` (the account the queue calls the indexer as).
+- Step 1 is done. It matches what the deploy uses: `apps/api/Dockerfile.indexer`, and the API settings `INDEXING_QUEUE` (the queue's full name), `INDEXER_URL` and `QUEUE_SERVICE_ACCOUNT` (the account the queue calls the indexer as).
+- Before the merge for step 3, turn off automatic deploys on Railway. The new API refuses to start there, because it has no Google queue settings.
 - Before step 5, wait until no document is being indexed, so the old and new systems don't both work on one.
 - There are no real users, so a short outage during the switch is fine.
 - If something fails after step 5, the website is pointed back at Railway. Clean-up waits until the new setup has worked for a few days.
 
 **Removed:** `infra/indexing`, `Dockerfile.lambda`, the Lambda handler, the sweeper, the SQS code and settings, their tests, and the Lambda image build in CI.
 
-**I ask you first before:** adding `google-cloud-tasks`, touching the hosted database, and every step that changes your Google, Railway or AWS account.
+**I ask you first before:** touching the hosted database, and every step that changes your Google, Railway or AWS account.
 
 ## 7. Tests
 
@@ -111,6 +112,9 @@ After the switch, in the browser: upload a PDF, a deck and a scan, ask about eac
 - **Why not Cloudflare:** its Workers have 128 MB of memory, and its Containers need the $5 plan.
 - **Why not stay on Lambda:** it could be raised to 10 GB and 15 minutes, so it would work. It was dropped to have one provider and fewer parts.
 - **Why not everything on Railway:** memory and CPU are charged for as long as they're in use, with no free monthly amount beyond the plan's $5.
-- **To check while building:** Langfuse sends its traces in the background, and Cloud Run pauses the CPU between requests. Traces must be sent before a request ends.
+- **Langfuse traces:** Langfuse sends them in the background, and Cloud Run pauses the CPU between requests. So both services send them before a response ends.
+- **No `google-cloud-tasks` package:** adding a document to the queue is one HTTP call, made with `httpx`, which the API already has.
+- **No open transaction while parsing:** Neon closes a connection that sits idle in a transaction for 5 minutes, which would have failed every long document.
+- **The 25-minute stop ends the whole process:** Python can't stop a thread that is busy parsing. The queue calls once more, finds the document failed, and is done.
 
 Decision: [ADR 0007](../adr/0007-cloud-run-and-cloud-tasks.md). `docs/architecture.md`, `docs/deploy.md` and the README are updated with the code.

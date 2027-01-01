@@ -48,7 +48,7 @@ def retry_indexing(db: Session, user_id: UUID, document_id: UUID) -> Document:
 
     queue_for_indexing(document)
     db.commit()
-    queue.send_index_job(document.id)
+    queue.send_document(db, document.id)
     return document
 
 

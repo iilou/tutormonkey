@@ -19,6 +19,8 @@ from app.features.notes.router import router as notes_router
 from app.features.profile.router import router as profile_router
 from app.features.quizzes.router import router as quizzes_router
 
+TRACE_SECONDS = 2
+
 logger = logging.getLogger(__name__)
 
 
@@ -44,6 +46,8 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+app.add_middleware(tracing.SendTracesBeforeResponseEnds, max_seconds=TRACE_SECONDS)
 
 app.include_router(documents_router)
 app.include_router(bookmarks_router)
@@ -74,9 +78,14 @@ def health() -> dict:
 
 
 def check_indexing_queue() -> None:
-    is_missing_queue = settings.is_production and settings.indexing_queue_url is None
-    if is_missing_queue:
-        raise RuntimeError("INDEXING_QUEUE_URL must be set in production, or uploads are never indexed.")
+    needed = {
+        "INDEXING_QUEUE": settings.indexing_queue,
+        "INDEXER_URL": settings.indexer_url,
+        "QUEUE_SERVICE_ACCOUNT": settings.queue_service_account,
+    }
+    missing = [name for name, value in needed.items() if value is None]
+    if settings.is_production and missing:
+        raise RuntimeError(f"{', '.join(missing)} must be set in production, or uploads are never indexed.")
 
 
 def warn_about_empty_global_limit() -> None:

@@ -136,7 +136,7 @@ def test_settings(monkeypatch, tmp_path, langfuse_client):
     monkeypatch.setattr(settings, "library_search_enabled", True)
     monkeypatch.setattr(settings, "pdf_parser", "pdfium")
     monkeypatch.setattr(settings, "slides_parser", "python-pptx")
-    monkeypatch.setattr(settings, "indexing_queue_url", None)
+    monkeypatch.setattr(settings, "indexing_queue", None)
     monkeypatch.setattr(settings, "upload_max_bytes", 1024 * 1024)
     rate_limit.forget_recent_requests()
     return settings
@@ -210,7 +210,6 @@ def fake_storage(monkeypatch) -> dict[str, bytes]:
 def fake_queue(monkeypatch) -> FakeQueue:
     fake = FakeQueue()
     monkeypatch.setattr(queue, "send_index_job", fake.send_index_job)
-    monkeypatch.setattr(queue, "delay_message", fake.delay_message)
     return fake
 
 

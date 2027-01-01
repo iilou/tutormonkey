@@ -2,11 +2,10 @@ from io import BytesIO
 from uuid import UUID
 
 import pytest
-from botocore.exceptions import ClientError
 from pypdf import PdfWriter
 from sqlalchemy import text
 
-from app.core import queue, storage
+from app.core import storage
 from app.features.documents import uploads
 from app.features.documents.file_check import InvalidFile, check_file
 from tests.pdfs import drop_page, text_stream
@@ -242,16 +241,6 @@ def test_completed_upload_sends_an_index_job(client, create_user, upload_documen
     assert fake_queue.sent == [UUID(document["id"])]
 
 
-def test_upload_still_succeeds_when_the_send_fails(client, create_user, upload_document, monkeypatch, test_settings):
-    monkeypatch.setattr(test_settings, "indexing_queue_url", "https://sqs.test/q")
-    monkeypatch.setattr(queue, "client", FailingQueueClient())
-    _, headers = create_user()
-
-    document = upload_document(headers)
-
-    assert document["index_status"] == "queued"
-
-
 @pytest.mark.parametrize("status", ["queued", "processing"])
 def test_documents_being_indexed_cannot_be_reindexed(client, create_user, upload_document, session, status):
     _, headers = create_user()
@@ -349,11 +338,6 @@ def move_index_updated_at(session, document_id: str, minutes_ago: int) -> None:
         {"minutes": minutes_ago, "id": document_id},
     )
     session.commit()
-
-
-class FailingQueueClient:
-    def send_message(self, **arguments) -> dict:
-        raise ClientError({"Error": {"Code": "InternalError"}}, "SendMessage")
 
 
 def test_delete_document_removes_file_and_row(client, create_user, upload_document, fake_storage):
