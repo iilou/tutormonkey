@@ -4,7 +4,7 @@ The main results are in the [README](../README.md#results-evals). How the evals 
 
 ## Parsers
 
-A new parser replaces today's if its Hit@5 is higher on the 30 messy questions, and at most 2 questions lower on the 70 clean ones. If both pass, the one with more correct answers on the messy questions wins.
+A new parser replaces today's if its Hit@5 is higher on the 30 messy questions, and at most 2 questions lower on the 70 clean ones. If both pass, the one with more correct answers on the messy questions wins, unless the difference is within chance. Then the faster one does.
 
 | 2026-12-31 | pdfium | pdfium + RapidOCR | Docling |
 | :--- | :--- | :--- | :--- |
@@ -19,7 +19,7 @@ A new parser replaces today's if its Hit@5 is higher on the 30 messy questions, 
 
 \* From an earlier run the same day. Speed and memory are from 2026-12-30, on a laptop.
 
-**Docling wins**, by two answers, which is within chance. It is slower and needs almost four times the memory of RapidOCR. The local stack uses it. Production keeps pdfium until the [move to Google Cloud](specs/google-cloud-hosting.md).
+**pdfium + RapidOCR is used**, locally and on Google Cloud. Docling has two more correct answers, which is within chance, but a page with stored text takes it about 50 times as long. On Google Cloud it took 3.4 s for such a page and 12 s for a scanned one, so a 1,000-page book would need an hour. Docling was the choice until 2027-01-01 and can still be run in the evals.
 
 ## Figure descriptions
 
@@ -82,7 +82,7 @@ uv run python -m evals.intent gpt-6-luna --user <id>
 uv run python -m evals.retrieval.rescore <retrieval results file>
 ```
 
-- **Parsers:** `pdfium` (default), `rapidocr` or `docling`. The last two need `uv sync --group parsers`.
+- **Parsers:** `pdfium` (default), `rapidocr` or `docling`. `rapidocr` needs `uv sync --group parsers`, and `docling` needs `uv sync --group docling`.
 - **Keys:** the chat model's, `VOYAGE_API_KEY` for retrieval and `OPENROUTER_API_KEY` for generation. With `qwen3:4b` everything runs on Ollama for free, which only shows that the eval works.
 - **Options:** `--questions <id> <id>`, `--compare <file>` and `--resume <file>` for the first two, and `--reindex` for retrieval, which also measures indexing speed and memory.
 - **Results:** files in `evals/data/results/`, and experiments in the local Langfuse at `http://localhost:3100`.

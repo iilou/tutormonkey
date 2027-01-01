@@ -37,7 +37,7 @@ One numbered unit of a document: a page of a PDF or a slide of a deck.
 _Avoid_: Location, position
 
 **Scanned page**:
-A **Page** that is only a picture, with no text stored in the file, so nothing on it can be selected.
+A **Page** whose content is one picture, so its words can't be selected. A stamp that a scanning app adds as text doesn't change that, but a scan with its full text stored in the file is not a scanned page.
 _Avoid_: Image-only page, OCR page
 
 **Figure**:

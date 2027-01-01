@@ -9,7 +9,7 @@ from pypdf import PdfReader, PdfWriter
 
 from app.core.config import Settings
 from app.features.indexing.errors import IndexingError
-from app.features.indexing.parsers import rapidocr
+from app.features.indexing.parsers import rapidocr, scans
 from app.features.indexing.parsers.registry import PARSERS
 from tests.chunks import chunk_file
 from tests.decks import TITLE_ONLY_LAYOUT, save_deck
@@ -167,4 +167,69 @@ def test_a_picture_that_cannot_be_opened_is_skipped(use_ocr, monkeypatch):
     monkeypatch.setattr(Image, "open", fail)
 
     assert [chunk.text for chunk in chunk_file(data, "slides")] == ["The cell"]
+    assert engine.pictures == []
+
+
+def stamp(pdf: bytes, *lines: str) -> bytes:
+    page = PdfReader(BytesIO(make_pdf([text_stream(*lines)]))).pages[0]
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(pdf)))
+    writer.pages[0].merge_page(page)
+    output = BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def test_a_scan_with_a_stamp_from_a_scanning_app_is_read_with_ocr(use_ocr):
+    engine = use_ocr("The nucleus holds the DNA of the cell.", "Ribosomes build proteins.", "Scanned with an app")
+
+    chunks = chunk_file(stamp(picture_pdf(), "Scanned with an app"), "pdf")
+
+    assert [chunk.text for chunk in chunks] == [
+        "The nucleus holds the DNA of the cell.\nRibosomes build proteins.\nScanned with an app"
+    ]
+    assert len(engine.pictures) == 1
+
+
+@pytest.mark.parametrize("lines", [[], ["Chapter One"]])
+def test_stored_text_is_kept_when_ocr_finds_little_more(use_ocr, lines):
+    use_ocr(*lines)
+
+    chunks = chunk_file(stamp(picture_pdf(), "Chapter One"), "pdf")
+
+    assert [chunk.text for chunk in chunks] == ["Chapter One"]
+
+
+def test_a_scan_with_its_full_text_stored_is_not_read_again(use_ocr):
+    engine = use_ocr("Misread text")
+    lines = ["The nucleus holds the DNA of the cell and controls its growth."] * 3
+
+    chunks = chunk_file(stamp(picture_pdf(), *lines), "pdf")
+
+    assert "nucleus" in chunks[0].text
+    assert engine.pictures == []
+
+
+def test_a_short_page_with_a_small_picture_is_not_read_with_ocr(use_ocr):
+    engine = use_ocr("Misread text")
+    small = PdfReader(BytesIO(picture_pdf(red_and_blue()))).pages[0]
+    writer = PdfWriter(clone_from=PdfReader(BytesIO(make_pdf([text_stream("Stored text")]))))
+    writer.pages[0].merge_page(small)
+    output = BytesIO()
+    writer.write(output)
+
+    assert [chunk.text for chunk in chunk_file(output.getvalue(), "pdf")] == ["Stored text"]
+    assert engine.pictures == []
+
+
+def test_a_pdf_with_too_many_scanned_pages_fails_before_any_is_read(use_ocr, monkeypatch):
+    engine = use_ocr("Scanned text")
+    monkeypatch.setattr(scans, "MAX_SCANNED_PAGES", 2)
+    page = Image.new("RGB", (85, 110), "white")
+    text = make_pdf([text_stream("Stored text")] * 3)
+
+    assert len(chunk_file(join_pdfs(text, picture_pdf(page, page)), "pdf")) == 5
+    engine.pictures.clear()
+
+    with pytest.raises(IndexingError, match="^This PDF has 3 scanned pages, and at most 2 can be read. Split it"):
+        chunk_file(join_pdfs(text, picture_pdf(page, page, page)), "pdf")
     assert engine.pictures == []

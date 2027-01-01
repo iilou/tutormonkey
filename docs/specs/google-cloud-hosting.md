@@ -1,7 +1,7 @@
 # Hosting on Google Cloud
 
 Status: approved on 2026-12-30. Written against `dev` at `55480cd`.
-Moves the API from Railway and indexing from AWS to Google Cloud Run. The parser it has to run is Docling, chosen in [Evals](../evals.md#parsers).
+Moves the API from Railway and indexing from AWS to Google Cloud Run. The parser it has to run is pdfium with RapidOCR, chosen in [Evals](../evals.md#parsers). Until 2027-01-01 it was Docling.
 
 ## 1. Goal
 
@@ -18,7 +18,7 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 | Part | What it is | Size |
 | :--- | :--- | :--- |
 | API | Public Cloud Run service, today's image | 1 CPU, 1 GB to start. 0 to 1 copies |
-| Indexer | Private Cloud Run service, its own image with the parser | Set from the eval's memory numbers, up to 4 CPUs and 8 GB to start. 0 to 1 copies, one document at a time |
+| Indexer | Private Cloud Run service, its own image with the parser | 4 CPUs and 4 GB. 0 to 1 copies, one document at a time |
 | Queue | Cloud Tasks | One document at a time |
 
 - Both services are billed only while they handle a request.
@@ -45,14 +45,14 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 
 - While it works, the indexer updates the document's timestamp every minute. Without this, any document that takes over 5 minutes would look abandoned and be started twice.
 - The queue allows more calls than three, because a call that finds the document busy isn't a failed attempt.
-- Scans get a page limit, set from the measured speed so that they finish within 25 minutes. A longer one fails with a message that says the limit.
+- A PDF can have at most 150 scanned pages, so that it finishes within 25 minutes. One with more fails with a message that says the limit.
 - Local development keeps the worker that reads from Postgres. It gets the same timestamp updates and the same limit of three attempts, which it lacks today: a document that crashes it is retried forever.
 
 ## 4. Money
 
 | | Free each month | After that |
 | :--- | :--- | :--- |
-| Cloud Run | 180,000 CPU-seconds and 360,000 GB-seconds, shared by both services. About 12 hours of indexing at 4 CPUs and 8 GB | About $0.42 per hour at that size |
+| Cloud Run | 180,000 CPU-seconds and 360,000 GB-seconds, shared by both services. About 12 hours of indexing at 4 CPUs and 4 GB | About $0.38 per hour at that size |
 | Queue | 1 million calls | $0.40 per million |
 | Images | 0.5 GB | $0.10 per GB |
 | Secrets | 6 | $0.06 each |
