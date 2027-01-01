@@ -84,6 +84,7 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 - Step 2 is `infra/google/setup.sh`, and the deploy is `.github/workflows/deploy.yml`. It stays off until step 3 sets the GitHub variable `DEPLOY_TO_GOOGLE` to `true`.
 - Step 1 is done. It matches what the deploy uses: `apps/api/Dockerfile.indexer`, and the API settings `INDEXING_QUEUE` (the queue's full name), `INDEXER_URL` and `QUEUE_SERVICE_ACCOUNT` (the account the queue calls the indexer as).
 - Step 4 is done. On 2027-01-01, with 4 CPUs and 4 GB, a 700-page PDF with stored text took 2 min 8 s, and a 150-page scan 10 min 36 s, or 4.2 s a page. Memory peaked at about 1.1 GB. The first API request after a quiet period took about 10 s.
+- Step 5 is done. On 2027-01-01 the website was pointed at the Google API. On the live site, a PDF, a deck and a scan were indexed, the deck and the scan were cited in chat, and a blank PDF failed with its message.
 - Before the merge for step 3, turn off automatic deploys on Railway. The new API refuses to start there, because it has no Google queue settings.
 - Before step 5, wait until no document is being indexed, so the old and new systems don't both work on one.
 - There are no real users, so a short outage during the switch is fine.
