@@ -26,9 +26,9 @@ Three processes: the Next.js web app, the FastAPI API, and the indexer, a privat
 
 ## Indexer (`apps/api/Dockerfile.indexer`)
 
-The same code as the API with a different entry point, `app/indexer.py`, plus the `parsers` packages and Docling's models, which are downloaded while the image is built. It never contacts Hugging Face at runtime. PyTorch is the CPU build, set in `pyproject.toml`.
+The same code as the API with a different entry point, `app/indexer.py`, plus the `parsers` packages. RapidOCR's models come inside its package, so nothing is downloaded at runtime.
 
-- **Size:** 4 CPUs, 8 GB, one document at a time, at most one copy.
+- **Size:** 4 CPUs, 4 GB, one document at a time, at most one copy.
 - **Answers to the queue:** 204 means done or nothing to do. 409 means another run has the document. 503 means a temporary error. The queue calls again a minute after anything but a 2xx, up to 30 times.
 - **Attempts:** a document fails for good after 3, counted in `documents.index_attempts`. A crash counts as one.
 - **Timestamp:** it is refreshed every minute while a document is worked on. A document whose timestamp is over 5 minutes old counts as abandoned.

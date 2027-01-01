@@ -6,9 +6,11 @@ from app.features.indexing.errors import IndexingError
 from app.features.indexing.parsers.figures import find_figures
 from app.features.indexing.parsers.pages import Page, PictureReader, join_lines, make_text_page
 from app.features.indexing.parsers.pdf_layout import clean_page_text, open_page, read_stored_figures, render_page
+from app.features.indexing.parsers.scans import find_scanned_pages
 
 MAX_PAGES = 1000
 MAX_PAGE_TEXT = 60_000
+MIN_OCR_GAIN = 2
 UNREADABLE_PDF_MESSAGE = "The text in this PDF couldn't be read."
 
 
@@ -16,17 +18,23 @@ def parse_pdf(data: bytes, read_picture: PictureReader | None = None) -> list[Pa
     pages = read_stored_text(data)
     document = pdfium.PdfDocument(data)
     try:
-        return [read_pictures(document, page, read_picture) for page in pages]
+        if read_picture is None:
+            return [add_stored_figures(document, page) for page in pages]
+        scanned = find_scanned_pages(document, pages)
+        return [
+            read_scanned_page(document, page, read_picture)
+            if page.number in scanned
+            else add_stored_figures(document, page)
+            for page in pages
+        ]
     finally:
         document.close()
 
 
-def read_pictures(document: pdfium.PdfDocument, page: Page, read_picture: PictureReader | None) -> Page:
-    if page.text.strip():
-        return replace(page, blocks=[*page.blocks, *read_stored_figures(document, page.number)])
-    if read_picture is None:
+def add_stored_figures(document: pdfium.PdfDocument, page: Page) -> Page:
+    if not page.text.strip():
         return page
-    return read_scanned_page(document, page, read_picture)
+    return replace(page, blocks=[*page.blocks, *read_stored_figures(document, page.number)])
 
 
 def read_stored_text(data: bytes) -> list[Page]:
@@ -72,10 +80,11 @@ def read_page_text(document: pdfium.PdfDocument, page_number: int) -> str:
 
 def read_scanned_page(document: pdfium.PdfDocument, page: Page, read_picture: PictureReader) -> Page:
     with open_page(document, page.number) as opened:
-        is_blank = opened is None or next(opened.get_objects(max_depth=1), None) is None
-        if is_blank:
-            return page
         picture = render_page(opened).to_pil().convert("RGB")
     lines = read_picture(picture)
-    scanned = make_text_page(page.number, join_lines(lines))
+    text = join_lines(lines)
+    adds_little = len(text) < len(page.text.strip()) * MIN_OCR_GAIN
+    if adds_little:
+        return add_stored_figures(document, page)
+    scanned = make_text_page(page.number, text)
     return replace(scanned, blocks=[*scanned.blocks, *find_figures(picture, lines, [])])

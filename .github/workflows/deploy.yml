@@ -63,8 +63,8 @@ jobs:
         LANGFUSE_PUBLIC_KEY=${{ secrets.LANGFUSE_PUBLIC_KEY }}
         GLOBAL_DAILY_LIMIT_USD=${{ vars.GLOBAL_DAILY_LIMIT_USD }}
       INDEXER_SETTINGS: |-
-        PDF_PARSER=docling
-        SLIDES_PARSER=docling
+        PDF_PARSER=pdfium-rapidocr
+        SLIDES_PARSER=python-pptx-rapidocr
       SHARED_SECRETS: DATABASE_URL=DATABASE_URL:latest,R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest,OPENAI_API_KEY=OPENAI_API_KEY:latest,VOYAGE_API_KEY=VOYAGE_API_KEY:latest,LANGFUSE_SECRET_KEY=LANGFUSE_SECRET_KEY:latest
     steps:
       - uses: google-github-actions/auth@v3
@@ -82,7 +82,7 @@ jobs:
             --service-account="indexer-runtime@$CLOUDSDK_CORE_PROJECT.iam.gserviceaccount.com" \
             --no-allow-unauthenticated \
             --invoker-iam-check \
-            --cpu=4 --memory=8Gi --cpu-throttling \
+            --cpu=4 --memory=4Gi --cpu-throttling \
             --concurrency=1 --max=1 --timeout=1800 \
             --set-env-vars="^|^${settings//$'\n'/|}" \
             --set-secrets="$SHARED_SECRETS"

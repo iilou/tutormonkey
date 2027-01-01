@@ -3378,7 +3378,7 @@ dev = [
     { name = "reportlab" },
     { name = "ruff" },
 ]
-parsers = [
+docling = [
     { name = "docling-slim", extra = ["convert-core", "feat-ocr-rapidocr-onnx", "format-pdf", "format-pptx", "models-local"] },
     { name = "onnxruntime" },
     { name = "rapidocr" },
@@ -3386,6 +3386,10 @@ parsers = [
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
     { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
+]
+parsers = [
+    { name = "onnxruntime" },
+    { name = "rapidocr" },
 ]
 
 [package.metadata]
@@ -3420,7 +3424,7 @@ dev = [
     { name = "reportlab", specifier = ">=4,<5" },
     { name = "ruff", specifier = ">=0.17.6" },
 ]
-parsers = [
+docling = [
     { name = "docling-slim", extras = ["convert-core", "feat-ocr-rapidocr-onnx", "format-pdf", "format-pptx", "models-local"], specifier = ">=2.159,<3" },
     { name = "onnxruntime", specifier = ">=1.23,<2" },
     { name = "rapidocr", specifier = ">=3.10,<4" },
@@ -3428,6 +3432,10 @@ parsers = [
     { name = "torch", marker = "sys_platform == 'linux'", specifier = ">=2.16,<3", index = "https://download.pytorch.org/whl/cpu" },
     { name = "torchvision", marker = "sys_platform != 'linux'", specifier = ">=0.29,<1" },
     { name = "torchvision", marker = "sys_platform == 'linux'", specifier = ">=0.29,<1", index = "https://download.pytorch.org/whl/cpu" },
+]
+parsers = [
+    { name = "onnxruntime", specifier = ">=1.23,<2" },
+    { name = "rapidocr", specifier = ">=3.10,<4" },
 ]
 
 [[package]]

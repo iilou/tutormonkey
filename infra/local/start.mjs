@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const isWindows = process.platform === "win32";
 const WORKER_MODULE = "app.features.indexing.worker";
-const LOCAL_PARSERS = { PDF_PARSER: "docling", SLIDES_PARSER: "docling" };
+const LOCAL_PARSERS = { PDF_PARSER: "pdfium-rapidocr", SLIDES_PARSER: "python-pptx-rapidocr" };
 
 const services = [
   {

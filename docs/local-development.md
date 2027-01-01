@@ -42,6 +42,6 @@ Then, and after every restart, start everything with one command from the repo r
 node infra/local/start.mjs
 ```
 
-It starts Docker Desktop, the containers, a local Langfuse, local auth, the API, the worker and the web app, and skips whatever is already running. Its worker reads files with [Docling](evals.md#parsers), so the first start installs the `parsers` dependency group and the first upload downloads Docling's models. To use another parser, set `PDF_PARSER` and `SLIDES_PARSER` in the shell before starting. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
+It starts Docker Desktop, the containers, a local Langfuse, local auth, the API, the worker and the web app, and skips whatever is already running. Its worker reads files with [pdfium and RapidOCR](evals.md#parsers), so the first start installs the `parsers` dependency group. To use another parser, set `PDF_PARSER` and `SLIDES_PARSER` in the shell before starting. All logs, including emailed sign-in codes, appear in that terminal. Ctrl+C stops what it started, except the containers.
 
 Local traces are at `http://localhost:3100`: sign in with `local@tutormonkey.test` and `local-langfuse`. The first start downloads about 1 GB, and Langfuse uses 1.5 to 3 GB of memory.

@@ -34,9 +34,12 @@ dev = [
     "ruff>=0.17.6",
 ]
 parsers = [
-    "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,format-pptx,models-local]>=2.159,<3",
     "onnxruntime>=1.23,<2",
     "rapidocr>=3.10,<4",
+]
+docling = [
+    { include-group = "parsers" },
+    "docling-slim[convert-core,feat-ocr-rapidocr-onnx,format-pdf,format-pptx,models-local]>=2.159,<3",
     "torch>=2.16,<3",
     "torchvision>=0.29,<1",
 ]

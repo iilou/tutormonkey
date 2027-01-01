@@ -74,12 +74,12 @@ The parsers, with hybrid + rerank:
 
 | Parser | Hit@5 | MRR | nDCG@5 | Precision@5 |
 | :--- | :--- | :--- | :--- | :--- |
-| pdfium (production) | 0.73 | 0.75 | 0.72 | 0.29 |
-| pdfium + RapidOCR | 0.92 | 0.92 | 0.89 | 0.36 |
-| Docling (local) | 0.90 | 0.92 | 0.88 | 0.35 |
+| pdfium | 0.73 | 0.75 | 0.72 | 0.29 |
+| **pdfium + RapidOCR (shipped)** | **0.92** | **0.92** | **0.89** | **0.36** |
+| Docling | 0.90 | 0.92 | 0.88 | 0.35 |
 
 - **Reranking helps most.** With it, adding keyword search to dense search makes no real difference on these questions.
-- **OCR is the big step between parsers,** because pdfium can't read the two scans. The other two are within chance of each other, and [Docling was picked](docs/evals.md#parsers) for its answers.
+- **OCR is the big step between parsers,** because pdfium can't read the two scans. The other two are within chance of each other, and [RapidOCR was picked](docs/evals.md#parsers) because it is much faster.
 - **Precision stays low** because most questions need only one passage.
 - **The weak spot is questions about something said 5 or 10 turns ago:** search finds the evidence for only 3 of 10.
 
@@ -155,4 +155,4 @@ Known limitations:
 
 - **The eval questions are written by AI** (see 1), so real students may get worse results than the eval shows.
 - **No figure descriptions on the live site yet.** The old indexer there has no chat provider key, so figures keep only their number and caption until the move to Google Cloud.
-- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. The local stack reads them with Docling, the [chosen parser](docs/evals.md#parsers), which goes live with the move to Google Cloud. Lecture handouts are often scanned, so this is the most common gap for students.
+- **No OCR in production.** Scanned PDFs have no text layer, so indexing rejects them with a readable error, and pictures on slides aren't read. The local stack reads them with RapidOCR, the [chosen parser](docs/evals.md#parsers), which goes live with the move to Google Cloud. Lecture handouts are often scanned, so this is the most common gap for students.
