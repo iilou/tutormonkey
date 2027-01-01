@@ -45,7 +45,7 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 
 - While it works, the indexer updates the document's timestamp every minute. Without this, any document that takes over 5 minutes would look abandoned and be started twice.
 - The queue allows more calls than three, because a call that finds the document busy isn't a failed attempt.
-- A PDF can have at most 150 scanned pages, so that it finishes within 25 minutes. One with more fails with a message that says the limit.
+- A PDF can have at most 250 scanned pages, so that it finishes within 25 minutes. One with more fails with a message that says the limit.
 - Local development keeps the worker that reads from Postgres. It gets the same timestamp updates and the same limit of three attempts, which it lacks today: a document that crashes it is retried forever.
 
 ## 4. Money
@@ -83,6 +83,7 @@ Everything runs in one Google Cloud project, in `us-east4` (Virginia). Ohio is c
 
 - Step 2 is `infra/google/setup.sh`, and the deploy is `.github/workflows/deploy.yml`. It stays off until step 3 sets the GitHub variable `DEPLOY_TO_GOOGLE` to `true`.
 - Step 1 is done. It matches what the deploy uses: `apps/api/Dockerfile.indexer`, and the API settings `INDEXING_QUEUE` (the queue's full name), `INDEXER_URL` and `QUEUE_SERVICE_ACCOUNT` (the account the queue calls the indexer as).
+- Step 4 is done. On 2027-01-01, with 4 CPUs and 4 GB, a 700-page PDF with stored text took 2 min 8 s, and a 150-page scan 10 min 36 s, or 4.2 s a page. Memory peaked at about 1.1 GB. The first API request after a quiet period took about 10 s.
 - Before the merge for step 3, turn off automatic deploys on Railway. The new API refuses to start there, because it has no Google queue settings.
 - Before step 5, wait until no document is being indexed, so the old and new systems don't both work on one.
 - There are no real users, so a short outage during the switch is fine.

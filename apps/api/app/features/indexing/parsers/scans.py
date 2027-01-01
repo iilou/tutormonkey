@@ -5,7 +5,7 @@ from app.features.indexing.errors import IndexingError
 from app.features.indexing.parsers.pages import Page
 from app.features.indexing.parsers.pdf_layout import measure_area, open_page
 
-MAX_SCANNED_PAGES = 150
+MAX_SCANNED_PAGES = 250
 MAX_STAMP_TEXT = 150
 MIN_SCAN_SHARE = 0.8
 
