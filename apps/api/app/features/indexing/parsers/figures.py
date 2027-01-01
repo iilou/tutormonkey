@@ -17,6 +17,7 @@ MAX_CAPTION = 600
 
 def find_figures(page: Image.Image, lines: list[TextLine], pictures: list[Box]) -> list[FigureBlock]:
     captions = find_captions(lines)
+    pictures = [keep_on_page(box, page) for box in pictures]
     placed = [(box, find_nearest(box, captions, page.height)) for box in pictures if is_figure_size(box, page)]
     with_picture = {caption for _, caption in placed}
     for caption in captions:
@@ -29,7 +30,8 @@ def find_figures(page: Image.Image, lines: list[TextLine], pictures: list[Box]) 
 def cut_figures(page: Image.Image, placed: list[tuple[Box, str]]) -> list[FigureBlock]:
     figures: list[tuple[Box, str]] = []
     boxes: dict[str, Box] = {}
-    for box, caption in placed:
+    for placed_box, caption in placed:
+        box = keep_on_page(placed_box, page)
         if not is_figure_size(box, page):
             continue
         if caption:
@@ -39,6 +41,15 @@ def cut_figures(page: Image.Image, placed: list[tuple[Box, str]]) -> list[Figure
     figures += [(box, caption) for caption, box in boxes.items()]
     figures.sort(key=lambda figure: (figure[0].top, figure[0].left))
     return make_figures((crop(page, box), caption) for box, caption in figures)
+
+
+def keep_on_page(box: Box, page: Image.Image) -> Box:
+    return Box(
+        min(max(box.left, 0), page.width),
+        min(max(box.top, 0), page.height),
+        min(max(box.right, 0), page.width),
+        min(max(box.bottom, 0), page.height),
+    )
 
 
 def is_figure_size(box: Box, page: Image.Image) -> bool:
@@ -55,14 +66,7 @@ def join_boxes(first: Box, second: Box) -> Box:
 
 
 def crop(page: Image.Image, box: Box) -> Image.Image:
-    return page.crop(
-        (
-            max(round(box.left), 0),
-            max(round(box.top), 0),
-            min(round(box.right), page.width),
-            min(round(box.bottom), page.height),
-        )
-    )
+    return page.crop((round(box.left), round(box.top), round(box.right), round(box.bottom)))
 
 
 def make_figures(pictures: Iterable[tuple[Image.Image, str]]) -> list[FigureBlock]:

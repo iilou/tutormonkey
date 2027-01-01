@@ -142,6 +142,22 @@ def test_small_pictures_and_page_backgrounds_are_not_figures():
     assert read_figures(draw_pdf([(100, 400, "Some text")], [logo, background])) == []
 
 
+@pytest.mark.parametrize("left", [-400, 700])
+def test_a_picture_outside_the_page_is_ignored(left):
+    data = draw_pdf([(100, 700, "Some text on the page.")], [(RED, left, 300, 300, 300)])
+
+    assert read_figures(data) == []
+
+
+def test_a_picture_partly_outside_the_page_keeps_the_part_inside():
+    data = draw_pdf([(100, 700, "Some text on the page.")], [(RED, -100, 300, 300, 300)])
+
+    [figure] = read_figures(data)
+    width, height = Image.open(BytesIO(figure.picture)).size
+
+    assert width / height == pytest.approx(2 / 3, abs=0.02)
+
+
 def test_a_drawing_without_a_stored_picture_is_found_through_its_caption():
     body = "This is a full line of body text that runs over the whole width of the page."
     data = draw_pdf([(50, 700, body), (200, 550, "Nucleus"), (50, 400, "Figure 5.1 A cell"), (50, 360, body)])

@@ -2,7 +2,7 @@
 
 Three processes: the Next.js web app, the FastAPI API, and the indexer, a private service that a Cloud Tasks queue calls once per document. The API and the indexer run on [Google Cloud Run](#google-cloud).
 
-> Until step 5 of [the plan](specs/google-cloud-hosting.md), the live site still runs on Railway and AWS, from the code before this move. That code and its guide are in git at `ffb8d26`. Don't deploy newer code to Railway: the API refuses to start there without the Google queue settings.
+> The live site has run on Google Cloud since 2027-01-01. Railway and AWS stay up until step 6 of [the plan](specs/google-cloud-hosting.md), as the way back. To go back, set `NEXT_PUBLIC_API_URL` in Vercel to `https://tutormonkey-production.up.railway.app/` and redeploy. Their code and guide are in git at `ffb8d26`. Don't deploy newer code to Railway: the API refuses to start there without the Google queue settings.
 
 ## Web (`apps/web`)
 
