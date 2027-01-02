@@ -38,7 +38,7 @@ export function ReaderHeader({ title, fileType, status, children }: {
         )}
         {status}
       </div>
-      <Surface isRow padding="xs" role="group" aria-label="Panels">
+      <Surface isRow padding="xs" role="group" aria-label="Document controls">
         {children}
       </Surface>
       <ProfileMenu signOutAction={signOut} creditRow={<CreditRow />} />

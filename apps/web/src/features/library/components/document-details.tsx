@@ -12,10 +12,11 @@ import { useRetryIndexing } from "../api/retry-indexing";
 type DocumentDetailsProps = {
   document: DocumentMetadata;
   contents: ReactNode;
+  downloadAction: ReactNode;
   removeAction: ReactNode;
 };
 
-export function DocumentDetails({ document, contents, removeAction }: DocumentDetailsProps) {
+export function DocumentDetails({ document, contents, downloadAction, removeAction }: DocumentDetailsProps) {
   const retryIndexing = useRetryIndexing();
   const completeUpload = useCompleteUpload();
   const isBusy = retryIndexing.isPending || isIndexing(document);
@@ -33,6 +34,7 @@ export function DocumentDetails({ document, contents, removeAction }: DocumentDe
               <BookOpen />
               Open
             </ButtonLink>
+            {downloadAction}
             <Button size="md" disabled={isBusy} onClick={() => retryIndexing.mutate(document.id)}>
               <RefreshCw />
               Reindex

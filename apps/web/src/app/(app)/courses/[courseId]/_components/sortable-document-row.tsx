@@ -6,6 +6,7 @@ import { Button, IconButton } from "@/components/ui/button";
 import { DocumentDetails } from "@/features/library/components/document-details";
 import { DocumentRow } from "@/features/library/components/document-row";
 import { DocumentContents } from "@/features/reader/components/document-contents";
+import { DownloadDocumentButton } from "@/features/reader/components/download-document-button";
 import type { DocumentMetadata } from "@/types/api";
 import { cn } from "@/utils/cn";
 
@@ -68,6 +69,7 @@ export function SortableDocumentRow({
       <DocumentDetails
         document={document}
         contents={<DocumentContents document={document} />}
+        downloadAction={<DownloadDocumentButton document={document} />}
         removeAction={removeButton}
       />
     </DocumentRow>
