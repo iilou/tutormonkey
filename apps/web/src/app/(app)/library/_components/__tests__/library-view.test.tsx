@@ -323,6 +323,37 @@ test("opening a list row shows its contents and actions", async () => {
   expect(within(list).queryByRole("button", { name: "Remove from course" })).not.toBeInTheDocument();
 });
 
+test("downloads the uploaded PDF with the current document name and a PDF extension", async () => {
+  const bytes = new Uint8Array([37, 80, 68, 70]);
+  server.use(
+    http.get(`${API_URL}/documents`, () =>
+      HttpResponse.json([makeDocument({ display_name: "Cell Biology", file_size: bytes.length, index_status: "queued" })]),
+    ),
+    http.get("https://files.example.com/document", () => HttpResponse.arrayBuffer(bytes.buffer)),
+  );
+  const createObjectURL = vi.fn(() => "blob:http://localhost/document");
+  const clicked = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = createObjectURL;
+    static revokeObjectURL = vi.fn();
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    clicked(this.download);
+  });
+
+  try {
+    const list = await openList();
+    await userEvent.click(within(list).getByRole("button", { name: "Expand Cell Biology" }));
+    await userEvent.click(within(list).getByRole("button", { name: "Download document" }));
+
+    await waitFor(() => expect(clicked).toHaveBeenCalledWith("Cell Biology.pdf"));
+    expect(createObjectURL).toHaveBeenCalledWith(expect.objectContaining({ size: bytes.length, type: "application/pdf" }));
+  } finally {
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 test("deletes a document from the list after confirming", async () => {
   let documents = [makeDocument(), makeDocument({ id: "doc-2", display_name: "Essay" })];
   server.use(
@@ -352,6 +383,7 @@ test("a list row with an unfinished upload can be checked but not opened", async
   await userEvent.click(within(list).getByRole("button", { name: "Expand Biology notes.pdf" }));
 
   expect(within(list).getByRole("button", { name: "Check upload" })).toBeInTheDocument();
+  expect(within(list).queryByRole("button", { name: "Download document" })).not.toBeInTheDocument();
   expect(within(list).queryByRole("link")).not.toBeInTheDocument();
 });
 
