@@ -6,6 +6,7 @@ import { DeleteDocumentButton } from "@/features/library/components/delete-docum
 import { DocumentDetails } from "@/features/library/components/document-details";
 import { DocumentRow } from "@/features/library/components/document-row";
 import { DocumentContents } from "@/features/reader/components/document-contents";
+import { DownloadDocumentButton } from "@/features/reader/components/download-document-button";
 import type { DocumentMetadata } from "@/types/api";
 
 export function ListView({ documents }: { documents: DocumentMetadata[] }) {
@@ -27,6 +28,7 @@ export function ListView({ documents }: { documents: DocumentMetadata[] }) {
           <DocumentDetails
             document={document}
             contents={<DocumentContents document={document} />}
+            downloadAction={<DownloadDocumentButton document={document} />}
             removeAction={<DeleteDocumentButton document={document} />}
           />
         </DocumentRow>

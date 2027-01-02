@@ -6,6 +6,7 @@ import { type MouseEvent, useRef, useState } from "react";
 
 import { IndexStatus } from "@/features/library/components/index-status";
 import { DocumentReader, type DocumentReaderHandle } from "@/features/reader/components/document-reader";
+import { DownloadDocumentButton } from "@/features/reader/components/download-document-button";
 import { ReadingFrame } from "@/features/reader/components/reading-frame";
 import type { DocumentLocation, DocumentMetadata } from "@/types/api";
 
@@ -146,6 +147,7 @@ export function DocumentWorkspace({
         controls={PANEL_ID}
         onClick={panels.toggleChat}
       />
+      <DownloadDocumentButton document={document} compact />
     </ReaderHeader>
   );
 
